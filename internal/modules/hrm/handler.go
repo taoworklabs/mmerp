@@ -8,6 +8,7 @@ type selfServiceActionsOutput struct{ Body SelfServiceActions }
 
 func registerHandlers(api huma.API, s *Service) {
 	registerLeaveHandlers(api, s)
+	registerShiftHandlers(api, s)
 	registerPayrollHandlers(api, s)
 	registerSetupHandlers(api, s)
 	registerOvertimeHandlers(api, s)

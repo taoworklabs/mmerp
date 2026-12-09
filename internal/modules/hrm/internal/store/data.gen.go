@@ -9,6 +9,9 @@ import (
 
 func newQ(c platform.Conn) *Queries { return New(c) }
 
+var ShiftTypes = data.Many("hrm.ShiftTypes", newQ, (*Queries).ShiftTypes)
+var CreateShiftType = data.OneArg("hrm.CreateShiftType", newQ, (*Queries).CreateShiftType)
+var UpdateShiftType = data.ExecRowsArg("hrm.UpdateShiftType", newQ, (*Queries).UpdateShiftType)
 var WorkWeeks = data.ManyArg("hrm.WorkWeeks", newQ, (*Queries).WorkWeeks)
 var SaveWorkWeek = data.ExecArg("hrm.SaveWorkWeek", newQ, (*Queries).SaveWorkWeek)
 var DeleteWorkWeek = data.ExecRowsArg("hrm.DeleteWorkWeek", newQ, (*Queries).DeleteWorkWeek)

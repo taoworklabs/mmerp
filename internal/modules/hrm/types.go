@@ -32,6 +32,7 @@ const (
 	PermPayrollEdit = "hrm.payroll.edit"
 	// The work calendar of a legal entity.
 	PermCalendarManage = "hrm.calendar.manage"
+	PermShiftManage    = "hrm.shift.manage"
 	// Legal parameters are tenant-wide.
 	PermLegalParamManage = "hrm.legal_param.manage"
 	// Approval rules of HRM document types; core's approval checks it by name.

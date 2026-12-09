@@ -54,7 +54,7 @@ func NewService(d Deps) *Service {
 	d.Setting.RegisterLegalEntityKey("hrm", SettingCarryOverMonths, "3", []string{"0", "3", "6", "12"})
 	d.IAM.RegisterRoles("hrm", map[string][]string{
 		"hr": {PermView, PermEdit, PermLeaveView, PermLeaveEdit, PermOvertimeView, PermOvertimeEdit,
-			PermContractView, PermContractEdit, PermContractTypeManage, PermTimesheetView, PermTimesheetEdit,
+			PermContractView, PermContractEdit, PermContractTypeManage, PermTimesheetView, PermTimesheetEdit, PermShiftManage,
 			PermTerminationView, PermTerminationEdit},
 		"viewer":           {PermView},
 		"sensitive_viewer": {PermSensitive},
