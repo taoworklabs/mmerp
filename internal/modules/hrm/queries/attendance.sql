@@ -12,3 +12,16 @@ UPDATE hrm.shift_types SET name = @name, start_time = CAST(@start_time::text AS 
     break_start = CAST(sqlc.narg(break_start)::text AS time), break_minutes = @break_minutes,
     late_grace_minutes = @late_grace_minutes, early_grace_minutes = @early_grace_minutes, active = @active
 WHERE id = @id;
+
+-- name: ShiftTypeActive :one
+SELECT active FROM hrm.shift_types WHERE id = $1;
+
+-- name: SetEmployeeShift :exec
+UPDATE hrm.employees SET shift_type_id = sqlc.narg(shift_type_id) WHERE id = @id;
+
+-- name: UpsertShiftDay :exec
+INSERT INTO hrm.shift_days (employee_id, date, shift_type_id) VALUES (@employee_id, @date, sqlc.narg(shift_type_id))
+ON CONFLICT (employee_id, date) DO UPDATE SET shift_type_id = EXCLUDED.shift_type_id;
+
+-- name: DeleteShiftDay :exec
+DELETE FROM hrm.shift_days WHERE employee_id = @employee_id AND date = @date;

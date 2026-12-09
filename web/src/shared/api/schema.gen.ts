@@ -942,6 +942,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/employees/shift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Gives employees one default shift, or none. */
+        put: operations["set-default-shift"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/employees/{id}": {
         parameters: {
             query?: never;
@@ -1418,6 +1435,55 @@ export interface paths {
         get: operations["get-pit-authorisations"];
         /** @description Replaces who authorised the legal entity to finalise their PIT for the year. */
         put: operations["save-pit-authorisations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/shift-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Sets the shift of single days, or drops them back to the employee's default. */
+        put: operations["set-shift-days"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/shift-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list-shift-types"];
+        put?: never;
+        post: operations["create-shift-type"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/shift-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update-shift-type"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3807,6 +3873,20 @@ export interface components {
             /** @description Prefilled on new quotations and orders */
             payment_terms: string | null;
         };
+        DefaultShift: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/DefaultShift.json
+             */
+            readonly $schema?: string;
+            employee_ids: number[];
+            /**
+             * Format: int64
+             * @description Null for no default shift
+             */
+            shift_type_id: number | null;
+        };
         Delegation: {
             active: boolean;
             allowed_actions: string[];
@@ -4177,6 +4257,8 @@ export interface components {
             readonly $schema?: string;
             address: string | null;
             allowed_actions: string[];
+            /** @description The employee's ID on the time clock, unique. Absent on an edit: unchanged; empty clears it */
+            attendance_code?: string;
             code: string;
             current_contract: components["schemas"]["CurrentContract"];
             /** Format: date */
@@ -4199,6 +4281,11 @@ export interface components {
             phone: string | null;
             sensitive: components["schemas"]["SensitivePresence"];
             sensitive_tail: components["schemas"]["SensitiveTails"];
+            /**
+             * Format: int64
+             * @description The default shift; without one, attendance fills nothing. Absent on an edit: unchanged
+             */
+            shift_type_id?: number;
             /** @enum {string} */
             status: "active" | "terminated";
             termination: components["schemas"]["TerminationRef"];
@@ -4215,6 +4302,8 @@ export interface components {
              */
             readonly $schema?: string;
             address: string | null;
+            /** @description The employee's ID on the time clock, unique. Absent on an edit: unchanged; empty clears it */
+            attendance_code?: string;
             /** Format: date */
             date_of_birth: string | null;
             email: string | null;
@@ -4229,6 +4318,11 @@ export interface components {
             org_unit_id: number;
             phone: string | null;
             sensitive?: components["schemas"]["SensitiveValues"];
+            /**
+             * Format: int64
+             * @description The default shift; without one, attendance fills nothing. Absent on an edit: unchanged
+             */
+            shift_type_id?: number;
             /** Format: date */
             termination_date: string | null;
             /** @description Login of the linked account */
@@ -5402,6 +5496,8 @@ export interface components {
              */
             readonly $schema?: string;
             address: string | null;
+            /** @description The employee's ID on the time clock, unique. Absent on an edit: unchanged; empty clears it */
+            attendance_code?: string;
             /** @description Empty or absent: issued from the hrm.employee code series */
             code?: string;
             /** Format: date */
@@ -5418,6 +5514,11 @@ export interface components {
             org_unit_id: number;
             phone: string | null;
             sensitive?: components["schemas"]["SensitiveValues"];
+            /**
+             * Format: int64
+             * @description The default shift; without one, attendance fills nothing. Absent on an edit: unchanged
+             */
+            shift_type_id?: number;
             /** Format: date */
             termination_date: string | null;
             /** @description Login of the linked account */
@@ -7555,6 +7656,73 @@ export interface components {
             readonly $schema?: string;
             /** @description 0 to 10 characters, no whitespace */
             prefix: string;
+        };
+        ShiftDay: {
+            /** Format: date */
+            date: string;
+            /** @description Drops the day's own shift: the employee's default applies */
+            default?: boolean;
+            /** Format: int64 */
+            employee_id: number;
+            /** Format: int64 */
+            shift_type_id: number | null;
+        };
+        ShiftDaysInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/ShiftDaysInputBody.json
+             */
+            readonly $schema?: string;
+            days: components["schemas"]["ShiftDay"][];
+        };
+        ShiftType: {
+            active: boolean;
+            /** Format: int32 */
+            break_minutes: number;
+            break_start?: string;
+            /**
+             * Format: int32
+             * @description Minutes before the end a clock-out still counts as on time
+             */
+            early_grace_minutes: number;
+            /** @description Not after the start: the shift ends the next day */
+            end_time: string;
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int32
+             * @description Minutes after the start a clock-in still counts as on time
+             */
+            late_grace_minutes: number;
+            name: string;
+            start_time: string;
+        };
+        ShiftTypeInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/ShiftTypeInput.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            /** Format: int32 */
+            break_minutes: number;
+            break_start?: string;
+            /**
+             * Format: int32
+             * @description Minutes before the end a clock-out still counts as on time
+             */
+            early_grace_minutes: number;
+            /** @description Not after the start: the shift ends the next day */
+            end_time: string;
+            /**
+             * Format: int32
+             * @description Minutes after the start a clock-in still counts as on time
+             */
+            late_grace_minutes: number;
+            name: string;
+            start_time: string;
         };
         Split: {
             branches: components["schemas"]["Branch"][];
@@ -10823,6 +10991,37 @@ export interface operations {
             };
         };
     };
+    "set-default-shift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultShift"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "get-employee": {
         parameters: {
             query?: never;
@@ -12071,6 +12270,132 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SavePITAuthorisationsInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "set-shift-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftDaysInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-shift-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftType"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-shift-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftTypeInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-shift-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftTypeInput"];
             };
         };
         responses: {

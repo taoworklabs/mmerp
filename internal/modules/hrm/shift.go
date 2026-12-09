@@ -2,12 +2,17 @@ package hrm
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/taoworklabs/mmerp/internal/core/audit"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
@@ -113,4 +118,93 @@ func shiftLength(start, end time.Duration) time.Duration {
 		end += 24 * time.Hour
 	}
 	return end - start
+}
+
+// checkShiftActive refuses a missing or inactive kind of shift for a new assignment.
+func checkShiftActive(ctx context.Context, id int64) error {
+	active, err := store.ShiftTypeActive.Run(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return platform.ErrNotFound
+	}
+	if err == nil && !active {
+		return ErrShiftTypeInactive
+	}
+	return err
+}
+
+// requireShiftEdit: an employee's shifts are timekeeping, edited with the timesheet permission
+// at their unit; an employee the actor cannot view does not exist.
+func (s *Service) requireShiftEdit(ctx context.Context, employeeID int64) error {
+	e, err := s.visible(ctx, employeeID)
+	if err != nil {
+		return err
+	}
+	return s.require(ctx, PermTimesheetEdit, e.OrgUnitID)
+}
+
+// SetDefaultShift gives employees one default shift, or none.
+func (s *Service) SetDefaultShift(ctx context.Context, employeeIDs []int64, shiftTypeID *int64) error {
+	return platform.InTx(ctx, func(ctx context.Context) error {
+		if shiftTypeID != nil {
+			if err := checkShiftActive(ctx, *shiftTypeID); err != nil {
+				return err
+			}
+		}
+		ids := slices.Sorted(slices.Values(employeeIDs))
+		for _, id := range slices.Compact(ids) {
+			if err := s.requireShiftEdit(ctx, id); err != nil {
+				return err
+			}
+			old, err := store.LockEmployee.Run(ctx, id)
+			if err != nil {
+				return err
+			}
+			if err := store.SetEmployeeShift.Run(ctx, store.SetEmployeeShiftParams{ID: id, ShiftTypeID: platform.NullInt8(shiftTypeID)}); err != nil {
+				return err
+			}
+			if err := s.d.Audit.RecordChanges(ctx, "hrm.default_shift_set", audit.Ref{Type: employeeType, ID: id},
+				[]audit.Change{{Field: "shift_type_id", Old: platform.Int8Ptr(old.ShiftTypeID), New: shiftTypeID}}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// SetShiftDays sets the shift of single days, one audit entry per employee.
+func (s *Service) SetShiftDays(ctx context.Context, days []ShiftDay) error {
+	return platform.InTx(ctx, func(ctx context.Context) error {
+		byEmployee := map[int64][]ShiftDay{}
+		checked := map[int64]bool{}
+		for _, d := range days {
+			if !checked[d.EmployeeID] {
+				if err := s.requireShiftEdit(ctx, d.EmployeeID); err != nil {
+					return err
+				}
+				checked[d.EmployeeID] = true
+			}
+			if d.ShiftTypeID != nil && !d.Default {
+				if err := checkShiftActive(ctx, *d.ShiftTypeID); err != nil {
+					return err
+				}
+			}
+			date := platform.NullDate(&d.Date)
+			var err error
+			if d.Default {
+				err = store.DeleteShiftDay.Run(ctx, store.DeleteShiftDayParams{EmployeeID: d.EmployeeID, Date: date})
+			} else {
+				err = store.UpsertShiftDay.Run(ctx, store.UpsertShiftDayParams{EmployeeID: d.EmployeeID, Date: date, ShiftTypeID: platform.NullInt8(d.ShiftTypeID)})
+			}
+			if err != nil {
+				return err
+			}
+			byEmployee[d.EmployeeID] = append(byEmployee[d.EmployeeID], d)
+		}
+		for _, id := range slices.Sorted(maps.Keys(byEmployee)) {
+			if err := s.d.Audit.RecordFor(ctx, "hrm.shift_days_set", audit.Ref{Type: employeeType, ID: id}, map[string]any{"days": byEmployee[id]}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

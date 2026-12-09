@@ -27,3 +27,17 @@ type ShiftType struct {
 
 // ErrShiftBreak: the break is not entirely inside the shift, or only one of its fields is set.
 var ErrShiftBreak = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_shift_break"}
+
+// ShiftDay sets one employee's shift on one date: a shift, no shift (null), or back to the
+// default (Default true).
+type ShiftDay struct {
+	EmployeeID  int64  `json:"employee_id"`
+	Date        string `json:"date" format:"date"`
+	ShiftTypeID *int64 `json:"shift_type_id"`
+	Default     bool   `json:"default,omitempty" doc:"Drops the day's own shift: the employee's default applies"`
+}
+
+type DefaultShift struct {
+	EmployeeIDs []int64 `json:"employee_ids" minItems:"1" maxItems:"1000" nullable:"false"`
+	ShiftTypeID *int64  `json:"shift_type_id" doc:"Null for no default shift"`
+}

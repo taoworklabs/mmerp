@@ -16,6 +16,9 @@ type EmployeeFields struct {
 	UserLogin       *string `json:"user_login" maxLength:"200" doc:"Login of the linked account"`
 	HireDate        string  `json:"hire_date" format:"date"`
 	TerminationDate *string `json:"termination_date" format:"date"`
+	// Left out on an edit, these keep their value; PUT /hrm/employees/shift clears the shift.
+	ShiftTypeID    *int64  `json:"shift_type_id,omitempty" doc:"The default shift; without one, attendance fills nothing. Absent on an edit: unchanged"`
+	AttendanceCode *string `json:"attendance_code,omitempty" maxLength:"50" doc:"The employee's ID on the time clock, unique. Absent on an edit: unchanged; empty clears it"`
 }
 
 // SensitiveValues sets sensitive fields: an omitted field is unchanged, "" clears it.

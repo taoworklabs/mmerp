@@ -45,6 +45,45 @@ func (q *Queries) CreateShiftType(ctx context.Context, arg CreateShiftTypeParams
 	return id, err
 }
 
+const deleteShiftDay = `-- name: DeleteShiftDay :exec
+DELETE FROM hrm.shift_days WHERE employee_id = $1 AND date = $2
+`
+
+type DeleteShiftDayParams struct {
+	EmployeeID int64
+	Date       pgtype.Date
+}
+
+func (q *Queries) DeleteShiftDay(ctx context.Context, arg DeleteShiftDayParams) error {
+	_, err := q.db.Exec(ctx, deleteShiftDay, arg.EmployeeID, arg.Date)
+	return err
+}
+
+const setEmployeeShift = `-- name: SetEmployeeShift :exec
+UPDATE hrm.employees SET shift_type_id = $1 WHERE id = $2
+`
+
+type SetEmployeeShiftParams struct {
+	ShiftTypeID pgtype.Int8
+	ID          int64
+}
+
+func (q *Queries) SetEmployeeShift(ctx context.Context, arg SetEmployeeShiftParams) error {
+	_, err := q.db.Exec(ctx, setEmployeeShift, arg.ShiftTypeID, arg.ID)
+	return err
+}
+
+const shiftTypeActive = `-- name: ShiftTypeActive :one
+SELECT active FROM hrm.shift_types WHERE id = $1
+`
+
+func (q *Queries) ShiftTypeActive(ctx context.Context, id int64) (bool, error) {
+	row := q.db.QueryRow(ctx, shiftTypeActive, id)
+	var active bool
+	err := row.Scan(&active)
+	return active, err
+}
+
 const shiftTypes = `-- name: ShiftTypes :many
 SELECT id, name, start_time, end_time, break_start, break_minutes, late_grace_minutes, early_grace_minutes, active FROM hrm.shift_types ORDER BY lower(name)
 `
@@ -114,4 +153,20 @@ func (q *Queries) UpdateShiftType(ctx context.Context, arg UpdateShiftTypeParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const upsertShiftDay = `-- name: UpsertShiftDay :exec
+INSERT INTO hrm.shift_days (employee_id, date, shift_type_id) VALUES ($1, $2, $3)
+ON CONFLICT (employee_id, date) DO UPDATE SET shift_type_id = EXCLUDED.shift_type_id
+`
+
+type UpsertShiftDayParams struct {
+	EmployeeID  int64
+	Date        pgtype.Date
+	ShiftTypeID pgtype.Int8
+}
+
+func (q *Queries) UpsertShiftDay(ctx context.Context, arg UpsertShiftDayParams) error {
+	_, err := q.db.Exec(ctx, upsertShiftDay, arg.EmployeeID, arg.Date, arg.ShiftTypeID)
+	return err
 }

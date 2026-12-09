@@ -162,7 +162,7 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 			FullName: e.FullName, DateOfBirth: platform.DatePtr(e.DateOfBirth), Gender: platform.TextPtr(e.Gender),
 			Phone: platform.TextPtr(e.Phone), Email: platform.TextPtr(e.Email), Address: platform.TextPtr(e.Address), OrgUnitID: e.OrgUnitID,
 			ManagerID: platform.Int8Ptr(e.ManagerID), UserLogin: platform.TextPtr(e.UserLogin), HireDate: *platform.DatePtr(e.HireDate),
-			TerminationDate: platform.DatePtr(e.TerminationDate),
+			TerminationDate: platform.DatePtr(e.TerminationDate), ShiftTypeID: platform.Int8Ptr(e.ShiftTypeID), AttendanceCode: platform.TextPtr(e.AttendanceCode),
 		},
 		OrgUnitName: e.OrgUnitName, ManagerCode: platform.TextPtr(e.ManagerCode), ManagerName: platform.TextPtr(e.ManagerName), Status: status(e.TerminationDate, today),
 		Sensitive: SensitivePresence{
@@ -221,6 +221,7 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 			Email: row.Email, Address: row.Address, OrgUnitID: row.OrgUnitID, ManagerID: row.ManagerID, UserID: row.UserID,
 			HireDate: row.HireDate, TerminationDate: row.TerminationDate, NationalID: row.NationalID,
 			SocialInsuranceNo: row.SocialInsuranceNo, TaxCode: row.TaxCode, BankAccount: row.BankAccount,
+			ShiftTypeID: row.ShiftTypeID, AttendanceCode: row.AttendanceCode,
 		})
 		if err != nil {
 			return writeErr(err)
@@ -279,7 +280,7 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, in EmployeeInput
 			ID: row.ID, FullName: row.FullName, DateOfBirth: row.DateOfBirth, Gender: row.Gender, Phone: row.Phone, Email: row.Email,
 			Address: row.Address, OrgUnitID: row.OrgUnitID, ManagerID: row.ManagerID, UserID: row.UserID, HireDate: row.HireDate,
 			TerminationDate: row.TerminationDate, NationalID: row.NationalID, SocialInsuranceNo: row.SocialInsuranceNo, TaxCode: row.TaxCode,
-			BankAccount: row.BankAccount,
+			BankAccount: row.BankAccount, ShiftTypeID: row.ShiftTypeID, AttendanceCode: row.AttendanceCode,
 		}); err != nil {
 			return writeErr(err)
 		}
@@ -304,6 +305,18 @@ func (s *Service) prepare(ctx context.Context, old store.HrmEmployee, in Employe
 		Phone: platform.NullText(in.Phone), Email: platform.NullText(in.Email), Address: platform.NullText(in.Address), OrgUnitID: in.OrgUnitID,
 		ManagerID: platform.NullInt8(in.ManagerID), HireDate: platform.NullDate(&in.HireDate), TerminationDate: platform.NullDate(in.TerminationDate),
 		NationalID: old.NationalID, SocialInsuranceNo: old.SocialInsuranceNo, TaxCode: old.TaxCode, BankAccount: old.BankAccount,
+		ShiftTypeID: old.ShiftTypeID, AttendanceCode: old.AttendanceCode,
+	}
+	if in.ShiftTypeID != nil {
+		row.ShiftTypeID = platform.NullInt8(in.ShiftTypeID)
+	}
+	if in.AttendanceCode != nil {
+		row.AttendanceCode = pgtype.Text{String: *in.AttendanceCode, Valid: *in.AttendanceCode != ""}
+	}
+	if in.ShiftTypeID != nil && (!old.ShiftTypeID.Valid || old.ShiftTypeID.Int64 != *in.ShiftTypeID) {
+		if err := checkShiftActive(ctx, *in.ShiftTypeID); err != nil {
+			return old, err
+		}
 	}
 	// A manager outside the actor's view scope is treated as missing, so ids cannot be probed.
 	if in.ManagerID != nil && (old.ID == 0 || !old.ManagerID.Valid || old.ManagerID.Int64 != *in.ManagerID) {
@@ -371,6 +384,8 @@ func (s *Service) recordChanges(ctx context.Context, action string, id int64, ol
 		{Field: "user_id", Old: platform.Int8Ptr(old.UserID), New: platform.Int8Ptr(row.UserID)},
 		{Field: "hire_date", Old: platform.DatePtr(old.HireDate), New: platform.DatePtr(row.HireDate)},
 		{Field: "termination_date", Old: platform.DatePtr(old.TerminationDate), New: platform.DatePtr(row.TerminationDate)},
+		{Field: "shift_type_id", Old: platform.Int8Ptr(old.ShiftTypeID), New: platform.Int8Ptr(row.ShiftTypeID)},
+		{Field: "attendance_code", Old: platform.TextPtr(old.AttendanceCode), New: platform.TextPtr(row.AttendanceCode)},
 	}
 	before, after := sealedOf(old), sealedOf(row)
 	for _, f := range sensitiveFields {
@@ -455,7 +470,9 @@ func writeErr(err error) error {
 		return errors.Join(ErrUserAlreadyLinked, err)
 	case "employees_manager_id_fkey", "employees_check":
 		return errors.Join(ErrManagerNotFound, err)
-	case "employees_org_unit_id_fkey":
+	case "employees_attendance_code_key":
+		return errors.Join(ErrAttendanceCodeTaken, err)
+	case "employees_org_unit_id_fkey", "employees_shift_type_id_fkey":
 		return errors.Join(platform.ErrNotFound, err)
 	}
 	return err

@@ -34,3 +34,24 @@ func registerShiftHandlers(api huma.API, s *Service) {
 			return nil, err
 		})
 }
+
+type shiftDaysInput struct {
+	Body struct {
+		Days []ShiftDay `json:"days" minItems:"1" maxItems:"5000" nullable:"false"`
+	}
+}
+
+type defaultShiftInput struct{ Body DefaultShift }
+
+func registerShiftDayHandlers(api huma.API, s *Service) {
+	huma.Register(api, huma.Operation{OperationID: "set-shift-days", Method: http.MethodPut, Path: "/hrm/shift-days",
+		Description: "Sets the shift of single days, or drops them back to the employee's default.", DefaultStatus: http.StatusNoContent},
+		func(ctx context.Context, in *shiftDaysInput) (*struct{}, error) {
+			return nil, s.SetShiftDays(ctx, in.Body.Days)
+		})
+	huma.Register(api, huma.Operation{OperationID: "set-default-shift", Method: http.MethodPut, Path: "/hrm/employees/shift",
+		Description: "Gives employees one default shift, or none.", DefaultStatus: http.StatusNoContent},
+		func(ctx context.Context, in *defaultShiftInput) (*struct{}, error) {
+			return nil, s.SetDefaultShift(ctx, in.Body.EmployeeIDs, in.Body.ShiftTypeID)
+		})
+}
