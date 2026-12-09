@@ -13,14 +13,17 @@ flowchart LR
     disk[("File directory<br/>attachments, exports")]
   end
   vendor["External providers<br/>e-invoices, SMS, email"]
+  ai["AI clients and automations<br/>chatbots, agents, n8n"]
   user -- "browser, HTTPS" --> app
   app --> pg
   app --> disk
   app -. "only through jobs, tolerates Internet loss" .-> vendor
+  ai -- "API key: same API, or MCP (planned)" --> app
 ```
 
 - There is only **one binary and Postgres**. No Redis, no broker, no sidecar container ([techstack.md](./techstack.md#constraints)).
 - No business operation needs the Internet. Every outbound call goes through a job ([platform.md](./platform.md#integrations)).
+- AI clients are users: they call the same API with an API key, under that user's permissions; mmerp embeds no model ([platform.md](./platform.md#api-and-ai-access)).
 - A hosted multi-tenant deployment runs the same binary (see [section 10](#10-deployment-and-tenancy)).
 
 ## 2. Inside the binary
@@ -315,7 +318,7 @@ flowchart LR
 | Documents, approval, period locks, posting | [documents.md](./documents.md) |
 | Frontend, manifests, cache | [frontend.md](./frontend.md) |
 | UI rules | [ui.md](./ui.md) |
-| Identity, enabled products, operations, personal data | [platform.md](./platform.md) |
+| Identity, enabled products, operations, personal data, API and AI access | [platform.md](./platform.md) |
 | Tenancy, migrations, updates | [tenancy.md](./tenancy.md) |
 | Technology | [techstack.md](./techstack.md) |
 | HRM product | [products/hrm.md](../products/hrm.md) |

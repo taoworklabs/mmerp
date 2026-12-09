@@ -14,6 +14,10 @@ Open-source business-management software (ERP) for small and medium businesses, 
 
 Every product shares the core: sign-in and roles by org unit, document numbering and period lock, configurable approval flows, attachments and discussion, notifications, PDF printing, Excel import and export, and an audit trail. Each installation enables only the products it uses (`PRODUCTS`); a disabled product's data stays readable.
 
+## Built for AI
+
+AI clients use mmerp the way people do: a chatbot answering from live data, an agent drafting quotations or leave requests, an automation reacting to approvals. They call the same API with an API key tied to a user, so they see and do only what that user may, every call is audited, and salaries or identity numbers never leave through a key. Agents create drafts; people approve and post. mmerp embeds no model: connect Claude, ChatGPT or a model on your own server through the API or the MCP endpoint. API keys and MCP are next on the [roadmap](./docs/roadmap.md#next-ai-access); the rules are in [platform.md](./docs/platform.md#api-and-ai-access).
+
 ## Localisation
 
 Vietnam is the first localisation, and today the only one:
@@ -51,7 +55,7 @@ The app migrates its database at startup. Back up the database, the file volume 
 | [backend.md](./docs/backend.md) | Layers, modules, data ownership, transactions, the rules every change keeps |
 | [documents.md](./docs/documents.md) | Document lifecycle, approval, attachments, printing, import and export, posting |
 | [frontend.md](./docs/frontend.md), [ui.md](./docs/ui.md) | Areas, API calls, permissions on screen; UI rules and checklist |
-| [platform.md](./docs/platform.md) | Identity and permissions, enabled products, operations, personal data, integrations |
+| [platform.md](./docs/platform.md) | Identity and permissions, enabled products, API and AI access, operations, personal data, integrations |
 | [tenancy.md](./docs/tenancy.md) | One database per tenant, on-premise and cloud, migrations and updates |
 | [techstack.md](./docs/techstack.md) | Stack, i18n, testing, tooling, packaging |
 | [roadmap.md](./docs/roadmap.md) | What is built and what is not planned yet |
@@ -66,6 +70,7 @@ Contributors and coding agents start with [AGENTS.md](./AGENTS.md).
 - **One database per tenant.** Business code knows nothing about tenants, so a hosted multi-tenant deployment runs the same binary.
 - **The core knows no business.** `platform` and `core/` hold no industry concept. Adding a product means adding modules; a product that needs a core change adds a general concept to the core.
 - **Document features built once.** Approval, attachments, discussion, printing, import and export, and period lock come from `core/`; products declare them and never rebuild them.
+- **AI is a user, not a backdoor.** Agents go through the same API, permissions, product gate and audit as people, and stop at drafts.
 - **Configuration, not per-company code.** Every installation runs the same binary and customises through settings, print templates and approval rules.
 - **Money is an integer** in the currency's minor unit (the đồng for VND), and every rounding goes through one function.
 

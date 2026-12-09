@@ -1,6 +1,6 @@
 # Roadmap
 
-What is built, and what is not planned yet. Git history holds the milestone plans of finished work.
+What is built, what comes next, and what is not planned yet. Git history holds the milestone plans of finished work.
 
 ## Built
 
@@ -13,6 +13,17 @@ What is built, and what is not planned yet. Git history holds the milestone plan
 | Purchasing | Suppliers, purchase orders, goods receipts, supplier invoices, payments |
 | Stock | Warehouses, transfers, stocktakes, adjustments |
 | Accounting | Chart of accounts as data, posting rules from business lines, journal entries, general ledger, trial balance, partner subledger, Circular 133 and 99 templates, closing entries, balance sheet (B01) and income statement (B02) |
+
+## Next: AI access
+
+The direction: any AI client can read the company's data and draft its work, under the same permissions as a person ([platform.md](./platform.md#api-and-ai-access)). In order, each step usable on its own:
+
+1. **API descriptions.** Every operation gets its summary and description, every field its meaning, so the OpenAPI spec is enough for an agent to use the API.
+2. **API keys.** Keys tied to a user, with a scope, expiry, revocation and audit per key; never sensitive fields. Agents and automations can call the API.
+3. **Read-only MCP endpoint.** `/mcp` with generic tools over the record type registry: search, list, read. A chatbot answers questions from live data.
+4. **Draft writes over MCP.** Agents create and edit drafts; people submit, approve and post.
+5. **Outgoing webhooks.** Events (document posted, approved, rejected) reach external automations through jobs.
+6. **In-app assistant.** A chat panel using the same tools, with a model provider chosen per tenant.
 
 ## Way of working
 

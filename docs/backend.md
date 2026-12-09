@@ -246,6 +246,8 @@ A change is done when what it adds keeps the contract intact from table to scree
 - **IDs:** easily confused ID pairs crossing a module boundary (`types.go`, `deps.go`, hooks) use a dedicated type declared by the owning module (e.g. `iam.UserID` differs from `hrm.EmployeeID`); store and API stay `int64`. Apply when touching the code, not in one sweep.
 - **Queries:** only through sqlc, no dynamically assembled SQL.
 - **Frontend:** only use types generated from OpenAPI; never redeclare API types by hand.
+- **API readable by agents:** every Huma operation has a `Summary` (what it does, in a few words) and a `Description` (when to use it, what it returns, its error codes); request and response fields carry `doc` tags with units and meaning (money in minor units, which date). Errors are stable codes with parameters. An agent reads this spec to pick and call operations ([platform.md](./platform.md#api-and-ai-access)). Many existing operations lack them; add them when touching a route.
+- **Lists through the data engine:** list filters and sort keys are declared through `data.List`, so screens and agents filter the same way.
 - **Module-specific status:** each status column has a single transition function, with tests for forbidden transitions.
 
 ## Terminology

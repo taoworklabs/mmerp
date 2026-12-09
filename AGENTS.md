@@ -4,7 +4,7 @@ Guidance for coding agents (Claude Code, Codex and others) working in this repos
 
 ## Project
 
-mmerp is an open-source (Apache-2.0) business-management suite for small and medium businesses, built to be self-hosted: HRM, Sales, Purchasing, Stock and Accounting on one core. Vietnam is the first and only localisation so far (payroll, insurance and PIT in HRM; the Circular 133 and 99 templates in Accounting); keep country rules in the product doc that owns them and out of the core. `docs/roadmap.md` lists what is built and what is not planned yet. Docs are in English; keep them in English.
+mmerp is an open-source (Apache-2.0) business-management suite for small and medium businesses, built to be self-hosted: HRM, Sales, Purchasing, Stock and Accounting on one core. Vietnam is the first and only localisation so far (payroll, insurance and PIT in HRM; the Circular 133 and 99 templates in Accounting); keep country rules in the product doc that owns them and out of the core. Being easy to integrate with AI (chatbots reading data, agents drafting work) is a core design goal, built into the API rather than added beside it. `docs/roadmap.md` lists what is built, what comes next and what is not planned yet. Docs are in English; keep them in English.
 
 The docs describe the system as it is. When a change alters a rule or a decision, update the doc that states it (`docs/*.md`, `products/*.md`, `CONTEXT.md`) in the same PR; there are no ADRs or milestone plans to write.
 
@@ -17,11 +17,13 @@ The docs describe the system as it is. When a change alters a rule or a decision
 | Build or change any screen | `docs/ui.md` (finish with its checklist), `docs/frontend.md` |
 | Add a library or tool | `docs/techstack.md` ("Adding a new library" section) |
 | Work on a product | `products/<product>.md` (`hrm`, `sales`, `purchasing`, `accounting`) |
+| Touch an API route, API keys, MCP or webhooks | `docs/platform.md` ("API and AI access") |
 | Name anything | `CONTEXT.md` (domain glossary; use its terms exactly) |
 
 ## Hard constraints
 
 - On-premise is the primary deployment: the stack is **one Go binary + Postgres**, nothing else (no Redis, broker, or sidecar container). Cloud runs the same binary.
+- AI clients are users: they reach mmerp only through the public API (or the MCP endpoint built on it) with an API key tied to a user, under that user's permissions, `ProductGate` and audit. No AI-only route or bypass; keys never carry sensitive permissions; agents write only drafts. The binary embeds and calls no model in a business operation.
 - No business operation may depend on the Internet or on external services. External calls go through River jobs enqueued in the same transaction.
 - Business code is tenant-unaware: no tenant columns, no tenant parameters, no package-level DB handles.
 - Money is `int64`/`bigint` in the currency's minor unit; every rounding goes through the single `platform` function. Rates and fractional quantities use `shopspring/decimal`. Never `float`.
