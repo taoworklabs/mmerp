@@ -1,20 +1,28 @@
 # mmerp
 
-Open-source business-management software (ERP) for Vietnamese small and medium businesses, built to be self-hosted. One Go binary and one Postgres database run HR, sales, purchasing, stock and accounting on a shared core, on a company's own server or in the cloud, without depending on the Internet.
-
-The interface is in Vietnamese and English. Payroll, insurance, personal income tax and the chart of accounts follow Vietnamese law (Circular 133 and Circular 99).
+Open-source business-management software (ERP) for small and medium businesses, built to be self-hosted. One Go binary and one Postgres database run HR, sales, purchasing, stock and accounting on a shared core, on a company's own server or in the cloud, without depending on the Internet.
 
 ## What it does
 
 | Product | Covers |
 | --- | --- |
-| HRM | Employee profiles, contracts, leave, overtime, timesheets, payroll, terminations, insurance and PIT reports |
+| HRM | Employee profiles, contracts, leave, overtime, timesheets, payroll, terminations |
 | Sales | Customers, quotations, sales orders, deliveries, invoices, receipts |
 | Purchasing | Suppliers, purchase orders, goods receipts, supplier invoices, payments |
 | Stock | Items, warehouses, lots and serials, transfers, stocktakes, moving-average valuation |
-| Accounting | Chart of accounts, automatic journal entries from every product, general ledger, partner balances, closing entries, balance sheet (B01) and income statement (B02) |
+| Accounting | Chart of accounts held as data, automatic journal entries from every product, general ledger, trial balance, partner balances, closing entries |
 
 Every product shares the core: sign-in and roles by org unit, document numbering and period lock, configurable approval flows, attachments and discussion, notifications, PDF printing, Excel import and export, and an audit trail. Each installation enables only the products it uses (`PRODUCTS`); a disabled product's data stays readable.
+
+## Localisation
+
+Vietnam is the first localisation, and today the only one:
+
+- HRM: payroll, social, health and unemployment insurance, personal income tax and the statutory reports follow Vietnamese law.
+- Accounting: chart-of-accounts templates for Circular 133 and Circular 99, with the balance sheet (B01) and income statement (B02).
+- The interface is in Vietnamese and English; amounts are in VND, with no foreign currencies yet.
+
+Other countries' rules are welcome as further localisations.
 
 ## Run it
 
