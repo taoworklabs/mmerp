@@ -63,6 +63,11 @@ func (s *Service) CheckIn(ctx context.Context) (Punch, error) {
 	if err != nil {
 		return Punch{}, err
 	}
+	if employed, err := s.employedToday(ctx, self.TerminationDate); err != nil {
+		return Punch{}, err
+	} else if !employed {
+		return Punch{}, ErrEmployeeTerminated
+	}
 	le, err := s.d.IAM.LegalEntityOf(ctx, self.OrgUnitID)
 	if err != nil {
 		return Punch{}, err
@@ -142,4 +147,13 @@ func punchesByEmployee(ctx context.Context, ids []int64, start, end string, loc 
 		out[r.EmployeeID] = append(out[r.EmployeeID], r)
 	}
 	return out, err
+}
+
+// employedToday: the termination date, if any, is not before today in the tenant time zone.
+func (s *Service) employedToday(ctx context.Context, termination pgtype.Date) (bool, error) {
+	if !termination.Valid {
+		return true, nil
+	}
+	today, err := s.d.Setting.Today(ctx)
+	return !termination.Time.Before(today.Time), err
 }

@@ -78,19 +78,25 @@ func (q *Queries) CreateEmployee(ctx context.Context, arg CreateEmployeeParams) 
 }
 
 const employeeByUser = `-- name: EmployeeByUser :one
-SELECT id, full_name, org_unit_id FROM hrm.employees WHERE user_id = $1
+SELECT id, full_name, org_unit_id, termination_date FROM hrm.employees WHERE user_id = $1
 `
 
 type EmployeeByUserRow struct {
-	ID        int64
-	FullName  string
-	OrgUnitID int64
+	ID              int64
+	FullName        string
+	OrgUnitID       int64
+	TerminationDate pgtype.Date
 }
 
 func (q *Queries) EmployeeByUser(ctx context.Context, userID pgtype.Int8) (EmployeeByUserRow, error) {
 	row := q.db.QueryRow(ctx, employeeByUser, userID)
 	var i EmployeeByUserRow
-	err := row.Scan(&i.ID, &i.FullName, &i.OrgUnitID)
+	err := row.Scan(
+		&i.ID,
+		&i.FullName,
+		&i.OrgUnitID,
+		&i.TerminationDate,
+	)
 	return i, err
 }
 

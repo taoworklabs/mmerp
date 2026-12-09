@@ -134,6 +134,11 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 	} else if ok && platform.ProductGate(ctx, "hrm", platform.ClassWrite) == nil {
 		actions = append(actions, "create_contract")
 	}
+	if ok, err := s.allowed(ctx, PermTimesheetEdit, e.OrgUnitID); err != nil {
+		return Employee{}, err
+	} else if ok && platform.ProductGate(ctx, "hrm", platform.ClassWrite) == nil {
+		actions = append(actions, "edit_attendance")
+	}
 	termination, actions, err := s.employeeTermination(ctx, e.ID, e.OrgUnitID, actions)
 	if err != nil {
 		return Employee{}, err
@@ -162,8 +167,9 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 			FullName: e.FullName, DateOfBirth: platform.DatePtr(e.DateOfBirth), Gender: platform.TextPtr(e.Gender),
 			Phone: platform.TextPtr(e.Phone), Email: platform.TextPtr(e.Email), Address: platform.TextPtr(e.Address), OrgUnitID: e.OrgUnitID,
 			ManagerID: platform.Int8Ptr(e.ManagerID), UserLogin: platform.TextPtr(e.UserLogin), HireDate: *platform.DatePtr(e.HireDate),
-			TerminationDate: platform.DatePtr(e.TerminationDate), ShiftTypeID: platform.Int8Ptr(e.ShiftTypeID), AttendanceCode: platform.TextPtr(e.AttendanceCode),
+			TerminationDate: platform.DatePtr(e.TerminationDate),
 		},
+		ShiftTypeID: platform.Int8Ptr(e.ShiftTypeID), AttendanceCode: platform.TextPtr(e.AttendanceCode),
 		OrgUnitName: e.OrgUnitName, ManagerCode: platform.TextPtr(e.ManagerCode), ManagerName: platform.TextPtr(e.ManagerName), Status: status(e.TerminationDate, today),
 		Sensitive: SensitivePresence{
 			NationalID: e.NationalID != nil, SocialInsuranceNo: e.SocialInsuranceNo != nil,
@@ -306,17 +312,6 @@ func (s *Service) prepare(ctx context.Context, old store.HrmEmployee, in Employe
 		ManagerID: platform.NullInt8(in.ManagerID), HireDate: platform.NullDate(&in.HireDate), TerminationDate: platform.NullDate(in.TerminationDate),
 		NationalID: old.NationalID, SocialInsuranceNo: old.SocialInsuranceNo, TaxCode: old.TaxCode, BankAccount: old.BankAccount,
 		ShiftTypeID: old.ShiftTypeID, AttendanceCode: old.AttendanceCode,
-	}
-	if in.ShiftTypeID != nil {
-		row.ShiftTypeID = platform.NullInt8(in.ShiftTypeID)
-	}
-	if in.AttendanceCode != nil {
-		row.AttendanceCode = pgtype.Text{String: *in.AttendanceCode, Valid: *in.AttendanceCode != ""}
-	}
-	if in.ShiftTypeID != nil && (!old.ShiftTypeID.Valid || old.ShiftTypeID.Int64 != *in.ShiftTypeID) {
-		if err := checkShiftActive(ctx, *in.ShiftTypeID); err != nil {
-			return old, err
-		}
 	}
 	// A manager outside the actor's view scope is treated as missing, so ids cannot be probed.
 	if in.ManagerID != nil && (old.ID == 0 || !old.ManagerID.Valid || old.ManagerID.Int64 != *in.ManagerID) {

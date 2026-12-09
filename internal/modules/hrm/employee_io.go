@@ -388,7 +388,7 @@ func (s *Service) importEmployees(ctx context.Context, _ json.RawMessage, rows [
 				FullName: old.FullName, DateOfBirth: platform.DatePtr(old.DateOfBirth), Gender: platform.TextPtr(old.Gender),
 				Phone: platform.TextPtr(old.Phone), Email: platform.TextPtr(old.Email), Address: platform.TextPtr(old.Address), OrgUnitID: old.OrgUnitID,
 				ManagerID: platform.Int8Ptr(old.ManagerID), UserLogin: platform.TextPtr(old.UserLogin), HireDate: *platform.DatePtr(old.HireDate),
-				TerminationDate: platform.DatePtr(old.TerminationDate), ShiftTypeID: platform.Int8Ptr(old.ShiftTypeID), AttendanceCode: platform.TextPtr(old.AttendanceCode),
+				TerminationDate: platform.DatePtr(old.TerminationDate),
 			}
 		}
 		changed := false

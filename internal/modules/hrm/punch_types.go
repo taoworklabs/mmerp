@@ -32,9 +32,13 @@ type AttendanceDay struct {
 	EmployeeID int64  `json:"employee_id"`
 	Date       string `json:"date" format:"date"`
 	// The day's shift; null: none, and the day gives nothing.
-	ShiftTypeID *int64  `json:"shift_type_id"`
-	Punches     []Punch `json:"punches" nullable:"false"`
-	// Days worked as the timesheet fill would write them: "", "0.5" or "1".
+	ShiftTypeID *int64 `json:"shift_type_id"`
+	// The shift is the day's own (a shift day), not the employee's default.
+	Own bool `json:"own"`
+	// The day's punches, those its shift claims and those no shift claims, by local date.
+	Punches []Punch `json:"punches" nullable:"false"`
+	// Days worked the shift and punches give: "", "0.5" or "1". The fill also leaves out days
+	// off, holidays and days outside employment.
 	Days    string `json:"days" enum:",0.5,1"`
 	Late    bool   `json:"late"`
 	Early   bool   `json:"early"`
@@ -54,4 +58,5 @@ type Attendance struct {
 var (
 	ErrPunchExists            = &platform.Error{Status: http.StatusConflict, Code: "punch_exists"}
 	ErrPunchNetworkNotAllowed = &platform.Error{Status: http.StatusForbidden, Code: "punch_network_not_allowed"}
+	ErrEmployeeTerminated     = &platform.Error{Status: http.StatusForbidden, Code: "employee_terminated"}
 )

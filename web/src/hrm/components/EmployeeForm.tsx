@@ -24,8 +24,6 @@ export type EmployeeValues = {
   user_login: string
   hire_date: string | null
   termination_date: string | null
-  shift_type_id: string | null
-  attendance_code: string
 } & Partial<Record<SensitiveName, string>>
 
 function employeeValues(e?: Employee): EmployeeValues {
@@ -42,8 +40,6 @@ function employeeValues(e?: Employee): EmployeeValues {
     user_login: e?.user_login ?? '',
     hire_date: e?.hire_date ?? null,
     termination_date: e?.termination_date ?? null,
-    shift_type_id: e?.shift_type_id ? String(e.shift_type_id) : null,
-    attendance_code: e?.attendance_code ?? '',
   }
 }
 
@@ -64,10 +60,6 @@ function toInput(v: EmployeeValues, edited: SensitiveName[]): EmployeeInput {
     user_login: orNull(v.user_login),
     hire_date: v.hire_date ?? '',
     termination_date: v.termination_date,
-    // Left out, the shift stays; clearing it is its own call (see save).
-    shift_type_id: v.shift_type_id ? Number(v.shift_type_id) : undefined,
-    // "" clears the code.
-    attendance_code: v.attendance_code.trim(),
     sensitive: edited.length ? sensitive : undefined,
   }
 }
@@ -79,8 +71,6 @@ const errorFields: ErrorFields<EmployeeValues> = {
   manager_not_found: 'manager_id',
   manager_cycle: 'manager_id',
   manager_self: 'manager_id',
-  attendance_code_taken: 'attendance_code',
-  shift_type_inactive: 'shift_type_id',
   // The termination date is not on the form; the hire date is what moved before it.
   termination_before_hire: 'hire_date',
 }
@@ -94,9 +84,6 @@ export function useEmployeeForm(employee: Employee | undefined, onSaved: (id: nu
     const body = toInput(v, edited)
     if (employee) {
       await unwrap(api.PUT('/hrm/employees/{id}', { params: { path: { id: employee.id } }, body }))
-      if (employee.shift_type_id && !v.shift_type_id) {
-        await unwrap(api.PUT('/hrm/employees/shift', { body: { employee_ids: [employee.id], shift_type_id: null } }))
-      }
       await onSaved(employee.id)
     } else {
       const { id } = await unwrap(api.POST('/hrm/employees', { body: { ...body, code: v.code.trim() } }))
@@ -222,13 +209,3 @@ export function EmployeeForm({ actions, onSaved }: { actions: string[]; onSaved:
   )
 }
 
-// AttendanceFields: how attendance knows the employee, their default shift and time clock ID.
-export function AttendanceFields({ shifts }: { shifts: { value: string; label: string }[] }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      <SelectField name="shift_type_id" label={t('hrm.employee.shift')} description={t('hrm.employee.shift_hint')} data={shifts} clearable />
-      <TextField name="attendance_code" label={t('hrm.employee.attendance_code')} description={t('hrm.employee.attendance_code_hint')} maxLength={50} short />
-    </>
-  )
-}

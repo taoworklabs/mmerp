@@ -72,7 +72,7 @@ WITH RECURSIVE chain (id, depth) AS (
 SELECT m.user_id FROM chain JOIN hrm.employees m ON m.id = chain.id WHERE chain.depth = @level::int;
 
 -- name: EmployeeByUser :one
-SELECT id, full_name, org_unit_id FROM hrm.employees WHERE user_id = $1;
+SELECT id, full_name, org_unit_id, termination_date FROM hrm.employees WHERE user_id = $1;
 
 -- name: HasReports :one
 SELECT EXISTS (SELECT 1 FROM hrm.employees WHERE manager_id = $1);

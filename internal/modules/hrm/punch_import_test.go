@@ -43,10 +43,7 @@ func (f *leaveFixture) punchCount() int {
 
 func TestImportPunches(t *testing.T) {
 	f := newLeaveFixture(t)
-	e, err := f.hrm.Employee(f.hr, f.emp)
-	f.check(err)
-	e.AttendanceCode = str("0012")
-	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}))
+	f.check(f.hrm.SetEmployeeAttendance(f.hr, f.emp, hrm.EmployeeAttendance{AttendanceCode: str("0012")}))
 
 	good := [][]any{{"0012", "2026-03-02 08:00"}, {"0012", "02/03/2026 17:00"}}
 	f.importPunches("import_rows_invalid", append(good, []any{"9999", "2026-03-02 08:00"}, []any{"0012", "nope"})...)

@@ -8,31 +8,34 @@ import (
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
-func TestEmployeeAttendanceCodeUnique(t *testing.T) {
+func TestEmployeeAttendance(t *testing.T) {
 	f := newLeaveFixture(t)
-	a := employee("A1", f.a)
-	a.AttendanceCode = str("0012")
-	id := must(t)(f.hrm.CreateEmployee(f.hr, a))
-	if e, err := f.hrm.Employee(f.hr, id); err != nil || e.AttendanceCode == nil || *e.AttendanceCode != "0012" {
-		t.Fatalf("employee = %+v, %v", e.AttendanceCode, err)
-	}
-	b := employee("B1", f.a)
-	b.AttendanceCode = str("0012")
-	_, err := f.hrm.CreateEmployee(f.hr, b)
-	wantErr(t, err, "attendance_code_taken")
-
-	// Left out, the code stays; "" clears it.
-	e, err := f.hrm.Employee(f.hr, id)
+	x := must(t)(f.hrm.SaveShiftType(f.hr, 0, officeShift()))
+	f.check(f.hrm.SetEmployeeAttendance(f.hr, f.emp, hrm.EmployeeAttendance{ShiftTypeID: &x, AttendanceCode: str(" 0012 ")}))
+	e, err := f.hrm.Employee(f.hr, f.emp)
 	f.check(err)
-	e.AttendanceCode = nil
-	f.check(f.hrm.UpdateEmployee(f.hr, id, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}))
-	if e, _ = f.hrm.Employee(f.hr, id); e.AttendanceCode == nil {
-		t.Fatal("code cleared by an edit that left it out")
+	if e.ShiftTypeID == nil || *e.ShiftTypeID != x || e.AttendanceCode == nil || *e.AttendanceCode != "0012" || !contains(e.AllowedActions, "edit_attendance") {
+		t.Fatalf("employee = %v %v %v", e.ShiftTypeID, e.AttendanceCode, e.AllowedActions)
 	}
-	e.AttendanceCode = str("")
-	f.check(f.hrm.UpdateEmployee(f.hr, id, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}))
-	if e, _ = f.hrm.Employee(f.hr, id); e.AttendanceCode != nil {
-		t.Fatalf("code = %q, want cleared", *e.AttendanceCode)
+	// A profile edit leaves both alone.
+	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}))
+	if e, _ = f.hrm.Employee(f.hr, f.emp); e.ShiftTypeID == nil || e.AttendanceCode == nil {
+		t.Fatal("a profile edit cleared the attendance fields")
+	}
+	other := must(t)(f.hrm.CreateEmployee(f.hr, employee("B1", f.a)))
+	wantErr(t, f.hrm.SetEmployeeAttendance(f.hr, other, hrm.EmployeeAttendance{AttendanceCode: str("0012")}), "attendance_code_taken")
+	// Null clears both.
+	f.check(f.hrm.SetEmployeeAttendance(f.hr, f.emp, hrm.EmployeeAttendance{}))
+	if e, _ = f.hrm.Employee(f.hr, f.emp); e.ShiftTypeID != nil || e.AttendanceCode != nil {
+		t.Fatalf("not cleared: %v %v", e.ShiftTypeID, e.AttendanceCode)
+	}
+	// Who may edit the profile but not timekeeping may not change them.
+	editor := f.ctxFor("editor", "viewer@*")
+	if err := f.hrm.SetEmployeeAttendance(editor, f.emp, hrm.EmployeeAttendance{}); !errors.Is(err, platform.ErrForbidden) {
+		t.Fatalf("err = %v, want forbidden", err)
+	}
+	if e, _ = f.hrm.Employee(editor, f.emp); contains(e.AllowedActions, "edit_attendance") {
+		t.Fatal("edit_attendance offered without the timesheet permission")
 	}
 }
 
@@ -48,15 +51,6 @@ func TestSetDefaultShift(t *testing.T) {
 			t.Fatalf("employee %d shift = %v", id, e.ShiftTypeID)
 		}
 	}
-	// A profile edit that leaves the shift out keeps it.
-	e, err := f.hrm.Employee(f.hr, other)
-	f.check(err)
-	e.ShiftTypeID = nil
-	f.check(f.hrm.UpdateEmployee(f.hr, other, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}))
-	if e, err = f.hrm.Employee(f.hr, other); err != nil || e.ShiftTypeID == nil || *e.ShiftTypeID != x {
-		t.Fatalf("shift after edit = %v, %v", e.ShiftTypeID, err)
-	}
-
 	in := officeShift()
 	in.Active = false
 	must(t)(f.hrm.SaveShiftType(f.hr, x, in))

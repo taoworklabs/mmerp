@@ -106,3 +106,47 @@ func TestMyDaysPunches(t *testing.T) {
 		t.Fatalf("days = %+v", d.Days[:2])
 	}
 }
+
+func TestAttendanceShowsOwnShiftAndUnclaimedPunches(t *testing.T) {
+	f := newLeaveFixture(t)
+	x := must(t)(f.hrm.SaveShiftType(f.hr, 0, officeShift()))
+	f.check(f.hrm.SetDefaultShift(f.hr, []int64{f.emp}, &x))
+	f.check(f.hrm.SetShiftDays(f.hr, []hrm.ShiftDay{{EmployeeID: f.emp, Date: "2026-03-04"}}))
+	// No shift that day, and a clock-out far past Thursday's shift: neither is claimed, both show.
+	f.punch("2026-03-04 09:00")
+	f.punch("2026-03-05 23:30")
+	a, err := f.hrm.Attendance(f.hr, hrm.AttendanceFilter{OrgUnitID: f.a, Month: "2026-03"})
+	f.check(err)
+	day := func(date string) hrm.AttendanceDay {
+		for _, d := range a.Days {
+			if d.EmployeeID == f.emp && d.Date == date {
+				return d
+			}
+		}
+		t.Fatalf("no %s", date)
+		return hrm.AttendanceDay{}
+	}
+	if d := day("2026-03-04"); !d.Own || d.ShiftTypeID != nil || len(d.Punches) != 1 || d.Days != "" {
+		t.Fatalf("no-shift day = %+v", d)
+	}
+	if d := day("2026-03-05"); d.Own || len(d.Punches) != 1 || d.Days != "" {
+		t.Fatalf("thursday = %+v", d)
+	}
+}
+
+func TestCheckInRefusedAfterTermination(t *testing.T) {
+	f := newLeaveFixture(t)
+	d, err := f.hrm.MyDays(f.e, "2026-03")
+	f.check(err)
+	if !contains(d.AllowedActions, "check_in") {
+		t.Fatalf("actions = %v", d.AllowedActions)
+	}
+	if _, err := f.system.Exec(f.admin, `UPDATE hrm.employees SET termination_date = '2026-01-31' WHERE id = $1`, f.emp); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.hrm.CheckIn(f.e)
+	wantErr(t, err, "employee_terminated")
+	if d, err = f.hrm.MyDays(f.e, "2026-03"); err != nil || contains(d.AllowedActions, "check_in") {
+		t.Fatalf("actions = %v, %v", d.AllowedActions, err)
+	}
+}

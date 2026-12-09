@@ -81,3 +81,6 @@ SELECT id, attendance_code, org_unit_id FROM hrm.employees WHERE attendance_code
 INSERT INTO hrm.punches (employee_id, at, source, created_by)
 SELECT unnest(@employee_ids::bigint[]), unnest(@ats::timestamptz[]), 'import', @created_by
 ON CONFLICT (employee_id, at) DO NOTHING;
+
+-- name: SetEmployeeAttendance :exec
+UPDATE hrm.employees SET shift_type_id = sqlc.narg(shift_type_id), attendance_code = sqlc.narg(attendance_code) WHERE id = @id;

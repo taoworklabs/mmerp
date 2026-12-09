@@ -193,5 +193,6 @@
   "hrm.error.attendance_code_taken": "Mã chấm công này đã có nhân viên khác dùng.",
   "hrm.error.punch_exists": "Đã có lượt chấm vào đúng thời điểm này.",
   "hrm.error.punch_network_not_allowed": "Bạn chỉ chấm công được từ mạng của công ty. Hãy kết nối mạng công ty rồi thử lại.",
-  "hrm.error.invalid_network": "“{{network}}” không phải địa chỉ hoặc dải mạng hợp lệ (VD: 192.168.1.0/24)."
+  "hrm.error.invalid_network": "“{{network}}” không phải địa chỉ hoặc dải mạng hợp lệ (VD: 192.168.1.0/24).",
+  "hrm.error.employee_terminated": "Bạn đã nghỉ việc nên không chấm công được nữa."
 }

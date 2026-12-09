@@ -359,6 +359,21 @@ func (q *Queries) PunchesBetween(ctx context.Context, arg PunchesBetweenParams) 
 	return items, nil
 }
 
+const setEmployeeAttendance = `-- name: SetEmployeeAttendance :exec
+UPDATE hrm.employees SET shift_type_id = $1, attendance_code = $2 WHERE id = $3
+`
+
+type SetEmployeeAttendanceParams struct {
+	ShiftTypeID    pgtype.Int8
+	AttendanceCode pgtype.Text
+	ID             int64
+}
+
+func (q *Queries) SetEmployeeAttendance(ctx context.Context, arg SetEmployeeAttendanceParams) error {
+	_, err := q.db.Exec(ctx, setEmployeeAttendance, arg.ShiftTypeID, arg.AttendanceCode, arg.ID)
+	return err
+}
+
 const setEmployeeShift = `-- name: SetEmployeeShift :exec
 UPDATE hrm.employees SET shift_type_id = $1 WHERE id = $2
 `

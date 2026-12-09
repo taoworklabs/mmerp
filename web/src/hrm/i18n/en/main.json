@@ -709,5 +709,6 @@
   "hrm.timesheet.filled": "Days worked filled from attendance",
   "hrm.me.days.check_in": "Clock in/out",
   "hrm.me.days.checked_in": "Punch recorded",
-  "hrm.me.days.punches": "Punches: {{times}}"
+  "hrm.me.days.punches": "Punches: {{times}}",
+  "hrm.attendance.punches_hint": "A punch is added on the chosen date; for a night shift's clock-out, pick the next day."
 }

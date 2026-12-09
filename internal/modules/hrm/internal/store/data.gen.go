@@ -29,6 +29,7 @@ var EmployeeShifts = data.ManyArg("hrm.EmployeeShifts", newQ, (*Queries).Employe
 var AttendanceEmployees = data.ManyArg("hrm.AttendanceEmployees", newQ, (*Queries).AttendanceEmployees)
 var EmployeesByAttendanceCodes = data.ManyArg("hrm.EmployeesByAttendanceCodes", newQ, (*Queries).EmployeesByAttendanceCodes)
 var ImportPunches = data.ExecRowsArg("hrm.ImportPunches", newQ, (*Queries).ImportPunches)
+var SetEmployeeAttendance = data.ExecArg("hrm.SetEmployeeAttendance", newQ, (*Queries).SetEmployeeAttendance)
 var WorkWeeks = data.ManyArg("hrm.WorkWeeks", newQ, (*Queries).WorkWeeks)
 var SaveWorkWeek = data.ExecArg("hrm.SaveWorkWeek", newQ, (*Queries).SaveWorkWeek)
 var DeleteWorkWeek = data.ExecRowsArg("hrm.DeleteWorkWeek", newQ, (*Queries).DeleteWorkWeek)

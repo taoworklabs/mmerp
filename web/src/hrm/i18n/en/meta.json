@@ -193,5 +193,6 @@
   "hrm.error.attendance_code_taken": "Another employee already has this attendance code.",
   "hrm.error.punch_exists": "There is already a punch at exactly this time.",
   "hrm.error.punch_network_not_allowed": "You can only clock in from the company network. Connect to it and try again.",
-  "hrm.error.invalid_network": "“{{network}}” is not a valid address or network (e.g. 192.168.1.0/24)."
+  "hrm.error.invalid_network": "“{{network}}” is not a valid address or network (e.g. 192.168.1.0/24).",
+  "hrm.error.employee_terminated": "You have left the company and can no longer clock in."
 }

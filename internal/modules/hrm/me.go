@@ -80,7 +80,12 @@ func (s *Service) MyDays(ctx context.Context, month string) (MyDays, error) {
 	if err != nil {
 		return MyDays{}, err
 	}
-	out := MyDays{Month: month, StandardDays: cal.standardDays(start.Time, end.Time), Days: []MyDay{}}
+	out := MyDays{Month: month, StandardDays: cal.standardDays(start.Time, end.Time), Days: []MyDay{}, AllowedActions: []string{}}
+	if employed, err := s.employedToday(ctx, self.TerminationDate); err != nil {
+		return MyDays{}, err
+	} else if employed && platform.ProductGate(ctx, "hrm", platform.ClassWrite) == nil {
+		out.AllowedActions = append(out.AllowedActions, "check_in")
+	}
 	at := map[string]*MyDay{}
 	for d := start.Time; !d.After(end.Time); d = d.AddDate(0, 0, 1) {
 		out.Days = append(out.Days, MyDay{Date: d.Format(time.DateOnly), Kind: myDayKinds[cal.dayKind(d)], Punches: []Punch{}})

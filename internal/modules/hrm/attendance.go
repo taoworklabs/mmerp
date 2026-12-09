@@ -106,9 +106,11 @@ func (s *Service) attendanceDays(ctx context.Context, employeeIDs []int64, start
 	for _, id := range employeeIDs {
 		shifts := make([]*shiftDef, len(dates))
 		ids := make([]*int64, len(dates))
+		owns := make([]bool, len(dates))
 		for i, d := range dates {
 			key := d.Format(time.DateOnly)
 			sid, own := shiftOf[id][key]
+			owns[i] = own
 			if !own {
 				sid = shiftOf[id][""]
 			}
@@ -125,11 +127,15 @@ func (s *Service) attendanceDays(ctx context.Context, employeeIDs []int64, start
 			ats[i] = r.At.Time
 		}
 		split := splitPunches(dates, shifts, ats)
+		claimed := func(r store.PunchesBetweenRow) bool {
+			return slices.ContainsFunc(split, func(day []time.Time) bool { return slices.ContainsFunc(day, r.At.Time.Equal) })
+		}
 		// The days before and after the range only claim their punches.
 		for i := 1; i < len(dates)-1; i++ {
-			day := AttendanceDay{EmployeeID: id, Date: dates[i].Format(time.DateOnly), ShiftTypeID: ids[i], Punches: []Punch{}}
+			day := AttendanceDay{EmployeeID: id, Date: dates[i].Format(time.DateOnly), ShiftTypeID: ids[i], Own: owns[i], Punches: []Punch{}}
 			for _, r := range rows {
-				if slices.ContainsFunc(split[i], r.At.Time.Equal) {
+				// A punch no shift claims still shows on its own date, so HR can see and delete it.
+				if slices.ContainsFunc(split[i], r.At.Time.Equal) || (!claimed(r) && r.At.Time.In(loc).Format(time.DateOnly) == day.Date) {
 					day.Punches = append(day.Punches, punchOf(r))
 				}
 			}

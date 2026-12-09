@@ -873,6 +873,9 @@
             "description": "A single punch: the clock-in or clock-out is missing",
             "type": "boolean"
           },
+          "own": {
+            "type": "boolean"
+          },
           "punches": {
             "items": {
               "$ref": "#/components/schemas/Punch"
@@ -891,6 +894,7 @@
           "employee_id",
           "date",
           "shift_type_id",
+          "own",
           "punches",
           "days",
           "late",
@@ -3428,9 +3432,11 @@
             "type": "array"
           },
           "attendance_code": {
-            "description": "The employee's ID on the time clock, unique. Absent on an edit: unchanged; empty clears it",
-            "maxLength": 50,
-            "type": "string"
+            "description": "The employee's ID on the time clock",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "code": {
             "type": "string"
@@ -3516,9 +3522,12 @@
             "$ref": "#/components/schemas/SensitiveTails"
           },
           "shift_type_id": {
-            "description": "The default shift; without one, attendance fills nothing. Absent on an edit: unchanged",
+            "description": "The default shift; without one, attendance gives no days worked",
             "format": "int64",
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "status": {
             "enum": [
@@ -3549,6 +3558,8 @@
         "required": [
           "id",
           "code",
+          "shift_type_id",
+          "attendance_code",
           "org_unit_name",
           "manager_code",
           "manager_name",
@@ -3572,6 +3583,41 @@
         ],
         "type": "object"
       },
+      "EmployeeAttendance": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/EmployeeAttendance.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "attendance_code": {
+            "description": "The employee's ID on the time clock, unique; null or empty for none",
+            "maxLength": 50,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shift_type_id": {
+            "description": "The default shift; null for none",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "shift_type_id",
+          "attendance_code"
+        ],
+        "type": "object"
+      },
       "EmployeeInput": {
         "additionalProperties": false,
         "properties": {
@@ -3590,11 +3636,6 @@
               "string",
               "null"
             ]
-          },
-          "attendance_code": {
-            "description": "The employee's ID on the time clock, unique. Absent on an edit: unchanged; empty clears it",
-            "maxLength": 50,
-            "type": "string"
           },
           "date_of_birth": {
             "format": "date",
@@ -3650,11 +3691,6 @@
           },
           "sensitive": {
             "$ref": "#/components/schemas/SensitiveValues"
-          },
-          "shift_type_id": {
-            "description": "The default shift; without one, attendance fills nothing. Absent on an edit: unchanged",
-            "format": "int64",
-            "type": "integer"
           },
           "termination_date": {
             "format": "date",
@@ -6676,6 +6712,12 @@
             "readOnly": true,
             "type": "string"
           },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "days": {
             "items": {
               "$ref": "#/components/schemas/MyDay"
@@ -6693,7 +6735,8 @@
         "required": [
           "month",
           "standard_days",
-          "days"
+          "days",
+          "allowed_actions"
         ],
         "type": "object"
       },
@@ -7227,11 +7270,6 @@
               "null"
             ]
           },
-          "attendance_code": {
-            "description": "The employee's ID on the time clock, unique. Absent on an edit: unchanged; empty clears it",
-            "maxLength": 50,
-            "type": "string"
-          },
           "code": {
             "description": "Empty or absent: issued from the hrm.employee code series",
             "maxLength": 50,
@@ -7291,11 +7329,6 @@
           },
           "sensitive": {
             "$ref": "#/components/schemas/SensitiveValues"
-          },
-          "shift_type_id": {
-            "description": "The default shift; without one, attendance fills nothing. Absent on an edit: unchanged",
-            "format": "int64",
-            "type": "integer"
           },
           "termination_date": {
             "format": "date",
@@ -20171,6 +20204,52 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/EmployeeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/employees/{id}/attendance": {
+      "put": {
+        "description": "Sets an employee's default shift and attendance code; null clears one.",
+        "operationId": "set-employee-attendance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeAttendance"
               }
             }
           },

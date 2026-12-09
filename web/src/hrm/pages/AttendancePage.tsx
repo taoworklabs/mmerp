@@ -1,7 +1,7 @@
 import { Button, Group, Stack, Text } from '@mmerp/ui'
 import { IconEdit, IconFileImport, IconTrash } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Attendance, type AttendanceDay } from '@/shared/api/hrm'
@@ -148,6 +148,9 @@ function DayModal({ attendance: a, onClose }: { attendance: Attendance; onClose:
   const employee = form.watch('employee')
   const date = form.watch('date')
   const day = a.days.find((d) => String(d.employee_id) === employee && d.date === date)
+  // The select starts from what the day has, so saving it unchanged changes nothing.
+  const own = day ? (day.own ? (day.shift_type_id ? String(day.shift_type_id) : 'none') : 'default') : 'default'
+  useEffect(() => form.setValue('shift', own), [form, own])
   const refresh = () => qc.invalidateQueries({ queryKey: hrmKeys.attendance.all() })
   const shiftOptions = [
     { value: 'default', label: t('hrm.attendance.shift_default') },
@@ -201,6 +204,9 @@ function DayModal({ attendance: a, onClose }: { attendance: Attendance; onClose:
                   {t('hrm.attendance.no_punches')}
                 </Text>
               )}
+              <Text size="sm" tone="dimmed">
+                {t('hrm.attendance.punches_hint')}
+              </Text>
               {day?.punches.map((p) => (
                 <Group key={p.id} gap="xs">
                   <Text size="sm">

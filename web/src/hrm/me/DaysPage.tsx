@@ -84,9 +84,11 @@ export function DaysPage() {
       description={t('hrm.me.days.description')}
       summary={summary}
       actions={
-        <Button leftSection={<IconFingerprint {...icon.button} />} onClick={() => void checkIn()}>
-          {t('hrm.me.days.check_in')}
-        </Button>
+        results[0]?.data?.allowed_actions.includes('check_in') && (
+          <Button leftSection={<IconFingerprint {...icon.button} />} onClick={() => void checkIn()}>
+            {t('hrm.me.days.check_in')}
+          </Button>
+        )
       }
     >
       <Stack gap="md">

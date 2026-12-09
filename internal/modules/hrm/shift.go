@@ -239,7 +239,7 @@ func (s *Service) SavePunchNetworks(ctx context.Context, legalEntity int64, netw
 			if aerr != nil {
 				return &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_network", Params: map[string]any{"network": n}}
 			}
-			p = netip.PrefixFrom(a, a.BitLen())
+			p = netip.PrefixFrom(a.WithZone(""), a.BitLen())
 		}
 		clean[i] = p.Masked().String()
 	}
@@ -257,4 +257,33 @@ func (s *Service) SavePunchNetworks(ctx context.Context, legalEntity int64, netw
 // punchAllowed: a web clock-in from ip is accepted for an employee of legalEntity.
 func punchAllowed(ctx context.Context, legalEntity int64, ip netip.Addr) (bool, error) {
 	return store.PunchAllowed.Run(ctx, store.PunchAllowedParams{Entity: legalEntity, Ip: ip.String()})
+}
+
+// SetEmployeeAttendance sets an employee's default shift and attendance code together.
+func (s *Service) SetEmployeeAttendance(ctx context.Context, id int64, in EmployeeAttendance) error {
+	if err := s.requireShiftEdit(ctx, id); err != nil {
+		return err
+	}
+	code := pgtype.Text{}
+	if in.AttendanceCode != nil && strings.TrimSpace(*in.AttendanceCode) != "" {
+		code = pgtype.Text{String: strings.TrimSpace(*in.AttendanceCode), Valid: true}
+	}
+	return platform.InTx(ctx, func(ctx context.Context) error {
+		old, err := store.LockEmployee.Run(ctx, id)
+		if err != nil {
+			return err
+		}
+		if in.ShiftTypeID != nil && (!old.ShiftTypeID.Valid || old.ShiftTypeID.Int64 != *in.ShiftTypeID) {
+			if err := checkShiftActive(ctx, *in.ShiftTypeID); err != nil {
+				return err
+			}
+		}
+		if err := store.SetEmployeeAttendance.Run(ctx, store.SetEmployeeAttendanceParams{ID: id, ShiftTypeID: platform.NullInt8(in.ShiftTypeID), AttendanceCode: code}); err != nil {
+			return writeErr(err)
+		}
+		return s.d.Audit.RecordChanges(ctx, "hrm.employee_attendance_set", audit.Ref{Type: employeeType, ID: id}, []audit.Change{
+			{Field: "shift_type_id", Old: platform.Int8Ptr(old.ShiftTypeID), New: in.ShiftTypeID},
+			{Field: "attendance_code", Old: platform.TextPtr(old.AttendanceCode), New: platform.TextPtr(code)},
+		})
+	})
 }

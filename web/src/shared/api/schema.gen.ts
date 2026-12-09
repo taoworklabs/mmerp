@@ -992,6 +992,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/employees/{id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Sets an employee's default shift and attendance code; null clears one. */
+        put: operations["set-employee-attendance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/employees/{id}/contracts": {
         parameters: {
             query?: never;
@@ -3572,6 +3589,7 @@ export interface components {
             late: boolean;
             /** @description A single punch: the clock-in or clock-out is missing */
             missing: boolean;
+            own: boolean;
             punches: components["schemas"]["Punch"][];
             /** Format: int64 */
             shift_type_id: number | null;
@@ -4386,8 +4404,8 @@ export interface components {
             readonly $schema?: string;
             address: string | null;
             allowed_actions: string[];
-            /** @description The employee's ID on the time clock, unique. Absent on an edit: unchanged; empty clears it */
-            attendance_code?: string;
+            /** @description The employee's ID on the time clock */
+            attendance_code: string | null;
             code: string;
             current_contract: components["schemas"]["CurrentContract"];
             /** Format: date */
@@ -4412,9 +4430,9 @@ export interface components {
             sensitive_tail: components["schemas"]["SensitiveTails"];
             /**
              * Format: int64
-             * @description The default shift; without one, attendance fills nothing. Absent on an edit: unchanged
+             * @description The default shift; without one, attendance gives no days worked
              */
-            shift_type_id?: number;
+            shift_type_id: number | null;
             /** @enum {string} */
             status: "active" | "terminated";
             termination: components["schemas"]["TerminationRef"];
@@ -4422,6 +4440,21 @@ export interface components {
             termination_date: string | null;
             /** @description Login of the linked account */
             user_login: string | null;
+        };
+        EmployeeAttendance: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/EmployeeAttendance.json
+             */
+            readonly $schema?: string;
+            /** @description The employee's ID on the time clock, unique; null or empty for none */
+            attendance_code: string | null;
+            /**
+             * Format: int64
+             * @description The default shift; null for none
+             */
+            shift_type_id: number | null;
         };
         EmployeeInput: {
             /**
@@ -4431,8 +4464,6 @@ export interface components {
              */
             readonly $schema?: string;
             address: string | null;
-            /** @description The employee's ID on the time clock, unique. Absent on an edit: unchanged; empty clears it */
-            attendance_code?: string;
             /** Format: date */
             date_of_birth: string | null;
             email: string | null;
@@ -4447,11 +4478,6 @@ export interface components {
             org_unit_id: number;
             phone: string | null;
             sensitive?: components["schemas"]["SensitiveValues"];
-            /**
-             * Format: int64
-             * @description The default shift; without one, attendance fills nothing. Absent on an edit: unchanged
-             */
-            shift_type_id?: number;
             /** Format: date */
             termination_date: string | null;
             /** @description Login of the linked account */
@@ -5430,6 +5456,7 @@ export interface components {
              * @example /api/schemas/MyDays.json
              */
             readonly $schema?: string;
+            allowed_actions: string[];
             days: components["schemas"]["MyDay"][];
             month: string;
             /** Format: int64 */
@@ -5636,8 +5663,6 @@ export interface components {
              */
             readonly $schema?: string;
             address: string | null;
-            /** @description The employee's ID on the time clock, unique. Absent on an edit: unchanged; empty clears it */
-            attendance_code?: string;
             /** @description Empty or absent: issued from the hrm.employee code series */
             code?: string;
             /** Format: date */
@@ -5654,11 +5679,6 @@ export interface components {
             org_unit_id: number;
             phone: string | null;
             sensitive?: components["schemas"]["SensitiveValues"];
-            /**
-             * Format: int64
-             * @description The default shift; without one, attendance fills nothing. Absent on an edit: unchanged
-             */
-            shift_type_id?: number;
             /** Format: date */
             termination_date: string | null;
             /** @description Login of the linked account */
@@ -11289,6 +11309,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EmployeeInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "set-employee-attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmployeeAttendance"];
             };
         };
         responses: {

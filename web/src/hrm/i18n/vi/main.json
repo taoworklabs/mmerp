@@ -709,5 +709,6 @@
   "hrm.timesheet.filled": "Đã lấy ngày công từ chấm công",
   "hrm.me.days.check_in": "Chấm công",
   "hrm.me.days.checked_in": "Đã ghi lượt chấm",
-  "hrm.me.days.punches": "Chấm: {{times}}"
+  "hrm.me.days.punches": "Chấm: {{times}}",
+  "hrm.attendance.punches_hint": "Lượt chấm ghi vào ngày đã chọn; giờ ra của ca đêm thì chọn ngày hôm sau."
 }

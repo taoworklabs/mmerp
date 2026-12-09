@@ -52,3 +52,23 @@ func TestClientIgnoresUntrustedForwardedFor(t *testing.T) {
 		t.Fatalf("client = %+v", c)
 	}
 }
+
+// A proxy may add its own X-Forwarded-For line instead of appending to the client's.
+func TestClientForwardedForOnSeveralLines(t *testing.T) {
+	var got platform.Client
+	h := platform.ClientMiddleware(lan)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got, _ = platform.ClientFrom(r.Context()) }))
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.RemoteAddr = "10.0.0.2:4000"
+	req.Header.Add("X-Forwarded-For", "198.51.100.7")
+	req.Header.Add("X-Forwarded-For", "203.0.113.9")
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	if got.IP != netip.MustParseAddr("203.0.113.9") {
+		t.Fatalf("client = %+v, want the proxy's line", got)
+	}
+}
+
+func TestClientDropsZone(t *testing.T) {
+	if c := clientOf(t, nil, "[fe80::1%eth0]:4000", ""); c.IP != netip.MustParseAddr("fe80::1") {
+		t.Fatalf("client = %+v", c)
+	}
+}

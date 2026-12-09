@@ -43,7 +43,17 @@ type shiftDaysInput struct {
 
 type defaultShiftInput struct{ Body DefaultShift }
 
+type employeeAttendanceInput struct {
+	ID   int64 `path:"id"`
+	Body EmployeeAttendance
+}
+
 func registerShiftDayHandlers(api huma.API, s *Service) {
+	huma.Register(api, huma.Operation{OperationID: "set-employee-attendance", Method: http.MethodPut, Path: "/hrm/employees/{id}/attendance",
+		Description: "Sets an employee's default shift and attendance code; null clears one.", DefaultStatus: http.StatusNoContent},
+		func(ctx context.Context, in *employeeAttendanceInput) (*struct{}, error) {
+			return nil, s.SetEmployeeAttendance(ctx, in.ID, in.Body)
+		})
 	huma.Register(api, huma.Operation{OperationID: "set-shift-days", Method: http.MethodPut, Path: "/hrm/shift-days",
 		Description: "Sets the shift of single days, or drops them back to the employee's default.", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *shiftDaysInput) (*struct{}, error) {

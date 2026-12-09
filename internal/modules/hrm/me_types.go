@@ -29,6 +29,8 @@ type MyDays struct {
 	Month        string  `json:"month"`
 	StandardDays int     `json:"standard_days"`
 	Days         []MyDay `json:"days" nullable:"false"`
+	// check_in.
+	AllowedActions []string `json:"allowed_actions" nullable:"false"`
 }
 
 type MyDay struct {
