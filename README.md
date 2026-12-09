@@ -1,45 +1,81 @@
-# Core architecture
+# mmerp
 
-This directory describes the shared core of a modular business-management suite: many products (accounting, sales, inventory, HR…) on one platform and one set of data, where each organisation enables the products it uses. The documents at the root do not describe any industry's business. Each product is a set of modules built on the core and has its own document in `products/`.
+Open-source business-management software (ERP) for small and medium businesses, built to be self-hosted. One Go binary and one Postgres database run HR, sales, purchasing, stock and accounting on a shared core, on a company's own server or in the cloud, without depending on the Internet.
+
+## What it does
+
+| Product | Covers |
+| --- | --- |
+| HRM | Employee profiles, contracts, leave, overtime, timesheets, payroll, terminations |
+| Sales | Customers, quotations, sales orders, deliveries, invoices, receipts |
+| Purchasing | Suppliers, purchase orders, goods receipts, supplier invoices, payments |
+| Stock | Items, warehouses, lots and serials, transfers, stocktakes, moving-average valuation |
+| Accounting | Chart of accounts held as data, automatic journal entries from every product, general ledger, trial balance, partner balances, closing entries |
+
+Every product shares the core: sign-in and roles by org unit, document numbering and period lock, configurable approval flows, attachments and discussion, notifications, PDF printing, Excel import and export, and an audit trail. Each installation enables only the products it uses (`PRODUCTS`); a disabled product's data stays readable.
+
+## Built for AI
+
+AI clients use mmerp the way people do: a chatbot answering from live data, an agent drafting quotations or leave requests, an automation reacting to approvals. They call the same API with an API key tied to a user, so they see and do only what that user may, every call is audited, and salaries or identity numbers never leave through a key. Agents create drafts; people approve and post. mmerp embeds no model: connect Claude, ChatGPT or a model on your own server through the API or the MCP endpoint. API keys and MCP are next on the [roadmap](./docs/roadmap.md#next-ai-access); the rules are in [platform.md](./docs/platform.md#api-and-ai-access).
+
+## Localisation
+
+Vietnam is the first localisation, and today the only one:
+
+- HRM: payroll, social, health and unemployment insurance, personal income tax and the statutory reports follow Vietnamese law.
+- Accounting: chart-of-accounts templates for Circular 133 and Circular 99, with the balance sheet (B01) and income statement (B02).
+- The interface is in Vietnamese and English; amounts are in VND, with no foreign currencies yet.
+
+Other countries' rules are welcome as further localisations.
+
+## Run it
+
+Development needs Go, Node 24+ with pnpm, and Docker.
+
+```sh
+make dev        # Postgres, backend on :8080, Vite dev server
+make reset-db   # empty database with the root account (password 1234@Abcd)
+make seed       # demo company, with make dev running
+```
+
+Self-hosting uses the image and `compose.yml`:
+
+```sh
+make image
+ENCRYPTION_KEYS=<key> ROOT_PASSWORD=<first root password> PRODUCTS=hrm,sales,purchase,accounting docker compose up -d
+```
+
+The app migrates its database at startup. Back up the database, the file volume and the encryption keys yourself; losing the keys loses every encrypted field ([tenancy.md](./docs/tenancy.md#updating-and-restoring)).
+
+## Documentation
 
 | Document | Contents |
 | --- | --- |
-| [architecture.md](./docs/architecture.md) | Architecture overview in diagrams; the place to start reading |
-| [backend.md](./docs/backend.md) | Layers, core modules, module structure and isolation, data ownership, transactions, extension and customisation |
-| [frontend.md](./docs/frontend.md) | Areas, manifests, isolation between areas, API calls, cache, permissions, shared document features |
-| [ui.md](./docs/ui.md) | UI rules: tokens, page templates, tables, forms, feedback, text and formatting, checklist. **Read before working on a screen** |
-| [documents.md](./docs/documents.md) | Record types, document lifecycle, shared features (approval, attachments, print templates, import/export, custom fields), posting |
-| [tenancy.md](./docs/tenancy.md) | One database per tenant; on-premise (primary) and cloud deployment; versions and migrations |
-| [CONTEXT.md](./CONTEXT.md) | Core and per-product terminology |
-| [docs/adr/](./docs/adr/) | Settled architecture decisions |
-| [techstack.md](./docs/techstack.md) | Technology stack, i18n (Vietnamese, English), time, testing, tooling, packaging |
-| [platform.md](./docs/platform.md) | Identity and permissions, enabled products, operations, personal data, integrations, API |
+| [architecture.md](./docs/architecture.md) | The system in diagrams; start here |
+| [backend.md](./docs/backend.md) | Layers, modules, data ownership, transactions, the rules every change keeps |
+| [documents.md](./docs/documents.md) | Document lifecycle, approval, attachments, printing, import and export, posting |
+| [frontend.md](./docs/frontend.md), [ui.md](./docs/ui.md) | Areas, API calls, permissions on screen; UI rules and checklist |
+| [platform.md](./docs/platform.md) | Identity and permissions, enabled products, API and AI access, operations, personal data, integrations |
+| [tenancy.md](./docs/tenancy.md) | One database per tenant, on-premise and cloud, migrations and updates |
+| [techstack.md](./docs/techstack.md) | Stack, i18n, testing, tooling, packaging |
+| [roadmap.md](./docs/roadmap.md) | What is built and what is not planned yet |
+| [products/](./products/) | One document per product |
+| [CONTEXT.md](./CONTEXT.md) | Glossary, in English with the Vietnamese terms |
 
-| Plan | Document |
-| --- | --- |
-| From core to the first HRM release, then Sales | [roadmap.md](./docs/roadmap.md) |
-| Reviewing the HRM business flows and verifying the core against them | [docs/hrm-review-plan.md](./docs/hrm-review-plan.md) |
-
-| Product | Document |
-| --- | --- |
-| HRM | [products/hrm.md](./products/hrm.md) |
-| Sales | [products/sales.md](./products/sales.md) |
+Contributors and coding agents start with [AGENTS.md](./AGENTS.md).
 
 ## Principles
 
-- **One codebase, one binary.** Each product is a set of modules in `internal/`, not a separate service. An organisation that uses several products still has one sign-in account, one backup, and data already linked together.
-- **One database per tenant, on-premise first.** The binary runs on its own on the organisation's server, without depending on the Internet or on external services. A hosted multi-tenant deployment runs the same binary.
-- **The core knows no business.** `platform` and the modules in `core/` import no business module and hold no industry concept (sales, HR, inventory…). Adding a product means adding modules, not changing the core. If a product forces a change to the core, the core is missing a general concept; it is then added through an ADR.
-- **Document features built once, used everywhere.** Approval, attachments, discussion, print templates, import/export, custom fields and period lock are provided by the `core/` modules. Modules only declare them and never rebuild them (see [documents.md](./docs/documents.md)).
-- **Customise through configuration, not per-organisation code.** Every installation runs the same binary. Organisations customise through settings, custom fields, print templates and approval rules. A need that configuration cannot meet becomes a general feature for everyone, or is declined.
-- **One shape, isolated by tools.** Every module follows `handler → service → store`, has its own Postgres schema and keeps business logic in the service. Isolation rules that a compiler, linter or CI can check are checked by tools; the rest have contract tests or are stated explicitly as conventions (see [backend.md](./docs/backend.md#isolation)).
-- **Money is `bigint` in the currency's minor unit** (for VND, the đồng). Every rounding goes through a single function in `platform`. The rounding rules are in [ADR-0006](./docs/adr/0006-money-rounding.md).
-- **Decisions are recorded as ADRs.** Anything hard to reverse (tenancy, module boundaries, shared entities, core changes) needs an ADR in `docs/adr/` before code is written.
-- **One product at a time, core first, proven by HRM.** The first product is HRM ([products/hrm.md](./products/hrm.md)). The core is built out fully first, but each core capability is only done when a real HRM flow uses it ([ADR-0023](./docs/adr/0023-build-core-first.md)). The next product starts only when the roadmap says so; Sales is the second ([ADR-0027](./docs/adr/0027-sales-product.md)).
+- **One binary and Postgres, nothing else.** No Redis, broker or sidecar. No business operation needs the Internet; outbound calls go through background jobs.
+- **One database per tenant.** Business code knows nothing about tenants, so a hosted multi-tenant deployment runs the same binary.
+- **The core knows no business.** `platform` and `core/` hold no industry concept. Adding a product means adding modules; a product that needs a core change adds a general concept to the core.
+- **Document features built once.** Approval, attachments, discussion, printing, import and export, and period lock come from `core/`; products declare them and never rebuild them.
+- **AI is a user, not a backdoor.** Agents go through the same API, permissions, product gate and audit as people, and stop at drafts.
+- **Configuration, not per-company code.** Every installation runs the same binary and customises through settings, print templates and approval rules.
+- **Money is an integer** in the currency's minor unit (the đồng for VND), and every rounding goes through one function.
 
-## Not doing
+Not doing: microservices or an event bus, one frontend per product, runtime plugins or user scripts, user-defined tables, a general workflow engine.
 
-- Microservices, an event bus, or a message queue for modules to message each other. Modules call each other's services directly, or call hooks defined by the other module. The job queue (River) is used only for work that runs outside a request.
-- Splitting the frontend app by product. There is only one app (React + Vite); each product is its own area within the app.
-- Redis, a broker, or any extra container besides the app and Postgres (see [techstack.md](./docs/techstack.md)).
-- Per-organisation code, runtime plugins, user-written scripts, letting organisations create their own tables or record types, a general workflow engine.
+## License
+
+[Apache License 2.0](./LICENSE).

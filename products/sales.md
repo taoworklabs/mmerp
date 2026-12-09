@@ -1,6 +1,6 @@
 # Sales product
 
-Selling goods and services, for any trade: customers, a catalogue of items, quotations and sales orders. Sales is the second product. Hard-to-reverse decisions are in [ADR-0027](../docs/adr/0027-sales-product.md); terminology is in the Sales section of [CONTEXT.md](../CONTEXT.md#sales).
+Selling goods and services, for any trade: customers, a catalogue of items, quotations and sales orders. Sales is the second product. Terminology is in the Sales section of [CONTEXT.md](../CONTEXT.md#sales).
 
 ## Scope
 
@@ -60,7 +60,7 @@ Attachments and discussion are on customers, quotations and orders. Printing is 
 
 Each action needs the permission in the table of [Permissions](#permissions), and `allowed_actions` lists exactly those available, including `print`, the quotation's `create_order` and the order's `create_delivery`. A locked period removes every write action, as for every document.
 
-**Progress** is derived, never stored ([ADR-0027](../docs/adr/0027-sales-product.md#progress-is-derived-not-stored)):
+**Progress** is derived, never stored:
 
 - a quotation is **ordered** while a non-cancelled order comes from it; it then shows that order;
 - a quotation is **expired** once its validity date is before today (tenant time zone). An expired quotation cannot become an order; it stays readable and printable.
@@ -69,7 +69,7 @@ Each action needs the permission in the table of [Permissions](#permissions), an
 
 **Deliveries.** A delivery (`GH`) is made from a posted order for one warehouse of the order's legal entity; an order may have several. Only stock lines (tracking other than none) go on it, and a line never exceeds ordered less the other non-cancelled deliveries. A delivery reuses the order's permissions and org unit and has no approval fields of its own. `GET /sales/orders/{id}/delivery-options` gives warehouses, remaining quantities, suggested lots (first expiry first) and serials.
 
-**Invoices and receipts** ([ADR-0052](../docs/adr/0052-receipts-settle-named-invoices.md)). An invoice (`HB`) is made from a posted order ("Lập hoá đơn", `create_invoice`); each line takes a quantity of an order line, never more than ordered less the other non-cancelled invoices, at the order line's price, discount and VAT rate; it is dated on or after the order. An order with a non-cancelled invoice cannot be cancelled (`sales_order_has_invoice`). A receipt (`PT`) belongs to one customer and one org unit and allocates amounts to posted invoices of both ("Thu tiền", `create_receipt`, pre-fills one invoice); an allocation never exceeds the invoice's total less the other non-cancelled receipts (`sales_receipt_over_invoice`). Both reuse the order's permissions. A customer deactivated while invoices are open still pays them: a receipt has no active-customer check. **Invoice state** (`none`, `partial`, `full`), **paid**, **remaining** and **payment state** (`unpaid`, `partial`, `paid`) are derived from posted documents. Business lines: an invoice writes `sales_receivable` (total, with the customer's partner), `sales_revenue` (net) and `sales_output_vat`; a receipt writes `sales_cash_receipt` or `sales_bank_receipt` and `sales_receivable` negative.
+**Invoices and receipts**. An invoice (`HB`) is made from a posted order ("Lập hoá đơn", `create_invoice`); each line takes a quantity of an order line, never more than ordered less the other non-cancelled invoices, at the order line's price, discount and VAT rate; it is dated on or after the order. An order with a non-cancelled invoice cannot be cancelled (`sales_order_has_invoice`). A receipt (`PT`) belongs to one customer and one org unit and allocates amounts to posted invoices of both ("Thu tiền", `create_receipt`, pre-fills one invoice); an allocation never exceeds the invoice's total less the other non-cancelled receipts (`sales_receipt_over_invoice`). Both reuse the order's permissions. A customer deactivated while invoices are open still pays them: a receipt has no active-customer check. **Invoice state** (`none`, `partial`, `full`), **paid**, **remaining** and **payment state** (`unpaid`, `partial`, `paid`) are derived from posted documents. Business lines: an invoice writes `sales_receivable` (total, with the customer's partner), `sales_revenue` (net) and `sales_output_vat`; a receipt writes `sales_cash_receipt` or `sales_bank_receipt` and `sales_receivable` negative.
 
 **Changing a document.** A draft is edited in place (with `version`). A posted quotation or order is never edited: cancel it and make a new one. Cancelling a posted order frees its quotation, which can then be turned into an order again.
 
@@ -87,13 +87,13 @@ All amounts are VND, `bigint` in đồng. Each line has a quantity (up to 3 deci
 | Subtotal, discount total, VAT total | Sums of the lines |
 | Total | `subtotal − discount total + VAT total` |
 
-Rounding is half away from zero, always through `platform.Round`/`platform.Allocate`; the rounding point is the legal entity's `setting.rounding` ([ADR-0006](../docs/adr/0006-money-rounding.md)), read when the draft is saved. Example: two lines of net 10,005 at 8 % give VAT 800.4 each: `line` stores 800 and 800 (total 1,600); `total` rounds 1,600.8 to 1,601 and stores 801 and 800.
+Rounding is half away from zero, always through `platform.Round`/`platform.Allocate`; the rounding point is the legal entity's `setting.rounding`, read when the draft is saved. Example: two lines of net 10,005 at 8 % give VAT 800.4 each: `line` stores 800 and 800 (total 1,600); `total` rounds 1,600.8 to 1,601 and stores 801 and 800.
 
 The server computes and stores every amount on each draft save; screens and prints show stored amounts. A posted document is never recomputed.
 
 ## What a document keeps
 
-On each draft save a document copies the customer's code, name, tax code, address, phone, email and contact person, and for each line the item's code and unit. The line description, unit price and VAT rate start from the item and may be changed on the line; payment terms start from the customer's. Sending the draft for approval copies the customer's details once more, so the approver sees, and the document posts with, the customer as it is at sending. After that these copies are final: editing the customer or the item later, even while the document waits for approval, never changes a quotation or order. The print of a posted document is also frozen ([ADR-0026](../docs/adr/0026-printing.md)).
+On each draft save a document copies the customer's code, name, tax code, address, phone, email and contact person, and for each line the item's code and unit. The line description, unit price and VAT rate start from the item and may be changed on the line; payment terms start from the customer's. Sending the draft for approval copies the customer's details once more, so the approver sees, and the document posts with, the customer as it is at sending. After that these copies are final: editing the customer or the item later, even while the document waits for approval, never changes a quotation or order. The print of a posted document is also frozen.
 
 An inactive customer or item cannot be put on a draft (`customer_inactive`, `item_inactive`); a document whose customer was deactivated after saving cannot be sent or posted.
 

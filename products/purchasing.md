@@ -1,6 +1,6 @@
 # Purchasing product
 
-Buying goods and services from suppliers: suppliers, purchase orders, goods receipts into stock, supplier invoices and payments. Purchasing is the fourth product. Hard-to-reverse decisions are in [ADR-0090](../docs/adr/0090-purchasing-product.md); terminology is in the Purchasing section of [CONTEXT.md](../CONTEXT.md#purchasing). It mirrors Sales ([products/sales.md](./sales.md)); this page states what differs.
+Buying goods and services from suppliers: suppliers, purchase orders, goods receipts into stock, supplier invoices and payments. Purchasing is the fourth product. Terminology is in the Purchasing section of [CONTEXT.md](../CONTEXT.md#purchasing). It mirrors Sales ([products/sales.md](./sales.md)); this page states what differs.
 
 ## Scope
 
@@ -53,10 +53,10 @@ A supplier invoice must state the supplier's invoice symbol, number and date bef
 
 | Kind | Partner | Written by | Amount | Sample rule |
 | --- | --- | --- | --- | --- |
-| `stock_inventory` | no | goods receipt; invoice | receipt: value at the order price; invoice: price difference applied to goods on hand ([ADR-0110](../docs/adr/0110-moving-average-stock-valuation.md)) | 156, debit |
+| `stock_inventory` | no | goods receipt; invoice | receipt: value at the order price; invoice: price difference applied to goods on hand | 156, debit |
 | `purchase_received_not_invoiced` | no | goods receipt; invoice | receipt +value at the order price; invoice −order price of its stock lines | 3388, credit |
 | `purchase_price_difference` | no | invoice | stock lines' difference from the order price when the goods are no longer on hand | 632, debit |
-| `purchase_goods` | no | invoices posted before ADR-0110 | net of lines whose item has stock | 156, debit |
+| `purchase_goods` | no | invoices posted before stock valuation | net of lines whose item has stock | 156, debit |
 | `purchase_expense` | no | invoice | net of other lines | 642, debit |
 | `purchase_input_vat` | no | invoice, when VAT > 0 | VAT | 1331, debit |
 | `purchase_payable` | yes | invoice; payment | invoice +total; payment −amount | 331, credit |

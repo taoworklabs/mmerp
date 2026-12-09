@@ -1,6 +1,6 @@
 # HRM product
 
-Human resources management: employee profiles, contracts, leave and overtime, timekeeping, payroll. HRM is the first product, and every core capability is proven by an HRM flow ([backend.md](../docs/backend.md#layers), [ADR-0023](../docs/adr/0023-build-core-first.md)). Hard-to-reverse decisions are in [ADR-0007](../docs/adr/0007-hrm-product.md); terminology is in the HRM section of [CONTEXT.md](../CONTEXT.md#hrm).
+Human resources management: employee profiles, contracts, leave and overtime, timekeeping, payroll. HRM is the first product, and every core capability is proven by an HRM flow ([backend.md](../docs/backend.md#layers)). Terminology is in the HRM section of [CONTEXT.md](../CONTEXT.md#hrm).
 
 ## Scope
 
@@ -59,7 +59,7 @@ Departments and branches are nodes in the `iam` permission-scope tree, with `kin
 | `hrm.termination` | document | Termination in force | Termination date | Payroll period check from the earlier of the new and replaced dates on; set the employee's termination date (cancelling restores the one it replaced) | `reason` |
 
 - Every document type uses approval and audit. Employee profiles use audit. Excel import/export through `dataio` currently covers: employee profile export and import (`hrm.employees`: the export's 15 columns are the import template; the employee code is the key, an empty cell keeps the current value, a changed termination date on an existing employee is a row error (only a termination changes it), sensitive columns are exported only on request and need `hrm.employee.sensitive`), timesheet import and export, payroll export, leave balance adjustment import.
-- Discussion is available on every record type. Attachments are only on contracts, leave and overtime requests, terminations (any viewer of the termination; it holds no amount) and employee profiles ([ADR-0024](../docs/adr/0024-attachments-and-discussion.md)):
+- Discussion is available on every record type. Attachments are only on contracts, leave and overtime requests, terminations (any viewer of the termination; it holds no amount) and employee profiles:
 
   | Type | View attachments | Add attachments |
   | --- | --- | --- |
@@ -98,38 +98,38 @@ This lets tenants configure rules such as "leave over 3 days needs director appr
 - A `posted` contract is not edited. Changing salary or terms means creating an **addendum**, which is also an `hrm.contract` pointing to the original contract.
 - The contract in effect on a date is the `posted` original contract whose term contains that date; amounts come from the latest `posted` addendum whose effective date is no later than that date, or from the original contract if there is none.
 - Contract amounts consist of salary, **salary allowances** (position, responsibility, hazard…: subject to insurance, included in the overtime hourly rate) and **benefits** (fuel, phone, meals, housing…: not subject to insurance, not included in the overtime hourly rate). Each benefit has a taxable or tax-exempt flag. These are contract lines, not fixed columns, because each customer names its items differently.
-- **Contract type** is master data entered by the tenant (fixed-term, indefinite-term, probation…), following the same pattern as leave types. A type has a **fixed-term** flag: an original contract of such a type must have an end date, one of an indefinite type must not ([ADR-0018](../docs/adr/0018-fixed-term-contract-types-and-contract-list.md)).
+- **Contract type** is master data entered by the tenant (fixed-term, indefinite-term, probation…), following the same pattern as leave types. A type has a **fixed-term** flag: an original contract of such a type must have an end date, one of an indefinite type must not.
 - The company-wide contract list can filter contracts **expiring soon** (within the next 30 days), and has no money columns.
 - An addendum carries **all** amounts, not just the changed ones; its effective date lies within the original contract's term, and it cannot change the end date (changing the term is a new contract). An addendum can only be approved once the original contract is `posted`; an original contract that still has a `posted` addendum cannot be cancelled.
 - Two `posted` original contracts of the same employee may not have overlapping terms.
-- The amounts are a single encrypted block in `hrm.contracts.terms`. Viewing needs the `payroll` role (permission `hrm.salary.view`); creating and editing contracts needs that permission too. Details in [ADR-0017](../docs/adr/0017-contracts-overtime-payroll-lock.md).
+- The amounts are a single encrypted block in `hrm.contracts.terms`. Viewing needs the `payroll` role (permission `hrm.salary.view`); creating and editing contracts needs that permission too.
 
 ## Leave
 
 - Leave balances are per employee and year, in `hrm.leave_balances`.
 - A leave request starts and ends within the same year.
-- The number of leave days is **computed** from the work calendar: the working days from the start date to the end date (neither a weekly rest day nor a public holiday, under the calendar in force for those dates), less half a day for "first day: afternoon only" (`start_half`) and for "last day: morning only" (`end_half`); a one-day request has a single "half day" flag. A range holding no working day is rejected (`leave_no_working_days`); both halves of a single working date are rejected (`leave_half_days`). A client may send the count it expects; it is refused with `leave_days_changed` (and the computed count) if it differs. Approval recomputes the count and refuses with `leave_days_changed` if the calendar has changed it since, so approved days never move. Requests saved before counts were computed keep their typed count, capped by the working days (`leave_days_exceed_working_days`) ([ADR-0047](../docs/adr/0047-leave-accrual-and-computed-days.md), superseding the typed count of [ADR-0030](../docs/adr/0030-leave-day-allocation.md)).
+- The number of leave days is **computed** from the work calendar: the working days from the start date to the end date (neither a weekly rest day nor a public holiday, under the calendar in force for those dates), less half a day for "first day: afternoon only" (`start_half`) and for "last day: morning only" (`end_half`); a one-day request has a single "half day" flag. A range holding no working day is rejected (`leave_no_working_days`); both halves of a single working date are rejected (`leave_half_days`). A client may send the count it expects; it is refused with `leave_days_changed` (and the computed count) if it differs. Approval recomputes the count and refuses with `leave_days_changed` if the calendar has changed it since, so approved days never move. Requests saved before counts were computed keep their typed count, capped by the working days (`leave_days_exceed_working_days`).
 - The day count is **allocated** across the working days of the range, in date order, at most one day per date, half a day on the first working date with `start_half` and on the last with `end_half`. Nothing is ever dropped, so the days deducted from the balance and the days paid are the same days.
 - **A date holds at most one day of absence.** Approving a request is rejected with `leave_overlaps` if any of its dates would hold more than one day once the employee's other approved leave is counted; the error names the date and the other request. Only approved requests count, so two overlapping requests can both be submitted and the second one approved is rejected. Half days compose: a morning and an afternoon on the same date are allowed, a half day plus a full day are not. Detecting an overlap needs no morning/afternoon marker. The check runs in `OnTransition` with the employee row locked (`FOR UPDATE`), after the payroll period check and before the leave balance, so two simultaneous approvals cannot both pass.
 - **Granting and adjusting leave balances:** HR grants or adjusts a balance when needed, per employee in the UI, or in bulk from Excel. This needs a dedicated permission, a reason is mandatory, and every adjustment is audited. An adjustment locks the same `leave_balances` row (`FOR UPDATE`) as a deduction, so it never interleaves with approving a leave request; an adjustment that would make the balance negative is rejected.
-- **Accrual** ([ADR-0047](../docs/adr/0047-leave-accrual-and-computed-days.md)): per legal entity, `hrm.leave_accrual` is `monthly` (default) or `manual` (HR grants, as before). Monthly, the system job `hrm.leave_accrual` (hourly and at start, catching up any missed month) credits each month on the 1st of the next: (12 + 1 per 5 full years since hire) / 12 per counted month (Labour Code 2019, Articles 113 and 114; Decree 145/2020, Article 66), the year's cumulative figure rounded down to a half day. A month counts when the employee is employed on at least half of its working days. Each decided month is a row of `hrm.leave_accruals` (0 days for an uncounted month), so no month is credited twice. Turning `monthly` on mid-year credits the year so far on top of any hand grant; turning it back to `manual` credits nothing more and removes nothing. After the termination date only months up to the termination month are credited.
+- **Accrual**: per legal entity, `hrm.leave_accrual` is `monthly` (default) or `manual` (HR grants, as before). Monthly, the system job `hrm.leave_accrual` (hourly and at start, catching up any missed month) credits each month on the 1st of the next: (12 + 1 per 5 full years since hire) / 12 per counted month (Labour Code 2019, Articles 113 and 114; Decree 145/2020, Article 66), the year's cumulative figure rounded down to a half day. A month counts when the employee is employed on at least half of its working days. Each decided month is a row of `hrm.leave_accruals` (0 days for an uncounted month), so no month is credited twice. Turning `monthly` on mid-year credits the year so far on top of any hand grant; turning it back to `manual` credits nothing more and removes nothing. After the termination date only months up to the termination month are credited.
 - **Carry-over**: on 1 January last year's remaining days move into this year as **carried days**, lasting until the end of month `hrm.leave_carry_over_months` (`0`, `3` default, `6`, `12`) of the new year; `0` lapses them at once. Leave dated up to that date spends carried days first; leave dated later cannot spend them; what is left lapses when they expire. Carried days still left at the next new year lapse before the carry-over, which moves only that year's own days. A leaver's balance is neither carried past the year they left nor expired after they left; when a termination dated last year is entered after the carry-over, the next run moves the carried days back into the termination year, so its payroll pays them. The job writes nothing while HRM is disabled. Every credit, carry-over, expiry and reversal is audited on the employee.
 - A `posted` leave request deducts from the leave balance in `OnTransition`; cancelling refunds it, carried days going back as carried while they last.
 - Deducting locks the `leave_balances` row (`FOR UPDATE`), and the table has a non-negative constraint. Two requests approved at the same time cannot make the balance negative: the later one fails, stays pending approval, and the approver gets an "insufficient leave days" error.
 - Only leave types that deduct from the balance (e.g. annual leave) touch the leave balance.
 - Leave types also have a **company-paid** flag: annual leave has it; sick leave (paid by social insurance (BHXH), outside payroll) and unpaid leave do not. This flag decides whether a leave day counts as paid workdays.
-- A leave type may cap the days of **one request** (`max_days`, e.g. 3 for one's own marriage under Article 115); a request over it is refused with `leave_days_exceed_type_max`, on entry and again on approval. A type may also require an attachment (e.g. a medical certificate for sick leave): a draft saves without files, but sending it, and approving it, are refused with `leave_attachment_required` while it has none ([ADR-0033](../docs/adr/0033-leave-type-limits.md)).
+- A leave type may cap the days of **one request** (`max_days`, e.g. 3 for one's own marriage under Article 115); a request over it is refused with `leave_days_exceed_type_max`, on entry and again on approval. A type may also require an attachment (e.g. a medical certificate for sick leave): a draft saves without files, but sending it, and approving it, are refused with `leave_attachment_required` while it has none.
 
 ## Timekeeping
 
-- Timesheets are per pay period and org unit; each unit has one non-cancelled timesheet per period. A daily grid: each line is the actual days worked (0.5 or 1) by one employee on one day ([ADR-0020](../docs/adr/0020-timesheets.md)). Leave days come from leave requests, public holidays from the work calendar; the grid shades weekly rest days and public holidays.
+- Timesheets are per pay period and org unit; each unit has one non-cancelled timesheet per period. A daily grid: each line is the actual days worked (0.5 or 1) by one employee on one day. Leave days come from leave requests, public holidays from the work calendar; the grid shades weekly rest days and public holidays.
 - The timesheet warns, per cell, of entries the payroll treats differently from what they say, and refuses neither: work on a weekly day off or a holiday (`work_on_day_off`: not paid without an overtime request) and work on a day an approved leave request covers (`work_on_leave_day`: the leave takes the balance, the work earns nothing more). The payroll line carries `work_on_leave_day` too.
 - Data sources in the first release are manual entry and Excel import through `dataio`. Excel import is a job on behalf of the user: it runs with the importing user's permissions and re-checks them when it runs. The imported file replaces all lines of the draft timesheet; Excel export has the same layout, so it doubles as the template to fill in.
 - Time clocks will be an integration in `internal/integration/`, built when there is a need for it, and will only produce data for `draft` timesheets.
 
 ## Work calendar
 
-- Per legal entity ([ADR-0021](../docs/adr/0021-payroll.md)): weekly rest days by versions with effective dates (`hrm.work_weeks`; with no version yet, Saturday and Sunday are off) and a list of public holidays, including substitute days off (`hrm.holidays`).
+- Per legal entity: weekly rest days by versions with effective dates (`hrm.work_weeks`; with no version yet, Saturday and Sunday are off) and a list of public holidays, including substitute days off (`hrm.holidays`).
 - Editing the calendar edits a payroll source: it is rejected if the affected range overlaps a closed pay period (holiday: that day itself; work week: from the effective date until before the next version). Needs permission `hrm.calendar.manage`; every edit is audited.
 - Paid workdays for a working day: a public holiday is 1; any other day is actual days worked plus company-paid leave days, capped at 1. A whole month does not exceed the standard workdays: a month with more than 26 working days still pays only one full month's salary. A leave request is spread across its working days that are not public holidays, in date order.
 
@@ -245,7 +245,7 @@ Per the [Rounding](#rounding-1) section: pay by workdays, each overtime amount, 
 
 ### Still open
 
-To be settled before loading real data (the production-readiness gate in the roadmap):
+Needs an accountant's review before a company relies on payroll:
 
 - Employees hired after the 15th: use the 14-day rule above, or start contributions the following month. Ask the social insurance (BHXH) office that manages the company.
 - Recovering an amount from a previous tax year (e.g. in January recovering an overpayment from December): deducting it in the current year means the previous year's tax finalisation does not balance on its own. No rule yet.
@@ -254,7 +254,7 @@ To be settled before loading real data (the production-readiness gate in the roa
 
 ## Termination
 
-A termination (`hrm.termination`, [ADR-0046](../docs/adr/0046-termination-document.md)) records that an employee leaves. Only posting one sets the employee's `termination_date`: editing a profile or importing profiles refuses a changed date (`termination_via_document`); creating a profile may still carry one, for former employees loaded without documents, and such legacy dates stay until a termination replaces them. Cancelling restores the date a termination replaced (`previous_date`).
+A termination (`hrm.termination`) records that an employee leaves. Only posting one sets the employee's `termination_date`: editing a profile or importing profiles refuses a changed date (`termination_via_document`); creating a profile may still carry one, for former employees loaded without documents, and such legacy dates stay until a termination replaces them. Cancelling restores the date a termination replaced (`previous_date`).
 
 - One termination per employee that is not cancelled (`termination_exists`). Its legal entity and org unit are the employee's when drafted; posting or cancelling after the employee moved to another legal entity is refused (`termination_legal_entity_changed`).
 - Lock order: record row → `hrm.payroll_locks` `FOR SHARE` with the payroll period check from the earlier of the new and the replaced date, to infinity → employee row `FOR NO KEY UPDATE`.
@@ -314,7 +314,7 @@ An employee eligible for a pension (`pension_eligible`) gets no severance allowa
 
 ## Rounding
 
-Per [ADR-0006](../docs/adr/0006-money-rounding.md). The default is `line`: each employee × each item (salary, each insurance type, PIT) is rounded separately. When a legal entity chooses `total`, the difference is allocated down to each employee by the largest remainder method, so payslips, the payroll and business lines always agree.
+The default is `line`: each employee × each item (salary, each insurance type, PIT) is rounded separately. When a legal entity chooses `total`, the difference is allocated down to each employee by the largest remainder method, so payslips, the payroll and business lines always agree.
 
 ## Business lines
 
@@ -329,15 +329,15 @@ Only payrolls produce business lines, on moving to `posted`:
 | `union_fee_payable` (union fee, employer's share) | — | Legal entity |
 | `pit_payable` (PIT withheld) | — | Legal entity |
 
-- Every line is aggregated by department or legal entity. Business lines and the ledger are not encrypted ([ADR-0003](../docs/adr/0003-business-lines-are-data.md)), so they must not carry per-person amounts.
+- Every line is aggregated by department or legal entity. Business lines and the ledger are not encrypted, so they must not carry per-person amounts.
 - Payables detailed per employee live in `hrm.payroll_lines` (encrypted), and are reconciled when salaries are paid.
 - A department with only one person still lets that person's salary be inferred from the ledger. Accepted, because viewing the ledger is already an accountant's permission.
-- Payrolls posted before the split per fund ([ADR-0120](../docs/adr/0120-vietnamese-accounting-layer.md)) carry one `insurance_payable` line instead of the four.
+- Payrolls posted before the split per fund carry one `insurance_payable` line instead of the four.
 - Mapping these line types to accounts is the job of `accounting`.
 
 ## Reports
 
-Excel files of the statutory filings, one legal entity and one period each, through `dataio` exports ([design](../docs/superpowers/specs/2026-10-28-insurance-pit-reports-design.md)):
+Excel files of the statutory filings, one legal entity and one period each, through `dataio` exports:
 
 | Kind | Form | Period |
 | --- | --- | --- |
@@ -350,7 +350,7 @@ Excel files of the statutory filings, one legal entity and one period each, thro
 - Figures come only from the posted payrolls of the period (D02-LT: the month and the one before) and the employee profiles; a month without a posted payroll refuses the report (`report_payroll_missing`, naming the months). Nothing is stored.
 - Flat sheets: list forms have the official column headings, with their codes, as the first row; declaration forms are rows of indicator, code and value under the header fields. Each form version is its own layout in code; earlier periods are refused (`report_form_not_supported`).
 - D02-LT: insured salary positive now and not before is an increase ("Đi làm lại" only for who was insured on an earlier posted payroll of the legal entity), the reverse a decrease (the termination date, a move to another legal entity, or the 14-day rule), a changed amount an adjustment.
-- Finalisation: the authorising employees are those HR recorded for the legal entity and year (`hrm.pit_authorisations`, one legal entity per person per year, chosen among those on its posted payrolls of the year; the signed 08/UQ-QTT-TNCN is attached to the employee profile; [ADR-0048](../docs/adr/0048-pit-authorisation-recorded.md)); the year's tax uses the schedule in force on 31/12 with its monthly bounds × 12; at most 50,000 đồng still due is waived.
+- Finalisation: the authorising employees are those HR recorded for the legal entity and year (`hrm.pit_authorisations`, one legal entity per person per year, chosen among those on its posted payrolls of the year; the signed 08/UQ-QTT-TNCN is attached to the employee profile;); the year's tax uses the schedule in force on 31/12 with its monthly bounds × 12; at most 50,000 đồng still due is waived.
 - Every report needs `hrm.salary.view` at the legal entity and `hrm.employee.sensitive` at each employee's current unit, when it runs and at every download; identifiers read are audited (`hrm.employee_sensitive_exported`, `hrm.dependents_viewed`).
 - Not built: withholding certificates (electronic documents with a registered series and a digital signature, Decree 123/2020, Decree 70/2025), electronic filing.
 
@@ -379,12 +379,12 @@ Dedicated view permissions: `hrm.employee.sensitive` (role `sensitive_viewer`) f
 | Where | Protection |
 | --- | --- |
 | `hrm.contracts`, `hrm.payroll_lines`, `hrm.payroll_adjustments`, captured inputs | Column encryption |
-| `posting.lines`, ledger | Only amounts aggregated over at least 3 paid people by org unit (a smaller unit rolls up to its parent, up to the legal entity), or by legal entity ([ADR-0040](../docs/adr/0040-payroll-posting-minimum-group.md)) |
+| `posting.lines`, ledger | Only amounts aggregated over at least 3 paid people by org unit (a smaller unit rolls up to its parent, up to the legal entity), or by legal entity |
 | `record.documents.amount` of a payroll | Only the total cost of the whole legal entity |
 | Audit log | Sensitive field values are stored encrypted ([documents.md](../docs/documents.md#permissions)) |
 | Export files, payslips | Need the salary view permission; temporary files expire; every export is audited |
 | Contract attachments | Need the salary view permission; every download re-checks the permission and is audited |
-| Logs, heartbeat, error reports | Never contain per-person amounts |
+| Logs, error reports | Never contain per-person amounts |
 
 Because salaries are encrypted, SQL cannot sum them. Every aggregation (payroll totals by department, including department totals on a payroll, insurance reports, PIT finalisation) decrypts and computes in the service, and is not stored. At SMB scale (under a few thousand employees), this cost is acceptable.
 
@@ -400,4 +400,4 @@ The `web/src/hrm` area follows the pattern in [frontend.md](../docs/frontend.md)
 
 ## Proving flow
 
-The sample flow "leave and payroll" in [documents.md](../docs/documents.md#sample-flow-leave-and-payroll) is the scenario set that proves the core with HRM. The first milestone when writing code is completing the leave request flow end to end across frontend and API.
+The sample flow "leave and payroll" in [documents.md](../docs/documents.md#sample-flow-leave-and-payroll) is the scenario set that proves the core with HRM.

@@ -10,21 +10,21 @@ flowchart LR
   subgraph site ["Organisation's server (on-premise)"]
     app["mmerp<br/>one Go binary<br/>API, frontend, worker"]
     pg[("Postgres<br/>data, sessions, job queue")]
-    disk[("File directory<br/>attachments, backups")]
+    disk[("File directory<br/>attachments, exports")]
   end
   vendor["External providers<br/>e-invoices, SMS, email"]
-  ours["Monitoring endpoint<br/>receives heartbeats (not built yet)"]
+  ai["AI clients and automations<br/>chatbots, agents, n8n"]
   user -- "browser, HTTPS" --> app
   app --> pg
   app --> disk
   app -. "only through jobs, tolerates Internet loss" .-> vendor
-  app -. "outbound heartbeat, can be turned off (planned)" .-> ours
+  ai -- "API key: same API, or MCP (planned)" --> app
 ```
 
 - There is only **one binary and Postgres**. No Redis, no broker, no sidecar container ([techstack.md](./techstack.md#constraints)).
 - No business operation needs the Internet. Every outbound call goes through a job ([platform.md](./platform.md#integrations)).
+- AI clients are users: they call the same API with an API key, under that user's permissions; mmerp embeds no model ([platform.md](./platform.md#api-and-ai-access)).
 - A hosted multi-tenant deployment runs the same binary (see [section 10](#10-deployment-and-tenancy)).
-- The heartbeat is not built yet; it comes in [M10](./roadmap.md#m10-on-premise-operations) ([platform.md](./platform.md#operations)).
 
 ## 2. Inside the binary
 
@@ -48,7 +48,7 @@ flowchart TB
   mig --> db
 ```
 
-- At startup: migrate in one transaction (transaction-scoped advisory lock), and only then open HTTP and start the workers. The automatic backup before migrating is not built yet ([tenancy.md](./tenancy.md#update-procedure-on-premise)).
+- At startup: migrate in one transaction (transaction-scoped advisory lock), and only then open HTTP and start the workers.
 - Services never hold a DB variable; the DB always comes from the context ([backend.md](./backend.md#transactions)).
 
 ## 3. Backend layers
@@ -231,7 +231,7 @@ flowchart LR
   hook -- "no accounting yet (current)" --> noop
 ```
 
-- Business lines are captured once, in the same transaction as the status transition, even before accounting exists ([ADR-0003](./adr/0003-business-lines-are-data.md)).
+- Business lines are captured once, in the same transaction as the status transition, even before accounting exists.
 - Business lines never carry per-person sensitive amounts.
 
 ## 9. Enabled products and background jobs
@@ -281,8 +281,8 @@ flowchart TB
   end
 ```
 
-- Each tenant always has its own database; business code is tenant-unaware ([ADR-0001](./adr/0001-one-database-per-tenant.md)).
-- The job queue lives in each tenant's database ([ADR-0004](./adr/0004-job-queue-in-tenant-database.md)).
+- Each tenant always has its own database; business code is tenant-unaware.
+- The job queue lives in each tenant's database.
 - Moving to model B needs no service changes, because services already take the DB from the context ([tenancy.md](./tenancy.md#cloud-path-from-a-to-b)).
 
 ## 11. Frontend
@@ -318,9 +318,8 @@ flowchart LR
 | Documents, approval, period locks, posting | [documents.md](./documents.md) |
 | Frontend, manifests, cache | [frontend.md](./frontend.md) |
 | UI rules | [ui.md](./ui.md) |
-| Identity, enabled products, operations, personal data | [platform.md](./platform.md) |
-| Tenancy, migrations, backups | [tenancy.md](./tenancy.md) |
+| Identity, enabled products, operations, personal data, API and AI access | [platform.md](./platform.md) |
+| Tenancy, migrations, updates | [tenancy.md](./tenancy.md) |
 | Technology | [techstack.md](./techstack.md) |
 | HRM product | [products/hrm.md](../products/hrm.md) |
 | Plan | [roadmap.md](./roadmap.md) |
-| Decisions made | [docs/adr/](./adr) |
