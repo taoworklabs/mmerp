@@ -8,10 +8,10 @@ Concerns shared by every product. Deployment is mainly on-premise on the organis
 - Roles are assigned per product and per org unit scope: `iam.user_roles (id, user_id, product, role, org_unit_id)`.
   - `product = 'core'` is for core roles (tenant administration, user management).
   - Any product can declare roles that are only assigned tenant-wide (e.g. `core.admin`, `hrm.approval_admin`); assigning them at an org unit gives the error `role_tenant_wide`.
-  - `core.admin` also holds, tenant-wide, every permission of every product except those the product declares sensitive (`iam.RegisterSensitive`, e.g. `hrm.salary.view`); those still need a role ([ADR-0028](./adr/0028-tenant-admin-holds-business-permissions.md)). Role-based approvers still come from role grants only.
+  - `core.admin` also holds, tenant-wide, every permission of every product except those the product declares sensitive (`iam.RegisterSensitive`, e.g. `hrm.salary.view`); those still need a role. Role-based approvers still come from role grants only.
   - An empty `org_unit_id` means tenant-wide. A permission assigned at an org unit applies to that unit's whole subtree.
   - The unique constraint uses `NULLS NOT DISTINCT` (Postgres 15+) so there are no two identical rows when `org_unit_id` is empty.
-  - Role names and each role's permissions are declared in code by the product module (the `iam` service's `RegisterRoles(product, roles, tenantWide...)` method); `iam` stores role grants and answers the question "at which org units does the user have permission Q of product P" (`Scope`) ([ADR-0010](./adr/0010-org-tree-and-roles.md)).
+  - Role names and each role's permissions are declared in code by the product module (the `iam` service's `RegisterRoles(product, roles, tenantWide...)` method); `iam` stores role grants and answers the question "at which org units does the user have permission Q of product P" (`Scope`).
 - A product module can add its own login method (for example, a PIN on a shared device), but sessions are always issued by `iam`.
 - No SSO across tenants: a person working for two organisations has two accounts.
 - **Permission version** (`authz_version`): each user has a number that increases whenever that user's roles, org unit scopes or sensitive-field view permissions change. A change that affects many users at once (editing a role's permissions, moving a node in the org tree) increases a tenant-wide number. The `authz_version` sent to the frontend combines these two numbers, and is included in `/me` and in the `X-Authz-Version` header of every response. The frontend uses it to clear stale data when permissions change ([frontend.md](./frontend.md#session-lifecycle)).
@@ -44,29 +44,19 @@ Concerns shared by every product. Deployment is mainly on-premise on the organis
 
 ## Operations
 
-| Item | On-premise | Cloud |
-| --- | --- | --- |
-| Distribution | Signed Docker image + `compose.yml` + install script. For installations without Internet: an offline bundle (Docker image as `docker save`) | Same as on-premise; model B: one app, rolling restart |
-| Updates | The operator runs the update command, or enable automatic updates in a maintenance window. The app backs itself up before migrating (see [tenancy.md](./tenancy.md#versions-and-migrations)). The system stops serving for the whole backup and migration; on-premise has no zero-downtime updates | Done by the operator |
-| Backup | Daily `pg_dump` plus the attachments directory to another disk on the server, keeping 30 copies, plus one copy off the server (the organisation's NAS, or an encrypted upload to an off-site store). The app warns on the admin screen when the latest backup is older than 24 hours | Daily `pg_dump` stored off the server, plus WAL archiving (WAL-G or pgBackRest); object storage with versioning enabled |
-| Restore testing | At installation and at each handover: test-restore a backup | Monthly, rotating through tenants |
-| Monitoring | Optional outbound heartbeat to a monitoring endpoint chosen by the operator: version, status, age of the latest backup, error count. No business data is sent. It can be turned off. A lost heartbeat alerts the operator | `GET /healthz`, external uptime checks, error tracking labelled by tenant |
-| Logs | Container stdout, Docker log rotation. A command exports a diagnostic bundle (logs + version + configuration with secrets masked) to send to whoever provides support | Labelled by tenant |
-| Remote support | Only when the organisation opens it, through a channel it controls. No pre-installed backdoor | — |
-
-Organisations use the system during working hours to run their business. On-premise, nobody may be watching the server from outside, so the heartbeat and the in-app backup warning are the mandatory minimum before production use.
+mmerp ships a Docker image and a `compose.yml` (app and Postgres); running an installation is the operator's job. The app provides `GET /healthz`, logs to stdout, and migrates itself at startup ([tenancy.md](./tenancy.md#versions-and-migrations)). It has no built-in backup, monitoring heartbeat, offline bundle or diagnostic bundle: back up the database, the file directory and the encryption keys with the operator's own tools.
 
 ## Personal data
 
 Every module that stores personal data falls under the Law on Personal Data Protection (Luật Bảo vệ dữ liệu cá nhân, No. 91/2025/QH15, in force from 01/01/2026) and its implementing documents.
 
-- A module's ADR must list its personal data fields and its sensitive fields (identity documents, bank accounts, income, health…).
-- Sensitive fields are column-encrypted at rest, with the encryption key kept outside the database. Trade-off: SQL can no longer filter or aggregate on these columns, so the ADR must state which computations have to be done in the service.
+- A new module documents (in its product doc) its personal data fields and its sensitive fields (identity documents, bank accounts, income, health…).
+- Sensitive fields are column-encrypted at rest, with the encryption key kept outside the database. Trade-off: SQL can no longer filter or aggregate on these columns, so the module documents which computations have to be done in the service.
 - Permission to view sensitive fields is a separate permission, not automatically included with manager roles. Every read of these fields is written to the audit log, and the audit row must be written before the data is returned: if writing audit fails, the request fails.
 - Each tenant can export all of its data. Data is deleted on a published schedule after the organisation stops using the system.
 - **Legal roles:** on-premise, the data lives on the organisation's server and the organisation is the data controller. Whoever touches the data on its behalf (remote support, receiving backups, running a hosted deployment) becomes a processor. The contract between them must spell out each case.
 - **Encryption keys on-premise** live on the organisation's server, outside the database (a file with restricted permissions or a container environment variable). Losing the key means losing the encrypted data, so the key must be backed up separately and recorded in the handover minutes.
-- **Storage location:** a hosted deployment, uploaded backups, and third-party services (error tracking, email, SMS), if located outside Vietnam, count as cross-border data transfer and need paperwork under the law. Default: cloud and backups are located in the country; heartbeats and error events contain no personal data.
+- **Storage location:** a hosted deployment, uploaded backups, and third-party services (error tracking, email, SMS), if located outside Vietnam, count as cross-border data transfer and need paperwork under the law. Default: cloud and backups are located in the country; error events contain no personal data.
 
 ## Integrations
 
@@ -83,4 +73,4 @@ Integrations with external providers (e-invoicing, payment gateways, SMS/Zalo…
 - The main public API is the API the frontend uses (OpenAPI generated by Huma), not a separate API.
 - Third parties authenticate with an API key. Each key is tied to a system user, so the key's powers are exactly that user's permissions.
 - Outgoing webhooks go through jobs, like every other integration.
-- The compatibility commitment (API versioning, notice period before removing an endpoint) is settled by an ADR when the first integration partner arrives.
+- The compatibility commitment (API versioning, notice period before removing an endpoint) is settled when the first integration partner arrives.

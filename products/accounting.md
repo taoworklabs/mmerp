@@ -1,6 +1,6 @@
 # Accounting product
 
-A minimal general ledger, generic first: the parts that are the same in every country. Accounting is the third product. Hard-to-reverse decisions are in [ADR-0050](../docs/adr/0050-accounting-product-and-general-ledger.md); terminology is in the Accounting section of [CONTEXT.md](../CONTEXT.md#accounting).
+A minimal general ledger, generic first: the parts that are the same in every country. Accounting is the third product. Terminology is in the Accounting section of [CONTEXT.md](../CONTEXT.md#accounting).
 
 ## Scope
 
@@ -13,12 +13,12 @@ A minimal general ledger, generic first: the parts that are the same in every co
 | Manual journal entries with approval | Re-posting a date range after rules change (fix with manual entries) |
 | General ledger and trial balance per legal entity and date range | Budgets, cost centres beyond org units, fixed assets, bank reconciliation |
 | Accounting start date per legal entity, refusal to lock a period with unposted documents | Printing manual entries |
-| Accounts tracked by partner, partner balances and partner ledger (M16, [ADR-0051](../docs/adr/0051-business-lines-name-a-partner.md)) | |
-| Business lines from Sales invoices and receipts (M17, [ADR-0052](../docs/adr/0052-receipts-settle-named-invoices.md)) | |
-| Business lines from supplier invoices and payments (M18, [ADR-0090](../docs/adr/0090-purchasing-product.md)) | |
-| Circular 133 and 99 templates, insurance per fund, closing entries, B01 and B02 (M21, [ADR-0120](../docs/adr/0120-vietnamese-accounting-layer.md)) | |
+| Accounts tracked by partner, partner balances and partner ledger | |
+| Business lines from Sales invoices and receipts | |
+| Business lines from supplier invoices and payments | |
+| Circular 133 and 99 templates, insurance per fund, closing entries, B01 and B02 | |
 
-Chart templates for Circular 133 and Circular 99 carry the chart, the default rules, the closing accounts and the statement forms; they are applied once to a tenant without accounts ([ADR-0120](../docs/adr/0120-vietnamese-accounting-layer.md)).
+Chart templates for Circular 133 and Circular 99 carry the chart, the default rules, the closing accounts and the statement forms; they are applied once to a tenant without accounts.
 
 ## Module
 

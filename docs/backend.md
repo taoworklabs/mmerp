@@ -34,14 +34,14 @@ modules ──► shared ──► core ──► platform
 
 Dependencies only point down. Within the `core` or `shared` layer, a module may import another module directly if the dependencies form a DAG (for example `approval → record → audit, numbering, iam`). When a lower module needs to call up into a higher one (such as `record` asking `approval` whether approval is needed), the lower module defines an interface in `hooks.go` and `internal/app` wires it, just as between products. Because the higher module is created later, this wiring uses setters called after construction, for example `rec.SetApprovalGate(appr)`, `rec.OnDeleted(att)` (the higher module registers itself at construction), `ids.SetTreeHook(rec)`, `ids.SetDataProducts(rec)`, `set.SetAuthz(ids)`. In the `modules` layer, modules **never import each other**.
 
-A module is created when it first starts being used, not ahead of time. The first three waves built exactly the modules HRM needed; from wave 4 on, the core is built ahead of demand but still proven by HRM ([ADR-0023](./adr/0023-build-core-first.md)):
+A module is created when it first starts being used, not ahead of time. The first three waves built exactly the modules HRM needed; from wave 4 on, the core is built ahead of demand but still proven by HRM:
 
 | Wave | Modules | Proven by HRM flow |
 | --- | --- | --- |
 | 1 | `platform`, `iam`, `setting`, `audit`, `numbering` | Employee profiles, departments, permissions per org unit, sensitive fields |
 | 2 | `record` + `recordtest`, `approval` | Leave requests, overtime requests, employment contracts |
 | 3 | `dataio`, `shared/posting` | Importing timesheets from Excel; posting a payroll produces business lines |
-| 4 | `attachment`, `discussion`, `notification`, `printing` | Attaching scanned contracts, discussion on leave requests, approval notifications, printing payslips (M11 to M13) |
+| 4 | `attachment`, `discussion`, `notification`, `printing` | Attaching scanned contracts, discussion on leave requests, approval notifications, printing payslips |
 | Later | `customfield` | When there is a specific need for it |
 
 
@@ -51,13 +51,13 @@ A module is created when it first starts being used, not ahead of time. The firs
 | --- | --- |
 | `iam` | users, sessions, roles and permissions, org units, legal entities; API keys when needed (not yet) |
 | `setting` | settings per module and legal entity; keys prefixed by the module name (`<module>.<key>`) |
-| `numbering` | document number sequences; fixed numbering scope `(doc_type, legal entity, year)`, called by `record`. Code series for catalogue codes, tenant-wide, called by modules when a code is left empty ([ADR-0032](./adr/0032-code-series.md)) |
+| `numbering` | document number sequences; fixed numbering scope `(doc_type, legal entity, year)`, called by `record`. Code series for catalogue codes, tenant-wide, called by modules when a code is left empty |
 | `audit` | audit log and change history; `action` prefixed by the module name |
 | `record` | record type registration, document status and lifecycle, period lock |
 | `approval` | approval rules and flows; the adapter for `record`'s approval gate |
 | `attachment` | file attachments |
 | `discussion` | comments on records; mentions work together with `notification` |
-| `notification` | in-app notifications and the email job; kinds registered by modules ([ADR-0025](./adr/0025-notifications.md)) |
+| `notification` | in-app notifications and the email job; kinds registered by modules |
 | `printing` | print templates, PDF export |
 | `dataio` | Excel import/export |
 
@@ -115,7 +115,7 @@ func Module(s *Service) platform.Module {
 
 Every job's args implement `Spec() platform.JobSpec{Product, Class, System, Notify}`, and jobs are created only through `platform.Enqueue` (applies the product gate by class, records the job's requester for jobs run on behalf of a user, then inserts in the transaction of `ctx`). A job run on behalf of a user that declares `Notify` notifies the requester when the job finishes or fails; such a job must complete with `platform.CompleteJob`, so the "done" notification commits together with the job. System jobs never send notifications.
 
-A module tells a user about an event with `notification.Send(ctx, kind, ref, users)`, called in the event's transaction. Core kinds are built in; a product sends its own after registering it while wiring with `notification.RegisterKind("<product>.<name>", emailed)`, and `Send` refuses a kind nobody registered. An emailed product kind has `<kind>.email.subject` and `<kind>.email.body` in the product's server translations, and its inbox label is `<kind>.notification` in the product's area i18n. Notifications do not carry the record's content; email (if the tenant has a mail server) goes through the system job `notification.email` enqueued in the same transaction ([ADR-0025](./adr/0025-notifications.md)).
+A module tells a user about an event with `notification.Send(ctx, kind, ref, users)`, called in the event's transaction. Core kinds are built in; a product sends its own after registering it while wiring with `notification.RegisterKind("<product>.<name>", emailed)`, and `Send` refuses a kind nobody registered. An emailed product kind has `<kind>.email.subject` and `<kind>.email.body` in the product's server translations, and its inbox label is `<kind>.notification` in the product's area i18n. Notifications do not carry the record's content; email (if the tenant has a mail server) goes through the system job `notification.email` enqueued in the same transaction.
 
 `internal/app` calls each module's `NewService`, then `Module(svc)`; other modules receive that same `*Service` through `Deps`, so there is only one copy of each registry (roles, record types).
 
@@ -145,7 +145,7 @@ Every tenant's database has the tables of every module, whether or not that prod
 
 ## Org units
 
-`iam` owns the table `iam.org_units (id, parent_id, kind, name, tax_code, legal_name, address)` ([ADR-0010](./adr/0010-org-tree-and-roles.md)). This is the **permission scope tree**: a node is a place where a role can be assigned to a user, and a permission assigned at a node applies to its whole subtree. `kind` is stored as a string; for now `iam` accepts `group`, `company`, `branch`, `department`. The core only understands the meaning of `company` (legal entity) and `group` (grouping node); other kinds are added to the list when a product needs them.
+`iam` owns the table `iam.org_units (id, parent_id, kind, name, tax_code, legal_name, address)`. This is the **permission scope tree**: a node is a place where a role can be assigned to a user, and a permission assigned at a node applies to its whole subtree. `kind` is stored as a string; for now `iam` accepts `group`, `company`, `branch`, `department`. The core only understands the meaning of `company` (legal entity) and `group` (grouping node); other kinds are added to the list when a product needs them.
 
 This tree is not a business model. Which store a warehouse belongs to, which department an employee belongs to, which project a site belongs to are relations owned by business modules, in their own tables. Those tables may reference `org_unit_id` when the object needs to fall within a permission scope, but not every object needs to be a node in the tree. For example, a warehouse that needs no permissions of its own does not need to be a node.
 
@@ -194,7 +194,7 @@ A single rule:
 - **Reads may join with SQL along the dependency direction**, and the query must live in the reading module's `queries/`. A module may join its own schema, those of its layer and of the lower layers (`core`, `shared`). A module in `modules/` may also join the schemas of the other modules of its own product and of the products its product has declared as dependencies; joining the schema of an undeclared product fails CI. `scripts/check-queries.mjs` reads the dependency map from the composition root, so the check and the running app cannot disagree, and it fails a module whose product the map does not list. Its own rules are kept honest by `scripts/query-fixtures`, a tree with one planted violation per rule. A cross read is a real dependency, so it must be declared like any other dependency. That way, when the owning module renames or drops a table or column, `make gen` fails on every query that references it. `make gen` cannot detect a change in a column's meaning, so changing a meaning requires a new column.
 - **What you need goes in `deps.go`: required dependencies.** A module calling a lower layer (`shared`, `core`) imports it directly. A module calling another product declares an interface in its own `deps.go`; `internal/app` passes the implementation in. **A dependency never has a no-op version**, because a required operation that "succeeds but does nothing" (for example reserving stock) is wrong data. A product that needs another product requires both to be enabled: dependencies between products are declared in code, and the app refuses to start when a dependency product is missing. If only one feature of the product needs the other product, the implementation returns `ErrUnavailable` when the other product is not enabled, and the frontend hides that feature.
 - **What you emit goes in `hooks.go`: optional reactions.** When another module needs to react to this module's actions, this module defines a hook interface and calls it at the right moment. `internal/app` wires it. If no module reacts, or the reacting product is not enabled, the hook is a no-op. The emitting module must work correctly when the hook is a no-op.
-- **A hook failure does not break the main operation, unless explicitly chosen.** By default, a hook only puts a River job on the queue with `platform.Enqueue` in the same transaction: the job is guaranteed to be written if the main operation succeeds, and a failure while processing the job is retried without rolling back the main operation. Synchronous hooks (whose failure rolls back the whole operation) are used only for invariants that must be strictly consistent, and the reason must be recorded in an ADR.
+- **A hook failure does not break the main operation, unless explicitly chosen.** By default, a hook only puts a River job on the queue with `platform.Enqueue` in the same transaction: the job is guaranteed to be written if the main operation succeeds, and a failure while processing the job is retried without rolling back the main operation. Synchronous hooks (whose failure rolls back the whole operation) are used only for invariants that must be strictly consistent, and the module's product doc says why.
 - **No events.** A hook is a direct call to a known interface, not an event bus.
 
 ## Calling the core
@@ -204,7 +204,7 @@ A product module reaches the core only through these entry points. A need none o
 | Need | Entry point |
 | --- | --- |
 | Permission at org units | `iam.Allowed` / `iam.Require(ctx, product, perm, unit, more...)` (every unit must be in scope); lists filter with `iam.Scope`; tenant-wide catalogues use `iam.RequireTenantWide` |
-| Who may do what with a record | The record type's permission declaration, with an optional relation grant and refine hook; modules ask `record.Can`, or `record.Visible` to answer not found ([ADR-0034](./adr/0034-record-types-declare-permissions.md)) |
+| Who may do what with a record | The record type's permission declaration, with an optional relation grant and refine hook; modules ask `record.Can`, or `record.Visible` to answer not found |
 | Document lifecycle | `record.Create` / `Edit` before the module's own rows, in the same transaction; drafts are deleted through the core route, which calls the type's delete hook; status changes through `record`'s routes, reacting in `OnTransition` and `BeforeSubmit`; `record.Touch` before changing only a draft's child rows; `record.Lock` (module-facing, checks nothing) before a write that depends on a document without changing it |
 | `allowed_actions` | `record.Actions(ctx, doc, extra...)` for a record (lifecycle actions by status, `print`, `export`, then the module's own extras; a catalog record passes only its `Ref` and gets `edit`); `record.TypeActions` for `create` and `import` before a record exists |
 | Writes while a product is disabled | `platform.ProductGate`; `record`, the route middleware, settings, jobs, prints, imports and exports apply it by the registered product |
@@ -236,13 +236,25 @@ In order of preference, stop at the first approach that solves the problem:
 
 There is no tenant-specific code. A tenant-specific need that configuration cannot meet has two options: make it a general feature (with a setting to turn it on/off), or decline. Reason: every custom code copy is a branch that must be upgraded separately forever, and with on-premise the number of branches grows with the number of customers.
 
+## Rules for every change
+
+A change is done when what it adds keeps the contract intact from table to screen. The `new-module`, `new-document-type` and `new-screen` skills apply the same rules; change one place and change both.
+
+- **Tables:** every new table belongs to exactly one module, and only that module's service writes to it.
+- **Fields:** status and type columns have a `CHECK` with exactly the set of values the service accepts; columns are `NOT NULL` unless empty has a meaning. The DB constraint and the service check say the same thing.
+- **Money and dates:** money is `bigint` in the currency's minor unit (for VND, the đồng); intermediate calculations use `decimal` and round once through `platform.Round` or `platform.Allocate`. Business dates are `date`. There are no foreign currencies yet; when there are, each currency declares its number of decimal places.
+- **IDs:** easily confused ID pairs crossing a module boundary (`types.go`, `deps.go`, hooks) use a dedicated type declared by the owning module (e.g. `iam.UserID` differs from `hrm.EmployeeID`); store and API stay `int64`. Apply when touching the code, not in one sweep.
+- **Queries:** only through sqlc, no dynamically assembled SQL.
+- **Frontend:** only use types generated from OpenAPI; never redeclare API types by hand.
+- **Module-specific status:** each status column has a single transition function, with tests for forbidden transitions.
+
 ## Terminology
 
 Terms live in [CONTEXT.md](../CONTEXT.md): one section for the core and one per product. A term used by two products must have the same meaning, or there must be two different names.
 
 ## Adding a module
 
-1. Write an ADR in `docs/adr/`, covering:
+1. Decide, and write into the product doc (`products/<product>.md`):
    - the module's layer and scope;
    - the entities it owns;
    - `deps.go`: what the module needs from other modules;

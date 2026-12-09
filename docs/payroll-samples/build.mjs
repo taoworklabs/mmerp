@@ -302,7 +302,7 @@ g.getRow(1).font = { bold: true };
   ['Truy lĩnh, truy thu cùng năm', 'Lập ở kỳ đang mở như một khoản cộng/trừ, chịu thuế ở kỳ chi trả; không sửa kỳ đã chốt. Khoản điều chỉnh trong mẫu không tính BH.', 'Thời điểm xác định thu nhập chịu thuế là lúc trả; phần trừ vào kỳ sau là giả định'],
   ['Truy thu khác năm (CHƯA CHỐT)', 'Ví dụ 01/2027 thu lại khoản trả thừa của 12/2026: trừ vào kỳ hiện tại thì quyết toán năm 2026 không tự cân. Cần quy tắc riêng; chưa có dòng mẫu.', 'Cần tìm hướng dẫn của cơ quan thuế'],
   ['Khấu trừ thuế', 'Mọi người là cá nhân cư trú, HĐ từ 3 tháng, khấu trừ theo biểu lũy tiến từng tháng.', 'Luật Thuế TNCN 109/2025/QH15'],
-  ['Làm tròn', 'Từng khoản của từng người làm tròn tới đồng, nửa xa số 0 (chế độ line). Thực lĩnh không làm tròn thêm.', 'ADR-0006'],
+  ['Làm tròn', 'Từng khoản của từng người làm tròn tới đồng, nửa xa số 0 (chế độ line). Thực lĩnh không làm tròn thêm.', 'Quy tắc làm tròn của hệ thống (platform.Round)'],
   ['Chưa có trong mẫu', 'Trợ cấp thôi việc khi nhập muộn sau kỳ đã chốt, đoàn phí công đoàn của người lao động, khoản hỗ trợ miễn thuế (ăn ca…), người không cư trú, HĐ dưới 3 tháng, truy thu khác năm, vượt giới hạn tăng ca năm.', 'Bổ sung khi cần'],
 ].forEach((r, i) => g.addRow([i + 1, ...r]));
 for (const col of [2, 3, 4]) g.getColumn(col).alignment = { wrapText: true, vertical: 'top' };

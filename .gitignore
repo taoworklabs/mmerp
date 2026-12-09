@@ -41,3 +41,6 @@ web/test-results/
 web/playwright-report/
 
 .superpowers/
+
+# Working plans and specs from agent skills stay local
+docs/superpowers/
