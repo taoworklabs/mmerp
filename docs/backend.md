@@ -236,6 +236,34 @@ In order of preference, stop at the first approach that solves the problem:
 
 There is no tenant-specific code. A tenant-specific need that configuration cannot meet has two options: make it a general feature (with a setting to turn it on/off), or decline. Reason: every custom code copy is a branch that must be upgraded separately forever, and with on-premise the number of branches grows with the number of customers.
 
+## Localisation
+
+Vietnam is the only localisation. Country rules touch every product, so each one is classed by the layer it belongs to:
+
+- **Numbers** (rates, caps, brackets, defaults that change with the law) are data with effective dates, edited without a release.
+- **Structures** (charts of accounts, account mapping, statement forms) are templates shipped as data and applied to a tenant, then owned by it.
+- **Logic** (how an amount is computed, a statutory report) is Go code with tests. It is never turned into configuration or a formula language: the law branches too much, and every amount must keep the money and rounding rules.
+- **Shapes** (fields, enums, line types) stay generic: a country concept is a kind with an amount, not a field or column named after it.
+- **Formatting and defaults** (language, time zone, number and date formats) are settings and i18n.
+
+Where each module stands:
+
+| Where | Already data or settings | Still tied to Vietnam in code |
+| --- | --- | --- |
+| `platform`, `printing`, frontend | Language (`vi`, `en`), tenant time zone (default `Asia/Ho_Chi_Minh`), number and date formats per locale | One currency (VND, no decimals): `platform.Round`, print money in đồng, `MoneyField`; A4 pages |
+| `shared/tax` | | VAT rates are a fixed list (`none`, `0`, `5`, `8`, `10`), though a rate such as 8 % is a temporary reduction set by decree |
+| `sales`, `purchase` | Account mapping of their business lines (chart templates) | A supplier invoice's symbol and number follow the Vietnamese invoice format |
+| `accounting` | Circular 133 and 99 charts, rules, closing accounts and statement forms (`templates/*.json`) | |
+| `hrm` | Legal parameters | Pay, insurance and PIT computation and the statutory reports; payroll amounts carry one field per Vietnamese fund; business line types name the funds ([hrm.md](../products/hrm.md#localisation)) |
+
+No country seam is built before a second country needs it: an interface with one implementation would be shaped wrongly. Until then, changes keep the way open:
+
+- A number the law changes from time to time goes into data, never a constant; one fixed in the law itself (overtime multipliers) may stay in code. When a list in the table above is touched (VAT rates first), move it into data in the same change.
+- Country logic and reports stay in their own files, apart from the generic parts of the module.
+- Country rules are written down in the product doc that owns them, with their legal source.
+
+When a second country arrives, each affected module moves its Vietnamese logic into its own package behind one interface, chosen by the legal entity's country (a setting), and currency gets its number of decimal places.
+
 ## Rules for every change
 
 A change is done when what it adds keeps the contract intact from table to screen. The `new-module`, `new-document-type` and `new-screen` skills apply the same rules; change one place and change both.
@@ -247,6 +275,7 @@ A change is done when what it adds keeps the contract intact from table to scree
 - **Queries:** only through sqlc, no dynamically assembled SQL.
 - **Frontend:** only use types generated from OpenAPI; never redeclare API types by hand.
 - **API readable by agents:** every Huma operation has a `Summary` (what it does, in a few words) and a `Description` (when to use it, what it returns, its error codes); request and response fields carry `doc` tags with units and meaning (money in minor units, which date). Errors are stable codes with parameters. An agent reads this spec to pick and call operations ([platform.md](./platform.md#api-and-ai-access)). Many existing operations lack them; add them when touching a route.
+- **Localisation:** a number the law changes from time to time is data, not a constant; a country concept is a kind with an amount, not a field ([Localisation](#localisation)).
 - **Lists through the data engine:** list filters and sort keys are declared through `data.List`, so screens and agents filter the same way.
 - **Module-specific status:** each status column has a single transition function, with tests for forbidden transitions.
 
