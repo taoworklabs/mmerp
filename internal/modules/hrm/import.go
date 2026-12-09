@@ -36,6 +36,7 @@ func (s *Service) registerDataIO() {
 	s.registerEmployeeIO()
 	s.registerReports()
 	s.d.DataIO.RegisterImport(dataio.Import{Kind: leaveBalanceImport, Product: "hrm", Header: s.leaveBalanceHeader, Run: s.importLeaveBalances})
+	s.d.DataIO.RegisterImport(dataio.Import{Kind: punchImport, Product: "hrm", Header: s.punchHeader, Run: s.importPunches})
 }
 
 func (s *Service) locale(ctx context.Context) (string, error) {

@@ -72,3 +72,12 @@ SELECT id, code, full_name, hire_date, termination_date FROM hrm.employees
 WHERE org_unit_id = @org_unit_id AND hire_date <= @period_end::date
   AND (termination_date IS NULL OR termination_date >= @period_start::date)
 ORDER BY lower(code);
+
+-- name: EmployeesByAttendanceCodes :many
+SELECT id, attendance_code, org_unit_id FROM hrm.employees WHERE attendance_code = ANY(@codes::text[]);
+
+-- name: ImportPunches :execrows
+-- A punch already there is skipped, so a file can be imported again.
+INSERT INTO hrm.punches (employee_id, at, source, created_by)
+SELECT unnest(@employee_ids::bigint[]), unnest(@ats::timestamptz[]), 'import', @created_by
+ON CONFLICT (employee_id, at) DO NOTHING;

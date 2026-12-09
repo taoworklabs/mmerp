@@ -155,6 +155,36 @@ func (q *Queries) EmployeeShifts(ctx context.Context, employeeIds []int64) ([]Em
 	return items, nil
 }
 
+const employeesByAttendanceCodes = `-- name: EmployeesByAttendanceCodes :many
+SELECT id, attendance_code, org_unit_id FROM hrm.employees WHERE attendance_code = ANY($1::text[])
+`
+
+type EmployeesByAttendanceCodesRow struct {
+	ID             int64
+	AttendanceCode pgtype.Text
+	OrgUnitID      int64
+}
+
+func (q *Queries) EmployeesByAttendanceCodes(ctx context.Context, codes []string) ([]EmployeesByAttendanceCodesRow, error) {
+	rows, err := q.db.Query(ctx, employeesByAttendanceCodes, codes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EmployeesByAttendanceCodesRow
+	for rows.Next() {
+		var i EmployeesByAttendanceCodesRow
+		if err := rows.Scan(&i.ID, &i.AttendanceCode, &i.OrgUnitID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getPunch = `-- name: GetPunch :one
 SELECT employee_id, at, source FROM hrm.punches WHERE id = $1
 `
@@ -170,6 +200,27 @@ func (q *Queries) GetPunch(ctx context.Context, id int64) (GetPunchRow, error) {
 	var i GetPunchRow
 	err := row.Scan(&i.EmployeeID, &i.At, &i.Source)
 	return i, err
+}
+
+const importPunches = `-- name: ImportPunches :execrows
+INSERT INTO hrm.punches (employee_id, at, source, created_by)
+SELECT unnest($1::bigint[]), unnest($2::timestamptz[]), 'import', $3
+ON CONFLICT (employee_id, at) DO NOTHING
+`
+
+type ImportPunchesParams struct {
+	EmployeeIds []int64
+	Ats         []pgtype.Timestamptz
+	CreatedBy   int64
+}
+
+// A punch already there is skipped, so a file can be imported again.
+func (q *Queries) ImportPunches(ctx context.Context, arg ImportPunchesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, importPunches, arg.EmployeeIds, arg.Ats, arg.CreatedBy)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const insertPunch = `-- name: InsertPunch :one

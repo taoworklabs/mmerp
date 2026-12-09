@@ -77,3 +77,16 @@ func TestSplitPunches(t *testing.T) {
 		t.Fatalf("no shift: got %v", got)
 	}
 }
+
+func TestCellTime(t *testing.T) {
+	loc := vn(t)
+	want := time.Date(2026, 3, 2, 18, 0, 0, 0, loc)
+	for _, cell := range []string{"2026-03-02 18:00", "2/3/2026 18:00:00", " 02/03/2026  18:00 ", "46083.75"} {
+		if got, ok := cellTime(cell, loc); !ok || !got.Equal(want) {
+			t.Errorf("%q = %v, %v", cell, got, ok)
+		}
+	}
+	if _, ok := cellTime("18:00", loc); ok {
+		t.Error("a time without a date was read")
+	}
+}
