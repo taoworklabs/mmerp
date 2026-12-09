@@ -104,6 +104,12 @@ Product description: [products/hrm.md](./products/hrm.md).
 - **Leave balance grant or adjustment** (vi: "Cấp, điều chỉnh quỹ phép"): adding or subtracting days to an employee's leave balance for a year, with a mandatory reason; needs the `leave_admin` role.
 - **Timesheet** (`hrm.timesheet`, vi: "Bảng chấm công"): attendance for a pay period of an org unit. `posted` means attendance is finalized. Each unit has at most one non-cancelled timesheet per period.
 - **Timesheet line** (vi: "Dòng bảng công"): the days actually worked (0.5 or 1) by an employee on one day of the timesheet. An empty cell means not worked. By convention no attendance is recorded on leave days and holidays, but such lines are still accepted; payroll ignores lines falling on a holiday or weekly day off, and worked days plus paid leave days count at most 1 per day.
+- **Shift type** (vi: "Ca làm việc"): a kind of shift: start and end as wall-clock times in the tenant time zone (an end not after the start ends the next day), an optional break inside it, and the minutes a clock-in may be late or a clock-out early and still count as on time. Tenant-wide.
+- **Default shift** (vi: "Ca mặc định"): the shift an employee works every day unless a shift day says otherwise. Without one, attendance gives the employee no days worked.
+- **Shift day** (vi: "Ca theo ngày"): one employee's shift on one date, overriding the default shift, or "no shift".
+- **Punch** (vi: "Lượt chấm"): one clock-in or clock-out of an employee at an instant: the employee's own on the web, entered by HR, or imported from a time clock's file. Plain data, not a document; the timesheet is what payroll reads.
+- **Attendance code** (vi: "Mã chấm công"): an employee's ID on the time clock, unique, used to match a clock's file to employees.
+- **Attendance** (vi: "Chấm công"): what an employee's shift and punches give per day: days worked (0.5 or 1) and whether they were late, left early or miss a punch. A draft timesheet takes it with "Fill from attendance".
 - **Payroll** (`hrm.payroll`, vi: "Bảng lương"): pay for a pay period of a legal entity. `posted` means pay is finalized. Stores all inputs used for the computation.
 - **Payslip** (vi: "Phiếu lương"): the print of one employee's line of a payroll (`hrm.payslip`).
 - **Personal space** (vi: "Cá nhân"): the home tile where a user linked to an employee profile (`hrm.employees.user_id`) sees their own HRM data: attendance, payslips, leave and overtime, profile. It is the only HRM home of anyone without an HRM role, direct managers included.

@@ -8,7 +8,7 @@ What is built, what comes next, and what is not planned yet. Git history holds t
 | --- | --- |
 | Core | Sign-in and accounts, org tree and roles, enabled products, document lifecycle with numbering and period lock, approval flows, attachments and discussion, notifications, PDF printing, Excel import and export, audit, background jobs, data engine for lists, personal list views, code series |
 | Shared master data | Partners, items, VAT, stock ledger with lots and serials, moving-average valuation |
-| HRM | Employee profiles, contracts, leave (with accrual), overtime, timesheets, payroll checked against 30 samples, terminations, insurance and PIT reports |
+| HRM | Employee profiles, contracts, leave (with accrual), overtime, shifts and attendance (web clock-in, time clock file import), timesheets, payroll checked against 30 samples, terminations, insurance and PIT reports |
 | Sales | Customers, quotations, sales orders, deliveries, invoices, receipts |
 | Purchasing | Suppliers, purchase orders, goods receipts, supplier invoices, payments |
 | Stock | Warehouses, transfers, stocktakes, adjustments |
@@ -36,7 +36,7 @@ The direction: any AI client can read the company's data and draft its work, und
 | Item | When to revisit |
 | --- | --- |
 | Custom fields | When a deployment needs something specific |
-| Pay periods other than the calendar month, time clocks, salary payment through banks, electronic social insurance (BHXH điện tử) | Per [products/hrm.md](../products/hrm.md#scope) |
+| Pay periods other than the calendar month, direct time clock connections, salary payment through banks, electronic social insurance (BHXH điện tử) | Per [products/hrm.md](../products/hrm.md#scope) |
 | Accounting: VAT declarations, CIT, HTKK export, due dates and aging, multiple currencies | Per [products/accounting.md](../products/accounting.md#scope) |
 | Sales: CRM pipeline, e-invoices, foreign currencies, price lists | Per [products/sales.md](../products/sales.md#scope) |
 | Cloud model B | When operating cloud model A becomes overloaded ([tenancy.md](./tenancy.md#cloud-path-from-a-to-b)) |
