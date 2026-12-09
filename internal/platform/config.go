@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -25,6 +26,8 @@ type Config struct {
 	SlowQuery time.Duration
 	// RootPassword is the first password of the root account, needed only until it exists.
 	RootPassword string
+	// TrustedProxies may set X-Forwarded-For; the client's address is read through them.
+	TrustedProxies []netip.Prefix
 }
 
 // LoadConfig reads and validates every variable, reporting all problems at once.
@@ -56,6 +59,16 @@ func LoadConfig() (Config, error) {
 		errs = append(errs, fmt.Errorf("SLOW_QUERY_MS: %w", err))
 	} else {
 		cfg.SlowQuery = time.Duration(ms) * time.Millisecond
+	}
+	for p := range strings.SplitSeq(os.Getenv("TRUSTED_PROXIES"), ",") {
+		if p = strings.TrimSpace(p); p == "" {
+			continue
+		}
+		if prefix, err := netip.ParsePrefix(p); err != nil {
+			errs = append(errs, fmt.Errorf("TRUSTED_PROXIES: %w", err))
+		} else {
+			cfg.TrustedProxies = append(cfg.TrustedProxies, prefix.Masked())
+		}
 	}
 	return cfg, errors.Join(errs...)
 }

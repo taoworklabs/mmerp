@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"reflect"
 	"slices"
 	"strings"
@@ -129,6 +130,8 @@ type Env struct {
 	Keys       *platform.Keyring
 	Files      platform.Files
 	Jobs       *river.Client[pgx.Tx]
+	// TrustedProxies may tell the client's address in X-Forwarded-For.
+	TrustedProxies []netip.Prefix
 }
 
 func (env Env) context(ctx context.Context) context.Context {
@@ -174,7 +177,7 @@ func NewJobs(env Env, modules []platform.Module) (*river.Client[pgx.Tx], error) 
 func New(env Env, modules []platform.Module, webFS fs.FS) http.Handler {
 	pool, log := env.Pool, env.Log
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.Recoverer)
+	r.Use(middleware.RequestID, middleware.Recoverer, platform.ClientMiddleware(env.TrustedProxies))
 	// Huma bounds JSON bodies but not multipart ones; nothing takes more than this.
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
