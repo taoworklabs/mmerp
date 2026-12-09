@@ -794,6 +794,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A unit's month: each current employee's shift, punches and the days they make. */
+        get: operations["get-attendance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/calendars/{legal_entity}": {
         parameters: {
             query?: never;
@@ -1273,6 +1290,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/me/punches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Records the actor's own clock-in or clock-out now. */
+        post: operations["check-in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/overtimes": {
         parameters: {
             query?: never;
@@ -1454,6 +1488,39 @@ export interface paths {
         put: operations["save-punch-networks"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/punches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Records a clock-in or clock-out HR enters for an employee. */
+        post: operations["create-punch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/punches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete-punch"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3464,6 +3531,34 @@ export interface components {
             /** Format: int64 */
             max_mb: number;
         };
+        Attendance: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/Attendance.json
+             */
+            readonly $schema?: string;
+            allowed_actions: string[];
+            days: components["schemas"]["AttendanceDay"][];
+            employees: components["schemas"]["TimesheetEmployee"][];
+            off_days: string[];
+            shift_types: components["schemas"]["ShiftType"][];
+        };
+        AttendanceDay: {
+            /** Format: date */
+            date: string;
+            /** @enum {string} */
+            days: "" | "0.5" | "1";
+            early: boolean;
+            /** Format: int64 */
+            employee_id: number;
+            late: boolean;
+            /** @description A single punch: the clock-in or clock-out is missing */
+            missing: boolean;
+            punches: components["schemas"]["Punch"][];
+            /** Format: int64 */
+            shift_type_id: number | null;
+        };
         AvailabilityOutputBody: {
             /**
              * Format: uri
@@ -5292,6 +5387,7 @@ export interface components {
             kind: "work" | "rest" | "holiday";
             leave: components["schemas"]["MyDayLeave"];
             overtime_hours: string | null;
+            punches: components["schemas"]["Punch"][];
             worked: string | null;
             worked_closed: boolean;
         };
@@ -5689,6 +5785,18 @@ export interface components {
              * @description Generated once per form: sending it again returns the first document
              */
             request_id?: string;
+        };
+        NewPunch: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/NewPunch.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            employee_id: number;
         };
         NewReceipt: {
             /**
@@ -6568,6 +6676,27 @@ export interface components {
             saved_by_name: string | null;
             /** Format: int64 */
             version: number;
+        };
+        Punch: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/Punch.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            employee_id: number;
+            /** Format: int64 */
+            id: number;
+            ip: string | null;
+            /**
+             * @description web: the employee's own; manual: entered by HR; import: from a time clock's file
+             * @enum {string}
+             */
+            source: "web" | "manual" | "import";
+            user_agent: string | null;
         };
         PunchNetworksOutputBody: {
             /**
@@ -10532,6 +10661,38 @@ export interface operations {
             };
         };
     };
+    "get-attendance": {
+        parameters: {
+            query: {
+                org_unit_id: number;
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attendance"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "get-work-calendar": {
         parameters: {
             query: {
@@ -11865,6 +12026,35 @@ export interface operations {
             };
         };
     };
+    "check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Punch"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "list-overtimes": {
         parameters: {
             query?: {
@@ -12372,6 +12562,68 @@ export interface operations {
                 "application/json": components["schemas"]["SavePunchNetworksInputBody"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-punch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPunch"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-punch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {

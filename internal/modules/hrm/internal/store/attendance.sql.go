@@ -7,9 +7,58 @@ package store
 
 import (
 	"context"
+	"net/netip"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const attendanceEmployees = `-- name: AttendanceEmployees :many
+SELECT id, code, full_name, hire_date, termination_date FROM hrm.employees
+WHERE org_unit_id = $1 AND hire_date <= $2::date
+  AND (termination_date IS NULL OR termination_date >= $3::date)
+ORDER BY lower(code)
+`
+
+type AttendanceEmployeesParams struct {
+	OrgUnitID   int64
+	PeriodEnd   pgtype.Date
+	PeriodStart pgtype.Date
+}
+
+type AttendanceEmployeesRow struct {
+	ID              int64
+	Code            string
+	FullName        string
+	HireDate        pgtype.Date
+	TerminationDate pgtype.Date
+}
+
+// Employees now in the unit who are employed during the period.
+func (q *Queries) AttendanceEmployees(ctx context.Context, arg AttendanceEmployeesParams) ([]AttendanceEmployeesRow, error) {
+	rows, err := q.db.Query(ctx, attendanceEmployees, arg.OrgUnitID, arg.PeriodEnd, arg.PeriodStart)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AttendanceEmployeesRow
+	for rows.Next() {
+		var i AttendanceEmployeesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.FullName,
+			&i.HireDate,
+			&i.TerminationDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const createShiftType = `-- name: CreateShiftType :one
 INSERT INTO hrm.shift_types (name, start_time, end_time, break_start, break_minutes, late_grace_minutes, early_grace_minutes, active)
@@ -45,6 +94,15 @@ func (q *Queries) CreateShiftType(ctx context.Context, arg CreateShiftTypeParams
 	return id, err
 }
 
+const deletePunch = `-- name: DeletePunch :exec
+DELETE FROM hrm.punches WHERE id = $1
+`
+
+func (q *Queries) DeletePunch(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, deletePunch, id)
+	return err
+}
+
 const deletePunchNetworks = `-- name: DeletePunchNetworks :exec
 DELETE FROM hrm.punch_networks WHERE legal_entity_id = $1
 `
@@ -66,6 +124,81 @@ type DeleteShiftDayParams struct {
 func (q *Queries) DeleteShiftDay(ctx context.Context, arg DeleteShiftDayParams) error {
 	_, err := q.db.Exec(ctx, deleteShiftDay, arg.EmployeeID, arg.Date)
 	return err
+}
+
+const employeeShifts = `-- name: EmployeeShifts :many
+SELECT id, shift_type_id FROM hrm.employees WHERE id = ANY($1::bigint[])
+`
+
+type EmployeeShiftsRow struct {
+	ID          int64
+	ShiftTypeID pgtype.Int8
+}
+
+func (q *Queries) EmployeeShifts(ctx context.Context, employeeIds []int64) ([]EmployeeShiftsRow, error) {
+	rows, err := q.db.Query(ctx, employeeShifts, employeeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EmployeeShiftsRow
+	for rows.Next() {
+		var i EmployeeShiftsRow
+		if err := rows.Scan(&i.ID, &i.ShiftTypeID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getPunch = `-- name: GetPunch :one
+SELECT employee_id, at, source FROM hrm.punches WHERE id = $1
+`
+
+type GetPunchRow struct {
+	EmployeeID int64
+	At         pgtype.Timestamptz
+	Source     string
+}
+
+func (q *Queries) GetPunch(ctx context.Context, id int64) (GetPunchRow, error) {
+	row := q.db.QueryRow(ctx, getPunch, id)
+	var i GetPunchRow
+	err := row.Scan(&i.EmployeeID, &i.At, &i.Source)
+	return i, err
+}
+
+const insertPunch = `-- name: InsertPunch :one
+INSERT INTO hrm.punches (employee_id, at, source, ip, user_agent, created_by)
+VALUES ($1, $2, $3, CAST($4::text AS inet), $5, $6)
+RETURNING id
+`
+
+type InsertPunchParams struct {
+	EmployeeID int64
+	At         pgtype.Timestamptz
+	Source     string
+	Ip         pgtype.Text
+	UserAgent  pgtype.Text
+	CreatedBy  int64
+}
+
+func (q *Queries) InsertPunch(ctx context.Context, arg InsertPunchParams) (int64, error) {
+	row := q.db.QueryRow(ctx, insertPunch,
+		arg.EmployeeID,
+		arg.At,
+		arg.Source,
+		arg.Ip,
+		arg.UserAgent,
+		arg.CreatedBy,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertPunchNetworks = `-- name: InsertPunchNetworks :exec
@@ -125,6 +258,56 @@ func (q *Queries) PunchNetworks(ctx context.Context, legalEntityID int64) ([]str
 	return items, nil
 }
 
+const punchesBetween = `-- name: PunchesBetween :many
+SELECT id, employee_id, at, source, ip, user_agent
+FROM hrm.punches
+WHERE employee_id = ANY($1::bigint[]) AND at >= $2 AND at < $3
+ORDER BY employee_id, at
+`
+
+type PunchesBetweenParams struct {
+	EmployeeIds []int64
+	FromAt      pgtype.Timestamptz
+	ToAt        pgtype.Timestamptz
+}
+
+type PunchesBetweenRow struct {
+	ID         int64
+	EmployeeID int64
+	At         pgtype.Timestamptz
+	Source     string
+	Ip         *netip.Addr
+	UserAgent  pgtype.Text
+}
+
+// Punches of the employees from (inclusive) to (exclusive), in time order.
+func (q *Queries) PunchesBetween(ctx context.Context, arg PunchesBetweenParams) ([]PunchesBetweenRow, error) {
+	rows, err := q.db.Query(ctx, punchesBetween, arg.EmployeeIds, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PunchesBetweenRow
+	for rows.Next() {
+		var i PunchesBetweenRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EmployeeID,
+			&i.At,
+			&i.Source,
+			&i.Ip,
+			&i.UserAgent,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setEmployeeShift = `-- name: SetEmployeeShift :exec
 UPDATE hrm.employees SET shift_type_id = $1 WHERE id = $2
 `
@@ -137,6 +320,37 @@ type SetEmployeeShiftParams struct {
 func (q *Queries) SetEmployeeShift(ctx context.Context, arg SetEmployeeShiftParams) error {
 	_, err := q.db.Exec(ctx, setEmployeeShift, arg.ShiftTypeID, arg.ID)
 	return err
+}
+
+const shiftOverrides = `-- name: ShiftOverrides :many
+SELECT employee_id, date, shift_type_id FROM hrm.shift_days
+WHERE employee_id = ANY($1::bigint[]) AND date BETWEEN $2 AND $3
+`
+
+type ShiftOverridesParams struct {
+	EmployeeIds []int64
+	FromDate    pgtype.Date
+	ToDate      pgtype.Date
+}
+
+func (q *Queries) ShiftOverrides(ctx context.Context, arg ShiftOverridesParams) ([]HrmShiftDay, error) {
+	rows, err := q.db.Query(ctx, shiftOverrides, arg.EmployeeIds, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HrmShiftDay
+	for rows.Next() {
+		var i HrmShiftDay
+		if err := rows.Scan(&i.EmployeeID, &i.Date, &i.ShiftTypeID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const shiftTypeActive = `-- name: ShiftTypeActive :one

@@ -11,6 +11,7 @@ func registerHandlers(api huma.API, s *Service) {
 	registerShiftHandlers(api, s)
 	registerShiftDayHandlers(api, s)
 	registerPunchNetworkHandlers(api, s)
+	registerPunchHandlers(api, s)
 	registerPayrollHandlers(api, s)
 	registerSetupHandlers(api, s)
 	registerOvertimeHandlers(api, s)

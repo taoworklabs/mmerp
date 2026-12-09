@@ -42,6 +42,8 @@ type MyDay struct {
 	Leave *MyDayLeave `json:"leave"`
 	// Posted overtime hours, day and night shift together.
 	OvertimeHours *string `json:"overtime_hours"`
+	// Clock-ins and clock-outs of the day, in the tenant time zone.
+	Punches []Punch `json:"punches" nullable:"false"`
 }
 
 type MyDayLeave struct {

@@ -792,6 +792,113 @@
         ],
         "type": "object"
       },
+      "Attendance": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/Attendance.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceDay"
+            },
+            "type": "array"
+          },
+          "employees": {
+            "items": {
+              "$ref": "#/components/schemas/TimesheetEmployee"
+            },
+            "type": "array"
+          },
+          "off_days": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "shift_types": {
+            "items": {
+              "$ref": "#/components/schemas/ShiftType"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "employees",
+          "shift_types",
+          "off_days",
+          "days",
+          "allowed_actions"
+        ],
+        "type": "object"
+      },
+      "AttendanceDay": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "days": {
+            "enum": [
+              "",
+              "0.5",
+              "1"
+            ],
+            "type": "string"
+          },
+          "early": {
+            "type": "boolean"
+          },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "late": {
+            "type": "boolean"
+          },
+          "missing": {
+            "description": "A single punch: the clock-in or clock-out is missing",
+            "type": "boolean"
+          },
+          "punches": {
+            "items": {
+              "$ref": "#/components/schemas/Punch"
+            },
+            "type": "array"
+          },
+          "shift_type_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "employee_id",
+          "date",
+          "shift_type_id",
+          "punches",
+          "days",
+          "late",
+          "early",
+          "missing"
+        ],
+        "type": "object"
+      },
       "AvailabilityOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -6488,6 +6595,12 @@
               "null"
             ]
           },
+          "punches": {
+            "items": {
+              "$ref": "#/components/schemas/Punch"
+            },
+            "type": "array"
+          },
           "worked": {
             "type": [
               "string",
@@ -6504,7 +6617,8 @@
           "worked",
           "worked_closed",
           "leave",
-          "overtime_hours"
+          "overtime_hours",
+          "punches"
         ],
         "type": "object"
       },
@@ -7574,6 +7688,33 @@
         "required": [
           "legal_entity_id",
           "month"
+        ],
+        "type": "object"
+      },
+      "NewPunch": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/NewPunch.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "employee_id",
+          "at"
         ],
         "type": "object"
       },
@@ -10019,6 +10160,62 @@
           "version",
           "saved_at",
           "saved_by_name"
+        ],
+        "type": "object"
+      },
+      "Punch": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/Punch.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "description": "web: the employee's own; manual: entered by HR; import: from a time clock's file",
+            "enum": [
+              "web",
+              "manual",
+              "import"
+            ],
+            "type": "string"
+          },
+          "user_agent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "employee_id",
+          "at",
+          "source",
+          "ip",
+          "user_agent"
         ],
         "type": "object"
       },
@@ -18975,6 +19172,60 @@
         ]
       }
     },
+    "/hrm/attendance": {
+      "get": {
+        "description": "A unit's month: each current employee's shift, punches and the days they make.",
+        "operationId": "get-attendance",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "org_unit_id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attendance"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
     "/hrm/calendars/{legal_entity}": {
       "get": {
         "description": "Weekly days off by version and the holidays of a year; allowed_actions has manage.",
@@ -21085,6 +21336,38 @@
         ]
       }
     },
+    "/hrm/me/punches": {
+      "post": {
+        "description": "Records the actor's own clock-in or clock-out now.",
+        "operationId": "check-in",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Punch"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
     "/hrm/overtimes": {
       "get": {
         "operationId": "list-overtimes",
@@ -21915,6 +22198,83 @@
           },
           "required": true
         },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/punches": {
+      "post": {
+        "description": "Records a clock-in or clock-out HR enters for an employee.",
+        "operationId": "create-punch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPunch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedOutputBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/punches/{id}": {
+      "delete": {
+        "operationId": "delete-punch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "No Content"

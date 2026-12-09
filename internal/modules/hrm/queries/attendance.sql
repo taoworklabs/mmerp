@@ -40,3 +40,35 @@ SELECT sqlc.arg(entity)::bigint, n::cidr FROM unnest(sqlc.arg(networks)::text[])
 -- Allowed when the legal entity lists no networks, or one holds the address.
 SELECT (NOT EXISTS (SELECT 1 FROM hrm.punch_networks WHERE legal_entity_id = sqlc.arg(entity)::bigint)
     OR EXISTS (SELECT 1 FROM hrm.punch_networks WHERE legal_entity_id = sqlc.arg(entity)::bigint AND network >>= CAST(sqlc.arg(ip)::text AS inet)))::boolean AS allowed;
+
+-- name: InsertPunch :one
+INSERT INTO hrm.punches (employee_id, at, source, ip, user_agent, created_by)
+VALUES (@employee_id, @at, @source, CAST(sqlc.narg(ip)::text AS inet), sqlc.narg(user_agent), @created_by)
+RETURNING id;
+
+-- name: GetPunch :one
+SELECT employee_id, at, source FROM hrm.punches WHERE id = $1;
+
+-- name: DeletePunch :exec
+DELETE FROM hrm.punches WHERE id = $1;
+
+-- name: PunchesBetween :many
+-- Punches of the employees from (inclusive) to (exclusive), in time order.
+SELECT id, employee_id, at, source, ip, user_agent
+FROM hrm.punches
+WHERE employee_id = ANY(@employee_ids::bigint[]) AND at >= @from_at AND at < @to_at
+ORDER BY employee_id, at;
+
+-- name: ShiftOverrides :many
+SELECT employee_id, date, shift_type_id FROM hrm.shift_days
+WHERE employee_id = ANY(@employee_ids::bigint[]) AND date BETWEEN @from_date AND @to_date;
+
+-- name: EmployeeShifts :many
+SELECT id, shift_type_id FROM hrm.employees WHERE id = ANY(@employee_ids::bigint[]);
+
+-- name: AttendanceEmployees :many
+-- Employees now in the unit who are employed during the period.
+SELECT id, code, full_name, hire_date, termination_date FROM hrm.employees
+WHERE org_unit_id = @org_unit_id AND hire_date <= @period_end::date
+  AND (termination_date IS NULL OR termination_date >= @period_start::date)
+ORDER BY lower(code);

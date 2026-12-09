@@ -160,7 +160,9 @@ func TestMyDays(t *testing.T) {
 		"2026-06-10": {Date: "2026-06-10", Kind: "work"},
 	}
 	for _, d := range m.Days {
-		if w, ok := want[d.Date]; ok && !reflect.DeepEqual(d, w) {
+		w, ok := want[d.Date]
+		w.Punches = []hrm.Punch{}
+		if ok && !reflect.DeepEqual(d, w) {
 			t.Fatalf("%s: %+v, want %+v", d.Date, d, w)
 		}
 	}

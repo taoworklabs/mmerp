@@ -53,6 +53,12 @@ type HrmLegalParam struct {
 	Value         string
 }
 
+type HrmShiftDay struct {
+	EmployeeID  int64
+	Date        pgtype.Date
+	ShiftTypeID pgtype.Int8
+}
+
 type HrmShiftType struct {
 	ID                int64
 	Name              string
