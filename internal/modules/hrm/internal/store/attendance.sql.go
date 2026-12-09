@@ -45,6 +45,15 @@ func (q *Queries) CreateShiftType(ctx context.Context, arg CreateShiftTypeParams
 	return id, err
 }
 
+const deletePunchNetworks = `-- name: DeletePunchNetworks :exec
+DELETE FROM hrm.punch_networks WHERE legal_entity_id = $1
+`
+
+func (q *Queries) DeletePunchNetworks(ctx context.Context, legalEntityID int64) error {
+	_, err := q.db.Exec(ctx, deletePunchNetworks, legalEntityID)
+	return err
+}
+
 const deleteShiftDay = `-- name: DeleteShiftDay :exec
 DELETE FROM hrm.shift_days WHERE employee_id = $1 AND date = $2
 `
@@ -57,6 +66,63 @@ type DeleteShiftDayParams struct {
 func (q *Queries) DeleteShiftDay(ctx context.Context, arg DeleteShiftDayParams) error {
 	_, err := q.db.Exec(ctx, deleteShiftDay, arg.EmployeeID, arg.Date)
 	return err
+}
+
+const insertPunchNetworks = `-- name: InsertPunchNetworks :exec
+INSERT INTO hrm.punch_networks (legal_entity_id, network)
+SELECT $1::bigint, n::cidr FROM unnest($2::text[]) AS n ON CONFLICT DO NOTHING
+`
+
+type InsertPunchNetworksParams struct {
+	Entity   int64
+	Networks []string
+}
+
+func (q *Queries) InsertPunchNetworks(ctx context.Context, arg InsertPunchNetworksParams) error {
+	_, err := q.db.Exec(ctx, insertPunchNetworks, arg.Entity, arg.Networks)
+	return err
+}
+
+const punchAllowed = `-- name: PunchAllowed :one
+SELECT (NOT EXISTS (SELECT 1 FROM hrm.punch_networks WHERE legal_entity_id = $1::bigint)
+    OR EXISTS (SELECT 1 FROM hrm.punch_networks WHERE legal_entity_id = $1::bigint AND network >>= CAST($2::text AS inet)))::boolean AS allowed
+`
+
+type PunchAllowedParams struct {
+	Entity int64
+	Ip     string
+}
+
+// Allowed when the legal entity lists no networks, or one holds the address.
+func (q *Queries) PunchAllowed(ctx context.Context, arg PunchAllowedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, punchAllowed, arg.Entity, arg.Ip)
+	var allowed bool
+	err := row.Scan(&allowed)
+	return allowed, err
+}
+
+const punchNetworks = `-- name: PunchNetworks :many
+SELECT network::text FROM hrm.punch_networks WHERE legal_entity_id = $1 ORDER BY network
+`
+
+func (q *Queries) PunchNetworks(ctx context.Context, legalEntityID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, punchNetworks, legalEntityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var network string
+		if err := rows.Scan(&network); err != nil {
+			return nil, err
+		}
+		items = append(items, network)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setEmployeeShift = `-- name: SetEmployeeShift :exec

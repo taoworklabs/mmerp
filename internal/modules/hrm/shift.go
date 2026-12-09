@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/netip"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -207,4 +209,52 @@ func (s *Service) SetShiftDays(ctx context.Context, days []ShiftDay) error {
 		}
 		return nil
 	})
+}
+
+// PunchNetworks lists the networks a legal entity's web clock-ins must come from; none: anywhere.
+func (s *Service) PunchNetworks(ctx context.Context, legalEntity int64) ([]string, error) {
+	if err := s.checkLegalEntity(ctx, legalEntity); err != nil {
+		return nil, err
+	}
+	if err := s.require(ctx, PermShiftManage, legalEntity); err != nil {
+		return nil, err
+	}
+	return store.PunchNetworks.Run(ctx, legalEntity)
+}
+
+// SavePunchNetworks replaces a legal entity's networks.
+func (s *Service) SavePunchNetworks(ctx context.Context, legalEntity int64, networks []string) error {
+	if err := s.checkLegalEntity(ctx, legalEntity); err != nil {
+		return err
+	}
+	if err := s.require(ctx, PermShiftManage, legalEntity); err != nil {
+		return err
+	}
+	clean := make([]string, len(networks))
+	for i, n := range networks {
+		p, err := netip.ParsePrefix(strings.TrimSpace(n))
+		if err != nil {
+			// A bare address is a network of one.
+			a, aerr := netip.ParseAddr(strings.TrimSpace(n))
+			if aerr != nil {
+				return &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_network", Params: map[string]any{"network": n}}
+			}
+			p = netip.PrefixFrom(a, a.BitLen())
+		}
+		clean[i] = p.Masked().String()
+	}
+	return platform.InTx(ctx, func(ctx context.Context) error {
+		if err := store.DeletePunchNetworks.Run(ctx, legalEntity); err != nil {
+			return err
+		}
+		if err := store.InsertPunchNetworks.Run(ctx, store.InsertPunchNetworksParams{Entity: legalEntity, Networks: clean}); err != nil {
+			return err
+		}
+		return s.d.Audit.Record(ctx, "hrm.punch_networks_saved", map[string]any{"legal_entity_id": legalEntity, "networks": clean})
+	})
+}
+
+// punchAllowed: a web clock-in from ip is accepted for an employee of legalEntity.
+func punchAllowed(ctx context.Context, legalEntity int64, ip netip.Addr) (bool, error) {
+	return store.PunchAllowed.Run(ctx, store.PunchAllowedParams{Entity: legalEntity, Ip: ip.String()})
 }

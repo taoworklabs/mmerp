@@ -55,3 +55,38 @@ func registerShiftDayHandlers(api huma.API, s *Service) {
 			return nil, s.SetDefaultShift(ctx, in.Body.EmployeeIDs, in.Body.ShiftTypeID)
 		})
 }
+
+type punchNetworksInput struct {
+	LegalEntityID int64 `query:"legal_entity_id" required:"true"`
+}
+
+type punchNetworksOutput struct {
+	Body struct {
+		Networks []string `json:"networks" nullable:"false"`
+	}
+}
+
+type savePunchNetworksInput struct {
+	LegalEntityID int64 `query:"legal_entity_id" required:"true"`
+	Body          struct {
+		Networks []string `json:"networks" maxItems:"100" nullable:"false" doc:"CIDR networks or single addresses; empty: clock-ins from anywhere"`
+	}
+}
+
+func registerPunchNetworkHandlers(api huma.API, s *Service) {
+	huma.Register(api, huma.Operation{OperationID: "get-punch-networks", Method: http.MethodGet, Path: "/hrm/punch-networks",
+		Description: "The networks a legal entity's web clock-ins must come from; empty: anywhere."},
+		func(ctx context.Context, in *punchNetworksInput) (*punchNetworksOutput, error) {
+			out := &punchNetworksOutput{}
+			n, err := s.PunchNetworks(ctx, in.LegalEntityID)
+			out.Body.Networks = n
+			if out.Body.Networks == nil {
+				out.Body.Networks = []string{}
+			}
+			return out, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "save-punch-networks", Method: http.MethodPut, Path: "/hrm/punch-networks", DefaultStatus: http.StatusNoContent},
+		func(ctx context.Context, in *savePunchNetworksInput) (*struct{}, error) {
+			return nil, s.SavePunchNetworks(ctx, in.LegalEntityID, in.Body.Networks)
+		})
+}

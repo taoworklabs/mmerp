@@ -1442,6 +1442,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/punch-networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The networks a legal entity's web clock-ins must come from; empty: anywhere. */
+        get: operations["get-punch-networks"];
+        put: operations["save-punch-networks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/shift-days": {
         parameters: {
             query?: never;
@@ -6552,6 +6569,15 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        PunchNetworksOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PunchNetworksOutputBody.json
+             */
+            readonly $schema?: string;
+            networks: string[];
+        };
         PurchaseActions: {
             /**
              * Format: uri
@@ -7577,6 +7603,16 @@ export interface components {
              */
             readonly $schema?: string;
             employee_ids: number[];
+        };
+        SavePunchNetworksInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/SavePunchNetworksInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description CIDR networks or single addresses; empty: clock-ins from anywhere */
+            networks: string[];
         };
         SelfServiceActions: {
             /**
@@ -12270,6 +12306,70 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SavePITAuthorisationsInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-punch-networks": {
+        parameters: {
+            query: {
+                legal_entity_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchNetworksOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "save-punch-networks": {
+        parameters: {
+            query: {
+                legal_entity_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePunchNetworksInputBody"];
             };
         };
         responses: {

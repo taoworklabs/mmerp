@@ -25,3 +25,18 @@ ON CONFLICT (employee_id, date) DO UPDATE SET shift_type_id = EXCLUDED.shift_typ
 
 -- name: DeleteShiftDay :exec
 DELETE FROM hrm.shift_days WHERE employee_id = @employee_id AND date = @date;
+
+-- name: PunchNetworks :many
+SELECT network::text FROM hrm.punch_networks WHERE legal_entity_id = $1 ORDER BY network;
+
+-- name: DeletePunchNetworks :exec
+DELETE FROM hrm.punch_networks WHERE legal_entity_id = $1;
+
+-- name: InsertPunchNetworks :exec
+INSERT INTO hrm.punch_networks (legal_entity_id, network)
+SELECT sqlc.arg(entity)::bigint, n::cidr FROM unnest(sqlc.arg(networks)::text[]) AS n ON CONFLICT DO NOTHING;
+
+-- name: PunchAllowed :one
+-- Allowed when the legal entity lists no networks, or one holds the address.
+SELECT (NOT EXISTS (SELECT 1 FROM hrm.punch_networks WHERE legal_entity_id = sqlc.arg(entity)::bigint)
+    OR EXISTS (SELECT 1 FROM hrm.punch_networks WHERE legal_entity_id = sqlc.arg(entity)::bigint AND network >>= CAST(sqlc.arg(ip)::text AS inet)))::boolean AS allowed;
