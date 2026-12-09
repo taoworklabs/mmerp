@@ -78,7 +78,7 @@ func TestTimesheet(t *testing.T) {
 	if len(codes) != 3 || codes[0] != "E" || codes[1] != "LATE" || codes[2] != "M" {
 		t.Fatalf("grid %v", codes)
 	}
-	if !slices.Equal(ts.AllowedActions, []string{"edit", "delete", "submit", "export", "import"}) {
+	if !slices.Equal(ts.AllowedActions, []string{"edit", "delete", "submit", "export", "import", "fill"}) {
 		t.Fatalf("actions %v", ts.AllowedActions)
 	}
 

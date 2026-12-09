@@ -58,17 +58,21 @@ type Employee struct {
 	ID   int64  `json:"id"`
 	Code string `json:"code"`
 	EmployeeFields
-	OrgUnitName   string            `json:"org_unit_name"`
-	ManagerCode   *string           `json:"manager_code"`
-	ManagerName   *string           `json:"manager_name"`
-	Status        string            `json:"status" enum:"active,terminated"`
-	Sensitive     SensitivePresence `json:"sensitive"`
-	SensitiveTail SensitiveTails    `json:"sensitive_tail"`
+	// Set with PUT /hrm/employees/{id}/attendance, not with the profile.
+	ShiftTypeID    *int64            `json:"shift_type_id" doc:"The default shift; without one, attendance gives no days worked"`
+	AttendanceCode *string           `json:"attendance_code" doc:"The employee's ID on the time clock"`
+	OrgUnitName    string            `json:"org_unit_name"`
+	ManagerCode    *string           `json:"manager_code"`
+	ManagerName    *string           `json:"manager_name"`
+	Status         string            `json:"status" enum:"active,terminated"`
+	Sensitive      SensitivePresence `json:"sensitive"`
+	SensitiveTail  SensitiveTails    `json:"sensitive_tail"`
 	// The posted contract in force today; null without one or without hrm.contract.view.
 	CurrentContract *CurrentContract `json:"current_contract"`
 	// The termination that stands; null without one or without hrm.termination.view.
 	Termination *TerminationRef `json:"termination"`
-	// view, edit, view_sensitive, adjust_leave_balance, view_contracts, create_contract, create_termination.
+	// view, edit, view_sensitive, adjust_leave_balance, view_contracts, create_contract, create_termination,
+	// edit_attendance.
 	AllowedActions []string `json:"allowed_actions" nullable:"false"`
 }
 
@@ -114,4 +118,10 @@ type EmployeeExportParams struct {
 	Q         string `json:"q"`
 	// Needs hrm.employee.sensitive on every exported employee.
 	IncludeSensitive bool `json:"include_sensitive"`
+}
+
+// EmployeeAttendance is how attendance knows an employee; null clears a field.
+type EmployeeAttendance struct {
+	ShiftTypeID    *int64  `json:"shift_type_id" doc:"The default shift; null for none"`
+	AttendanceCode *string `json:"attendance_code" maxLength:"50" doc:"The employee's ID on the time clock, unique; null or empty for none"`
 }

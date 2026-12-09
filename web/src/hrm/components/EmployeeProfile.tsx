@@ -1,20 +1,22 @@
 import { Anchor, Button, FieldList } from '@mmerp/ui'
-import { IconAddressBook, IconEye, IconEyeOff, IconLock, IconUser } from '@tabler/icons-react'
+import { IconAddressBook, IconClockHour4, IconEye, IconEyeOff, IconLock, IconUser } from '@tabler/icons-react'
 import { useState, type ReactNode } from 'react'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { type Employee } from '@/shared/api/hrm'
+import { api, unwrap, type Employee } from '@/shared/api/hrm'
 import { useInvalidateRecord } from '@/shared/area'
 import { useMe } from '@/shared/auth/me'
 import { formatDate, today } from '@/shared/i18n'
 import { MissingValue } from '@/shared/ui/MissingValue'
-import { EditablePanel, Form, FormActions, FormFields, OrgUnitField, SensitiveValue } from '@/shared/ui/form'
+import { EditablePanel, Form, FormActions, FormFields, OrgUnitField, SelectField, SensitiveValue, TextField } from '@/shared/ui/form'
 import { FormModal } from '@/shared/ui/page'
 import { icon } from '@/shared/ui/theme'
 import { employeeDocType } from '../keys'
 import { tenure } from '../tenure'
 import { EmployeeField } from './EmployeeField'
 import { EmployeeLink } from './EmployeeLink'
+import { useShiftTypes } from '../hooks/useShifts'
 import { MainFields, PersonalFields, revealSensitive, SensitiveFields, sensitiveFields, useEmployeeForm } from './EmployeeForm'
 
 type Part = 'main' | 'personal' | 'sensitive'
@@ -36,6 +38,8 @@ export function EmployeeProfile({ employee: e, onSaved }: { employee: Employee; 
   const anySensitive = sensitiveFields.some((f) => e.sensitive[f])
   const canEdit = e.allowed_actions.includes('edit')
   const now = today(me.timezone)
+  const shifts = useShiftTypes().data ?? []
+  const shiftName = (id: number | undefined) => shifts.find((x) => x.id === id)?.name
   const saved = async () => {
     await onSaved()
     setAll(false)
@@ -90,6 +94,22 @@ export function EmployeeProfile({ employee: e, onSaved }: { employee: Employee; 
               ],
               [t('hrm.employee.email'), or(open, t('hrm.employee.email'), e.email && <Anchor href={`mailto:${e.email}`}>{e.email}</Anchor>)],
               [t('hrm.employee.address'), or(open, t('hrm.employee.address'), e.address), 'wide'],
+            ]}
+          />
+        )}
+      </EditablePanel>
+      <EditablePanel
+        title={t('hrm.employee.section.attendance')}
+        icon={IconClockHour4}
+        editable={e.allowed_actions.includes('edit_attendance')}
+        edit={(close) => <AttendanceForm employee={e} onClose={close} onSaved={saved} />}
+      >
+        {(open) => (
+          <FieldList
+            stacked
+            rows={[
+              [t('hrm.employee.shift'), or(open, t('hrm.employee.shift'), shiftName(e.shift_type_id ?? undefined))],
+              [t('hrm.employee.attendance_code'), or(open, t('hrm.employee.attendance_code'), e.attendance_code)],
             ]}
           />
         )}
@@ -175,5 +195,39 @@ export function MoveModal({ employee: e, move, onClose, onSaved }: { employee: E
         <FormActions submitLabel={t(`hrm.employee.${move}`)} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
       </Form>
     </FormModal>
+  )
+}
+
+type AttendanceValues = { shift_type_id: string | null; attendance_code: string }
+
+// AttendanceForm edits how attendance knows the employee: default shift and time clock ID.
+function AttendanceForm({ employee: e, onClose, onSaved }: { employee: Employee; onClose: () => void; onSaved: () => Promise<void> }) {
+  const { t } = useTranslation()
+  const shifts = (useShiftTypes().data ?? [])
+    .filter((x) => x.active || x.id === e.shift_type_id)
+    .map((x) => ({ value: String(x.id), label: `${x.name} (${x.start_time}–${x.end_time})` }))
+  const form = useForm<AttendanceValues>({
+    mode: 'onBlur',
+    defaultValues: { shift_type_id: e.shift_type_id ? String(e.shift_type_id) : null, attendance_code: e.attendance_code ?? '' },
+  })
+  async function save(v: AttendanceValues) {
+    const code = v.attendance_code.trim()
+    await unwrap(
+      api.PUT('/hrm/employees/{id}/attendance', {
+        params: { path: { id: e.id } },
+        body: { shift_type_id: v.shift_type_id ? Number(v.shift_type_id) : null, attendance_code: code || null },
+      }),
+    )
+    await onSaved()
+    onClose()
+  }
+  return (
+    <Form form={form} onSubmit={save} errorFields={{ attendance_code_taken: 'attendance_code', shift_type_inactive: 'shift_type_id' }}>
+      <FormFields>
+        <SelectField name="shift_type_id" label={t('hrm.employee.shift')} description={t('hrm.employee.shift_hint')} data={shifts} clearable />
+        <TextField name="attendance_code" label={t('hrm.employee.attendance_code')} description={t('hrm.employee.attendance_code_hint')} maxLength={50} short />
+      </FormFields>
+      <FormActions submitLabel={t('hrm.common.save')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
+    </Form>
   )
 }

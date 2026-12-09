@@ -68,7 +68,8 @@ func run() error {
 	if err := os.MkdirAll(cfg.FilesDir, 0o750); err != nil {
 		return fmt.Errorf("files: %w", err)
 	}
-	env := app.Env{Pool: pool, SystemPool: system, Log: log, Products: cfg.Products, Keys: cfg.Keys, Files: platform.Files{Dir: cfg.FilesDir}}
+	env := app.Env{Pool: pool, SystemPool: system, Log: log, Products: cfg.Products, Keys: cfg.Keys, Files: platform.Files{Dir: cfg.FilesDir},
+		TrustedProxies: cfg.TrustedProxies}
 	modules := app.Modules()
 	if env.Jobs, err = app.NewJobs(env, modules); err != nil {
 		return fmt.Errorf("jobs: %w", err)

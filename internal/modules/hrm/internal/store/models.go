@@ -33,6 +33,8 @@ type HrmEmployee struct {
 	SocialInsuranceNo []byte
 	TaxCode           []byte
 	BankAccount       []byte
+	ShiftTypeID       pgtype.Int8
+	AttendanceCode    pgtype.Text
 }
 
 type HrmLeaveType struct {
@@ -49,4 +51,22 @@ type HrmLegalParam struct {
 	Key           string
 	EffectiveFrom pgtype.Date
 	Value         string
+}
+
+type HrmShiftDay struct {
+	EmployeeID  int64
+	Date        pgtype.Date
+	ShiftTypeID pgtype.Int8
+}
+
+type HrmShiftType struct {
+	ID                int64
+	Name              string
+	StartTime         pgtype.Time
+	EndTime           pgtype.Time
+	BreakStart        pgtype.Time
+	BreakMinutes      int16
+	LateGraceMinutes  int16
+	EarlyGraceMinutes int16
+	Active            bool
 }

@@ -59,6 +59,20 @@ func (q *Queries) DeleteTimesheetLines(ctx context.Context, timesheetID int64) e
 	return err
 }
 
+const deleteTimesheetLinesOf = `-- name: DeleteTimesheetLinesOf :exec
+DELETE FROM hrm.timesheet_lines WHERE timesheet_id = $1 AND employee_id = ANY($2::bigint[])
+`
+
+type DeleteTimesheetLinesOfParams struct {
+	TimesheetID int64
+	EmployeeIds []int64
+}
+
+func (q *Queries) DeleteTimesheetLinesOf(ctx context.Context, arg DeleteTimesheetLinesOfParams) error {
+	_, err := q.db.Exec(ctx, deleteTimesheetLinesOf, arg.TimesheetID, arg.EmployeeIds)
+	return err
+}
+
 const getTimesheet = `-- name: GetTimesheet :one
 SELECT t.id, t.org_unit_id, t.period_start, t.period_end, t.active, u.name AS org_unit_name
 FROM hrm.timesheets t
@@ -109,6 +123,44 @@ func (q *Queries) InsertTimesheetLines(ctx context.Context, arg InsertTimesheetL
 		arg.Days,
 	)
 	return err
+}
+
+const linesElsewhere = `-- name: LinesElsewhere :many
+SELECT l.employee_id, l.date FROM hrm.timesheet_lines l
+JOIN hrm.timesheets t ON t.id = l.timesheet_id
+WHERE t.active AND t.period_start = $1 AND t.id <> $2 AND l.employee_id = ANY($3::bigint[])
+`
+
+type LinesElsewhereParams struct {
+	PeriodStart pgtype.Date
+	TimesheetID int64
+	EmployeeIds []int64
+}
+
+type LinesElsewhereRow struct {
+	EmployeeID int64
+	Date       pgtype.Date
+}
+
+// Days the employees have on the period's other timesheets that are not cancelled.
+func (q *Queries) LinesElsewhere(ctx context.Context, arg LinesElsewhereParams) ([]LinesElsewhereRow, error) {
+	rows, err := q.db.Query(ctx, linesElsewhere, arg.PeriodStart, arg.TimesheetID, arg.EmployeeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LinesElsewhereRow
+	for rows.Next() {
+		var i LinesElsewhereRow
+		if err := rows.Scan(&i.EmployeeID, &i.Date); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const timesheetEmployees = `-- name: TimesheetEmployees :many

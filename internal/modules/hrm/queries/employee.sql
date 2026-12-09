@@ -26,14 +26,15 @@ SELECT * FROM hrm.employees WHERE id = $1 FOR NO KEY UPDATE;
 -- name: CreateEmployee :one
 INSERT INTO hrm.employees (code, full_name, date_of_birth, gender, phone, email, address, org_unit_id,
                            manager_id, user_id, hire_date, termination_date,
-                           national_id, social_insurance_no, tax_code, bank_account)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                           national_id, social_insurance_no, tax_code, bank_account, shift_type_id, attendance_code)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 RETURNING id;
 
 -- name: UpdateEmployee :exec
 UPDATE hrm.employees SET full_name = $2, date_of_birth = $3, gender = $4, phone = $5, email = $6,
     address = $7, org_unit_id = $8, manager_id = $9, user_id = $10, hire_date = $11, termination_date = $12,
-    national_id = $13, social_insurance_no = $14, tax_code = $15, bank_account = $16
+    national_id = $13, social_insurance_no = $14, tax_code = $15, bank_account = $16,
+    shift_type_id = $17, attendance_code = $18
 WHERE id = $1;
 
 -- name: EmployeeCodeTaken :one
@@ -71,7 +72,7 @@ WITH RECURSIVE chain (id, depth) AS (
 SELECT m.user_id FROM chain JOIN hrm.employees m ON m.id = chain.id WHERE chain.depth = @level::int;
 
 -- name: EmployeeByUser :one
-SELECT id, full_name, org_unit_id FROM hrm.employees WHERE user_id = $1;
+SELECT id, full_name, org_unit_id, termination_date FROM hrm.employees WHERE user_id = $1;
 
 -- name: HasReports :one
 SELECT EXISTS (SELECT 1 FROM hrm.employees WHERE manager_id = $1);

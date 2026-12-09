@@ -1,0 +1,86 @@
+-- name: ShiftTypes :many
+SELECT * FROM hrm.shift_types ORDER BY lower(name);
+
+-- name: CreateShiftType :one
+INSERT INTO hrm.shift_types (name, start_time, end_time, break_start, break_minutes, late_grace_minutes, early_grace_minutes, active)
+VALUES (@name, CAST(@start_time::text AS time), CAST(@end_time::text AS time), CAST(sqlc.narg(break_start)::text AS time),
+        @break_minutes, @late_grace_minutes, @early_grace_minutes, @active)
+RETURNING id;
+
+-- name: UpdateShiftType :execrows
+UPDATE hrm.shift_types SET name = @name, start_time = CAST(@start_time::text AS time), end_time = CAST(@end_time::text AS time),
+    break_start = CAST(sqlc.narg(break_start)::text AS time), break_minutes = @break_minutes,
+    late_grace_minutes = @late_grace_minutes, early_grace_minutes = @early_grace_minutes, active = @active
+WHERE id = @id;
+
+-- name: ShiftTypeActive :one
+SELECT active FROM hrm.shift_types WHERE id = $1;
+
+-- name: SetEmployeeShift :exec
+UPDATE hrm.employees SET shift_type_id = sqlc.narg(shift_type_id) WHERE id = @id;
+
+-- name: UpsertShiftDay :exec
+INSERT INTO hrm.shift_days (employee_id, date, shift_type_id) VALUES (@employee_id, @date, sqlc.narg(shift_type_id))
+ON CONFLICT (employee_id, date) DO UPDATE SET shift_type_id = EXCLUDED.shift_type_id;
+
+-- name: DeleteShiftDay :exec
+DELETE FROM hrm.shift_days WHERE employee_id = @employee_id AND date = @date;
+
+-- name: PunchNetworks :many
+SELECT network::text FROM hrm.punch_networks WHERE legal_entity_id = $1 ORDER BY network;
+
+-- name: DeletePunchNetworks :exec
+DELETE FROM hrm.punch_networks WHERE legal_entity_id = $1;
+
+-- name: InsertPunchNetworks :exec
+INSERT INTO hrm.punch_networks (legal_entity_id, network)
+SELECT sqlc.arg(entity)::bigint, n::cidr FROM unnest(sqlc.arg(networks)::text[]) AS n ON CONFLICT DO NOTHING;
+
+-- name: PunchAllowed :one
+-- Allowed when the legal entity lists no networks, or one holds the address.
+SELECT (NOT EXISTS (SELECT 1 FROM hrm.punch_networks WHERE legal_entity_id = sqlc.arg(entity)::bigint)
+    OR EXISTS (SELECT 1 FROM hrm.punch_networks WHERE legal_entity_id = sqlc.arg(entity)::bigint AND network >>= CAST(sqlc.arg(ip)::text AS inet)))::boolean AS allowed;
+
+-- name: InsertPunch :one
+INSERT INTO hrm.punches (employee_id, at, source, ip, user_agent, created_by)
+VALUES (@employee_id, @at, @source, CAST(sqlc.narg(ip)::text AS inet), sqlc.narg(user_agent), @created_by)
+RETURNING id;
+
+-- name: GetPunch :one
+SELECT employee_id, at, source FROM hrm.punches WHERE id = $1;
+
+-- name: DeletePunch :exec
+DELETE FROM hrm.punches WHERE id = $1;
+
+-- name: PunchesBetween :many
+-- Punches of the employees from (inclusive) to (exclusive), in time order.
+SELECT id, employee_id, at, source, ip, user_agent
+FROM hrm.punches
+WHERE employee_id = ANY(@employee_ids::bigint[]) AND at >= @from_at AND at < @to_at
+ORDER BY employee_id, at;
+
+-- name: ShiftOverrides :many
+SELECT employee_id, date, shift_type_id FROM hrm.shift_days
+WHERE employee_id = ANY(@employee_ids::bigint[]) AND date BETWEEN @from_date AND @to_date;
+
+-- name: EmployeeShifts :many
+SELECT id, shift_type_id FROM hrm.employees WHERE id = ANY(@employee_ids::bigint[]);
+
+-- name: AttendanceEmployees :many
+-- Employees now in the unit who are employed during the period.
+SELECT id, code, full_name, hire_date, termination_date FROM hrm.employees
+WHERE org_unit_id = @org_unit_id AND hire_date <= @period_end::date
+  AND (termination_date IS NULL OR termination_date >= @period_start::date)
+ORDER BY lower(code);
+
+-- name: EmployeesByAttendanceCodes :many
+SELECT id, attendance_code, org_unit_id FROM hrm.employees WHERE attendance_code = ANY(@codes::text[]);
+
+-- name: ImportPunches :execrows
+-- A punch already there is skipped, so a file can be imported again.
+INSERT INTO hrm.punches (employee_id, at, source, created_by)
+SELECT unnest(@employee_ids::bigint[]), unnest(@ats::timestamptz[]), 'import', @created_by
+ON CONFLICT (employee_id, at) DO NOTHING;
+
+-- name: SetEmployeeAttendance :exec
+UPDATE hrm.employees SET shift_type_id = sqlc.narg(shift_type_id), attendance_code = sqlc.narg(attendance_code) WHERE id = @id;

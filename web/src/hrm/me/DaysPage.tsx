@@ -1,14 +1,17 @@
-import { KeyFacts, Stack, Text } from '@mmerp/ui'
-import { useQueries } from '@tanstack/react-query'
+import { Button, KeyFacts, Stack, Text } from '@mmerp/ui'
+import { IconFingerprint } from '@tabler/icons-react'
+import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { api, unwrap } from '@/shared/api/hrm'
 import { useMe } from '@/shared/auth/me'
-import { formatDate, formatMonth, formatNumber, formatWeekday, today } from '@/shared/i18n'
+import { formatDate, formatMonth, formatNumber, formatTime, formatWeekday, today } from '@/shared/i18n'
 import { DayGrid, PeriodNav, type DayCell } from '@/shared/ui/DayGrid'
 import { Page } from '@/shared/ui/page'
 import { ContentSkeleton, ErrorState } from '@/shared/ui/states'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { icon } from '@/shared/ui/theme'
+import { useAction } from '@/shared/ui/useAction'
 import { hrmKeys } from '../keys'
 import { monthGrid, monthsOf, shiftDate, shiftMonth, weekOf } from './days'
 
@@ -25,8 +28,19 @@ export function DaysPage() {
   const { t } = useTranslation()
   const me = useMe()
   const [params, setParams] = useSearchParams()
+  const qc = useQueryClient()
+  const action = useAction()
+  const now = today(me.timezone)
+  const checkIn = () =>
+    action.run(
+      async () => {
+        await unwrap(api.POST('/hrm/me/punches'))
+        await qc.invalidateQueries({ queryKey: hrmKeys.me.days(now.slice(0, 7)) })
+      },
+      { success: t('hrm.me.days.checked_in') },
+    )
   const mode: Mode = params.get('mode') === 'week' ? 'week' : 'month'
-  const anchor = isDate(params.get('date')) ? params.get('date')! : today(me.timezone)
+  const anchor = isDate(params.get('date')) ? params.get('date')! : now
   const set = (next: { mode?: Mode; date?: string }) =>
     setParams({ mode: next.mode ?? mode, date: next.date ?? anchor })
 
@@ -47,7 +61,7 @@ export function DaysPage() {
 
   const cell = (date: string | null): DayCell | null => {
     if (!date) return null
-    return dayCell(date, byDate.get(date), t, formatWeekday(date))
+    return dayCell(date, byDate.get(date), t, formatWeekday(date), me.timezone)
   }
 
   // The summary counts the month only: a week may reach into months not shown.
@@ -65,8 +79,20 @@ export function DaysPage() {
     ) : undefined
 
   return (
-    <Page title={t('hrm.me.days.title')} description={t('hrm.me.days.description')} summary={summary}>
+    <Page
+      title={t('hrm.me.days.title')}
+      description={t('hrm.me.days.description')}
+      summary={summary}
+      actions={
+        results[0]?.data?.allowed_actions.includes('check_in') && (
+          <Button leftSection={<IconFingerprint {...icon.button} />} onClick={() => void checkIn()}>
+            {t('hrm.me.days.check_in')}
+          </Button>
+        )
+      }
+    >
       <Stack gap="md">
+        {action.error && <ErrorState message={action.error} />}
         <PeriodNav
           modes={[
             { value: 'month', label: t('hrm.me.days.month') },
@@ -93,7 +119,7 @@ export function DaysPage() {
   )
 }
 
-function dayCell(date: string, d: Day | undefined, t: (k: string, o?: Record<string, unknown>) => string, weekday: string): DayCell {
+function dayCell(date: string, d: Day | undefined, t: (k: string, o?: Record<string, unknown>) => string, weekday: string, timeZone: string): DayCell {
   const tone = d?.kind === 'holiday' || d?.kind === 'rest' ? d.kind : undefined
   return {
     key: date,
@@ -113,6 +139,11 @@ function dayCell(date: string, d: Day | undefined, t: (k: string, o?: Record<str
           </Text>
         )}
         {d.overtime_hours != null && <Text size="xs">{t('hrm.me.days.overtime', { n: formatNumber(Number(d.overtime_hours)) })}</Text>}
+        {d.punches.length > 0 && (
+          <Text size="xs" tone="dimmed">
+            {t('hrm.me.days.punches', { times: d.punches.map((p) => formatTime(p.at, timeZone)).join(', ') })}
+          </Text>
+        )}
       </>
     ),
   }

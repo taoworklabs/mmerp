@@ -187,5 +187,9 @@
   "hrm.print.termination.block.articles": "Các điều của quyết định",
   "hrm.print.termination.block.articles.default": "Điều 1. Chấm dứt hợp đồng lao động với ông/bà {employee_name} kể từ ngày {termination_date}.\nĐiều 2. Ông/bà {employee_name} có trách nhiệm bàn giao công việc, tài sản theo quy định; công ty thanh toán đầy đủ các khoản liên quan theo pháp luật.\nĐiều 3. Bộ phận nhân sự, kế toán và ông/bà {employee_name} chịu trách nhiệm thi hành quyết định này.",
   "hrm.print.termination.block.footer": "Chân trang",
-  "hrm.print.termination.block.footer.default": "Quyết định có hiệu lực kể từ ngày ký."
+  "hrm.print.termination.block.footer.default": "Quyết định có hiệu lực kể từ ngày ký.",
+  "hrm.import.header.attendance_code": "Mã chấm công",
+  "hrm.import.header.punch_time": "Thời điểm",
+  "hrm.import.unknown_attendance_code": "Không có nhân viên nào có mã chấm công {code}",
+  "hrm.import.invalid_punch_time": "Thời điểm \"{value}\" không hợp lệ"
 }

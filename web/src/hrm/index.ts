@@ -1,4 +1,4 @@
-import { IconUsersGroup, IconLayoutDashboard, IconCalendarCog, IconCash, IconCalendarEvent, IconCategory, IconScale, IconSitemap, IconClockHour4, IconFileCertificate, IconFileText, IconGitBranch, IconTable, IconUserOff, IconUsers, IconReportAnalytics } from '@tabler/icons-react'
+import { IconUsersGroup, IconLayoutDashboard, IconCalendarCog, IconCash, IconCalendarEvent, IconCategory, IconScale, IconSitemap, IconClockHour4, IconFileCertificate, IconFileText, IconGitBranch, IconTable, IconUserOff, IconUsers, IconReportAnalytics, IconFingerprint, IconClockCog } from '@tabler/icons-react'
 import type { AreaManifest } from '@/shared/area'
 import { useCan } from '@/shared/auth/me'
 import { leaveRecord, overtimeRecord } from './records'
@@ -19,6 +19,7 @@ export const hrm: AreaManifest = {
     { label: 'hrm.nav.contracts', path: 'contracts', icon: IconFileText, permission: 'hrm.contract.view', group: 'hrm.nav.group_people' },
     { label: 'hrm.nav.terminations', path: 'terminations', icon: IconUserOff, permission: 'hrm.termination.view', group: 'hrm.nav.group_people' },
     { label: 'hrm.nav.timesheets', path: 'timesheets', icon: IconTable, permission: 'hrm.timesheet.view', group: 'hrm.nav.group_time' },
+    { label: 'hrm.nav.attendance', path: 'attendance', icon: IconFingerprint, permission: 'hrm.timesheet.view', group: 'hrm.nav.group_time' },
     // Everyone files their own leave; the list shows what each user may see.
     { label: 'hrm.nav.leaves', path: 'leaves', icon: IconCalendarEvent, group: 'hrm.nav.group_time' },
     { label: 'hrm.nav.overtimes', path: 'overtimes', icon: IconClockHour4, group: 'hrm.nav.group_time' },
@@ -27,6 +28,7 @@ export const hrm: AreaManifest = {
     { label: 'hrm.nav.reports', path: 'reports', icon: IconReportAnalytics, permission: 'hrm.salary.view', useShown: () => useCan('hrm.employee.sensitive'), group: 'hrm.nav.group_reports' },
     { label: 'hrm.nav.contract_types', path: 'contract-types', icon: IconFileCertificate, permission: 'hrm.contract_type.manage', group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.leave_types', path: 'leave-types', icon: IconCategory, permission: 'hrm.leave_type.manage', group: 'hrm.nav.group_config' },
+    { label: 'hrm.nav.shift_types', path: 'shift-types', icon: IconClockCog, permission: 'hrm.shift.manage', group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.work_calendar', path: 'work-calendar', icon: IconCalendarCog, permission: 'hrm.calendar.manage', group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.legal_params', path: 'legal-params', icon: IconScale, permission: 'hrm.legal_param.manage', group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.approval_rules', path: 'approval-rules', icon: IconGitBranch, permission: ['hrm.approval.manage', 'core.approval.manage'], group: 'hrm.nav.group_config' },

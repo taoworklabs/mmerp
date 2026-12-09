@@ -80,10 +80,15 @@ func (s *Service) MyDays(ctx context.Context, month string) (MyDays, error) {
 	if err != nil {
 		return MyDays{}, err
 	}
-	out := MyDays{Month: month, StandardDays: cal.standardDays(start.Time, end.Time), Days: []MyDay{}}
+	out := MyDays{Month: month, StandardDays: cal.standardDays(start.Time, end.Time), Days: []MyDay{}, AllowedActions: []string{}}
+	if employed, err := s.employedToday(ctx, self.TerminationDate); err != nil {
+		return MyDays{}, err
+	} else if employed && platform.ProductGate(ctx, "hrm", platform.ClassWrite) == nil {
+		out.AllowedActions = append(out.AllowedActions, "check_in")
+	}
 	at := map[string]*MyDay{}
 	for d := start.Time; !d.After(end.Time); d = d.AddDate(0, 0, 1) {
-		out.Days = append(out.Days, MyDay{Date: d.Format(time.DateOnly), Kind: myDayKinds[cal.dayKind(d)]})
+		out.Days = append(out.Days, MyDay{Date: d.Format(time.DateOnly), Kind: myDayKinds[cal.dayKind(d)], Punches: []Punch{}})
 	}
 	for i := range out.Days {
 		at[out.Days[i].Date] = &out.Days[i]
@@ -128,7 +133,21 @@ func (s *Service) MyDays(ctx context.Context, month string) (MyDays, error) {
 		v := sum.String()
 		d.OvertimeHours = &v
 	}
-	return out, nil
+
+	loc, err := s.location(ctx)
+	if err != nil {
+		return out, err
+	}
+	from, _ := time.ParseInLocation(time.DateOnly, *platform.DatePtr(start), loc)
+	to, _ := time.ParseInLocation(time.DateOnly, *platform.DatePtr(end), loc)
+	punches, err := store.PunchesBetween.Run(ctx, store.PunchesBetweenParams{EmployeeIds: []int64{self.ID},
+		FromAt: pgtype.Timestamptz{Time: from, Valid: true}, ToAt: pgtype.Timestamptz{Time: to.AddDate(0, 0, 1), Valid: true}})
+	for _, p := range punches {
+		if d := at[p.At.Time.In(loc).Format(time.DateOnly)]; d != nil {
+			d.Punches = append(d.Punches, punchOf(p))
+		}
+	}
+	return out, err
 }
 
 // MyPayslips lists the actor's payslips of posted payrolls, newest first; the read is audited.

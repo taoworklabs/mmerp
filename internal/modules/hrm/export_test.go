@@ -25,3 +25,5 @@ var (
 func ResolveUnit(units []iam.OrgUnit, cell string) (int64, int) {
 	return resolveUnit(unitIndex(units), cell)
 }
+
+var PunchAllowed = punchAllowed

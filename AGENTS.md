@@ -68,7 +68,7 @@ The docs describe the system as it is. When a change alters a rule or a decision
 
 ## Commands
 
-Tools: Go, Node 24+ with pnpm, Docker. The server reads `DATABASE_URL`, `PRODUCTS`, `ENCRYPTION_KEYS`, `HTTP_ADDR` (`:8080`), `FILES_DIR` (`data/files`), `RUN_JOBS` (`true`), `SLOW_QUERY_MS` (`500`), `LOG_LEVEL` (`info`) and `ROOT_PASSWORD` (first password of the `root` account, read only until it exists; `make` exports `1234@Abcd`) (`platform.LoadConfig`). Postgres from compose listens on `localhost:5433`. To use a Postgres 18 already running on the machine instead, set `TEST_DATABASE_URL` (and `DATABASE_URL` if it differs from the default) in a gitignored `local.mk`; make then never starts compose.
+Tools: Go, Node 24+ with pnpm, Docker. The server reads `DATABASE_URL`, `PRODUCTS`, `ENCRYPTION_KEYS`, `HTTP_ADDR` (`:8080`), `FILES_DIR` (`data/files`), `RUN_JOBS` (`true`), `SLOW_QUERY_MS` (`500`), `LOG_LEVEL` (`info`), `TRUSTED_PROXIES` (CIDRs of reverse proxies whose `X-Forwarded-For` gives the client's address; empty: none) and `ROOT_PASSWORD` (first password of the `root` account, read only until it exists; `make` exports `1234@Abcd`) (`platform.LoadConfig`). Postgres from compose listens on `localhost:5433`. To use a Postgres 18 already running on the machine instead, set `TEST_DATABASE_URL` (and `DATABASE_URL` if it differs from the default) in a gitignored `local.mk`; make then never starts compose.
 
 | Command | Does |
 | --- | --- |

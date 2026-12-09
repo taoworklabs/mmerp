@@ -8,8 +8,8 @@ Human resources management: employee profiles, contracts, leave and overtime, ti
 | --- | --- |
 | Employee profiles, dependants | Recruitment, performance review, training |
 | Employment contracts and addenda | Salary payment through banks |
-| Leave requests, leave balances, overtime requests | Time clock integration |
-| Timesheets: manual entry and Excel import | Electronic social insurance (BHXH) filing |
+| Leave requests, leave balances, overtime requests | Direct time clock connection (a clock's exported file is imported) |
+| Timesheets: manual entry, Excel import, or filled from shifts and punches | Electronic social insurance (BHXH) filing |
 | Payroll: salary, social insurance (BHXH), health insurance (BHYT), unemployment insurance (BHTN), personal income tax (PIT, thuế TNCN) | Pay periods other than the calendar month |
 
 ## Module
@@ -35,6 +35,10 @@ A single module `internal/modules/hrm`, schema `hrm`, belonging to the `hrm` pro
 | `hrm.leave_balances` | Leave balances per employee and year |
 | `hrm.overtime_requests` | Overtime requests |
 | `hrm.timesheets`, `hrm.timesheet_lines` | Timesheets per pay period and org unit |
+| `hrm.shift_types` | Kinds of shift, tenant-wide; `hrm.employees.shift_type_id` is an employee's default shift and `attendance_code` their ID on the time clock |
+| `hrm.shift_days` | One employee's shift on one date, overriding the default; null is no shift |
+| `hrm.punches` | Clock-ins and clock-outs: source (`web`, `manual`, `import`), and for `web` the client address and user agent |
+| `hrm.punch_networks` | Per legal entity, the networks web clock-ins must come from; none: anywhere |
 | `hrm.payroll_locks` | One row per legal entity, used only for locking (see [Payroll lock](#payroll-lock)) |
 | `hrm.payroll_periods` | Pay periods per legal entity, with `posted_payroll_id`: the payroll currently in effect for the period |
 | `hrm.payrolls`, `hrm.payroll_lines`, `hrm.payroll_sources` | Payrolls per period and legal entity, with `inputs_hash` (see [Input snapshot](#input-snapshot)); captured inputs; list of source documents with their versions |
@@ -58,7 +62,7 @@ Departments and branches are nodes in the `iam` permission-scope tree, with `kin
 | `hrm.payroll` | document | Payroll closed | `period_end` | Close the pay period; `posting.Record` (cancelling runs `posting.Void` and reopens the period) | — |
 | `hrm.termination` | document | Termination in force | Termination date | Payroll period check from the earlier of the new and replaced dates on; set the employee's termination date (cancelling restores the one it replaced) | `reason` |
 
-- Every document type uses approval and audit. Employee profiles use audit. Excel import/export through `dataio` currently covers: employee profile export and import (`hrm.employees`: the export's 15 columns are the import template; the employee code is the key, an empty cell keeps the current value, a changed termination date on an existing employee is a row error (only a termination changes it), sensitive columns are exported only on request and need `hrm.employee.sensitive`), timesheet import and export, payroll export, leave balance adjustment import.
+- Every document type uses approval and audit. Employee profiles use audit. Excel import/export through `dataio` currently covers: employee profile export and import (`hrm.employees`: the export's 15 columns are the import template; the employee code is the key, an empty cell keeps the current value, a changed termination date on an existing employee is a row error (only a termination changes it), sensitive columns are exported only on request and need `hrm.employee.sensitive`), timesheet import and export, payroll export, leave balance adjustment import, punch import from a time clock's file (`hrm.punch`).
 - Discussion is available on every record type. Attachments are only on contracts, leave and overtime requests, terminations (any viewer of the termination; it holds no amount) and employee profiles:
 
   | Type | View attachments | Add attachments |
@@ -124,8 +128,20 @@ This lets tenants configure rules such as "leave over 3 days needs director appr
 
 - Timesheets are per pay period and org unit; each unit has one non-cancelled timesheet per period. A daily grid: each line is the actual days worked (0.5 or 1) by one employee on one day. Leave days come from leave requests, public holidays from the work calendar; the grid shades weekly rest days and public holidays.
 - The timesheet warns, per cell, of entries the payroll treats differently from what they say, and refuses neither: work on a weekly day off or a holiday (`work_on_day_off`: not paid without an overtime request) and work on a day an approved leave request covers (`work_on_leave_day`: the leave takes the balance, the work earns nothing more). The payroll line carries `work_on_leave_day` too.
-- Data sources in the first release are manual entry and Excel import through `dataio`. Excel import is a job on behalf of the user: it runs with the importing user's permissions and re-checks them when it runs. The imported file replaces all lines of the draft timesheet; Excel export has the same layout, so it doubles as the template to fill in.
-- Time clocks will be an integration in `internal/integration/`, built when there is a need for it, and will only produce data for `draft` timesheets.
+- Data sources are manual entry, Excel import through `dataio`, and **Fill from attendance** (below). Excel import is a job on behalf of the user: it runs with the importing user's permissions and re-checks them when it runs. The imported file replaces all lines of the draft timesheet; Excel export has the same layout, so it doubles as the template to fill in.
+- A time clock is connected through its exported file (see [Shifts and attendance](#shifts-and-attendance)); a direct connection (e.g. a clock pushing over HTTP) waits for API keys and only ever writes punches.
+
+### Shifts and attendance
+
+Shifts and punches are plain data, not documents: payroll never reads them, so they need no approval and no payroll period check. They reach payroll only through a timesheet, when HR runs **Fill from attendance** on a draft and then submits it as usual.
+
+- **Shift of a day**: the employee's shift day if there is one (possibly "no shift"), else their default shift.
+- **Punches of a shift day**: those from 4 hours before the shift starts to 4 hours after it ends; each punch belongs to the first day whose window holds it. The first is the clock-in, the last the clock-out; a single punch is a missing punch and gives nothing. A punch no shift day claims (e.g. on a day with no shift) is still shown on the attendance screen, on its own date.
+- **Days worked**: time worked is the overlap of clock-in–clock-out with the shift, less its overlap with the break. At least the shift's length less the break, the late and the early allowance gives 1; at least half of the shift less the break gives 0.5; less gives nothing. Late (clock-in after start + late allowance) and early (clock-out before end − early allowance) are shown, never deducted.
+- **Fill from attendance** (`POST /hrm/timesheets/{id}/fill`, at the timesheet's version, `hrm.timesheet.edit`, audited): replaces the lines of the employees now in the unit and employed in the period with the days above, skipping weekly days off, holidays, days outside employment and days the employee has on another non-cancelled timesheet of the period. Lines of employees no longer in the unit stay. There is no history of unit moves, so HR fixes the days around a mid-month move by hand.
+- **Punches**: an employee clocks in and out from the personal space (`POST /hrm/me/punches`), at the server's clock, with the client address and user agent recorded; when their legal entity lists networks (`hrm.shift.manage` at the legal entity), a clock-in from outside them is refused (`punch_network_not_allowed`), and so is one after the employee's termination date (`employee_terminated`; `check_in` is then left out of the personal days' `allowed_actions`). The client address is the connection's, or, behind a proxy listed in `TRUSTED_PROXIES`, the right-most `X-Forwarded-For` entry that is not a trusted proxy. HR adds and deletes punches (`hrm.timesheet.edit` at the employee's unit, audited on the employee); punches are never edited. A time clock's file (attendance code, date and time in the tenant time zone) is imported through `dataio` (`hrm.punch`), all rows or none; a punch already there is skipped.
+- **Shifts**: shift types need tenant-wide `hrm.shift.manage` (role `hr`); a retired one cannot be assigned again. Default shifts and shift days need `hrm.timesheet.edit` at the employee's unit and are audited on the employee. An employee's default shift and attendance code are set apart from the profile (`PUT /hrm/employees/{id}/attendance`, both fields sent, null clears; action `edit_attendance`); a profile edit never changes them. `PUT /hrm/employees/shift` sets or clears default shifts for several employees.
+- Not built: a night-shift allowance for regular night work, late or early deductions, rotating shift patterns, shift swap requests, GPS clock-in.
 
 ## Work calendar
 
@@ -378,7 +394,7 @@ Excel files of the statutory filings, one legal entity and one period each, thro
 | Level | Fields | Storage |
 | --- | --- | --- |
 | Sensitive | ID card (CCCD) or passport number, social insurance book number, personal tax code, bank account, salary and allowances, every per-person amount in `payroll_lines` (including captured inputs) and `payroll_adjustments`, dependant information | Column encryption; viewing needs a dedicated permission; every read is audited |
-| Ordinary personal | Full name, date of birth, gender, address, phone, email | Not encrypted; viewed per `Can(view)` |
+| Ordinary personal | Full name, date of birth, gender, address, phone, email; punches with the client address and user agent of a web clock-in | Not encrypted; viewed per `Can(view)` (punches: `hrm.timesheet.view`, and the employee their own) |
 
 The system does not collect health information. A leave request's `reason` is plain text, not encrypted, so it must not contain a diagnosis; the leave request form reminds users of this. A medical certificate attached to a leave request is an attachment: not encrypted, anyone who can view the request can download it, and every download is audited.
 
@@ -402,7 +418,7 @@ Because salaries are encrypted, SQL cannot sum them. Every aggregation (payroll 
 
 The `web/src/hrm` area follows the pattern in [frontend.md](../docs/frontend.md). The manifest declares `recordTypes` for leave requests, overtime requests, contracts, timesheets, payrolls and terminations. When a leave request changes, including when it is approved from the `core` approval inbox, `invalidate` refreshes the request detail, the request list and the leave balance.
 
-- The menu is in HR's words and grouped: overview; Nhân sự (employee records, org chart, employment contracts, terminations (nghỉ việc)); Chấm công & nghỉ phép (timesheets (bảng chấm công), leave requests, overtime requests); Tiền lương (payrolls); Thiết lập (collapsible, folded by default: contract types, leave types, work calendar & holidays, legal parameters (mức đóng bảo hiểm & thuế), approval rules (quy trình duyệt)). The home tile is "Nhân sự".
+- The menu is in HR's words and grouped: overview; Nhân sự (employee records, org chart, employment contracts, terminations (nghỉ việc)); Chấm công & nghỉ phép (timesheets (bảng chấm công), attendance (chấm công), leave requests, overtime requests); Tiền lương (payrolls); Thiết lập (collapsible, folded by default: contract types, leave types, shifts (with the clock-in networks), work calendar & holidays, legal parameters (mức đóng bảo hiểm & thuế), approval rules (quy trình duyệt)). The home tile is "Nhân sự".
 - The overview page is the area's entry page. A "Cần xử lý" block above the counts lists, each hidden when zero or out of the user's scope: requests waiting for the user's approval (links to the approval inbox), org units without a closed timesheet last month, legal entities without a closed payroll last month.
 - The HRM area is for people with an HRM role; anyone else who opens it is sent home. The org chart is open to every signed-in user, inside HRM and in the personal space.
 - Everyone else, direct managers included, uses the personal space (`web/src/hrm/me`, home tile "Cá nhân"): own timekeeping, payslips, leave and overtime requests, profile and org chart. A direct manager also sees "Nhóm của tôi": their reports' leave and overtime requests, past ones included (`GET /hrm/leaves?reports=true`, `GET /hrm/overtimes?reports=true`; shown when the self-service actions say `has_reports`). Their requests, and links to them from notifications and the approval inbox, open in the personal space, where the approver approves.

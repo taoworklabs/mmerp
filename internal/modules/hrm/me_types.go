@@ -29,6 +29,8 @@ type MyDays struct {
 	Month        string  `json:"month"`
 	StandardDays int     `json:"standard_days"`
 	Days         []MyDay `json:"days" nullable:"false"`
+	// check_in.
+	AllowedActions []string `json:"allowed_actions" nullable:"false"`
 }
 
 type MyDay struct {
@@ -42,6 +44,8 @@ type MyDay struct {
 	Leave *MyDayLeave `json:"leave"`
 	// Posted overtime hours, day and night shift together.
 	OvertimeHours *string `json:"overtime_hours"`
+	// Clock-ins and clock-outs of the day, in the tenant time zone.
+	Punches []Punch `json:"punches" nullable:"false"`
 }
 
 type MyDayLeave struct {

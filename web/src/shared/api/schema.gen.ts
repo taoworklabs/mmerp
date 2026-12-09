@@ -794,6 +794,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A unit's month: each current employee's shift, punches and the days they make. */
+        get: operations["get-attendance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/calendars/{legal_entity}": {
         parameters: {
             query?: never;
@@ -942,6 +959,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/employees/shift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Gives employees one default shift, or none. */
+        put: operations["set-default-shift"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/employees/{id}": {
         parameters: {
             query?: never;
@@ -951,6 +985,23 @@ export interface paths {
         };
         get: operations["get-employee"];
         put: operations["update-employee"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/employees/{id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Sets an employee's default shift and attendance code; null clears one. */
+        put: operations["set-employee-attendance"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1256,6 +1307,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/me/punches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Records the actor's own clock-in or clock-out now. */
+        post: operations["check-in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/overtimes": {
         parameters: {
             query?: never;
@@ -1425,6 +1493,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/punch-networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The networks a legal entity's web clock-ins must come from; empty: anywhere. */
+        get: operations["get-punch-networks"];
+        put: operations["save-punch-networks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/punches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Records a clock-in or clock-out HR enters for an employee. */
+        post: operations["create-punch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/punches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete-punch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/shift-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Sets the shift of single days, or drops them back to the employee's default. */
+        put: operations["set-shift-days"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/shift-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list-shift-types"];
+        put?: never;
+        post: operations["create-shift-type"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/shift-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update-shift-type"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/terminations": {
         parameters: {
             query?: never;
@@ -1501,6 +1668,23 @@ export interface paths {
         /** @description Replaces the period and every line of a draft. */
         put: operations["update-timesheet"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/timesheets/{id}/fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Replaces the lines of the unit's current employees of a draft with what their shifts and punches give. */
+        post: operations["fill-timesheet"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3381,6 +3565,35 @@ export interface components {
             /** Format: int64 */
             max_mb: number;
         };
+        Attendance: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/Attendance.json
+             */
+            readonly $schema?: string;
+            allowed_actions: string[];
+            days: components["schemas"]["AttendanceDay"][];
+            employees: components["schemas"]["TimesheetEmployee"][];
+            off_days: string[];
+            shift_types: components["schemas"]["ShiftType"][];
+        };
+        AttendanceDay: {
+            /** Format: date */
+            date: string;
+            /** @enum {string} */
+            days: "" | "0.5" | "1";
+            early: boolean;
+            /** Format: int64 */
+            employee_id: number;
+            late: boolean;
+            /** @description A single punch: the clock-in or clock-out is missing */
+            missing: boolean;
+            own: boolean;
+            punches: components["schemas"]["Punch"][];
+            /** Format: int64 */
+            shift_type_id: number | null;
+        };
         AvailabilityOutputBody: {
             /**
              * Format: uri
@@ -3807,6 +4020,20 @@ export interface components {
             /** @description Prefilled on new quotations and orders */
             payment_terms: string | null;
         };
+        DefaultShift: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/DefaultShift.json
+             */
+            readonly $schema?: string;
+            employee_ids: number[];
+            /**
+             * Format: int64
+             * @description Null for no default shift
+             */
+            shift_type_id: number | null;
+        };
         Delegation: {
             active: boolean;
             allowed_actions: string[];
@@ -4177,6 +4404,8 @@ export interface components {
             readonly $schema?: string;
             address: string | null;
             allowed_actions: string[];
+            /** @description The employee's ID on the time clock */
+            attendance_code: string | null;
             code: string;
             current_contract: components["schemas"]["CurrentContract"];
             /** Format: date */
@@ -4199,6 +4428,11 @@ export interface components {
             phone: string | null;
             sensitive: components["schemas"]["SensitivePresence"];
             sensitive_tail: components["schemas"]["SensitiveTails"];
+            /**
+             * Format: int64
+             * @description The default shift; without one, attendance gives no days worked
+             */
+            shift_type_id: number | null;
             /** @enum {string} */
             status: "active" | "terminated";
             termination: components["schemas"]["TerminationRef"];
@@ -4206,6 +4440,21 @@ export interface components {
             termination_date: string | null;
             /** @description Login of the linked account */
             user_login: string | null;
+        };
+        EmployeeAttendance: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/EmployeeAttendance.json
+             */
+            readonly $schema?: string;
+            /** @description The employee's ID on the time clock, unique; null or empty for none */
+            attendance_code: string | null;
+            /**
+             * Format: int64
+             * @description The default shift; null for none
+             */
+            shift_type_id: number | null;
         };
         EmployeeInput: {
             /**
@@ -4308,6 +4557,16 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        FillTimesheetInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/FillTimesheetInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int32 */
+            version: number;
         };
         Grant: {
             /** Format: int64 */
@@ -5181,6 +5440,7 @@ export interface components {
             kind: "work" | "rest" | "holiday";
             leave: components["schemas"]["MyDayLeave"];
             overtime_hours: string | null;
+            punches: components["schemas"]["Punch"][];
             worked: string | null;
             worked_closed: boolean;
         };
@@ -5196,6 +5456,7 @@ export interface components {
              * @example /api/schemas/MyDays.json
              */
             readonly $schema?: string;
+            allowed_actions: string[];
             days: components["schemas"]["MyDay"][];
             month: string;
             /** Format: int64 */
@@ -5571,6 +5832,18 @@ export interface components {
              * @description Generated once per form: sending it again returns the first document
              */
             request_id?: string;
+        };
+        NewPunch: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/NewPunch.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            employee_id: number;
         };
         NewReceipt: {
             /**
@@ -6450,6 +6723,36 @@ export interface components {
             saved_by_name: string | null;
             /** Format: int64 */
             version: number;
+        };
+        Punch: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/Punch.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            employee_id: number;
+            /** Format: int64 */
+            id: number;
+            ip: string | null;
+            /**
+             * @description web: the employee's own; manual: entered by HR; import: from a time clock's file
+             * @enum {string}
+             */
+            source: "web" | "manual" | "import";
+            user_agent: string | null;
+        };
+        PunchNetworksOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PunchNetworksOutputBody.json
+             */
+            readonly $schema?: string;
+            networks: string[];
         };
         PurchaseActions: {
             /**
@@ -7477,6 +7780,16 @@ export interface components {
             readonly $schema?: string;
             employee_ids: number[];
         };
+        SavePunchNetworksInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/SavePunchNetworksInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description CIDR networks or single addresses; empty: clock-ins from anywhere */
+            networks: string[];
+        };
         SelfServiceActions: {
             /**
              * Format: uri
@@ -7555,6 +7868,73 @@ export interface components {
             readonly $schema?: string;
             /** @description 0 to 10 characters, no whitespace */
             prefix: string;
+        };
+        ShiftDay: {
+            /** Format: date */
+            date: string;
+            /** @description Drops the day's own shift: the employee's default applies */
+            default?: boolean;
+            /** Format: int64 */
+            employee_id: number;
+            /** Format: int64 */
+            shift_type_id: number | null;
+        };
+        ShiftDaysInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/ShiftDaysInputBody.json
+             */
+            readonly $schema?: string;
+            days: components["schemas"]["ShiftDay"][];
+        };
+        ShiftType: {
+            active: boolean;
+            /** Format: int32 */
+            break_minutes: number;
+            break_start?: string;
+            /**
+             * Format: int32
+             * @description Minutes before the end a clock-out still counts as on time
+             */
+            early_grace_minutes: number;
+            /** @description Not after the start: the shift ends the next day */
+            end_time: string;
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int32
+             * @description Minutes after the start a clock-in still counts as on time
+             */
+            late_grace_minutes: number;
+            name: string;
+            start_time: string;
+        };
+        ShiftTypeInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/ShiftTypeInput.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            /** Format: int32 */
+            break_minutes: number;
+            break_start?: string;
+            /**
+             * Format: int32
+             * @description Minutes before the end a clock-out still counts as on time
+             */
+            early_grace_minutes: number;
+            /** @description Not after the start: the shift ends the next day */
+            end_time: string;
+            /**
+             * Format: int32
+             * @description Minutes after the start a clock-in still counts as on time
+             */
+            late_grace_minutes: number;
+            name: string;
+            start_time: string;
         };
         Split: {
             branches: components["schemas"]["Branch"][];
@@ -10328,6 +10708,38 @@ export interface operations {
             };
         };
     };
+    "get-attendance": {
+        parameters: {
+            query: {
+                org_unit_id: number;
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attendance"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "get-work-calendar": {
         parameters: {
             query: {
@@ -10823,6 +11235,37 @@ export interface operations {
             };
         };
     };
+    "set-default-shift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultShift"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "get-employee": {
         parameters: {
             query?: never;
@@ -10866,6 +11309,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EmployeeInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "set-employee-attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmployeeAttendance"];
             };
         };
         responses: {
@@ -11630,6 +12106,35 @@ export interface operations {
             };
         };
     };
+    "check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Punch"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "list-overtimes": {
         parameters: {
             query?: {
@@ -12092,6 +12597,258 @@ export interface operations {
             };
         };
     };
+    "get-punch-networks": {
+        parameters: {
+            query: {
+                legal_entity_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchNetworksOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "save-punch-networks": {
+        parameters: {
+            query: {
+                legal_entity_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePunchNetworksInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-punch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPunch"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-punch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "set-shift-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftDaysInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-shift-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftType"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-shift-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftTypeInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-shift-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftTypeInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "list-terminations": {
         parameters: {
             query?: {
@@ -12368,6 +13125,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TimesheetUpdate"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "fill-timesheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FillTimesheetInputBody"];
             };
         };
         responses: {

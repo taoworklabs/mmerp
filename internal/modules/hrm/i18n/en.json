@@ -187,5 +187,9 @@
   "hrm.print.termination.block.articles": "Articles of the decision",
   "hrm.print.termination.block.articles.default": "Article 1. The employment contract with {employee_name} ends on {termination_date}.\nArticle 2. {employee_name} hands over their work and assets as required; the company pays everything due under the law.\nArticle 3. The HR and accounting departments and {employee_name} carry out this decision.",
   "hrm.print.termination.block.footer": "Footer",
-  "hrm.print.termination.block.footer.default": "This decision takes effect on the date it is signed."
+  "hrm.print.termination.block.footer.default": "This decision takes effect on the date it is signed.",
+  "hrm.import.header.attendance_code": "Attendance code",
+  "hrm.import.header.punch_time": "Time",
+  "hrm.import.unknown_attendance_code": "No employee has attendance code {code}",
+  "hrm.import.invalid_punch_time": "The time \"{value}\" is not valid"
 }
