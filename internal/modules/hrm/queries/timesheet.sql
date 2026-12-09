@@ -41,3 +41,12 @@ SELECT t.id, d.number, d.status, t.org_unit_id, u.name AS org_unit_name, t.perio
 FROM hrm.timesheets t
 JOIN record.documents d ON d.id = t.id
 JOIN iam.org_units u ON u.id = t.org_unit_id;
+
+-- name: DeleteTimesheetLinesOf :exec
+DELETE FROM hrm.timesheet_lines WHERE timesheet_id = @timesheet_id AND employee_id = ANY(@employee_ids::bigint[]);
+
+-- name: LinesElsewhere :many
+-- Days the employees have on the period's other timesheets that are not cancelled.
+SELECT l.employee_id, l.date FROM hrm.timesheet_lines l
+JOIN hrm.timesheets t ON t.id = l.timesheet_id
+WHERE t.active AND t.period_start = @period_start AND t.id <> @timesheet_id AND l.employee_id = ANY(@employee_ids::bigint[]);

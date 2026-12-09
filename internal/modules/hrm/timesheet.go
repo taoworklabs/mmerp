@@ -81,7 +81,7 @@ func (s *Service) Timesheet(ctx context.Context, id int64) (Timesheet, error) {
 	}
 	// Importing replaces the lines of a draft: whoever may edit it may import into it.
 	if slices.Contains(actions, "edit") {
-		actions = append(actions, "import")
+		actions = append(actions, "import", "fill")
 	}
 	emps, err := s.timesheetEmployees(ctx, t)
 	if err != nil {
@@ -199,6 +199,85 @@ func (s *Service) SaveTimesheet(ctx context.Context, id int64, in TimesheetUpdat
 		}
 		return s.d.Audit.RecordFor(ctx, "hrm.timesheet_saved", audit.Ref{Type: timesheetType, ID: id},
 			map[string]any{"month": in.Month, "lines": len(in.Lines)})
+	})
+}
+
+// FillTimesheet replaces the lines of the unit's current employees with what their shifts and
+// punches give, at the version the actor saw. Lines of employees no longer in the unit stay,
+// and a day an employee has on another timesheet of the period is left out, so a mid-month
+// move is not counted twice.
+func (s *Service) FillTimesheet(ctx context.Context, id int64, version int32) error {
+	return platform.InTx(ctx, func(ctx context.Context) error {
+		d, err := s.d.Record.Read(ctx, record.Ref{Type: timesheetType, ID: id})
+		if err != nil {
+			return err
+		}
+		t, err := store.GetTimesheet.Run(ctx, id)
+		if err != nil {
+			return err
+		}
+		if _, err := s.d.Record.Edit(ctx, record.Ref{Type: timesheetType, ID: id}, version,
+			record.Header{Date: *platform.DatePtr(t.PeriodEnd), OrgUnitID: t.OrgUnitID}); err != nil {
+			return err
+		}
+		current, err := store.AttendanceEmployees.Run(ctx, store.AttendanceEmployeesParams{OrgUnitID: t.OrgUnitID, PeriodStart: t.PeriodStart, PeriodEnd: t.PeriodEnd})
+		if err != nil {
+			return err
+		}
+		ids := make([]int64, len(current))
+		employed := map[int64][2]string{}
+		for i, e := range current {
+			ids[i] = e.ID
+			term := "9999-12-31"
+			if e.TerminationDate.Valid {
+				term = *platform.DatePtr(e.TerminationDate)
+			}
+			employed[e.ID] = [2]string{*platform.DatePtr(e.HireDate), term}
+		}
+		start, end := *platform.DatePtr(t.PeriodStart), *platform.DatePtr(t.PeriodEnd)
+		cal, err := workCalendar(ctx, d.LegalEntityID, start, end)
+		if err != nil {
+			return err
+		}
+		elsewhere, err := store.LinesElsewhere.Run(ctx, store.LinesElsewhereParams{PeriodStart: t.PeriodStart, TimesheetID: id, EmployeeIds: ids})
+		if err != nil {
+			return err
+		}
+		taken := map[TimesheetLine]bool{}
+		for _, l := range elsewhere {
+			taken[TimesheetLine{EmployeeID: l.EmployeeID, Date: *platform.DatePtr(l.Date)}] = true
+		}
+		days, err := s.attendanceDays(ctx, ids, start, end)
+		if err != nil {
+			return err
+		}
+		var lines []TimesheetLine
+		for _, eid := range ids {
+			for _, day := range days[eid] {
+				date, _ := time.Parse(time.DateOnly, day.Date)
+				span := employed[eid]
+				if day.Days == "" || cal.weeklyOff(date) || cal.holiday(date) || day.Date < span[0] || day.Date > span[1] ||
+					taken[TimesheetLine{EmployeeID: eid, Date: day.Date}] {
+					continue
+				}
+				lines = append(lines, TimesheetLine{EmployeeID: eid, Date: day.Date, Days: day.Days})
+			}
+		}
+		emps, err := s.timesheetEmployees(ctx, t)
+		if err != nil {
+			return err
+		}
+		p := store.InsertTimesheetLinesParams{TimesheetID: id}
+		if p.EmployeeIds, p.Dates, p.Days, err = checkLines(t, emps, lines); err != nil {
+			return err
+		}
+		if err := store.DeleteTimesheetLinesOf.Run(ctx, store.DeleteTimesheetLinesOfParams{TimesheetID: id, EmployeeIds: ids}); err != nil {
+			return err
+		}
+		if err := store.InsertTimesheetLines.Run(ctx, p); err != nil {
+			return err
+		}
+		return s.d.Audit.RecordFor(ctx, "hrm.timesheet_filled", audit.Ref{Type: timesheetType, ID: id}, map[string]any{"lines": len(lines)})
 	})
 }
 

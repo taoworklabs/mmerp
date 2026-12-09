@@ -1657,6 +1657,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/timesheets/{id}/fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Replaces the lines of the unit's current employees of a draft with what their shifts and punches give. */
+        post: operations["fill-timesheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/imports/{kind}": {
         parameters: {
             query?: never;
@@ -4514,6 +4531,16 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        FillTimesheetInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/FillTimesheetInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int32 */
+            version: number;
         };
         Grant: {
             /** Format: int64 */
@@ -13045,6 +13072,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TimesheetUpdate"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "fill-timesheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FillTimesheetInputBody"];
             };
         };
         responses: {

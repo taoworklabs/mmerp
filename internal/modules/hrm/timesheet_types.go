@@ -51,7 +51,7 @@ type Timesheet struct {
 	OffDays []string `json:"off_days" nullable:"false"`
 	// Cells the payroll treats differently from what they say.
 	Warnings []TimesheetWarning `json:"warnings" nullable:"false"`
-	// edit, delete, submit, withdraw, cancel, export, import.
+	// edit, delete, submit, withdraw, cancel, export, import, fill.
 	AllowedActions []string `json:"allowed_actions" nullable:"false"`
 }
 

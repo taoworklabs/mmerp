@@ -20,7 +20,19 @@ type updateTimesheetInput struct {
 	Body TimesheetUpdate
 }
 
+type fillTimesheetInput struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		Version int32 `json:"version"`
+	}
+}
+
 func registerTimesheetHandlers(api huma.API, s *Service) {
+	huma.Register(api, huma.Operation{OperationID: "fill-timesheet", Method: http.MethodPost, Path: "/hrm/timesheets/{id}/fill",
+		Description: "Replaces the lines of the unit's current employees of a draft with what their shifts and punches give.", DefaultStatus: http.StatusNoContent},
+		func(ctx context.Context, in *fillTimesheetInput) (*struct{}, error) {
+			return nil, s.FillTimesheet(ctx, in.ID, in.Body.Version)
+		})
 	huma.Register(api, huma.Operation{OperationID: "list-timesheets", Method: http.MethodGet, Path: "/hrm/timesheets"},
 		func(ctx context.Context, in *TimesheetFilter) (*timesheetsOutput, error) {
 			l, err := s.Timesheets(ctx, *in)
