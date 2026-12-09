@@ -26,7 +26,7 @@ Vietnam is the first localisation, and today the only one:
 - Accounting: chart-of-accounts templates for Circular 133 and Circular 99, with the balance sheet (B01) and income statement (B02).
 - The interface is in Vietnamese and English; amounts are in VND, with no foreign currencies yet.
 
-Other countries' rules are welcome as further localisations.
+Other countries' rules are welcome as further localisations. How a localisation is split between data and code is described in [docs/backend.md](./docs/backend.md#localisation).
 
 ## Run it
 

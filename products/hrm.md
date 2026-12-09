@@ -312,6 +312,16 @@ An employee eligible for a pension (`pension_eligible`) gets no severance allowa
 - Each legal entity's minimum wage region is a setting, because the BHTN cap depends on the region.
 - Parameter names are stored as translation keys ([techstack.md](../docs/techstack.md#i18n)).
 
+## Localisation
+
+The general rules are in [backend.md](../docs/backend.md#localisation). In HRM:
+
+- **Data:** the legal parameters above.
+- **Code:** how pay, insurance and PIT are computed, termination allowance, the statutory reports D02-LT and the PIT finalisation, and the PIT authorisation.
+- **Still tied to Vietnam:** the payroll amounts carry one field per Vietnamese fund (`PayrollAmounts`), the parameter keys are a fixed list (`legalParamKeys`) and the business line types name the Vietnamese funds. Payroll lines are stored as one encrypted JSON, so moving to a list of kinds needs no column change.
+- A new deduction or contribution is added as a kind with an amount, not as a new field.
+- When a second country arrives, this logic moves into its own package behind one interface (parameter keys, the pay computation, business line types, statutory reports), chosen by the legal entity's country.
+
 ## Rounding
 
 The default is `line`: each employee × each item (salary, each insurance type, PIT) is rounded separately. When a legal entity chooses `total`, the difference is allocated down to each employee by the largest remainder method, so payslips, the payroll and business lines always agree.

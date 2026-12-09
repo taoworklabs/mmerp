@@ -18,7 +18,7 @@ A minimal general ledger, generic first: the parts that are the same in every co
 | Business lines from supplier invoices and payments | |
 | Circular 133 and 99 templates, insurance per fund, closing entries, B01 and B02 | |
 
-Chart templates for Circular 133 and Circular 99 carry the chart, the default rules, the closing accounts and the statement forms; they are applied once to a tenant without accounts.
+Chart templates for Circular 133 and Circular 99 carry the chart, the default rules, the closing accounts and the statement forms; they are applied once to a tenant without accounts. A template is one JSON file in `templates/`, so another country's chart is added as a new file, with no code change.
 
 ## Module
 

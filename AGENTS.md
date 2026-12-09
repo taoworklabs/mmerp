@@ -4,7 +4,7 @@ Guidance for coding agents (Claude Code, Codex and others) working in this repos
 
 ## Project
 
-mmerp is an open-source (Apache-2.0) business-management suite for small and medium businesses, built to be self-hosted: HRM, Sales, Purchasing, Stock and Accounting on one core. Vietnam is the first and only localisation so far (payroll, insurance and PIT in HRM; the Circular 133 and 99 templates in Accounting); keep country rules in the product doc that owns them and out of the core. Being easy to integrate with AI (chatbots reading data, agents drafting work) is a core design goal, built into the API rather than added beside it. `docs/roadmap.md` lists what is built, what comes next and what is not planned yet. Docs are in English; keep them in English.
+mmerp is an open-source (Apache-2.0) business-management suite for small and medium businesses, built to be self-hosted: HRM, Sales, Purchasing, Stock and Accounting on one core. Vietnam is the first and only localisation so far (payroll, insurance and PIT in HRM; the Circular 133 and 99 templates in Accounting); keep country rules in the product doc that owns them and out of the core (`docs/backend.md`, "Localisation", says what is data and what is code). Being easy to integrate with AI (chatbots reading data, agents drafting work) is a core design goal, built into the API rather than added beside it. `docs/roadmap.md` lists what is built, what comes next and what is not planned yet. Docs are in English; keep them in English.
 
 The docs describe the system as it is. When a change alters a rule or a decision, update the doc that states it (`docs/*.md`, `products/*.md`, `CONTEXT.md`) in the same PR; there are no ADRs or milestone plans to write.
 
