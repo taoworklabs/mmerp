@@ -184,5 +184,14 @@
   "hrm.error.pit_authorised_elsewhere": "Đã ủy quyền cho pháp nhân khác trong năm: {{employees}}.",
   "hrm.error.report_form_not_supported": "Kỳ này dùng mẫu biểu cũ, mmerp chưa hỗ trợ.",
   "hrm.nav.group_reports": "Báo cáo",
-  "hrm.nav.reports": "Báo cáo BHXH & thuế TNCN"
+  "hrm.nav.reports": "Báo cáo BHXH & thuế TNCN",
+  "hrm.nav.attendance": "Chấm công",
+  "hrm.nav.shift_types": "Ca làm việc",
+  "hrm.error.invalid_shift_break": "Giờ nghỉ giữa ca phải nằm trọn trong ca, và cần cả giờ bắt đầu lẫn số phút.",
+  "hrm.error.invalid_shift_times": "Giờ vào và giờ ra phải khác nhau.",
+  "hrm.error.shift_type_inactive": "Ca này đã ngừng dùng. Hãy chọn ca khác.",
+  "hrm.error.attendance_code_taken": "Mã chấm công này đã có nhân viên khác dùng.",
+  "hrm.error.punch_exists": "Đã có lượt chấm vào đúng thời điểm này.",
+  "hrm.error.punch_network_not_allowed": "Bạn chỉ chấm công được từ mạng của công ty. Hãy kết nối mạng công ty rồi thử lại.",
+  "hrm.error.invalid_network": "“{{network}}” không phải địa chỉ hoặc dải mạng hợp lệ (VD: 192.168.1.0/24)."
 }

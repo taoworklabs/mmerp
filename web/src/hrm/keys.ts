@@ -68,6 +68,13 @@ export const hrmKeys = {
     list: (q: PayrollQuery) => ['hrm', 'payrolls', 'list', q] as const,
     detail: (id: number) => ['hrm', 'payrolls', 'detail', id] as const,
   },
+  shiftTypes: () => ['hrm', 'shift-types'] as const,
+  punchNetworks: (entity: number) => ['hrm', 'punch-networks', entity] as const,
+  // Punches and day shifts change it; whatever edits them refreshes all of it.
+  attendance: {
+    all: () => ['hrm', 'attendance'] as const,
+    month: (orgUnit: number, month: string) => ['hrm', 'attendance', orgUnit, month] as const,
+  },
   me: {
     days: (month: string) => ['hrm', 'me', 'days', month] as const,
     profile: () => ['hrm', 'me', 'profile'] as const,

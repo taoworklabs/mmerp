@@ -29,6 +29,8 @@ import { PayrollsPage } from './pages/PayrollsPage'
 import { PITAuthorisationsPage } from './pages/PITAuthorisationsPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { WorkCalendarPage } from './pages/WorkCalendarPage'
+import { AttendancePage } from './pages/AttendancePage'
+import { ShiftTypesPage } from './pages/ShiftTypesPage'
 
 export default function HrmRoutes() {
   const canView = useCan('hrm.employee.view')
@@ -38,6 +40,7 @@ export default function HrmRoutes() {
   const canTerminations = useCan('hrm.termination.view')
   const canTimesheets = useCan('hrm.timesheet.view')
   const canCalendar = useCan('hrm.calendar.manage')
+  const canShifts = useCan('hrm.shift.manage')
   const canPayrolls = useCan('hrm.payroll.view')
   const canParams = useCan('hrm.legal_param.manage')
   const canRules = useCan(['hrm.approval.manage', 'core.approval.manage'])
@@ -69,6 +72,8 @@ export default function HrmRoutes() {
       <Route path="contract-types" element={canContractTypes ? <ContractTypesPage /> : <ForbiddenPage />} />
       <Route path="timesheets" element={canTimesheets ? <TimesheetsPage /> : <ForbiddenPage />} />
       <Route path="timesheets/:id" element={canTimesheets ? <TimesheetPage /> : <ForbiddenPage />} />
+      <Route path="attendance" element={canTimesheets ? <AttendancePage /> : <ForbiddenPage />} />
+      <Route path="shift-types" element={canShifts ? <ShiftTypesPage /> : <ForbiddenPage />} />
       <Route path="payrolls" element={canPayrolls ? <PayrollsPage /> : <ForbiddenPage />} />
       <Route path="payrolls/:id" element={canPayrolls ? <PayrollPage /> : <ForbiddenPage />} />
       <Route path="reports" element={canSalary && canSensitive ? <ReportsPage /> : <ForbiddenPage />} />

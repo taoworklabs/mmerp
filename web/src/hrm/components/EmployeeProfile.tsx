@@ -1,5 +1,5 @@
 import { Anchor, Button, FieldList } from '@mmerp/ui'
-import { IconAddressBook, IconEye, IconEyeOff, IconLock, IconUser } from '@tabler/icons-react'
+import { IconAddressBook, IconClockHour4, IconEye, IconEyeOff, IconLock, IconUser } from '@tabler/icons-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -15,9 +15,10 @@ import { employeeDocType } from '../keys'
 import { tenure } from '../tenure'
 import { EmployeeField } from './EmployeeField'
 import { EmployeeLink } from './EmployeeLink'
-import { MainFields, PersonalFields, revealSensitive, SensitiveFields, sensitiveFields, useEmployeeForm } from './EmployeeForm'
+import { useShiftTypes } from '../hooks/useShifts'
+import { AttendanceFields, MainFields, PersonalFields, revealSensitive, SensitiveFields, sensitiveFields, useEmployeeForm } from './EmployeeForm'
 
-type Part = 'main' | 'personal' | 'sensitive'
+type Part = 'main' | 'personal' | 'sensitive' | 'attendance'
 // A move is saved like any edit, through a form that holds only what it changes.
 export type Move = 'transfer'
 
@@ -36,6 +37,8 @@ export function EmployeeProfile({ employee: e, onSaved }: { employee: Employee; 
   const anySensitive = sensitiveFields.some((f) => e.sensitive[f])
   const canEdit = e.allowed_actions.includes('edit')
   const now = today(me.timezone)
+  const shifts = useShiftTypes().data ?? []
+  const shiftName = (id: number | undefined) => shifts.find((x) => x.id === id)?.name
   const saved = async () => {
     await onSaved()
     setAll(false)
@@ -94,6 +97,17 @@ export function EmployeeProfile({ employee: e, onSaved }: { employee: Employee; 
           />
         )}
       </EditablePanel>
+      <EditablePanel title={t('hrm.employee.section.attendance')} icon={IconClockHour4} editable={canEdit} edit={edit('attendance')}>
+        {(open) => (
+          <FieldList
+            stacked
+            rows={[
+              [t('hrm.employee.shift'), or(open, t('hrm.employee.shift'), shiftName(e.shift_type_id))],
+              [t('hrm.employee.attendance_code'), or(open, t('hrm.employee.attendance_code'), e.attendance_code)],
+            ]}
+          />
+        )}
+      </EditablePanel>
       {/* Masked in both views: showing a value is its own audited read, editing or not. */}
       <EditablePanel
         title={t('hrm.employee.section.sensitive')}
@@ -138,16 +152,20 @@ export function EmployeeProfile({ employee: e, onSaved }: { employee: Employee; 
 // PartForm edits one part in its card with a form holding the whole employee: the API saves it as a whole.
 function PartForm({ employee: e, part, onClose, onSaved }: { employee: Employee; part: Part; onClose: () => void; onSaved: () => Promise<void> }) {
   const { t } = useTranslation()
+  const shiftOptions = (useShiftTypes().data ?? [])
+    .filter((x) => x.active || x.id === e.shift_type_id)
+    .map((x) => ({ value: String(x.id), label: `${x.name} (${x.start_time}–${x.end_time})` }))
   const { form, save, errorFields } = useEmployeeForm(e, async () => {
     await onSaved()
     onClose()
   })
   return (
     // Errors mapped to a field belong to the main part; elsewhere they show as the form's banner.
-    <Form form={form} onSubmit={save} errorFields={part === 'main' ? errorFields : undefined}>
+    <Form form={form} onSubmit={save} errorFields={part === 'main' || part === 'attendance' ? errorFields : undefined}>
       <FormFields>
         {part === 'main' && <MainFields employee={e} />}
         {part === 'personal' && <PersonalFields />}
+        {part === 'attendance' && <AttendanceFields shifts={shiftOptions} />}
         {part === 'sensitive' && <SensitiveFields employee={e} canView={e.allowed_actions.includes('view_sensitive')} canEdit />}
       </FormFields>
       <FormActions submitLabel={t('hrm.common.save')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />

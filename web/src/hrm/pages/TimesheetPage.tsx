@@ -1,8 +1,12 @@
 import { Button } from '@mmerp/ui'
-import { IconFileImport } from '@tabler/icons-react'
+import { IconFileImport, IconFingerprint } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
+import { api, unwrap } from '@/shared/api/hrm'
+import { useDocumentMutation } from '@/shared/document'
+import { ErrorState } from '@/shared/ui/states'
+import { useAction } from '@/shared/ui/useAction'
 import { DocumentScreen } from '@/shared/document'
 import { formatMonth } from '@/shared/i18n'
 import { ExportButton, ImportDialog } from '@/shared/jobs'
@@ -17,6 +21,8 @@ export function TimesheetPage() {
   const id = Number(useParams().id)
   const timesheet = useTimesheet(id)
   const [importing, setImporting] = useState(false)
+  const action = useAction()
+  const fill = useDocumentMutation(timesheetDocType, id, timesheet.data?.version ?? 0)
 
   const state = loaded(timesheet, t, { to: '/hrm/timesheets', label: t('hrm.timesheets.back') })
   if (!state.ok) return state.fallback
@@ -32,6 +38,20 @@ export function TimesheetPage() {
       fullWidth
       extraActions={() => (
         <>
+          {can('fill') && (
+            <Button
+              variant="default"
+              leftSection={<IconFingerprint {...icon.button} />}
+              onClick={() =>
+                action.run(() => fill.run((version) => unwrap(api.POST('/hrm/timesheets/{id}/fill', { params: { path: { id: ts.id } }, body: { version } }))), {
+                  confirm: { title: t('hrm.timesheet.fill_title'), message: t('hrm.timesheet.fill_message'), confirmLabel: t('hrm.timesheet.fill') },
+                  success: t('hrm.timesheet.filled'),
+                })
+              }
+            >
+              {t('hrm.timesheet.fill')}
+            </Button>
+          )}
           {can('import') && (
             <Button variant="default" leftSection={<IconFileImport {...icon.button} />} onClick={() => setImporting(true)}>
               {t('hrm.timesheet.import')}
@@ -41,8 +61,11 @@ export function TimesheetPage() {
         </>
       )}
     >
+      {action.error && <ErrorState message={action.error} />}
       {/* Keyed by version: an import or a reload after a conflict starts from the saved data. */}
       <TimesheetGrid key={ts.version} timesheet={ts} />
+      {action.dialog}
+      {fill.dialog}
       {importing && (
         <ImportDialog
           kind={timesheetDocType}

@@ -128,6 +128,28 @@ export function formatMonthShort(ym: string | null | undefined): string {
   return `${ym.slice(5, 7)}/${ym.slice(0, 4)}`
 }
 
+// formatTime shows an instant's time of day in the tenant time zone: 14:05.
+export function formatTime(iso: string | null | undefined, timeZone: string): string {
+  return formatDateTime(iso, timeZone).slice(-5)
+}
+
+// instantAt is the instant a wall-clock date (YYYY-MM-DD) and time (HH:MM) name in timeZone, as ISO.
+export function instantAt(date: string, time: string, timeZone: string): string {
+  const guess = Date.parse(`${date}T${time}:00Z`)
+  const shown = (ms: number) => {
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+        .formatToParts(new Date(ms))
+        .map((x) => [x.type, x.value]),
+    )
+    return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`)
+  }
+  // The zone's offset at the guess; a second pass settles a guess that crossed a change of offset.
+  let at = guess - (shown(guess) - guess)
+  at = guess - (shown(at) - at)
+  return new Date(at).toISOString()
+}
+
 // formatDateTime shows an instant in the tenant time zone: 31/03/2026 14:05.
 export function formatDateTime(iso: string | null | undefined, timeZone: string): string {
   if (!iso) return ''
