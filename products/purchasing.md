@@ -43,7 +43,7 @@ Derived, never stored, as in Sales: an order's **received** quantity per line an
 
 ## Amounts
 
-The rules of [Sales](./sales.md#amounts): VND in đồng, quantities to 3 decimals, discount per line, VAT `none`, `0`, `5`, `8`, `10` %, rounding per the legal entity's setting, computed and stored by the server on each draft save. A supplier invoice line takes its quantity from the order line's remaining and its price, discount and VAT rate from the supplier's paper (pre-filled from the order line). A gap of a đồng against the paper is corrected by a manual journal entry.
+The rules of [Sales](./sales.md#amounts): VND in đồng, quantities to 3 decimals, discount per line, VAT rates from the catalogue, checked against the document date, rounding per the legal entity's setting, computed and stored by the server on each draft save. A supplier invoice line takes its quantity from the order line's remaining and its price, discount and VAT rate from the supplier's paper (pre-filled from the order line). A gap of a đồng against the paper is corrected by a manual journal entry.
 
 ## Supplier invoice duplicates
 

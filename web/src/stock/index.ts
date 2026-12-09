@@ -1,4 +1,4 @@
-import { IconAdjustmentsHorizontal, IconArrowsExchange, IconBuildingWarehouse, IconClipboardCheck, IconListDetails, IconPackage, IconPackages } from '@tabler/icons-react'
+import { IconAdjustmentsHorizontal, IconArrowsExchange, IconBuildingWarehouse, IconClipboardCheck, IconListDetails, IconPackage, IconPackages, IconPercentage } from '@tabler/icons-react'
 import type { AreaManifest } from '@/shared/area'
 import { adjustmentDocType, stockKeys, stocktakeDocType, transferDocType } from './keys'
 
@@ -18,6 +18,7 @@ export const stock: AreaManifest = {
     { label: 'stock.nav.adjustments', path: 'adjustments', icon: IconAdjustmentsHorizontal, permission: 'stock.view' },
     { label: 'stock.nav.items', path: 'items', icon: IconPackage, permission: 'item.view', group: 'stock.nav.group_config' },
     { label: 'stock.nav.warehouses', path: 'warehouses', icon: IconBuildingWarehouse, permission: 'stock.view', group: 'stock.nav.group_config' },
+    { label: 'stock.nav.vat_rates', path: 'vat-rates', icon: IconPercentage, permission: 'tax.manage', group: 'stock.nav.group_config' },
   ],
   collapsibleGroups: ['stock.nav.group_config'],
   homeIcon: IconBuildingWarehouse,

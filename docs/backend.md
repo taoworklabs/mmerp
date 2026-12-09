@@ -251,14 +251,14 @@ Where each module stands:
 | Where | Already data or settings | Still tied to Vietnam in code |
 | --- | --- | --- |
 | `platform`, `printing`, frontend | Language (`vi`, `en`), tenant time zone (default `Asia/Ho_Chi_Minh`), number and date formats per locale | One currency (VND, no decimals): `platform.Round`, print money in đồng, `MoneyField`; A4 pages |
-| `shared/tax` | | VAT rates are a fixed list (`none`, `0`, `5`, `8`, `10`), though a rate such as 8 % is a temporary reduction set by decree |
+| `shared/tax` | VAT rates with the dates each applies (`tax.vat_rates`) | A rate is a percent; two rates with the same percent but a different treatment (such as not declared) cannot be told apart |
 | `sales`, `purchase` | Account mapping of their business lines (chart templates) | A supplier invoice's symbol and number follow the Vietnamese invoice format |
 | `accounting` | Circular 133 and 99 charts, rules, closing accounts and statement forms (`templates/*.json`) | |
 | `hrm` | Legal parameters | Pay, insurance and PIT computation and the statutory reports; payroll amounts carry one field per Vietnamese fund; business line types name the funds ([hrm.md](../products/hrm.md#localisation)) |
 
 No country seam is built before a second country needs it: an interface with one implementation would be shaped wrongly. Until then, changes keep the way open:
 
-- A number the law changes from time to time goes into data, never a constant; one fixed in the law itself (overtime multipliers) may stay in code. When a list in the table above is touched (VAT rates first), move it into data in the same change.
+- A number the law changes from time to time goes into data, never a constant; one fixed in the law itself (overtime multipliers) may stay in code. When a list in the table above is touched, move it into data in the same change.
 - Country logic and reports stay in their own files, apart from the generic parts of the module.
 - Country rules are written down in the product doc that owns them, with their legal source.
 

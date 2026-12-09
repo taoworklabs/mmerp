@@ -13,6 +13,7 @@ import { StocktakePage } from './pages/StocktakePage'
 import { StocktakesPage } from './pages/StocktakesPage'
 import { TransferPage } from './pages/TransferPage'
 import { TransfersPage } from './pages/TransfersPage'
+import { VatRatesPage } from './pages/VatRatesPage'
 import { WarehousesPage } from './pages/WarehousesPage'
 
 export default function StockRoutes() {
@@ -35,6 +36,8 @@ export default function StockRoutes() {
       <Route path="stocktakes/new" element={canStock ? <NewStocktakePage /> : <ForbiddenPage />} />
       <Route path="stocktakes/:id" element={canStock ? <StocktakePage /> : <ForbiddenPage />} />
       <Route path="warehouses" element={canStock ? <WarehousesPage /> : <ForbiddenPage />} />
+      {/* Anyone signed in reads the rates; only managers find the page in the menu. */}
+      <Route path="vat-rates" element={<VatRatesPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )

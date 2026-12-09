@@ -18,6 +18,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/shared/partner"
 	"github.com/taoworklabs/mmerp/internal/shared/posting"
 	"github.com/taoworklabs/mmerp/internal/shared/stock"
+	"github.com/taoworklabs/mmerp/internal/shared/tax"
 )
 
 // fixture: company C with purchasing teams A and B, a staff user and a manager in A, a
@@ -50,7 +51,7 @@ func newFixture(t *testing.T) *fixture {
 	pst := posting.NewService(posting.Hooks{})
 	stk := stock.NewService(stock.Deps{IAM: ids, Audit: core.Audit, Numbering: num, Record: rec, Printing: core.Printing, Posting: pst})
 	s := purchase.NewService(purchase.Deps{IAM: ids, Record: rec, Audit: core.Audit, Setting: core.Setting, Printing: core.Printing,
-		Numbering: num, Partner: partners, Stock: stk, Posting: pst})
+		Numbering: num, Partner: partners, Stock: stk, Posting: pst, Tax: tax.NewService(tax.Deps{IAM: ids, Audit: core.Audit})})
 	f := &fixture{t: t, core: core, ctx: ctx, admin: admin, rec: rec, appr: core.Approval, purchase: s, partners: partners, stock: stk}
 	f.c = must(t)(ids.CreateOrgUnit(admin, iam.OrgUnitInput{Kind: "company", Name: "C"}))
 	f.a = must(t)(ids.CreateOrgUnit(admin, iam.OrgUnitInput{ParentID: &f.c, Kind: "department", Name: "A"}))

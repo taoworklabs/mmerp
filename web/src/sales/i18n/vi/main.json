@@ -34,8 +34,6 @@
   "sales.customer.saved": "Đã lưu khách hàng.",
   "sales.customer_created": "Thêm khách hàng",
   "sales.customer_updated": "Sửa khách hàng",
-  "sales.vat.none": "Không chịu thuế",
-  "sales.vat.rate": "{{rate}}%",
   "sales.quotes.title": "Báo giá",
   "sales.quotes.description": "Báo giá thuộc các đơn vị bạn được giao",
   "sales.quotes.create": "Lập báo giá",

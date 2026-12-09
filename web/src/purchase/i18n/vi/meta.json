@@ -19,7 +19,7 @@
   "purchase.error.item_inactive": "Dòng {{line}}: mặt hàng đã ngừng dùng.",
   "purchase.error.invalid_quantity": "Dòng {{line}}: số lượng phải lớn hơn 0, tối đa 3 chữ số thập phân.",
   "purchase.error.invalid_discount": "Dòng {{line}}: chiết khấu từ 0 đến 100%.",
-  "purchase.error.invalid_vat_rate": "Dòng {{line}}: thuế suất không hợp lệ.",
+  "purchase.error.invalid_vat_rate": "Dòng {{line}}: thuế suất không có hoặc không áp dụng vào ngày chứng từ.",
   "purchase.error.line_amount_too_large": "Dòng {{line}}: thành tiền quá lớn.",
   "purchase.error.purchase_order_expected_before_date": "Ngày dự kiến nhận hàng không được trước ngày đơn.",
   "purchase.error.purchase_order_has_receipt": "Đơn mua hàng đã có phiếu nhập kho. Hủy phiếu nhập kho trước.",

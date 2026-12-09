@@ -206,3 +206,13 @@ func TestTrackingLockedOnceMoved(t *testing.T) {
 		t.Fatalf("missing: %v", err)
 	}
 }
+
+func TestItemVatRateFromCatalogue(t *testing.T) {
+	f := newFixture(t)
+	admin := f.user(t, "cat", "admin")
+	in := fields("Giấy", true)
+	in.VatRate = "7"
+	if _, err := f.items.CreateItem(admin, item.NewItem{ItemFields: in}); !errors.Is(err, item.ErrInvalidVatRate) {
+		t.Fatalf("rate outside the catalogue: %v", err)
+	}
+}

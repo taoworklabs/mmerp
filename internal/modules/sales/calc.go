@@ -18,10 +18,11 @@ var (
 type amounts struct{ amount, discount, vat int64 }
 
 // compute works out every line's amounts and the document totals; VAT rounding is tax.VAT's.
+// validRate tells the VAT rates the document's date allows.
 // It also returns the largest discount, the max_discount approval field: a line priced below
 // its catalogue price (list, 0 for none) counts that cut as discount, so lowering the unit
 // price never slips past a discount rule.
-func compute(lines []LineInput, list []int64, mode platform.Rounding) ([]amounts, Totals, decimal.Decimal, error) {
+func compute(lines []LineInput, list []int64, validRate func(string) bool, mode platform.Rounding) ([]amounts, Totals, decimal.Decimal, error) {
 	out := make([]amounts, len(lines))
 	nets := make([]int64, len(lines))
 	rates := make([]string, len(lines))
@@ -35,7 +36,7 @@ func compute(lines []LineInput, list []int64, mode platform.Rounding) ([]amounts
 		if !ok || pct.IsNegative() || pct.GreaterThan(hundred) {
 			return nil, Totals{}, maxDiscount, errLine("invalid_discount", i+1)
 		}
-		if !tax.Valid(l.VatRate) {
+		if !validRate(l.VatRate) {
 			return nil, Totals{}, maxDiscount, errLine("invalid_vat_rate", i+1)
 		}
 		maxDiscount = decimal.Max(maxDiscount, pct)

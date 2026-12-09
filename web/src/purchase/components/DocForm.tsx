@@ -6,9 +6,9 @@ import { api, unwrap, type Order, type OrderFields, type LineInput } from '@/sha
 import { useDocumentMutation } from '@/shared/document'
 import { formatDecimal, formatNumber } from '@/shared/i18n'
 import { DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, LinesTotals, MoneyField, OrgUnitField, SelectField, TextField, type ErrorFields, type LineColumn } from '@/shared/ui/form'
+import { useVatRates } from '@/shared/master'
 import { orderDocType } from '../keys'
 import { SupplierField, ItemField } from './pickers'
-import { useVatOptions } from './vat'
 
 type LineValues = {
   item_id: string | null
@@ -78,11 +78,13 @@ type Props = {
 // shows the order read-only. Amounts come from the server only.
 export function DocForm({ doc, onCreated }: Props) {
   const { t } = useTranslation()
-  const vat = useVatOptions()
+  const vat = useVatRates()
   const mutation = useDocumentMutation(orderDocType, doc?.id ?? 0, doc?.version ?? 0)
   // One id per opened form: sending it twice returns the document made the first time.
   const [requestId] = useState(() => crypto.randomUUID())
   const form = useForm<Values>({ mode: 'onBlur', defaultValues: defaults(doc) })
+  // Rates the document's date allows.
+  const date = form.watch('date')
   const editable = doc ? doc.allowed_actions.includes('edit') : true
   const ro = !editable
 
@@ -176,7 +178,7 @@ export function DocForm({ doc, onCreated }: Props) {
       required: true,
       width: 112,
       value: (l) => vat.label(l.vat_rate),
-      cell: (i, bare) => <SelectField name={`lines.${i}.vat_rate`} label={t('purchase.line.vat_rate', { n: i + 1 })} bare={bare} required data={vat.options} />,
+      cell: (i, bare) => <SelectField name={`lines.${i}.vat_rate`} label={t('purchase.line.vat_rate', { n: i + 1 })} bare={bare} required data={vat.options(date)} />,
     },
     { key: 'net', header: t('purchase.line.net_col'), numeric: true, value: (l) => formatNumber(l.amount - l.discount) },
     // Only stock lines carry what was received.

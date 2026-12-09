@@ -366,7 +366,11 @@ func (s *Service) prepare(ctx context.Context, k kind, f DocFields) (prepared, e
 		}
 		list[i] = it.Price
 	}
-	amts, totals, maxDiscount, err := compute(f.Lines, list, mode)
+	validRate, err := s.d.Tax.ValidOn(ctx, f.Date)
+	if err != nil {
+		return p, err
+	}
+	amts, totals, maxDiscount, err := compute(f.Lines, list, validRate, mode)
 	if err != nil {
 		return p, err
 	}

@@ -34,8 +34,6 @@
   "sales.customer.saved": "Customer saved.",
   "sales.customer_created": "Customer added",
   "sales.customer_updated": "Customer edited",
-  "sales.vat.none": "Not subject to VAT",
-  "sales.vat.rate": "{{rate}}%",
   "sales.quotes.title": "Quotations",
   "sales.quotes.description": "Quotations of the org units assigned to you",
   "sales.quotes.create": "New quotation",

@@ -8,10 +8,10 @@ import { useDocumentMutation } from '@/shared/document'
 import { formatDecimal, formatNumber } from '@/shared/i18n'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, LinesTotals, MoneyField, OrgUnitField, SelectField, TextField, type ErrorFields, type LineColumn } from '@/shared/ui/form'
+import { useVatRates } from '@/shared/master'
 import { isShort } from '../deliveryLines'
 import { docTypeOf, pathOf, type Kind } from '../keys'
 import { CustomerField, ItemField } from './pickers'
-import { useVatOptions } from './vat'
 
 type LineValues = {
   item_id: string | null
@@ -90,11 +90,13 @@ type Props = {
 // otherwise it shows the document read-only. Amounts come from the server only.
 export function DocForm({ kind, doc, onCreated }: Props) {
   const { t } = useTranslation()
-  const vat = useVatOptions()
+  const vat = useVatRates()
   const mutation = useDocumentMutation(docTypeOf(kind), doc?.id ?? 0, doc?.version ?? 0)
   // One id per opened form: sending it twice returns the document made the first time.
   const [requestId] = useState(() => crypto.randomUUID())
   const form = useForm<Values>({ mode: 'onBlur', defaultValues: defaults(doc) })
+  // Rates the document's date allows.
+  const date = form.watch('date')
   const editable = doc ? doc.allowed_actions.includes('edit') : true
   const ro = !editable
   const quote = kind === 'quote'
@@ -218,7 +220,7 @@ export function DocForm({ kind, doc, onCreated }: Props) {
       required: true,
       width: 112,
       value: (l) => vat.label(l.vat_rate),
-      cell: (i, bare) => <SelectField name={`lines.${i}.vat_rate`} label={t('sales.line.vat_rate', { n: i + 1 })} bare={bare} required data={vat.options} />,
+      cell: (i, bare) => <SelectField name={`lines.${i}.vat_rate`} label={t('sales.line.vat_rate', { n: i + 1 })} bare={bare} required data={vat.options(date)} />,
     },
     { key: 'net', header: t('sales.line.net_col'), numeric: true, value: (l) => formatNumber(l.amount - l.discount) },
     // Only stock lines carry what was delivered.

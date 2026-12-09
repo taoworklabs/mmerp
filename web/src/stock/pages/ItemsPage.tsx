@@ -17,7 +17,7 @@ import { ErrorState } from '@/shared/ui/states'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
-import { useVatOptions } from '../components/vat'
+import { useVatRates } from '@/shared/master'
 import { stockKeys } from '../keys'
 
 const sorts = ['code', '-code', 'name', '-name'] as const satisfies readonly ItemSort[]
@@ -29,7 +29,7 @@ const defaults = { filters: { q: '', active: '' }, sort: 'code', sorts: [...sort
 export function ItemsPage() {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const vat = useVatOptions()
+  const vat = useVatRates()
   // Catalogue writes have no allowed_actions; items belong to no product, so nothing gates them.
   const writable = useCan('item.manage')
   const [editing, setEditing] = useState<Item | 'new' | null>(null)
@@ -165,7 +165,7 @@ type Values = { code: string; name: string; unit: string; price: number | null; 
 function ItemModal({ item, onClose }: { item: Item | null; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const vat = useVatOptions()
+  const vat = useVatRates()
   const form = useForm<Values>({
     mode: 'onBlur',
     defaultValues: item ?? { code: '', name: '', unit: '', price: null, vat_rate: '10', tracking: 'none', allow_negative: false, active: true },
@@ -196,7 +196,7 @@ function ItemModal({ item, onClose }: { item: Item | null; onClose: () => void }
         <TextField name="name" label={t('stock.item.name')} required maxLength={300} />
         <TextField name="unit" label={t('stock.item.unit')} description={t('stock.item.unit_hint')} required maxLength={30} />
         <MoneyField name="price" label={t('stock.item.price')} description={t('stock.item.price_hint')} required />
-        <SelectField name="vat_rate" label={t('stock.item.vat_rate')} required data={vat.options} />
+        <SelectField name="vat_rate" label={t('stock.item.vat_rate')} required data={vat.options()} />
         <SelectField
           name="tracking"
           label={t('stock.item.tracking')}

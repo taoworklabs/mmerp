@@ -22,7 +22,8 @@ type Service struct{ d Deps }
 
 // NewService registers the item roles and code series; no product gates them.
 func NewService(d Deps) *Service {
-	data.RegisterConstraints(data.Constraints{"item.items_code_key": ErrCodeTaken, "item.items_negative_quantity": ErrNegativeNotQuantity})
+	data.RegisterConstraints(data.Constraints{"item.items_code_key": ErrCodeTaken, "item.items_negative_quantity": ErrNegativeNotQuantity,
+		"item.items_vat_rate_fkey": ErrInvalidVatRate})
 	d.IAM.RegisterRoles("item", map[string][]string{
 		"viewer": {PermView},
 		"admin":  {PermView, PermManage},

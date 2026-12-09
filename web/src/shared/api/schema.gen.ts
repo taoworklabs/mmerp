@@ -3071,6 +3071,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vat-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List VAT rates
+         * @description Every VAT rate with the dates a document line may use it, highest rate first. Lines and items carry the code.
+         */
+        get: operations["list-vat-rates"];
+        put?: never;
+        /**
+         * Add a VAT rate
+         * @description Adds a rate that lines may then use within its dates. Needs tax.manage tenant-wide. Errors: vat_rate_taken, invalid_vat_rate, vat_rate_dates.
+         */
+        post: operations["create-vat-rate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vat-rates/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a VAT rate's dates
+         * @description Sets the dates a line may use the rate; documents already saved keep their amounts. Needs tax.manage tenant-wide. Errors: vat_rate_dates.
+         */
+        put: operations["update-vat-rate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4415,8 +4459,8 @@ export interface components {
             unit_price: number;
             /** Format: int64 */
             vat: number;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         InvoiceLineInput: {
             /** Format: int64 */
@@ -4468,8 +4512,8 @@ export interface components {
             unit: string;
             /** Format: int64 */
             unit_price: number;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         InvoiceOptions: {
             /**
@@ -4509,8 +4553,8 @@ export interface components {
             /** @enum {string} */
             tracking: "none" | "quantity" | "lot" | "serial";
             unit: string;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         ItemAvailability: {
             available: string;
@@ -4538,8 +4582,8 @@ export interface components {
             /** @enum {string} */
             tracking?: "none" | "quantity" | "lot" | "serial";
             unit: string;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         ItemList: {
             /**
@@ -4957,8 +5001,8 @@ export interface components {
             unit_price: number;
             /** Format: int64 */
             vat: number;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         LineInput: {
             description: string;
@@ -4970,8 +5014,8 @@ export interface components {
             quantity: string;
             /** Format: int64 */
             unit_price: number;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         LineItem: {
             code: string;
@@ -4983,8 +5027,8 @@ export interface components {
             /** @enum {string} */
             tracking: "none" | "quantity" | "lot" | "serial";
             unit: string;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         LineItemList: {
             /**
@@ -5418,8 +5462,8 @@ export interface components {
             /** @enum {string} */
             tracking?: "none" | "quantity" | "lot" | "serial";
             unit: string;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         NewJournalEntry: {
             /**
@@ -6578,8 +6622,8 @@ export interface components {
             unit_price: number;
             /** Format: int64 */
             vat: number;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         PurchaseInvoiceLineInput: {
             /** @description 0 to 100, up to 2 decimals */
@@ -6590,8 +6634,8 @@ export interface components {
             quantity: string;
             /** Format: int64 */
             unit_price: number;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         PurchaseInvoiceList: {
             /**
@@ -6639,8 +6683,8 @@ export interface components {
             unit: string;
             /** Format: int64 */
             unit_price: number;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         PurchaseInvoiceOptions: {
             /**
@@ -6694,8 +6738,8 @@ export interface components {
             unit_price: number;
             /** Format: int64 */
             vat: number;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         PurchaseLineInput: {
             description: string;
@@ -6707,8 +6751,8 @@ export interface components {
             quantity: string;
             /** Format: int64 */
             unit_price: number;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         PurchaseLineItem: {
             code: string;
@@ -6720,8 +6764,8 @@ export interface components {
             /** @enum {string} */
             tracking: "none" | "quantity" | "lot" | "serial";
             unit: string;
-            /** @enum {string} */
-            vat_rate: "none" | "0" | "5" | "8" | "10";
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
         };
         PurchaseLineItemList: {
             /**
@@ -7183,6 +7227,53 @@ export interface components {
             id: number;
             is_default: boolean;
             name: string;
+        };
+        Rate: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/Rate.json
+             */
+            readonly $schema?: string;
+            /** @description The percent without trailing zeros (8, 10, 5.5), or none: not subject to VAT */
+            code: string;
+            /**
+             * Format: date
+             * @description First day a line may use the rate; null: no start
+             */
+            valid_from: string | null;
+            /**
+             * Format: date
+             * @description Last day a line may use the rate; null: no end
+             */
+            valid_to: string | null;
+        };
+        RateDates: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/RateDates.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date
+             * @description First day a line may use the rate; null: no start
+             */
+            valid_from: string | null;
+            /**
+             * Format: date
+             * @description Last day a line may use the rate; null: no end
+             */
+            valid_to: string | null;
+        };
+        RateList: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/RateList.json
+             */
+            readonly $schema?: string;
+            rates: components["schemas"]["Rate"][] | null;
         };
         ReassignInputBody: {
             /**
@@ -16828,6 +16919,99 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-vat-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-vat-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rate"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-vat-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateDates"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

@@ -4240,13 +4240,8 @@
             "type": "integer"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -4416,13 +4411,8 @@
             "type": "integer"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -4550,13 +4540,8 @@
             "type": "string"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -4643,13 +4628,8 @@
             "type": "string"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -5844,13 +5824,8 @@
             "type": "integer"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -5897,13 +5872,8 @@
             "type": "integer"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -5947,13 +5917,8 @@
             "type": "string"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -7260,13 +7225,8 @@
             "type": "string"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -10535,13 +10495,8 @@
             "type": "integer"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -10586,13 +10541,8 @@
             "type": "integer"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -10749,13 +10699,8 @@
             "type": "integer"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -10922,13 +10867,8 @@
             "type": "integer"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -10976,13 +10916,8 @@
             "type": "integer"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -11026,13 +10961,8 @@
             "type": "string"
           },
           "vat_rate": {
-            "enum": [
-              "none",
-              "0",
-              "5",
-              "8",
-              "10"
-            ],
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
             "type": "string"
           }
         },
@@ -12468,6 +12398,110 @@
           "code",
           "name",
           "is_default"
+        ],
+        "type": "object"
+      },
+      "Rate": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/Rate.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "code": {
+            "description": "The percent without trailing zeros (8, 10, 5.5), or none: not subject to VAT",
+            "maxLength": 5,
+            "minLength": 1,
+            "type": "string"
+          },
+          "valid_from": {
+            "description": "First day a line may use the rate; null: no start",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valid_to": {
+            "description": "Last day a line may use the rate; null: no end",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "valid_from",
+          "valid_to"
+        ],
+        "type": "object"
+      },
+      "RateDates": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/RateDates.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "valid_from": {
+            "description": "First day a line may use the rate; null: no start",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valid_to": {
+            "description": "Last day a line may use the rate; null: no end",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "valid_from",
+          "valid_to"
+        ],
+        "type": "object"
+      },
+      "RateList": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/RateList.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/Rate"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "rates"
         ],
         "type": "object"
       },
@@ -29240,6 +29274,119 @@
             "description": "Error"
           }
         },
+        "tags": [
+          "core",
+          "core"
+        ]
+      }
+    },
+    "/vat-rates": {
+      "get": {
+        "description": "Every VAT rate with the dates a document line may use it, highest rate first. Lines and items carry the code.",
+        "operationId": "list-vat-rates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List VAT rates",
+        "tags": [
+          "core",
+          "core"
+        ]
+      },
+      "post": {
+        "description": "Adds a rate that lines may then use within its dates. Needs tax.manage tenant-wide. Errors: vat_rate_taken, invalid_vat_rate, vat_rate_dates.",
+        "operationId": "create-vat-rate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Add a VAT rate",
+        "tags": [
+          "core",
+          "core"
+        ]
+      }
+    },
+    "/vat-rates/{code}": {
+      "put": {
+        "description": "Sets the dates a line may use the rate; documents already saved keep their amounts. Needs tax.manage tenant-wide. Errors: vat_rate_dates.",
+        "operationId": "update-vat-rate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateDates"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Change a VAT rate's dates",
         "tags": [
           "core",
           "core"

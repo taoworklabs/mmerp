@@ -31,7 +31,7 @@
   "sales.error.item_inactive": "Dòng {{line}}: mặt hàng đã ngừng bán.",
   "sales.error.invalid_quantity": "Dòng {{line}}: số lượng phải lớn hơn 0, tối đa 3 chữ số thập phân.",
   "sales.error.invalid_discount": "Dòng {{line}}: chiết khấu từ 0 đến 100%.",
-  "sales.error.invalid_vat_rate": "Dòng {{line}}: thuế suất không hợp lệ.",
+  "sales.error.invalid_vat_rate": "Dòng {{line}}: thuế suất không có hoặc không áp dụng vào ngày chứng từ.",
   "sales.error.line_amount_too_large": "Dòng {{line}}: thành tiền quá lớn.",
   "sales.error.quote_valid_until_before_date": "Ngày hiệu lực không được trước ngày báo giá.",
   "sales.error.order_delivery_before_date": "Ngày giao không được trước ngày đơn hàng.",

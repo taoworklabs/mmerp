@@ -8,6 +8,7 @@ export const masterKeys = {
     picker: (q: string) => ['partner', 'picker', q] as const,
     detail: (id: number) => ['partner', 'detail', id] as const,
   },
+  vatRates: () => ['vat-rates'] as const,
 }
 
 // usePartner: one partner with what the user may do to it; off until there is an id.

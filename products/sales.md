@@ -75,7 +75,7 @@ Each action needs the permission in the table of [Permissions](#permissions), an
 
 ## Amounts
 
-All amounts are VND, `bigint` in đồng. Each line has a quantity (up to 3 decimals, more than 0), a unit price (whole đồng, 0 or more), a discount percentage (0 to 100, up to 2 decimals) and a VAT rate (`none` = not subject to VAT, `0`, `5`, `8`, `10` %).
+All amounts are VND, `bigint` in đồng. Each line has a quantity (up to 3 decimals, more than 0), a unit price (whole đồng, 0 or more), a discount percentage (0 to 100, up to 2 decimals) and a VAT rate from the catalogue `tax.vat_rates` (`none` = not subject to VAT, then `0`, `5`, `8`, `10` % as shipped). The code is the percent itself; each rate may have the dates a line may use it, checked against the document date on every draft save (`invalid_vat_rate`). Tax managers (`tax.manage`, tenant-wide) add rates and move their dates; saved documents keep their amounts. A sales invoice takes its order lines' rates without checking its own date.
 
 | Value | Rule |
 | --- | --- |
@@ -127,6 +127,7 @@ Partners and items have their own roles in the shared modules; a Sales user need
 | `partner.editor` | `partner.view`, `partner.edit` | Anywhere |
 | `item.viewer` | `item.view` | Anywhere |
 | `item.admin` | `item.view`, `item.manage` | Tenant-wide only |
+| `tax.admin` | `tax.manage` (the VAT rate catalogue) | Tenant-wide only |
 
 The migration granted them to existing holders of Sales roles (customer view: `partner.viewer`; customer edit: `partner.editor`; item view: `item.viewer`; `catalog_admin`: `item.admin`), scopes copied.
 

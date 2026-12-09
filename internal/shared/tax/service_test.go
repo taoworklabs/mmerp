@@ -26,9 +26,3 @@ func TestVATTotalAllocates(t *testing.T) {
 		t.Fatalf("rates apart: got %v, want %v", got, want)
 	}
 }
-
-func TestValid(t *testing.T) {
-	if !Valid("10") || !Valid("none") || Valid("7") {
-		t.Fatal("Valid wrong")
-	}
-}

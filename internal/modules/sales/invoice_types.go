@@ -38,7 +38,7 @@ type InvoiceLine struct {
 	Unit            string `json:"unit"`
 	UnitPrice       int64  `json:"unit_price"`
 	DiscountPercent string `json:"discount_percent"`
-	VatRate         string `json:"vat_rate" enum:"none,0,5,8,10"`
+	VatRate         string `json:"vat_rate" maxLength:"5" doc:"A VAT rate code: see list-vat-rates"`
 	Amount          int64  `json:"amount"`
 	Discount        int64  `json:"discount"`
 	Vat             int64  `json:"vat"`
@@ -85,7 +85,7 @@ type InvoiceOptionLine struct {
 	Unit            string `json:"unit"`
 	UnitPrice       int64  `json:"unit_price"`
 	DiscountPercent string `json:"discount_percent"`
-	VatRate         string `json:"vat_rate" enum:"none,0,5,8,10"`
+	VatRate         string `json:"vat_rate" maxLength:"5" doc:"A VAT rate code: see list-vat-rates"`
 	Ordered         string `json:"ordered"`
 	Remaining       string `json:"remaining"`
 }
