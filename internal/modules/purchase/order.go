@@ -296,7 +296,11 @@ func (s *Service) prepareOrder(ctx context.Context, f OrderFields) (preparedOrde
 	if err != nil {
 		return p, err
 	}
-	amts, totals, err := compute(f.Lines, mode)
+	validRate, err := s.d.Tax.ValidOn(ctx, f.Date)
+	if err != nil {
+		return p, err
+	}
+	amts, totals, err := compute(f.Lines, validRate, mode)
 	if err != nil {
 		return p, err
 	}

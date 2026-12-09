@@ -353,7 +353,11 @@ func (s *Service) priceInvoice(ctx context.Context, id, orderID, unit int64, f I
 	if err != nil {
 		return nil, Totals{}, err
 	}
-	amts, t, err := compute(in, mode)
+	validRate, err := s.d.Tax.ValidOn(ctx, f.Date)
+	if err != nil {
+		return nil, Totals{}, err
+	}
+	amts, t, err := compute(in, validRate, mode)
 	if err != nil {
 		return nil, Totals{}, err
 	}

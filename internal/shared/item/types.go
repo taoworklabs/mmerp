@@ -20,6 +20,9 @@ var ErrTrackingLocked = &platform.Error{Status: http.StatusConflict, Code: "item
 // ErrNegativeNotQuantity: only quantity-tracked items may go below zero.
 var ErrNegativeNotQuantity = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "item_negative_not_quantity"}
 
+// ErrInvalidVatRate: the item's default VAT rate is not in the catalogue.
+var ErrInvalidVatRate = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_vat_rate"}
+
 // How an item is followed in stock.
 const (
 	TrackNone     = "none"
@@ -33,7 +36,7 @@ type ItemFields struct {
 	Name    string `json:"name" minLength:"1" maxLength:"300"`
 	Unit    string `json:"unit" minLength:"1" maxLength:"30"`
 	Price   int64  `json:"price" minimum:"0" doc:"Default unit price in đồng"`
-	VatRate string `json:"vat_rate" enum:"none,0,5,8,10"`
+	VatRate string `json:"vat_rate" maxLength:"5" doc:"A VAT rate code: see list-vat-rates"`
 	Active  bool   `json:"active"`
 	// Absent on create: none and false; absent on update: unchanged.
 	Tracking      *string `json:"tracking,omitempty" enum:"none,quantity,lot,serial"`
@@ -51,7 +54,7 @@ type Item struct {
 	Name          string `json:"name" minLength:"1" maxLength:"300"`
 	Unit          string `json:"unit" minLength:"1" maxLength:"30"`
 	Price         int64  `json:"price" minimum:"0" doc:"Default unit price in đồng"`
-	VatRate       string `json:"vat_rate" enum:"none,0,5,8,10"`
+	VatRate       string `json:"vat_rate" maxLength:"5" doc:"A VAT rate code: see list-vat-rates"`
 	Active        bool   `json:"active"`
 	Tracking      string `json:"tracking" enum:"none,quantity,lot,serial"`
 	AllowNegative bool   `json:"allow_negative"`

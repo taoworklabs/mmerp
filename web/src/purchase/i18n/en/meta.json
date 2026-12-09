@@ -19,7 +19,7 @@
   "purchase.error.item_inactive": "Line {{line}}: the item is no longer in use.",
   "purchase.error.invalid_quantity": "Line {{line}}: quantity must be above 0, up to 3 decimals.",
   "purchase.error.invalid_discount": "Line {{line}}: discount is 0 to 100%.",
-  "purchase.error.invalid_vat_rate": "Line {{line}}: invalid VAT rate.",
+  "purchase.error.invalid_vat_rate": "Line {{line}}: the VAT rate does not exist or does not apply on the document date.",
   "purchase.error.line_amount_too_large": "Line {{line}}: the amount is too large.",
   "purchase.error.purchase_order_expected_before_date": "The expected date cannot be before the order date.",
   "purchase.error.purchase_order_has_receipt": "The purchase order has goods receipts. Cancel them first.",

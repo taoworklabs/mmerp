@@ -1,6 +1,7 @@
 package purchase
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/taoworklabs/mmerp/internal/platform"
@@ -28,7 +29,7 @@ func TestCalcMatchesSales(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			a, tot, err := compute(c.lines, c.mode)
+			a, tot, err := compute(c.lines, seeded, c.mode)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -51,9 +52,12 @@ func TestCalcMatchesSales(t *testing.T) {
 		{line("1", 1, "0", "7"), "invalid_vat_rate"},
 		{line("999999999999", 999_999_999, "0", "8"), "line_amount_too_large"},
 	} {
-		_, _, err := compute([]LineInput{line("1", 1, "0", "0"), bad.l}, platform.RoundLine)
+		_, _, err := compute([]LineInput{line("1", 1, "0", "0"), bad.l}, seeded, platform.RoundLine)
 		if e, ok := err.(*platform.Error); !ok || e.Code != bad.code || e.Params["line"] != 2 {
 			t.Errorf("%+v: %v, want %s on line 2", bad.l, err, bad.code)
 		}
 	}
 }
+
+// seeded allows the rates the catalogue starts with.
+func seeded(code string) bool { return slices.Contains([]string{"none", "0", "5", "8", "10"}, code) }

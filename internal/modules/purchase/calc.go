@@ -19,7 +19,8 @@ type amounts struct{ amount, discount, vat int64 }
 
 // compute works out every line's amounts and the document totals; VAT rounding is tax.VAT's.
 // The rules are Sales'; products never share code, so this is a copy without its catalogue discount.
-func compute(lines []LineInput, mode platform.Rounding) ([]amounts, Totals, error) {
+// validRate tells the VAT rates the document's date allows.
+func compute(lines []LineInput, validRate func(string) bool, mode platform.Rounding) ([]amounts, Totals, error) {
 	out := make([]amounts, len(lines))
 	nets := make([]int64, len(lines))
 	rates := make([]string, len(lines))
@@ -32,7 +33,7 @@ func compute(lines []LineInput, mode platform.Rounding) ([]amounts, Totals, erro
 		if !ok || pct.IsNegative() || pct.GreaterThan(hundred) {
 			return nil, Totals{}, errLine("invalid_discount", i+1)
 		}
-		if !tax.Valid(l.VatRate) {
+		if !validRate(l.VatRate) {
 			return nil, Totals{}, errLine("invalid_vat_rate", i+1)
 		}
 		gross := qty.Mul(decimal.NewFromInt(l.UnitPrice))

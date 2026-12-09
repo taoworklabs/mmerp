@@ -2,3 +2,4 @@
 export { masterKeys, usePartner } from './keys'
 export { canEditPartner, PartnerFields, partnerBody, partnerValues, type PartnerValues } from './PartnerFields'
 export { PartnerPicker } from './PartnerPicker'
+export { useVatRates } from './vat'

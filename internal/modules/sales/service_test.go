@@ -23,6 +23,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/shared/partner"
 	"github.com/taoworklabs/mmerp/internal/shared/posting"
 	"github.com/taoworklabs/mmerp/internal/shared/stock"
+	"github.com/taoworklabs/mmerp/internal/shared/tax"
 )
 
 // fixture: company C with sales teams A and B, a staff user and a manager in A, one
@@ -30,6 +31,7 @@ import (
 type fixture struct {
 	t        *testing.T
 	core     *coretest.Core
+	tax      *tax.Service
 	system   platform.Conn
 	ctx      context.Context
 	admin    context.Context
@@ -56,8 +58,9 @@ func newFixture(t *testing.T) *fixture {
 	partners := partner.NewService(partner.Deps{IAM: ids, Record: rec, Audit: core.Audit, Numbering: num})
 	pst := posting.NewService(posting.Hooks{})
 	stk := stock.NewService(stock.Deps{IAM: ids, Audit: core.Audit, Numbering: num, Record: rec, Printing: core.Printing, Posting: pst})
-	s := sales.NewService(sales.Deps{IAM: ids, Record: rec, Audit: core.Audit, Setting: set, Printing: core.Printing, Numbering: num, Partner: partners, Stock: stk, Posting: pst})
-	f := &fixture{t: t, core: core, system: core.System, ctx: ctx, admin: admin, set: set, rec: rec, appr: core.Approval, sales: s, num: num, partners: partners, stock: stk}
+	tx := tax.NewService(tax.Deps{IAM: ids, Audit: core.Audit})
+	s := sales.NewService(sales.Deps{IAM: ids, Record: rec, Audit: core.Audit, Setting: set, Printing: core.Printing, Numbering: num, Partner: partners, Stock: stk, Posting: pst, Tax: tx})
+	f := &fixture{t: t, core: core, tax: tx, system: core.System, ctx: ctx, admin: admin, set: set, rec: rec, appr: core.Approval, sales: s, num: num, partners: partners, stock: stk}
 	f.c = must(t)(ids.CreateOrgUnit(admin, iam.OrgUnitInput{Kind: "company", Name: "C"}))
 	f.a = must(t)(ids.CreateOrgUnit(admin, iam.OrgUnitInput{ParentID: &f.c, Kind: "department", Name: "A"}))
 	f.b = must(t)(ids.CreateOrgUnit(admin, iam.OrgUnitInput{ParentID: &f.c, Kind: "department", Name: "B"}))
@@ -815,4 +818,17 @@ func TestQuoteExpiredOnlyWhenPostedAndNotOrdered(t *testing.T) {
 		}
 	}
 	wantCode(t, must2(f.order(f.staff, posted)), "quote_expired")
+}
+
+// A line may carry a rate only on the dates the catalogue allows it.
+func TestVatRateDates(t *testing.T) {
+	f := newFixture(t)
+	if err := f.tax.UpdateRate(f.admin, "8", tax.RateDates{ValidTo: str("2026-03-31")}); err != nil {
+		t.Fatal(err)
+	}
+	must(t)(f.sales.CreateQuote(f.staff, sales.NewDoc{RequestID: newRequest(), DocFields: f.fields("2026-03-31")}))
+	_, err := f.sales.CreateQuote(f.staff, sales.NewDoc{RequestID: newRequest(), DocFields: f.fields("2026-04-01")})
+	if e, ok := errors.AsType[*platform.Error](err); !ok || e.Code != "invalid_vat_rate" || e.Params["line"] != 1 {
+		t.Fatalf("8 %% after it ends: %v", err)
+	}
 }

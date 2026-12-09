@@ -11,10 +11,10 @@ import { errorText, formatDecimal, formatNumber, today } from '@/shared/i18n'
 import { DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, LinesTotals, MoneyField, SelectField, TextField, type ErrorFields, type LineColumn } from '@/shared/ui/form'
 import { Notice } from '@/shared/ui/Notice'
 import { ContentSkeleton, ErrorState, ForbiddenPage } from '@/shared/ui/states'
+import { useVatRates } from '@/shared/master'
 import { invoiceLinesFromOptions, withOwnInvoiceLines } from '../invoiceLines'
 import { invoiceOptions } from '../hooks/usePurchase'
 import { invoiceDocType } from '../keys'
-import { useVatOptions } from './vat'
 
 type LineValues = { order_position: string | null; quantity: string; unit_price: number | null; discount_percent: string; vat_rate: string | null }
 
@@ -81,7 +81,7 @@ export function InvoiceForm(props: Props) {
 function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; options?: InvoiceOptions }) {
   const { t } = useTranslation()
   const me = useMe()
-  const vat = useVatOptions()
+  const vat = useVatRates()
   const mutation = useDocumentMutation(invoiceDocType, doc?.id ?? 0, doc?.version ?? 0)
   // One id per opened form: sending it twice returns the invoice made the first time.
   const [requestId] = useState(() => crypto.randomUUID())
@@ -98,6 +98,8 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
     },
   })
   const lines = form.watch('lines')
+  // Rates the invoice's date allows.
+  const date = form.watch('date')
   const orderLines = new Map((options?.lines ?? []).map((l) => [String(l.order_position), l]))
   const lineOf = (i: number) => orderLines.get(lines[i]?.order_position ?? '')
 
@@ -199,7 +201,7 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
       required: true,
       width: 112,
       value: (l) => vat.label(l.vat_rate),
-      cell: (i, bare) => <SelectField name={`lines.${i}.vat_rate`} label={t('purchase.line.vat_rate', { n: i + 1 })} bare={bare} required data={vat.options} />,
+      cell: (i, bare) => <SelectField name={`lines.${i}.vat_rate`} label={t('purchase.line.vat_rate', { n: i + 1 })} bare={bare} required data={vat.options(date)} />,
     },
     ...(ro ? [{ key: 'net', header: t('purchase.invoice.line.net'), numeric: true, width: 144, value: (l: Line) => formatNumber(l.amount - l.discount) }] : []),
   ]

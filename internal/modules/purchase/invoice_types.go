@@ -13,7 +13,7 @@ type InvoiceLineInput struct {
 	Quantity        string `json:"quantity" pattern:"^[0-9]{1,12}(\\.[0-9]{1,3})?$" doc:"More than 0, up to 3 decimals"`
 	UnitPrice       int64  `json:"unit_price" minimum:"0"`
 	DiscountPercent string `json:"discount_percent" pattern:"^[0-9]{1,3}(\\.[0-9]{1,2})?$" doc:"0 to 100, up to 2 decimals"`
-	VatRate         string `json:"vat_rate" enum:"none,0,5,8,10"`
+	VatRate         string `json:"vat_rate" maxLength:"5" doc:"A VAT rate code: see list-vat-rates"`
 }
 
 // InvoiceFields: the supplier's invoice symbol, number and date may be empty on a draft and are
@@ -88,7 +88,7 @@ type InvoiceOptionLine struct {
 	Unit            string `json:"unit"`
 	UnitPrice       int64  `json:"unit_price"`
 	DiscountPercent string `json:"discount_percent"`
-	VatRate         string `json:"vat_rate" enum:"none,0,5,8,10"`
+	VatRate         string `json:"vat_rate" maxLength:"5" doc:"A VAT rate code: see list-vat-rates"`
 	Ordered         string `json:"ordered"`
 	Remaining       string `json:"remaining"`
 }

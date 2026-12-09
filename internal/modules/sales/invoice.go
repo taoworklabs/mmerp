@@ -291,8 +291,9 @@ func (s *Service) priceInvoice(ctx context.Context, id, orderID, unit int64, f I
 	if err != nil {
 		return nil, Totals{}, err
 	}
-	// Invoices carry no max_discount, so no list prices.
-	amts, t, _, err := compute(in, make([]int64, len(in)), mode)
+	// Invoices carry no max_discount, so no list prices. Rates come from the order, checked on its date.
+	// ponytail: a rate ending between order and invoice is not refused; check the invoice date once invoice lines may change their rate.
+	amts, t, _, err := compute(in, make([]int64, len(in)), func(string) bool { return true }, mode)
 	if err != nil {
 		return nil, Totals{}, err
 	}

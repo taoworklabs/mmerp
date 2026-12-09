@@ -10,6 +10,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/shared/partner"
 	"github.com/taoworklabs/mmerp/internal/shared/posting"
 	"github.com/taoworklabs/mmerp/internal/shared/stock"
+	"github.com/taoworklabs/mmerp/internal/shared/tax"
 )
 
 type Deps struct {
@@ -22,4 +23,5 @@ type Deps struct {
 	Partner   *partner.Service
 	Stock     *stock.Service
 	Posting   *posting.Service
+	Tax       *tax.Service
 }

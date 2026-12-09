@@ -205,7 +205,5 @@
   "purchase.suppliers.empty_description": "Suppliers are who you buy from.",
   "purchase.suppliers.search": "Search suppliers",
   "purchase.suppliers.search_hint": "Code, name or tax code",
-  "purchase.suppliers.title": "Suppliers",
-  "purchase.vat.none": "Not subject to VAT",
-  "purchase.vat.rate": "{{rate}}%"
+  "purchase.suppliers.title": "Suppliers"
 }

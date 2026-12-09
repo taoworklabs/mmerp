@@ -205,7 +205,5 @@
   "purchase.suppliers.empty_description": "Nhà cung cấp là nơi bạn đặt mua hàng.",
   "purchase.suppliers.search": "Tìm nhà cung cấp",
   "purchase.suppliers.search_hint": "Mã, tên hoặc mã số thuế",
-  "purchase.suppliers.title": "Nhà cung cấp",
-  "purchase.vat.none": "Không chịu thuế",
-  "purchase.vat.rate": "{{rate}}%"
+  "purchase.suppliers.title": "Nhà cung cấp"
 }

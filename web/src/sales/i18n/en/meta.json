@@ -31,7 +31,7 @@
   "sales.error.item_inactive": "Line {{line}}: the item is no longer sold.",
   "sales.error.invalid_quantity": "Line {{line}}: the quantity must be more than 0, with up to 3 decimals.",
   "sales.error.invalid_discount": "Line {{line}}: the discount is from 0 to 100%.",
-  "sales.error.invalid_vat_rate": "Line {{line}}: the VAT rate is not valid.",
+  "sales.error.invalid_vat_rate": "Line {{line}}: the VAT rate does not exist or does not apply on the document date.",
   "sales.error.line_amount_too_large": "Line {{line}}: the amount is too large.",
   "sales.error.quote_valid_until_before_date": "The validity date cannot be before the quotation date.",
   "sales.error.order_delivery_before_date": "The delivery date cannot be before the order date.",

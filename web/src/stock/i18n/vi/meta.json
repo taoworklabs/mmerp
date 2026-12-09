@@ -2,6 +2,7 @@
   "stock.nav.group": "Kho",
   "stock.nav.group_config": "Cấu hình",
   "stock.nav.warehouses": "Kho",
+  "stock.nav.vat_rates": "Thuế suất GTGT",
   "stock.nav.on_hand": "Tồn kho",
   "stock.nav.stock_card": "Thẻ kho",
   "stock.nav.adjustments": "Phiếu điều chỉnh kho",

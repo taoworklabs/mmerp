@@ -89,7 +89,7 @@ type LineItem struct {
 	Name     string `json:"name"`
 	Unit     string `json:"unit"`
 	Price    int64  `json:"price"`
-	VatRate  string `json:"vat_rate" enum:"none,0,5,8,10"`
+	VatRate  string `json:"vat_rate" maxLength:"5" doc:"A VAT rate code: see list-vat-rates"`
 	Tracking string `json:"tracking" enum:"none,quantity,lot,serial"`
 }
 

@@ -138,7 +138,7 @@ Product description: [products/hrm.md](./products/hrm.md).
 - **Partner** (`partner.partner`, vi: "Đối tác"): a company or person known to the whole tenant; identity only (code, name, tax code, address, phone, email, contact person). Tax code is unique among partners when present. Readable and editable by anyone holding `partner.view` or `partner.edit` anywhere.
 - **Partner role** (vi: "Vai trò đối tác"): a product's relation to a partner, holding that product's fields and ownership (customer today, supplier later).
 - **Partner code** (`code`, vi: "Mã đối tác"): issued from the code series `partner.partner`, prefix `DT` (`DT00001`).
-- **Partner roles and item roles** (vi: "Vai trò dữ liệu dùng chung"): `partner.viewer`, `partner.editor`, `item.viewer`, `item.admin` (`item.manage`; tenant-wide only).
+- **Partner roles and item roles** (vi: "Vai trò dữ liệu dùng chung"): `partner.viewer`, `partner.editor`, `item.viewer`, `item.admin` (`item.manage`; tenant-wide only), `tax.admin` (`tax.manage`: the VAT rate catalogue; tenant-wide only; anyone signed in reads the rates).
 - **Warehouse** (`stock.warehouses`, vi: "Kho"): a place goods are kept, belonging to one legal entity. Each legal entity has a default warehouse.
 - **Stock tracking** (`tracking`, vi: "Cách theo dõi tồn kho"): how an item is counted: `none` (no stock, e.g. a service), `quantity`, `lot` or `serial`.
 - **Lot** (vi: "Lô hàng"): a batch of one item received together, with an optional expiry date (vi: "Hạn sử dụng").
@@ -170,7 +170,7 @@ Product description: [products/sales.md](./products/sales.md).
 - **Sales order** (`sales.order`, vi: "Đơn bán hàng"): a document recording what a customer ordered. `posted` means confirmed. Created from a quotation or directly.
 - **Line** (vi: "Dòng hàng"): one item on a quotation or order: description, quantity, unit price, discount, VAT rate, and the amounts computed from them.
 - **Discount** (vi: "Chiết khấu"): a percentage off a line's amount, 0 to 100. There is no document-level discount.
-- **VAT rate** (`vat_rate`, vi: "Thuế suất GTGT"): `none` (not subject to VAT, "không chịu thuế"), `0`, `5`, `8` or `10` %.
+- **VAT rate** (`vat_rate`, vi: "Thuế suất GTGT"): an entry of the tenant's catalogue `tax.vat_rates`: the percent itself (`0`, `5`, `8`, `10` as shipped) or `none` (not subject to VAT, "không chịu thuế"), with the dates a line may use it.
 - **Subtotal, discount total, VAT total, total** (vi: "Cộng tiền hàng, Tổng chiết khấu, Tiền thuế GTGT, Tổng thanh toán"): sums of a document's lines; total is subtotal less discount total plus VAT total.
 - **Ordered** (vi: "Đã lên đơn"): a quotation that a non-cancelled sales order comes from. Derived, not stored.
 - **Expired** (vi: "Hết hiệu lực"): a quotation whose validity date is before today in the tenant time zone. Derived, not stored. An expired quotation cannot become an order.
