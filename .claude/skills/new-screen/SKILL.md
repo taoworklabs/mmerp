@@ -7,7 +7,7 @@ description: Build or change a frontend screen in web/src. Use when adding a pag
 
 The rules live in `docs/ui.md` and `docs/frontend.md`; this skill is the order to apply them in. Each step ends on its completion criterion.
 
-1. **Read the rules.** Read `docs/ui.md` end to end and the `mmerp-ui` skill (its table says which references the screen needs), then `docs/frontend.md` → "Cache" and "Permissions: the frontend computes nothing". For a specific UX question (a form pattern, a table behaviour, an accessibility outcome), consult the `ui-ux-pro-max` skill when it is installed; `docs/ui.md` wins where they differ.
+1. **Read the rules.** Read `docs/ui.md` end to end and the `mmerp-ui` skill (its table says which references the screen needs), then `docs/frontend.md` → "Cache" and "Permissions: the frontend computes nothing".
    Done when: you have named the page template from `docs/ui.md` → "Page templates" that this screen uses.
 
 2. **Assemble.** Build the screen from that `shared/ui/page` template and `shared/ui` primitives. Business components live in the area; a missing generic primitive goes into `shared/ui` with an entry on `/dev/ui` (`docs/ui.md` → "Where components live").

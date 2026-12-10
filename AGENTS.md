@@ -91,14 +91,9 @@ CI (GitHub Actions, `.github/workflows/ci.yml`) runs `make gen` (fails on diff),
 
 ## Agent setup
 
-`.claude/settings.json` enables the team's plugins from `claude-plugins-official`: `mattpocock-skills`, `commit-commands`, `gopls-lsp`, `typescript-lsp`, `security-guidance`, `pr-review-toolkit`. Claude Code offers to install them on first open. The LSP plugins need their servers on `PATH`:
-
-- `go install golang.org/x/tools/gopls@latest`
-- `npm install -g typescript-language-server typescript`
+The repo ships only its own skills, in `.claude/skills/`. It enables no plugins and names no outside skill: pick your own plugins and skills in your user settings or in `.claude/settings.local.json` (gitignored).
 
 The reference for every `@mmerp/ui` primitive (props, variants, states) is its Storybook: `make storybook`, then `:6006`.
-
-`ui-ux-pro-max` is a user-level skill, not part of the repo; install it separately to use it.
 
 ## Code rules
 
@@ -112,16 +107,13 @@ The reference for every `@mmerp/ui` primitive (props, variants, states) is its S
 ## Workflow
 
 - **Remote: GitHub** (`https://github.com/taoworklabs/mmerp`). Each piece of work gets one branch off `main` and one PR into `main`; never commit directly to `main`. A PR needs no issue; when one exists, end the body with `Closes #<n>`. PRs are squash-merged (the only method the repo allows): the squash commit takes the PR title and body, so the title follows Conventional Commits and the body lists the work the PR delivers, the deliberate behaviour changes and the migrations. Only merge when asked. Push to `github`, using the `gh` CLI for GitHub operations.
-- **Use the relevant skills when applying code**:
-  - `mattpocock-skills:tdd` when building a feature or fixing a bug test-first;
-  - `mattpocock-skills:diagnosing-bugs` when debugging;
-  - `mattpocock-skills:codebase-design` when shaping a module interface or seam;
-  - `mmerp-ui` (the project's design system: tokens, components, screen patterns, UI text, checklist) for any change to a screen, component, styling or layout;
-  - `ui-ux-pro-max` when building or reviewing a screen, together with `docs/ui.md`;
-  - `mattpocock-skills:domain-modeling` when adding a term to `CONTEXT.md`;
-  - `code-review` or `simplify` before finishing a change, and the `pr-review-toolkit` agents when reviewing a PR.
-
-  If a listed skill is not installed, follow the same practice without it.
+- **How to apply code**, with whatever skills you have installed for each step:
+  - build a feature or fix a bug test-first;
+  - when debugging, find the root cause before changing code;
+  - shape a module interface or seam before filling it in;
+  - use the `mmerp-ui` skill (the project's design system: tokens, components, screen patterns, UI text, checklist) for any change to a screen, component, styling or layout, together with `docs/ui.md`;
+  - add a term to `CONTEXT.md` following `docs/agents/domain.md`;
+  - review your own diff before finishing a change.
 - Project skills in `.claude/skills/` give the step order for adding a backend module (`new-module`), a document type (`new-document-type`) and a screen (`new-screen`).
 - New domain terms go into `CONTEXT.md` in the same change that introduces them.
 
