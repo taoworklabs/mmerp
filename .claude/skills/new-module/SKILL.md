@@ -10,7 +10,7 @@ The rules live in `docs/backend.md`; this skill is the order to apply them in. E
 1. **Decide and record.** Read `docs/backend.md` (Layers, Rules between modules, Data ownership). Write the decisions into the product doc (`products/<product>.md`, or `docs/backend.md` for a core or shared module): every item in `docs/backend.md` → "Adding a module", plus the personal-data fields required by `docs/platform.md` → "Personal data".
    Done when: the doc names the layer, owned tables, `deps.go` interfaces, `hooks.go` hooks (sync or job), record types, posting line types, and personal/sensitive fields.
 
-2. **Name things.** Add every new domain noun from step 1 to `CONTEXT.md` (use the `mattpocock-skills:domain-modeling` skill).
+2. **Name things.** Add every new domain noun from step 1 to `CONTEXT.md` (follow `docs/agents/domain.md`).
    Done when: each new noun has a `CONTEXT.md` entry, and code identifiers use the English form of those terms.
 
 3. **Schema and queries.** Write the SQL migration creating a schema named after the module (`make migration name=<module>_init`), the module's `queries/` directory (one `.sql` file per business area; a small module has just `<module>.sql`), and its sqlc entry pointing at that directory. Writes target only this module's schema; reads may join only its own tier, lower tiers, and the schemas of products its product declares as dependencies. Apply `docs/backend.md` → "Rules for every change": every status or kind column has a `CHECK` with exactly the values the service accepts; columns are `NOT NULL` unless empty means something; money is `bigint` in the minor unit and business dates are `date`; no dynamic SQL.
@@ -25,7 +25,7 @@ The rules live in `docs/backend.md`; this skill is the order to apply them in. E
 6. **Document types.** For each record type that is a document, run the `new-document-type` skill.
    Done when: every document type of the module passes `recordtest`.
 
-7. **Test.** Write tests through the service interface against real Postgres (use the `mattpocock-skills:tdd` skill).
+7. **Test.** Write tests through the service interface against real Postgres, test-first.
    Done when: `make test` is green.
 
 8. **Frontend.** For a product module, add or extend its area following `docs/frontend.md` → "Adding an area", and build screens with the `new-screen` skill.
