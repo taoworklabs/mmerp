@@ -82,6 +82,25 @@ Everything goes through `make`; the `Makefile` lists every target. `make lint` c
 
 CI runs `make gen` and fails if the generated code differs from the committed code.
 
+| Command | Does |
+| --- | --- |
+| `make gen` | sqlc (one `sqlc.yaml` entry per module), the OpenAPI spec from Huma (`api/openapi.json`) and the TypeScript types (`web/src/shared/api/schema.gen.ts`); never edit generated files |
+| `make lint` | The checks above |
+| `make test` | `go test ./...` and Vitest. Run one Go test with `go test ./internal/<path> -run <Name>` after `make db` |
+| `make e2e` | Playwright (`web/e2e`) on a fresh `mmerp_e2e` database: `:8090` with `PRODUCTS=hrm,sales,accounting,purchase`, `:8091` with none (`scripts/e2e-server.sh`) |
+| `make db` | Postgres from compose on `localhost:5433` |
+| `make dev` | Postgres, the backend on `:8080` and the Vite dev server |
+| `make ui-dev` | Vite alone on `/dev/ui`, the component catalogue, with every API call answered in the browser |
+| `make storybook` | Storybook of the `@mmerp/ui` primitives on `:6006` |
+| `make migration name=<module>_<description>` | An empty `migrations/YYYYMMDDHHMMSS_<module>_<description>.sql` named after the current UTC time. Migrations are SQL only, never edited once on `main` and never down-migrated; the schema before 2026-10-23 is one baseline |
+| `make reset-db` | Drops and recreates the dev database with `root` (password `1234@Abcd`) |
+| `make seed` | The demo company (HRM, then Sales, Purchasing and Accounting) through the API of a running `make dev`, on an empty database; other accounts use `Demo@2026` |
+| `make image`, `make smoke` | The runtime image `mmerp:dev`, and a throwaway compose run of it that waits for `/healthz` |
+
+`make` exports a dev `ENCRYPTION_KEYS` and `ROOT_PASSWORD`. To use a Postgres already running on the machine, set `TEST_DATABASE_URL` (and `DATABASE_URL` if it differs) in a gitignored `local.mk`; make then never starts compose.
+
+The server reads `DATABASE_URL`, `PRODUCTS`, `ENCRYPTION_KEYS`, `HTTP_ADDR` (`:8080`), `FILES_DIR` (`data/files`), `RUN_JOBS` (`true`), `SLOW_QUERY_MS` (`500`), `LOG_LEVEL` (`info`), `TRUSTED_PROXIES` (CIDRs of reverse proxies trusted for `X-Forwarded-For`) and `ROOT_PASSWORD` (the first password of `root`, read only until it exists). `mmerp reset-password <login>` sets a user's password from stdin and clears any lock, forced change and sessions.
+
 ## Packaging and deployment
 
 - Multi-stage image build. The runtime image is Debian slim; the frontend is prebuilt and embedded in the binary with `embed`.

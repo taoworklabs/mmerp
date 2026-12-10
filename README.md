@@ -54,7 +54,7 @@ The app migrates its database at startup. Back up the database, the file volume 
 | [architecture.md](./docs/architecture.md) | The system in diagrams; start here |
 | [backend.md](./docs/backend.md) | Layers, modules, data ownership, transactions, the rules every change keeps |
 | [documents.md](./docs/documents.md) | Document lifecycle, approval, attachments, printing, import and export, posting |
-| [frontend.md](./docs/frontend.md), [ui.md](./docs/ui.md) | Areas, API calls, permissions on screen; UI rules and checklist |
+| [frontend.md](./docs/frontend.md), [ui.md](./docs/ui.md), [design-system/](./docs/design-system/README.md) | Areas, API calls, permissions on screen; UI rules and checklist; tokens, components and screen patterns |
 | [platform.md](./docs/platform.md) | Identity and permissions, enabled products, API and AI access, operations, personal data, integrations |
 | [tenancy.md](./docs/tenancy.md) | One database per tenant, on-premise and cloud, migrations and updates |
 | [techstack.md](./docs/techstack.md) | Stack, i18n, testing, tooling, packaging |
@@ -62,7 +62,7 @@ The app migrates its database at startup. Back up the database, the file volume 
 | [products/](./products/) | One document per product |
 | [CONTEXT.md](./CONTEXT.md) | Glossary, in English with the Vietnamese terms |
 
-Contributors and coding agents start with [AGENTS.md](./AGENTS.md).
+Every `make` target is in [techstack.md](./docs/techstack.md#development-tools); the design system is in [docs/design-system](./docs/design-system/README.md). Contributors and coding agents also read [AGENTS.md](./AGENTS.md).
 
 ## Principles
 
