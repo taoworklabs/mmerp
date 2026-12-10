@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts'
 import { cx } from '../../internal/cx.ts'
+import { ChevronLeftIcon, ChevronRightIcon } from '../../internal/icons.tsx'
 import { breakpoint } from '../../tokens/tokens.ts'
 import { UnstyledButton } from '../input/UnstyledButton.tsx'
 import styles from './Pagination.module.css'
@@ -48,22 +49,6 @@ function paginationRange(total: number, value: number, siblings = 1, boundaries 
   return [...range(1, boundaries), 'dots', ...range(leftSibling, rightSibling), 'dots', ...range(total - boundaries + 1, total)]
 }
 
-function PrevIcon() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-      <path d="M6 1 3 5l3 4" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-function NextIcon() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-      <path d="M4 1l3 4-3 4" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
 // Where controls grow to the 44px touch target; with siblings shown the row would outgrow a phone.
 const touchQuery = `not all and (min-width: ${breakpoint.md})`
 
@@ -82,7 +67,7 @@ export function Pagination({ total, value, onChange, labels, className, ...props
             aria-label={labels.previous}
             onClick={() => onChange(value - 1)}
           >
-            <PrevIcon />
+            <ChevronLeftIcon />
           </UnstyledButton>
         </li>
         {items.map((item, index) =>
@@ -114,7 +99,7 @@ export function Pagination({ total, value, onChange, labels, className, ...props
             aria-label={labels.next}
             onClick={() => onChange(value + 1)}
           >
-            <NextIcon />
+            <ChevronRightIcon />
           </UnstyledButton>
         </li>
       </ul>

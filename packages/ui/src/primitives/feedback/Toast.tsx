@@ -6,6 +6,7 @@ import { ActionIcon } from '../input/ActionIcon.tsx'
 import { Button } from '../input/Button.tsx'
 import styles from './Toast.module.css'
 import { CloseIcon } from '../../internal/icons.tsx'
+import { icon } from '../../tokens/tokens.ts'
 
 type ToastTone = Extract<Tone, 'success' | 'danger' | 'info' | 'warning'>
 
@@ -74,7 +75,7 @@ function ToastList({ closeLabel }: { closeLabel: string }) {
           </Button>
         )}
         <ActionIcon variant="subtle" tone="neutral" aria-label={closeLabel} onClick={() => close(item.id)}>
-          <CloseIcon size={12} />
+          <CloseIcon size={icon.button.size} />
         </ActionIcon>
       </BaseToast.Root>
     )

@@ -43,7 +43,7 @@ Every choice below must satisfy these three constraints:
 | Forms | [React Hook Form](https://react-hook-form.com) | |
 | UI kit | `@mmerp/ui` (`packages/ui`, consumed from source), built on [Base UI](https://base-ui.com) (`@base-ui/react`) | Tokens and primitives, viewed in Storybook (`make storybook`). Only the kit imports Base UI. Areas do not use convention-bearing components directly; they use the wrappers in `shared/ui` ([ui.md](./ui.md#enforcement)). Dates are the kit's own `DateInput` and calendar, parsed in `shared/ui/form/parseDate` |
 | Font | Inter, self-hosted via `@fontsource-variable/inter` | Full Vietnamese diacritics and tabular figures; not loaded from a CDN |
-| Icons | [Tabler Icons](https://tabler.io/icons) (`@tabler/icons-react`) | |
+| Icons | [Tabler Icons](https://tabler.io/icons) (`@tabler/icons-react`) | Also a peer dependency of `@mmerp/ui`: the kit's own icons (close, chevrons, sort arrows) are Tabler too, never hand-drawn, so they match the icons areas pass in |
 | i18n | [`react-i18next`](https://react.i18next.com) | See the i18n section below |
 | Package manager | pnpm | |
 

@@ -2,6 +2,7 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import type * as React from 'react'
 import { cx } from '../../internal/cx.ts'
 import { CloseIcon } from '../../internal/icons.tsx'
+import { icon } from '../../tokens/tokens.ts'
 import type { StyleVars } from '../../internal/style.ts'
 import { ActionIcon } from '../input/ActionIcon.tsx'
 import styles from './Dialog.module.css'
@@ -58,7 +59,7 @@ function DialogRoot({
             <BaseDialog.Title className={styles.title}>{title}</BaseDialog.Title>
             {withCloseButton && (
               <BaseDialog.Close render={<ActionIcon variant="subtle" tone="neutral" aria-label={closeLabel} />}>
-                <CloseIcon size={12} />
+                <CloseIcon size={icon.button.size} />
               </BaseDialog.Close>
             )}
           </div>

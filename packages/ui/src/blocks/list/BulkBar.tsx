@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import { cx } from '../../internal/cx.ts'
 import { CloseIcon } from '../../internal/icons.tsx'
+import { icon } from '../../tokens/tokens.ts'
 import { Button } from '../../primitives/input/Button.tsx'
 import { Text } from '../../primitives/typography/Text.tsx'
 import styles from './List.module.css'
@@ -22,7 +23,7 @@ export function BulkBar({ countText, label, clearLabel, onClear, children, class
         {countText}
       </Text>
       {children}
-      <Button variant="subtle" tone="neutral" leftSection={<CloseIcon size={12} />} onClick={onClear}>
+      <Button variant="subtle" tone="neutral" leftSection={<CloseIcon size={icon.button.size} />} onClick={onClear}>
         {clearLabel}
       </Button>
     </div>
