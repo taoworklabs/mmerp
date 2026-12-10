@@ -17,7 +17,7 @@ Every choice below must satisfy these three constraints:
 | HTTP | [Huma v2](https://huma.rocks) on the [chi](https://go-chi.io) router | Huma generates OpenAPI 3.1 from Go types and validates requests; chi handles routing and middleware. Handlers only translate between HTTP and the service, with no logic |
 | Database | Postgres, pinned to one major | At least version 15 (needs `NULLS NOT DISTINCT`). Pick the newest major that has had at least one patch release |
 | DB access | [pgx v5](https://github.com/jackc/pgx) + [sqlc](https://sqlc.dev) | One `queries/` directory per module, one `.sql` file per business area; generated code lives in the module's `internal/store`. `make gen` also writes a data-engine descriptor per query (`data.gen.go`, plugin `cmd/sqlc-gen-data`); services call those ([backend.md](./backend.md#data-access)) |
-| Jobs | [River](https://riverqueue.com) | Queue in the tenant database, enqueued with `InsertTx` in the same transaction |
+| Jobs | [River](https://riverqueue.com) | Queue in the tenant database, enqueued with `platform.Enqueue` in the same transaction |
 | Migration | Custom runner in `platform` | SQL files embedded with `embed`; all pending migrations run in one transaction under an advisory lock, and River's migrations run in the same transaction ([tenancy.md](./tenancy.md#versions-and-migrations)) |
 | Sign-in | Cookie + session stored in the DB (`iam`) | Cookie `HttpOnly`, `Secure`, `SameSite=Lax`. Revoking a session takes effect immediately. Third-party API access uses API keys |
 | Password hashing | argon2id (`golang.org/x/crypto/argon2`) | |
@@ -41,7 +41,7 @@ Every choice below must satisfy these three constraints:
 | Data tables | The `@mmerp/ui` `Table`, wrapped in `DataTable` | Enough for predeclared columns. Add [TanStack Table](https://tanstack.com/table) when dynamic columns for custom fields arrive |
 | Router | [React Router](https://reactrouter.com), data mode | Builds the route tree from each area's manifest, lazily loaded ([frontend.md](./frontend.md#startup-flow)) |
 | Forms | [React Hook Form](https://react-hook-form.com) | |
-| UI kit | `@mmerp/ui` (`packages/ui`, consumed from source), built on [Base UI](https://base-ui.com) (`@base-ui/react`) | Tokens and primitives, viewed in Storybook (`make storybook`). Only the kit imports Base UI. Areas do not use convention-bearing components directly; they use the wrappers in `shared/ui` ([ui.md](./ui.md#enforcement)). Dates are the kit's own `DateInput` and calendar, parsed in `shared/ui/form/parseDate` |
+| UI kit | `@mmerp/ui` (`packages/ui`, consumed from source), built on [Base UI](https://base-ui.com) (`@base-ui/react`) | Tokens and primitives, viewed in Storybook (`make storybook`). Only the kit imports Base UI. Areas do not use convention-bearing components directly; they use the wrappers in `shared/ui` ([ui.md](./ui.md#enforcement)). Dates are the kit's own `DateInput` and calendar, parsed by `parseDate` in `shared/ui/form` |
 | Font | Inter, self-hosted via `@fontsource-variable/inter` | Full Vietnamese diacritics and tabular figures; not loaded from a CDN |
 | Icons | [Tabler Icons](https://tabler.io/icons) (`@tabler/icons-react`) | Also a peer dependency of `@mmerp/ui`: the kit's own icons (close, chevrons, sort arrows) are Tabler too, never hand-drawn, so they match the icons areas pass in |
 | i18n | [`react-i18next`](https://react.i18next.com) | See the i18n section below |
@@ -78,9 +78,28 @@ Every choice below must satisfy these three constraints:
 
 ## Development tools
 
-Everything goes through `make`; the full list (`gen`, `lint`, `test`, `e2e`, `db`, `dev`, `reset-db`, `seed`, `image`, `smoke`) is in the command table of `AGENTS.md`. `make lint` covers golangci-lint, `tsc`, ESLint, the colour-literal scan ([ui.md](./ui.md#enforcement)), dependency-cruiser and ESLint (no errors on `web/src`; every planted violation on `web/lint-fixtures`), the translation key check, and the `queries/*.sql` scan.
+Everything goes through `make`; the `Makefile` lists every target. `make lint` covers golangci-lint (and its planted violations in `scripts/lint-fixtures/go`), `go vet -tags perf`, `tsc`, ESLint and dependency-cruiser (no errors on `web/src`; every planted violation on `web/lint-fixtures`), the colour-literal scan ([ui.md](./ui.md#enforcement)), the translation key check, the `queries/*.sql` scan and the migration check (`scripts/check-migrations.mjs`), each of the last two proven by its own fixtures.
 
 CI runs `make gen` and fails if the generated code differs from the committed code.
+
+| Command | Does |
+| --- | --- |
+| `make gen` | sqlc (one `sqlc.yaml` entry per module), the OpenAPI spec from Huma (`api/openapi.json`) and the TypeScript types (`web/src/shared/api/schema.gen.ts`); never edit generated files |
+| `make lint` | The checks above |
+| `make test` | `go test ./...` and Vitest. Run one Go test with `go test ./internal/<path> -run <Name>` after `make db` |
+| `make e2e` | Playwright (`web/e2e`) on a fresh `mmerp_e2e` database: `:8090` with `PRODUCTS=hrm,sales,accounting,purchase`, `:8091` with none (`scripts/e2e-server.sh`) |
+| `make db` | Postgres from compose on `localhost:5433` |
+| `make dev` | Postgres, the backend on `:8080` and the Vite dev server |
+| `make ui-dev` | Vite alone on `/dev/ui`, the component catalogue, with every API call answered in the browser |
+| `make storybook` | Storybook of the `@mmerp/ui` primitives on `:6006` |
+| `make migration name=<module>_<description>` | An empty `migrations/YYYYMMDDHHMMSS_<module>_<description>.sql` named after the current UTC time. Migrations are SQL only, never edited once on `main` and never down-migrated; the schema before 2026-10-23 is one baseline |
+| `make reset-db` | Drops and recreates the dev database with `root` (password `1234@Abcd`) |
+| `make seed` | The demo company (HRM, then Sales, Purchasing and Accounting) through the API of a running `make dev`, on an empty database; other accounts use `Demo@2026` |
+| `make image`, `make smoke` | The runtime image `mmerp:dev`, and a throwaway compose run of it that waits for `/healthz` |
+
+`make` exports a dev `ENCRYPTION_KEYS` and `ROOT_PASSWORD`. To use a Postgres already running on the machine, set `TEST_DATABASE_URL` (and `DATABASE_URL` if it differs) in a gitignored `local.mk`; make then never starts compose.
+
+The server reads `DATABASE_URL`, `PRODUCTS`, `ENCRYPTION_KEYS`, `HTTP_ADDR` (`:8080`), `FILES_DIR` (`data/files`), `RUN_JOBS` (`true`), `SLOW_QUERY_MS` (`500`), `LOG_LEVEL` (`info`), `TRUSTED_PROXIES` (CIDRs of reverse proxies trusted for `X-Forwarded-For`) and `ROOT_PASSWORD` (the first password of `root`, read only until it exists). `mmerp reset-password <login>` sets a user's password from stdin and clears any lock, forced change and sessions.
 
 ## Packaging and deployment
 

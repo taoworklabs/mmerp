@@ -6,7 +6,7 @@ Sources of truth in code:
 
 - `packages/ui` (`@mmerp/ui`): the tokens (`src/tokens/tokens.ts`: every colour, font size, spacing and radius, as `--mmerp-*` CSS variables) and the primitives built on them, each shown in Storybook (`make storybook`, `:6006`). Sizes shared by several components (control heights, table row heights per density, the stacking order) are tokens too; a size specific to one component (a calendar cell, the timeline bullet) lives in that component's CSS module, in the kit or in `shared/ui`; areas set no size apart from the column widths of a lines table.
 - `web/src/shared/ui/`: page templates and components. New screens are **assembled from what already exists here**.
-- The `/dev/ui` page, dev build only, in six layers: foundations, the `@mmerp/ui` primitives and blocks areas may import directly (linking to Storybook), the ready-made mmerp components (`shared/ui`, `shared/document`), patterns, and page templates. Each component page shows a live example, when to use it, its variants and states, do and don't, its import, and related entries. When unsure what to use, open this page first; the written rules stay here and in the `mmerp-ui` skill.
+- The `/dev/ui` page, dev build only, in six layers: foundations, the `@mmerp/ui` primitives and blocks areas may import directly (linking to Storybook), the ready-made mmerp components (`shared/ui`, `shared/document`), patterns, and page templates. Each component page shows a live example, when to use it, its variants and states, do and don't, its import, and related entries. When unsure what to use, open this page first; the written rules stay here and in the [design system](./design-system/README.md) (tokens, components, layouts, forms, tables, actions, feedback, UI text, checklist).
 
 ## Principles
 
@@ -317,7 +317,8 @@ The rules above are enforced by tools wherever tools can do it:
 | No colour codes in the app | `make lint` scans for hex codes (3, 6 and 8 digits), `rgb(` and `hsl(` in every file of `web/src`, `.css` files included; colours live only in the `@mmerp/ui` tokens |
 | No hard-coded text in JSX | ESLint `i18next/no-literal-string` |
 | Translation keys have both `vi` and `en` | Check in `make lint` ([techstack.md](./techstack.md#i18n)) |
-| Page-level layout, button hierarchy, button names, voice | Cannot be enforced by tools: use page templates, and check against the list below during review |
+| A page takes its layout from a template | ESLint `mmerp/page-template`: every `src/<area>/pages/*.tsx` imports `@/shared/ui/page` or `@/shared/document` (the import only, not that the template wraps the page) |
+| Button hierarchy, button names, voice | Cannot be enforced by tools: check against the list below during review |
 
 ## Checklist before finishing a screen
 

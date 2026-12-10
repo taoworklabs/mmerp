@@ -79,7 +79,7 @@ linters:
           files: ["**/internal/core/**", "**/internal/shared/**", "**/internal/modules/**", "!**/internal/core/coretest/**"]
           deny:
             - pkg: github.com/jackc/pgx/v5/pgxpool
-              desc: get the connection from platform.DBFrom(ctx)
+              desc: query through the data engine; connections come from ctx
         # The driver is only needed to construct a River client; business code reaches
         # jobs through platform.Enqueue/platform.JobsFrom, never a client of its own.
         river-client:
@@ -113,8 +113,27 @@ linters:
           msg: register workers with platform.AddWorker; it records whether the kind is a system job
         - pattern: ^data\.(Static|GrantAll|GrantUnits)$
           msg: Static and Grant* are sealed to the data engine and iam; get a Scope from iam.DataScope
+        # Helpers take the transaction's ctx, so audit rows and enqueued jobs land in it too.
+        - pattern: ^pgx\.Tx$
+          msg: never hold or pass a pgx.Tx; open the transaction with platform.InTx and pass its ctx
+        # No business operation depends on the network: talking to another server happens
+        # only in a River job, and the files that do it are listed in the exclusions below.
+        - pattern: ^http\.(Get|Head|Post|PostForm|NewRequest|NewRequestWithContext|Client|DefaultClient|Transport|DefaultTransport)$
+          msg: reach external services only from a River job enqueued in the same transaction
+        - pattern: ^net\.(Dial|DialTimeout|Dialer|Dialer\.Dial|Dialer\.DialContext)$
+          msg: reach external services only from a River job enqueued in the same transaction
+        - pattern: ^(tls\.Dial|tls\.DialWithDialer|smtp\.Dial|smtp\.NewClient|smtp\.SendMail)$
+          msg: reach external services only from a River job enqueued in the same transaction
   exclusions:
     rules:
+      # The outgoing network calls the system makes, each run only by a River worker.
+      - path: ^internal/platform/|^internal/app/|^cmd/|^internal/core/notification/mail\.go$
+        linters: [forbidigo]
+        text: reach external services
+      # Tests build their own River clients, typed by pgx.Tx.
+      - path: ^internal/platform/|^internal/app/|^cmd/|/pgtest/|/coretest/|_test\.go$|\.gen\.go$|/internal/store/[^/]+\.go$
+        linters: [forbidigo]
+        text: pgx\.Tx
       - path: internal/platform/(config|pgtest/pgtest)\.go
         linters: [forbidigo]
         text: os\.(Getenv|LookupEnv)

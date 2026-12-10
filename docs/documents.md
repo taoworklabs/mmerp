@@ -6,7 +6,7 @@ Customers of a business-management suite expect, by default, features such as ap
 
 A module registers its record types with `record` at initialisation (see [backend.md](./backend.md#module-shape)):
 
-- **Type code**: `<module>.<type>`, for example `sales.order`, `hrm.employee`.
+- **Type code**: `<product>.<type>`, for example `sales.order`, `hrm.employee` (`record.Register` refuses any other shape, so the product gate always applies).
 - **Kind**: *document* (has a number, a date and a lifecycle) or *master data* (no lifecycle).
 - **Number prefix** (`NumberPrefix`), for documents: document numbers have the form `<PREFIX>-YYYY-NNNNN`, for example `NP-2026-00001`. Each type counts its own numbers, so no two types share a prefix.
 - **Approval fields**, for documents: a short list (at most about 5) of fields used in approval conditions. Each field has a key, a kind (number, choice list, org unit, set (the distinct catalogue ids a document's lines reference, picked by search, e.g. the items of a quotation)) and a translation key for its label. For example, the leave request declares `days` and `leave_type`.
@@ -44,7 +44,7 @@ Each record type belongs to the product of the module that registers it. Every c
 
 ### Jobs: moving to the background does not raise permissions
 
-- **System jobs** are the job kinds listed explicitly in code: posting reconciliation, temporary file cleanup, River maintenance. These jobs run as the system actor and skip `Can`.
+- **System jobs** are the job kinds listed explicitly in code (registered with `platform.AddWorker` as system jobs): for example posting reconciliation, leave accrual, overdue approvals, notification email, temporary file cleanup, River maintenance. These jobs run as the system actor and skip `Can`.
 - **Jobs on behalf of a user** are the default for every other job: import/export, bulk operations, and anything a user clicks that then runs in the background. The payload carries the requester's id. The worker runs with that same user as actor, and at run time re-checks `Can`, `Scope`, the sensitive-field view permission and the product gate for the job's class (export still runs when the product is disabled, import does not), instead of reusing the checks made when the job was created. If a permission is revoked while the job is waiting, the job fails with a permission error and reports back to the requester.
 
 ## Document lifecycle
@@ -246,3 +246,16 @@ Setting: legal entity C, department P, employee E with a leave balance of 12 day
 | 12 | Accounting locks March at the same moment HR cancels a March leave request | If the cancellation gets the lock first: the period lock waits for the cancellation to commit, then checks and writes the lock date. If the period lock gets the lock first: the cancellation waits, then reads the new lock date → rejected |
 | 12' | Accounting locks March while the overtime request from step 11' is still pending approval | Rejected, with the list of documents pending approval in the period. The submitter withdraws or the approver rejects first, then the lock goes through |
 | 13 | HR tries to cancel the March timesheet | Rejected: the period is locked, and the timesheet is referenced by a `posted` payroll |
+
+## Adding a document type
+
+The rules above, in the order to apply them. Each step ends on what makes it done.
+
+1. **Specify.** From this document and the product doc, state for the type: what `posted` means, the date used for the period lock, any date range for module-level locks, its approval fields (at most about five, typed), its `OnTransition` effects, and whether it posts.
+2. **Register.** Register the type with `record` ([Record types](#record-types)): kind, product, `NumberPrefix`, approval fields, `Perms` (at least `View`; `Edit` covers `post`, `cancel` and `create` unless declared apart), `OnDelete` (deletes the module's rows of a deleted draft) and `OnTransition`; when needed `Grant` (users related to the record; `SubjectCreates` lets the subject named in `Create`'s header create), `Refine` (only narrows), `BeforeSubmit`, `Approvers` and `Subjects`. A type that takes attachments declares `ViewFiles` and `Attach` ([Attachments and discussion](#attachments-and-discussion)). Registration panics on a declaration without `View`, a permission no role of the product grants, or a missing `OnDelete`. Done when the type appears in `record`'s registry at startup.
+3. **Write path.** Every service write calls `record.Create`, `Edit` or `Transition` first, inside the same `platform.InTx`, then writes the module's tables, taking module rows after the `record` rows in the [lock order](#record-functions). Drafts are deleted only through `DELETE /documents/{type}/{id}`, which calls `OnDelete`; the module has no delete route. `record.Create` checks `create`, so the module does not check it again. A module-owned progress status changes only through one transition function and has a `CHECK` ([Progress status](#progress-status-owned-by-the-module)). Done when every write has a preceding `record` call in the same transaction and tests cover each forbidden progress transition.
+4. **Posting.** A type that produces business lines calls `posting.Record` on `posted` and `posting.Void` on `cancelled` inside `OnTransition`, with per-person sensitive amounts aggregated first ([Posting](#posting)).
+5. **API.** Every response returning the document includes `allowed_actions` from `record.Actions` (with the module's own extra actions); the list is a `data.List` over a `-- data:base` query, scoped by the document's `org_unit_id` through `iam.DataScope`, with `create` and `import` from `record.TypeActions`; document lines are written in one `unnest` statement; failures return stable error codes with parameters. Done when handler tests assert `allowed_actions` for each status.
+6. **Prove it.** Run `recordtest` for the type ([Guarantees](#guarantees)) and test the module's own concurrent cases (two approvals racing on the same balance row). Done when `make test` is green.
+7. **Frontend.** Add the type to the area manifest's `recordTypes` with `path`, `invalidate` and, when it goes through approval, `preview`; status label overrides go under `<doc_type>.status.*` in the area's `meta` translations. The page is a `DocumentPage` ([frontend.md](./frontend.md#adding-a-screen)). Done when the document opens from the approval inbox and approving it refreshes every query in `invalidate`.
+8. **Name it.** Add the type and any new status meaning to [CONTEXT.md](../CONTEXT.md).

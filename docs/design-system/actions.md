@@ -89,14 +89,14 @@ An undo needs an inverse the server already offers (reactivate is an edit with `
 Only for the reversible, side-effect-free actions above, and for personal display settings (`useListView` does it: a failed column change simply reverts, which the user sees; saving a named view reports its error in its own dialog). Documents, money and approvals always wait for the server: it computes numbers, totals and status.
 
 ```tsx
-// The full version is the catalogue's Retire/Put back on sale in sales/pages/ItemsPage.tsx; toFields,
+// The full version is the catalogue's Retire/Put back on sale in stock/pages/ItemsPage.tsx; toFields,
 // markInactive and reactivate stand for the area's own helpers.
 const retire = useMutation({
-  mutationFn: (item: Item) => unwrap(api.PUT('/sales/items/{id}', { params: { path: { id: item.id } }, body: { ...toFields(item), active: false } })),
+  mutationFn: (item: Item) => unwrap(api.PUT('/items/{id}', { params: { path: { id: item.id } }, body: { ...toFields(item), active: false } })),
   onMutate: async (item) => {
-    await qc.cancelQueries({ queryKey: salesKeys.items.all() })
-    const before = qc.getQueriesData({ queryKey: salesKeys.items.all() })
-    qc.setQueriesData({ queryKey: salesKeys.items.all() }, (old) => markInactive(old, item.id)) // the list shows it at once
+    await qc.cancelQueries({ queryKey: stockKeys.items.all() })
+    const before = qc.getQueriesData({ queryKey: stockKeys.items.all() })
+    qc.setQueriesData({ queryKey: stockKeys.items.all() }, (old) => markInactive(old, item.id)) // the list shows it at once
     return { before }
   },
   onError: (err, _item, ctx) => {
@@ -104,7 +104,7 @@ const retire = useMutation({
     setError(errorText(t, err))                                      // banner at the top of the list
   },
   onSuccess: (_r, item) => notifyUndo(t('sales.item.retired', { name: item.name }), t('shared.undo'), () => reactivate.mutate(item)),
-  onSettled: () => qc.invalidateQueries({ queryKey: salesKeys.items.all() }),
+  onSettled: () => qc.invalidateQueries({ queryKey: stockKeys.items.all() }),
 })
 ```
 
