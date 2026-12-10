@@ -10,7 +10,7 @@ Selling goods and services, for any trade: customers, a catalogue of items, quot
 | Item catalogue (goods and services alike) with default price and VAT rate, stock tracking per item (lot, serial, negative stock), warehouses with on hand and stock card | Units of measure conversion, price lists |
 | Quotations: approval, PDF print, turning into an order | E-invoices, prepayments, credit notes, due dates and aging |
 | Sales orders, from a quotation or entered directly; sales invoices from a confirmed order, in parts; customer receipts allocated to invoices, with business lines for accounting; cost of goods sold on deliveries | A cash and bank catalogue |
-| Deliveries from a posted order, taking goods out of a warehouse | Delivery note print, transfers between warehouses, stocktakes, receipts from suppliers, stock valuation, hard reservations |
+| Deliveries from a posted order, taking goods out of a warehouse | Delivery note print, hard reservations (transfers, stocktakes and valuation are in Stock; receipts from suppliers in Purchasing) |
 | Per-line discount, VAT per line, rounding per legal-entity setting | Foreign currencies, document-level discount, cash rounding |
 
 Nothing is specific to a trade: an item is anything sold with a unit and a price.
@@ -148,7 +148,7 @@ No sensitive fields.
 
 ## Frontend
 
-Area `web/src/sales`, menu: customers, quotations, orders; configuration (collapsible): items, approval rules. Quotations and orders use `DocumentPage` with the lines table in the main column; the approval inbox shows a read-only preview of both.
+Area `web/src/sales`, menu: customers, quotations, orders, deliveries, invoices, receipts; configuration (collapsible): approval rules. Items live in the Stock area. Quotations and orders use `DocumentPage` with the lines table in the main column; the approval inbox shows a read-only preview of both.
 
 ## Proving flow
 

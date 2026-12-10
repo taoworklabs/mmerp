@@ -317,7 +317,8 @@ The rules above are enforced by tools wherever tools can do it:
 | No colour codes in the app | `make lint` scans for hex codes (3, 6 and 8 digits), `rgb(` and `hsl(` in every file of `web/src`, `.css` files included; colours live only in the `@mmerp/ui` tokens |
 | No hard-coded text in JSX | ESLint `i18next/no-literal-string` |
 | Translation keys have both `vi` and `en` | Check in `make lint` ([techstack.md](./techstack.md#i18n)) |
-| Page-level layout, button hierarchy, button names, voice | Cannot be enforced by tools: use page templates, and check against the list below during review |
+| A page takes its layout from a template | ESLint `mmerp/page-template`: every `src/<area>/pages/*.tsx` imports `@/shared/ui/page` or `@/shared/document` (the import only, not that the template wraps the page) |
+| Button hierarchy, button names, voice | Cannot be enforced by tools: check against the list below during review |
 
 ## Checklist before finishing a screen
 

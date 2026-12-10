@@ -6,7 +6,7 @@ Customers of a business-management suite expect, by default, features such as ap
 
 A module registers its record types with `record` at initialisation (see [backend.md](./backend.md#module-shape)):
 
-- **Type code**: `<module>.<type>`, for example `sales.order`, `hrm.employee`.
+- **Type code**: `<product>.<type>`, for example `sales.order`, `hrm.employee` (`record.Register` refuses any other shape, so the product gate always applies).
 - **Kind**: *document* (has a number, a date and a lifecycle) or *master data* (no lifecycle).
 - **Number prefix** (`NumberPrefix`), for documents: document numbers have the form `<PREFIX>-YYYY-NNNNN`, for example `NP-2026-00001`. Each type counts its own numbers, so no two types share a prefix.
 - **Approval fields**, for documents: a short list (at most about 5) of fields used in approval conditions. Each field has a key, a kind (number, choice list, org unit, set (the distinct catalogue ids a document's lines reference, picked by search, e.g. the items of a quotation)) and a translation key for its label. For example, the leave request declares `days` and `leave_type`.
@@ -44,7 +44,7 @@ Each record type belongs to the product of the module that registers it. Every c
 
 ### Jobs: moving to the background does not raise permissions
 
-- **System jobs** are the job kinds listed explicitly in code: posting reconciliation, temporary file cleanup, River maintenance. These jobs run as the system actor and skip `Can`.
+- **System jobs** are the job kinds listed explicitly in code (registered with `platform.AddWorker` as system jobs): for example posting reconciliation, leave accrual, overdue approvals, notification email, temporary file cleanup, River maintenance. These jobs run as the system actor and skip `Can`.
 - **Jobs on behalf of a user** are the default for every other job: import/export, bulk operations, and anything a user clicks that then runs in the background. The payload carries the requester's id. The worker runs with that same user as actor, and at run time re-checks `Can`, `Scope`, the sensitive-field view permission and the product gate for the job's class (export still runs when the product is disabled, import does not), instead of reusing the checks made when the job was created. If a permission is revoked while the job is waiting, the job fails with a permission error and reports back to the requester.
 
 ## Document lifecycle

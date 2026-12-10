@@ -79,7 +79,7 @@ linters:
           files: ["**/internal/core/**", "**/internal/shared/**", "**/internal/modules/**", "!**/internal/core/coretest/**"]
           deny:
             - pkg: github.com/jackc/pgx/v5/pgxpool
-              desc: get the connection from platform.DBFrom(ctx)
+              desc: query through the data engine; connections come from ctx
         # The driver is only needed to construct a River client; business code reaches
         # jobs through platform.Enqueue/platform.JobsFrom, never a client of its own.
         river-client:

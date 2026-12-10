@@ -16,7 +16,7 @@ internal/
 │   └── partner/  item/  tax/  posting/  stock/
 ├── modules/          # business modules of each product, including accounting
 │   └── <module>/
-└── integration/      # one package per external provider (see platform.md)
+└── integration/      # one package per external provider, from the first one (see platform.md)
 migrations/           # one directory, global ordering by file name: YYYYMMDDHHMMSS_<module>_<description>.sql (UTC creation time, `make migration`), starting from one baseline
 ```
 

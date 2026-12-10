@@ -194,7 +194,7 @@ The payroll lock guarantees two things: sources cannot change between the check 
 
 So a contract that was used to compute pay for a closed period cannot be cancelled. To change terms from an unclosed period onward, create an addendum effective from that period.
 
-**Lock per legal entity.** Follows the same pattern as `record.period_locks`, and sits at the third step of the common lock order ([documents.md](../docs/documents.md#record-functions)), before any other row HRM locks. Within that step HRM's own order is `hrm.payroll_locks`, then the employee row (contracts and leave requests take it `FOR UPDATE` to serialize one employee's approvals), then leave balances:
+**Lock per legal entity.** Follows the same pattern as `record.period_locks`, and sits at the fourth step of the common lock order ([documents.md](../docs/documents.md#record-functions)), before any other row HRM locks. Within that step HRM's own order is `hrm.payroll_locks`, then the employee row (contracts and leave requests take it `FOR UPDATE` to serialize one employee's approvals), then leave balances:
 
 - `hrm.payroll_locks (legal_entity_id)`: one row per legal entity, used only for locking. The lock is at legal-entity level, not period level: pay periods are created on demand, and a contract without an end date affects infinitely many periods. If locking per period row, a source transaction that started before the period row existed could not lock it.
 - **Source documents** (in `OnTransition` of contracts, leave requests, overtime requests, timesheets; and when editing legal parameters): take `FOR SHARE` on the legal entity's row, then look in `hrm.payroll_periods` for periods with a non-null `posted_payroll_id` that overlap the affected date range. If any exist, reject with code `payroll_period_closed`, listing those periods.
@@ -357,7 +357,7 @@ Only payrolls produce business lines, on moving to `posted`:
 
 - Every line is aggregated by department or legal entity. Business lines and the ledger are not encrypted, so they must not carry per-person amounts.
 - Payables detailed per employee live in `hrm.payroll_lines` (encrypted), and are reconciled when salaries are paid.
-- A department with only one person still lets that person's salary be inferred from the ledger. Accepted, because viewing the ledger is already an accountant's permission.
+- A unit with fewer than three paid people rolls up into its parent before posting, so the ledger never shows the pay of one or two people (see [Personal data](#personal-data)).
 - Payrolls posted before the split per fund carry one `insurance_payable` line instead of the four.
 - Mapping these line types to accounts is the job of `accounting`.
 
