@@ -91,7 +91,7 @@ CI (GitHub Actions, `.github/workflows/ci.yml`) runs `make gen` (fails on diff),
 
 ## Agent setup
 
-`.claude/settings.json` enables the team's plugins from `claude-plugins-official`: `mattpocock-skills`, `commit-commands`, `gopls-lsp`, `typescript-lsp`, `security-guidance`, `pr-review-toolkit`. Claude Code offers to install them on first open. The LSP plugins need their servers on `PATH`:
+`.claude/settings.json` enables the team's plugins from `claude-plugins-official`: `commit-commands`, `gopls-lsp`, `typescript-lsp`, `security-guidance`, `pr-review-toolkit`; and `agent-skills` from the `addy-agent-skills` marketplace (`addyosmani/agent-skills`), the repo's engineering skill set. It turns off `mattpocock-skills` and `superpowers`, whose skills overlap it. Claude Code offers to install them on first open. The LSP plugins need their servers on `PATH`:
 
 - `go install golang.org/x/tools/gopls@latest`
 - `npm install -g typescript-language-server typescript`
@@ -113,13 +113,13 @@ The reference for every `@mmerp/ui` primitive (props, variants, states) is its S
 
 - **Remote: GitHub** (`https://github.com/taoworklabs/mmerp`). Each piece of work gets one branch off `main` and one PR into `main`; never commit directly to `main`. A PR needs no issue; when one exists, end the body with `Closes #<n>`. PRs are squash-merged (the only method the repo allows): the squash commit takes the PR title and body, so the title follows Conventional Commits and the body lists the work the PR delivers, the deliberate behaviour changes and the migrations. Only merge when asked. Push to `github`, using the `gh` CLI for GitHub operations.
 - **Use the relevant skills when applying code**:
-  - `mattpocock-skills:tdd` when building a feature or fixing a bug test-first;
-  - `mattpocock-skills:diagnosing-bugs` when debugging;
-  - `mattpocock-skills:codebase-design` when shaping a module interface or seam;
+  - `agent-skills:test-driven-development` when building a feature or fixing a bug test-first;
+  - `agent-skills:debugging-and-error-recovery` when debugging;
+  - `agent-skills:api-and-interface-design` when shaping a module interface or seam;
   - `mmerp-ui` (the project's design system: tokens, components, screen patterns, UI text, checklist) for any change to a screen, component, styling or layout;
   - `ui-ux-pro-max` when building or reviewing a screen, together with `docs/ui.md`;
-  - `mattpocock-skills:domain-modeling` when adding a term to `CONTEXT.md`;
-  - `code-review` or `simplify` before finishing a change, and the `pr-review-toolkit` agents when reviewing a PR.
+  - `docs/agents/domain.md` when adding a term to `CONTEXT.md`;
+  - `agent-skills:code-review-and-quality` or `agent-skills:code-simplification` before finishing a change, and the `pr-review-toolkit` agents when reviewing a PR.
 
   If a listed skill is not installed, follow the same practice without it.
 - Project skills in `.claude/skills/` give the step order for adding a backend module (`new-module`), a document type (`new-document-type`) and a screen (`new-screen`).
