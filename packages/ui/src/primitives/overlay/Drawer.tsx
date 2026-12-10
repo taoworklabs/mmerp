@@ -2,6 +2,7 @@ import { Drawer as BaseDrawer } from '@base-ui/react/drawer'
 import type * as React from 'react'
 import { cx } from '../../internal/cx.ts'
 import { CloseIcon } from '../../internal/icons.tsx'
+import { icon } from '../../tokens/tokens.ts'
 import { ActionIcon } from '../input/ActionIcon.tsx'
 import styles from './Drawer.module.css'
 
@@ -62,7 +63,7 @@ export function Drawer({
             <div className={styles.header}>
               <BaseDrawer.Title className={styles.title}>{title}</BaseDrawer.Title>
               <BaseDrawer.Close render={<ActionIcon variant="subtle" tone="neutral" aria-label={closeLabel} />}>
-                <CloseIcon size={12} />
+                <CloseIcon size={icon.button.size} />
               </BaseDrawer.Close>
             </div>
             <div className={styles.body}>{children}</div>

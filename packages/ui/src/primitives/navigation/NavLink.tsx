@@ -2,6 +2,7 @@ import { Collapsible } from '@base-ui/react/collapsible'
 import { useRender } from '@base-ui/react/use-render'
 import type * as React from 'react'
 import { cx } from '../../internal/cx.ts'
+import { ChevronDownIcon } from '../../internal/icons.tsx'
 import type { RenderProp } from '../../internal/render.ts'
 import styles from './NavLink.module.css'
 
@@ -17,14 +18,6 @@ export interface NavLinkProps extends Omit<React.ComponentPropsWithRef<'a'>, 'ch
   open?: boolean
   defaultOpen?: boolean
   onOpenChange?(open: boolean): void
-}
-
-function ChevronIcon() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className={styles.chevron}>
-      <path d="M2 4l3 3 3-3" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
 }
 
 function NavLinkRoot({
@@ -63,7 +56,7 @@ function NavLinkRoot({
           {...(props as React.ComponentPropsWithRef<'button'>)}
         >
           {body}
-          <ChevronIcon />
+          <ChevronDownIcon className={styles.chevron} />
         </Collapsible.Trigger>
         <Collapsible.Panel className={styles.panel}>{children}</Collapsible.Panel>
       </Collapsible.Root>

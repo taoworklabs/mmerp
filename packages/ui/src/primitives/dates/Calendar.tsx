@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { cx } from '../../internal/cx.ts'
+import { ChevronLeftIcon, ChevronRightIcon } from '../../internal/icons.tsx'
 import { useControllable } from '../../internal/useControllable.ts'
 import { ActionIcon } from '../input/ActionIcon.tsx'
 import { addDays, addMonths, clamp, localToday, monthGrid, weekdayIndex, type CalendarLocale } from './calendarGrid.ts'
@@ -18,14 +19,6 @@ export interface CalendarProps extends Omit<React.ComponentPropsWithRef<'div'>, 
   today?: string
 }
 
-function Chevron({ flip }: { flip?: boolean }) {
-  return (
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style={flip ? { transform: 'scaleX(-1)' } : undefined}>
-      <path d="M6.5 2 3.5 5l3 3" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
 interface CalendarHeaderProps {
   title: string
   titleId: string
@@ -41,13 +34,13 @@ export function CalendarHeader(props: CalendarHeaderProps) {
   return (
     <div className={styles.header}>
       <ActionIcon variant="subtle" tone="neutral" size="xs" aria-label={props.previousLabel} disabled={props.previousDisabled} onClick={props.onPrevious}>
-        <Chevron />
+        <ChevronLeftIcon />
       </ActionIcon>
       <span id={props.titleId} className={styles.title} aria-live="polite">
         {props.title}
       </span>
       <ActionIcon variant="subtle" tone="neutral" size="xs" aria-label={props.nextLabel} disabled={props.nextDisabled} onClick={props.onNext}>
-        <Chevron flip />
+        <ChevronRightIcon />
       </ActionIcon>
     </div>
   )

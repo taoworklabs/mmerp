@@ -3,7 +3,7 @@ import type * as React from 'react'
 import { useId, useRef, useState } from 'react'
 import { ClearButton } from '../../internal/ClearButton.tsx'
 import { cx } from '../../internal/cx.ts'
-import { ChevronIcon } from '../../internal/icons.tsx'
+import { ChevronDownIcon } from '../../internal/icons.tsx'
 import { mergeRefs } from '../../internal/mergeRefs.ts'
 import { useControllable } from '../../internal/useControllable.ts'
 import { Field, type FieldProps } from './Field.tsx'
@@ -110,7 +110,7 @@ export function Select({
             {/* A read-only select does not open, so nothing hints that it would. */}
             {!readOnly && (
               <BaseSelect.Icon className={textInputStyles.section}>
-                <ChevronIcon />
+                <ChevronDownIcon />
               </BaseSelect.Icon>
             )}
           </BaseSelect.Trigger>

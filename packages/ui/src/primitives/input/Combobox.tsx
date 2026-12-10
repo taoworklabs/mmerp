@@ -3,7 +3,7 @@ import type * as React from 'react'
 import { useId, useRef, useState } from 'react'
 import { ClearButton } from '../../internal/ClearButton.tsx'
 import { cx } from '../../internal/cx.ts'
-import { ChevronIcon } from '../../internal/icons.tsx'
+import { ChevronDownIcon } from '../../internal/icons.tsx'
 import { mergeRefs } from '../../internal/mergeRefs.ts'
 import { useControllable } from '../../internal/useControllable.ts'
 import { Loader } from '../feedback/Loader.tsx'
@@ -166,7 +166,7 @@ export function Combobox({
               control for keyboards and assistive technology, so the button is hidden from them. */}
           {!readOnly && (
             <BaseCombobox.Trigger className={cx(textInputStyles.section, textInputStyles.sectionButton)} aria-hidden="true" data-combobox-chevron="">
-              <ChevronIcon />
+              <ChevronDownIcon />
             </BaseCombobox.Trigger>
           )}
         </BaseCombobox.InputGroup>
