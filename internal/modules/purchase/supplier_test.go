@@ -87,3 +87,34 @@ func TestSupplierWritePurchaseDisabled(t *testing.T) {
 	off := platform.WithProducts(f.staff, nil)
 	wantCode(t, must2(f.purchase.CreateSupplier(off, supplier("NCC2", f.a))), "product_not_enabled")
 }
+
+// PATCH changes the role's fields sent, on the supplier's version; the identity keeps its own.
+func TestPatchSupplier(t *testing.T) {
+	f := newFixture(t)
+	// Purchasing staff without partner edit still edit the role.
+	ctx := f.ctxFor("staff_only", "staff@A")
+	s, err := f.purchase.PatchSupplier(ctx, f.supplier, purchase.SupplierPatch{Version: 1}, map[string]bool{"payment_terms": true})
+	if err != nil || s.PaymentTerms != nil || s.Version != 2 || s.PartnerVersion != 1 || !s.Active || s.OrgUnitID != f.a {
+		t.Fatalf("cleared terms %+v %v", s, err)
+	}
+	off := false
+	if s, err = f.purchase.PatchSupplier(ctx, f.supplier, purchase.SupplierPatch{Version: 2, Active: &off, PaymentTerms: str("kept out")}, map[string]bool{"active": true}); err != nil ||
+		s.Active || s.PaymentTerms != nil || s.Version != 3 {
+		t.Fatalf("deactivated %+v %v", s, err)
+	}
+	_, err = f.purchase.PatchSupplier(ctx, f.supplier, purchase.SupplierPatch{Version: 2, Active: &off}, map[string]bool{"active": true})
+	wantCode(t, err, "version_conflict")
+	// Moving it needs edit at the new unit too.
+	_, err = f.purchase.PatchSupplier(ctx, f.supplier, purchase.SupplierPatch{Version: 3, OrgUnitID: &f.b}, map[string]bool{"org_unit_id": true})
+	wantCode(t, err, "forbidden")
+	// An edit of the identity bumps the partner's version, not the supplier's.
+	f.check(f.partners.Update(f.staff, s.PartnerID, partner.PartnerFields{Name: "Công ty Mới"}))
+	if s, err = f.purchase.Supplier(ctx, f.supplier); err != nil || s.Version != 3 || s.PartnerVersion != 2 {
+		t.Fatalf("after identity edit %+v %v", s, err)
+	}
+	if _, err = f.purchase.PatchSupplier(f.ctxFor("staff_b", "staff@B"), f.supplier, purchase.SupplierPatch{Version: 3}, nil); !errors.Is(err, platform.ErrNotFound) {
+		t.Fatalf("B patches: %v", err)
+	}
+	_, err = f.purchase.PatchSupplier(platform.WithProducts(f.staff, nil), f.supplier, purchase.SupplierPatch{Version: 3}, nil)
+	wantCode(t, err, "product_not_enabled")
+}

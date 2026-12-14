@@ -113,7 +113,6 @@
   "sales.customer.partner_taken": "Mã số thuế này thuộc đối tác {{code}} · {{name}}. Dùng đối tác này để không tạo trùng công ty.",
   "sales.customer.use_partner": "Dùng đối tác này",
   "sales.partner.identity": "Thông tin đối tác",
-  "sales.partner.contact": "Liên hệ",
   "sales.partner.customers": "Khách hàng",
   "sales.partner.customers_count": "Khách hàng ({{count}})",
   "sales.partner.no_customers": "Đối tác chưa là khách hàng của đơn vị nào bạn được giao",

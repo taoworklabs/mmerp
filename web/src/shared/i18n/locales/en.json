@@ -926,6 +926,7 @@
   "shared.partner.code": "Partner code",
   "shared.partner.tax_code": "Tax code",
   "shared.partner.contact_name": "Contact person",
+  "shared.partner.contact": "Contact",
   "shared.partner.phone": "Phone",
   "shared.partner.email": "Email",
   "shared.partner.address": "Address",

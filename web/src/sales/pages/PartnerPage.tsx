@@ -7,7 +7,7 @@ import { api as coreApi, type Partner, type PartnerPatch } from '@/shared/api/co
 import { api, unwrap, type CustomerListItem } from '@/shared/api/sales'
 import { useInvalidateRecord } from '@/shared/area'
 import { defineFields, DetailView, FieldEditProvider, FieldGroups, type FieldGroup } from '@/shared/detail'
-import { canEditPartner, usePartner } from '@/shared/master'
+import { canEditPartner, useIdentityFields, usePartner } from '@/shared/master'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { loaded } from '@/shared/ui/loaded'
@@ -15,7 +15,6 @@ import { TabContent } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
 import { CustomerStatus } from '../components/CustomerStatus'
-import { useIdentityFields } from '../components/identityFields'
 import { partnerType, salesKeys } from '../keys'
 
 // PartnerPage: a partner's identity, its own files and activity, and the customers it is in
@@ -87,7 +86,7 @@ function usePartnerOverview(p: Partner) {
       column: 'start',
       fields: [ident.name, f.derived('code', { label: t('shared.partner.code'), value: p.code }), ident.tax_code],
     },
-    { key: 'contact', title: t('sales.partner.contact'), icon: IconAddressBook, column: 'end', fields: ident.contact },
+    { key: 'contact', title: t('shared.partner.contact'), icon: IconAddressBook, column: 'end', fields: ident.contact },
   ]
   return { model: editModel(p), save, reload: refresh, groups }
 }

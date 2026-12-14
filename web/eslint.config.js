@@ -51,9 +51,6 @@ const detailViewPending = [
   'src/hrm/components/TerminationDetails.tsx',
   // A personal dashboard, not a detail page, showing its figures as KeyFacts.
   'src/hrm/me/DaysPage.tsx',
-  'src/purchase/components/SupplierOverview.tsx',
-  'src/purchase/components/SupplierProfile.tsx',
-  'src/purchase/pages/SupplierPage.tsx',
 ]
 
 // Only the kit touches Base UI.

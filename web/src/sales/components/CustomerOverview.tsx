@@ -9,7 +9,7 @@ import { useInvalidateRecord } from '@/shared/area'
 import { useCan } from '@/shared/auth/me'
 import { defineFields, kinds, type Facts, type FieldGroup } from '@/shared/detail'
 import { formatNumber } from '@/shared/i18n'
-import { canEditPartner } from '@/shared/master'
+import { canEditPartner, useIdentityFields } from '@/shared/master'
 import { DataTable } from '@/shared/ui/DataTable'
 import { MissingValue } from '@/shared/ui/MissingValue'
 import { TabContent } from '@/shared/ui/page'
@@ -19,7 +19,6 @@ import { useCustomerDocs } from '../hooks/useSales'
 import { customerDocType, partnerType, pathOf, type Kind } from '../keys'
 import { useDocColumns } from './docColumns'
 import { CustomerStatus } from './CustomerStatus'
-import { useIdentityFields } from './identityFields'
 
 // CustomerEdit is the customer as its page edits it: the identity, which is the partner's and saved
 // on the partner, and the customer role's own fields.
@@ -82,7 +81,7 @@ export function useCustomerOverview(c: Customer) {
         ident.tax_code,
       ],
     },
-    { key: 'contact', title: t('sales.partner.contact'), icon: IconAddressBook, column: 'end', fields: ident.contact },
+    { key: 'contact', title: t('shared.partner.contact'), icon: IconAddressBook, column: 'end', fields: ident.contact },
     {
       key: 'sales',
       title: t('sales.customer.section.sales'),

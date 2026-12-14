@@ -4,6 +4,8 @@ export const supplierDocType = 'purchase.supplier'
 export const goodsReceiptDocType = 'purchase.goods_receipt'
 export const invoiceDocType = 'purchase.invoice'
 export const paymentDocType = 'purchase.payment'
+// Shared master data: a supplier's identity is its partner's.
+export const partnerType = 'partner.partner'
 
 // Query keys of the purchase area; every parameter that changes a result is part of its key.
 export type SupplierQuery = { q: string; active: string; sort: string; page: number; pageSize: number }

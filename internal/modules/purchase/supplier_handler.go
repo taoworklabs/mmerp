@@ -20,6 +20,12 @@ type updateSupplierInput struct {
 	Body SupplierUpdate
 }
 
+type patchSupplierInput struct {
+	ID      int64 `path:"id"`
+	RawBody []byte
+	Body    SupplierPatch
+}
+
 func registerSupplierHandlers(api huma.API, s *Service) {
 	huma.Register(api, huma.Operation{OperationID: "list-suppliers", Method: http.MethodGet, Path: "/purchase/suppliers"},
 		func(ctx context.Context, in *SupplierFilter) (*suppliersOutput, error) {
@@ -43,5 +49,18 @@ func registerSupplierHandlers(api huma.API, s *Service) {
 	huma.Register(api, huma.Operation{OperationID: "update-supplier", Method: http.MethodPut, Path: "/purchase/suppliers/{id}", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *updateSupplierInput) (*struct{}, error) {
 			return nil, s.UpdateSupplier(ctx, in.ID, in.Body)
+		})
+	huma.Register(api, huma.Operation{OperationID: "patch-supplier", Method: http.MethodPatch, Path: "/purchase/suppliers/{id}",
+		Summary: "Change some of a supplier's fields",
+		Description: "Changes the fields sent and returns the supplier as saved; a field left out is unchanged, null clears it. " +
+			"The identity is changed with PATCH /partners/{id}. null for org_unit_id or active is invalid_request; " +
+			"a version other than the stored one is version_conflict."},
+		func(ctx context.Context, in *patchSupplierInput) (*supplierOutput, error) {
+			sent, err := platform.Present(in.RawBody, "org_unit_id", "active")
+			if err != nil {
+				return nil, err
+			}
+			c, err := s.PatchSupplier(ctx, in.ID, in.Body, sent)
+			return &supplierOutput{Body: c}, err
 		})
 }

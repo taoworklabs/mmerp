@@ -8,7 +8,8 @@ export const api = productClient<'/purchase/'>()
 export { ApiError } from './error'
 
 export type Supplier = components['schemas']['PurchaseSupplier']
-export type SupplierUpdate = components['schemas']['PurchaseSupplierUpdate']
+// The supplier role's fields as its page edits them; the version is the page's.
+export type SupplierPatch = Omit<components['schemas']['PurchaseSupplierPatch'], '$schema' | 'version'>
 export type NewSupplier = components['schemas']['PurchaseNewSupplier']
 export type SupplierListItem = components['schemas']['PurchaseSupplierListItem']
 export type SupplierSort = NonNullable<NonNullable<operations['list-suppliers']['parameters']['query']>['sort']>

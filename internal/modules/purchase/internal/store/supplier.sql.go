@@ -50,8 +50,8 @@ func (q *Queries) CreateSupplier(ctx context.Context, arg CreateSupplierParams) 
 }
 
 const getSupplier = `-- name: GetSupplier :one
-SELECT s.id, s.code, s.partner_id, p.code AS partner_code, p.name, p.tax_code, p.address, p.phone, p.email,
-       p.contact_name, s.payment_terms, s.org_unit_id, s.active, u.name AS org_unit_name
+SELECT s.id, s.code, s.version, s.partner_id, p.code AS partner_code, p.version AS partner_version, p.name, p.tax_code,
+       p.address, p.phone, p.email, p.contact_name, s.payment_terms, s.org_unit_id, s.active, u.name AS org_unit_name
 FROM purchase.suppliers s
 JOIN partner.partners p ON p.id = s.partner_id
 JOIN iam.org_units u ON u.id = s.org_unit_id
@@ -59,20 +59,22 @@ WHERE s.id = $1
 `
 
 type GetSupplierRow struct {
-	ID           int64
-	Code         string
-	PartnerID    int64
-	PartnerCode  string
-	Name         string
-	TaxCode      pgtype.Text
-	Address      pgtype.Text
-	Phone        pgtype.Text
-	Email        pgtype.Text
-	ContactName  pgtype.Text
-	PaymentTerms pgtype.Text
-	OrgUnitID    int64
-	Active       bool
-	OrgUnitName  string
+	ID             int64
+	Code           string
+	Version        int32
+	PartnerID      int64
+	PartnerCode    string
+	PartnerVersion int32
+	Name           string
+	TaxCode        pgtype.Text
+	Address        pgtype.Text
+	Phone          pgtype.Text
+	Email          pgtype.Text
+	ContactName    pgtype.Text
+	PaymentTerms   pgtype.Text
+	OrgUnitID      int64
+	Active         bool
+	OrgUnitName    string
 }
 
 // The supplier role with its partner's identity.
@@ -82,8 +84,10 @@ func (q *Queries) GetSupplier(ctx context.Context, id int64) (GetSupplierRow, er
 	err := row.Scan(
 		&i.ID,
 		&i.Code,
+		&i.Version,
 		&i.PartnerID,
 		&i.PartnerCode,
+		&i.PartnerVersion,
 		&i.Name,
 		&i.TaxCode,
 		&i.Address,
@@ -185,7 +189,7 @@ func (q *Queries) SupplierListBase(ctx context.Context) ([]SupplierListBaseRow, 
 }
 
 const updateSupplier = `-- name: UpdateSupplier :exec
-UPDATE purchase.suppliers SET payment_terms = $2, org_unit_id = $3, active = $4 WHERE id = $1
+UPDATE purchase.suppliers SET payment_terms = $2, org_unit_id = $3, active = $4, version = version + 1 WHERE id = $1
 `
 
 type UpdateSupplierParams struct {

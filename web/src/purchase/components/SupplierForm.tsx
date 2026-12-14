@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { ApiError, type Partner, type PartnerListItem } from '@/shared/api/core'
-import { api, unwrap, type Supplier, type SupplierUpdate, type NewSupplier } from '@/shared/api/purchase'
+import { api, unwrap, type NewSupplier } from '@/shared/api/purchase'
 import { useCan } from '@/shared/auth/me'
 import { PartnerFields, PartnerPicker, partnerBody, partnerValues, usePartner, type PartnerValues } from '@/shared/master'
 import { Notice } from '@/shared/ui/Notice'
@@ -29,11 +29,6 @@ export function newSupplierBody(v: SupplierValues): NewSupplier {
   return v.partner_id ? { ...role, partner_id: Number(v.partner_id) } : { ...role, partner: partnerBody(v) }
 }
 
-// supplierUpdateBody: the identity only from the card that edits it, so saving the role alone
-// leaves the partner as others last saved it.
-export const supplierUpdateBody = (v: SupplierValues, identity: boolean): SupplierUpdate =>
-  identity ? { partner: partnerBody(v), ...roleBody(v) } : roleBody(v)
-
 // takenPartnerId: the partner already holding the typed tax code, when that is why the save failed.
 export function takenPartnerId(err: unknown): number | undefined {
   if (!(err instanceof ApiError) || err.code !== 'partner_tax_code_taken') return undefined
@@ -44,29 +39,16 @@ export function takenPartnerId(err: unknown): number | undefined {
 // withPartner puts an existing partner, its identity shown, in place of the typed one.
 export const withPartner = (v: SupplierValues, p: PartnerListItem | Partner): SupplierValues => ({ ...v, ...partnerValues(p), partner_id: String(p.id) })
 
-// useSupplierForm holds the whole supplier whichever part of it is on screen; an edit sends the
-// identity only when it is the part on screen.
-export function useSupplierForm(supplier: Supplier | undefined, onSaved: (id: number) => Promise<void> | void, identity = false) {
+// useSupplierForm holds a new supplier; an existing one is edited a field at a time on its page.
+function useSupplierForm(onSaved: (id: number) => Promise<void> | void) {
   const [taken, setTaken] = useState<number>()
   const form = useForm<SupplierValues>({
     mode: 'onBlur',
-    defaultValues: {
-      code: supplier?.code ?? '',
-      partner_id: null,
-      ...partnerValues(supplier?.partner),
-      payment_terms: supplier?.payment_terms ?? '',
-      org_unit_id: supplier ? String(supplier.org_unit_id) : null,
-      active: supplier?.active ?? true,
-    },
+    defaultValues: { code: '', partner_id: null, ...partnerValues(undefined), payment_terms: '', org_unit_id: null, active: true },
   })
 
   async function save(v: SupplierValues) {
     setTaken(undefined)
-    if (supplier) {
-      await unwrap(api.PUT('/purchase/suppliers/{id}', { params: { path: { id: supplier.id } }, body: supplierUpdateBody(v, identity) }))
-      await onSaved(supplier.id)
-      return
-    }
     try {
       const { id } = await unwrap(api.POST('/purchase/suppliers', { body: newSupplierBody(v) }))
       await onSaved(id)
@@ -82,17 +64,17 @@ export function useSupplierForm(supplier: Supplier | undefined, onSaved: (id: nu
   return { form, save, taken, errorFields: { supplier_code_taken: 'code', partner_tax_code_taken: 'tax_code' } as const }
 }
 
-export function GeneralFields({ existing, identityReadOnly }: { existing?: boolean; identityReadOnly?: boolean }) {
+function GeneralFields({ identityReadOnly }: { identityReadOnly?: boolean }) {
   const { t } = useTranslation()
   return (
     <>
-      <CodeField name="code" label={t('purchase.supplier.code')} existing={!!existing} />
+      <CodeField name="code" label={t('purchase.supplier.code')} existing={false} />
       <PartnerFields nameLabel={t('purchase.supplier.name')} readOnly={identityReadOnly} />
     </>
   )
 }
 
-export function SalesFields() {
+function SalesFields() {
   const { t } = useTranslation()
   return (
     <>
@@ -131,7 +113,7 @@ const identityKeys = ['partner_id', ...partnerKeys] as const
 export function SupplierForm({ onSaved }: { onSaved: (id: number) => Promise<void> | void }) {
   const { t } = useTranslation()
   const canPick = useCan('partner.view')
-  const { form, save, taken, errorFields } = useSupplierForm(undefined, onSaved)
+  const { form, save, taken, errorFields } = useSupplierForm(onSaved)
   const [picked, setPicked] = useState<RemoteRow>()
   const partnerId = useWatch({ control: form.control, name: 'partner_id' })
   const use = (p: PartnerListItem | Partner) => {
