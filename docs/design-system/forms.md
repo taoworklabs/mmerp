@@ -190,7 +190,7 @@ const lineColumns: LineColumn[] = [
 | Leaving the input | Keeps it open: a half-typed value is neither saved nor lost |
 | No permission | `readOnly`: plain text, not a button |
 
-Use it only for a single value of master data that saves on its own, apart from the record (a user's email, in `core/pages/UserPage.tsx`). A record on a `DetailView` edits each of its values in a popover instead (`FieldGroups`, `layout.md`), sensitive values included (a new value replaces the masked one) and values another depends on (a department, then its manager, each a field of its own). Documents keep their form and save as a whole with their version and approval; a document field edited in a popover only applies to the draft ("Áp dụng vào bản nháp"). Each record save is one request with the version, one audit entry, and no toast: "Đã lưu" shows by the value.
+Use it only for a single value of master data that saves on its own, apart from the record (a user's email, in `core/pages/UserPage.tsx`). A record on a `DetailView` edits each of its values in a popover instead (`FieldGroups`, `layout.md`), sensitive values included (a new value replaces the masked one) and values another depends on (a department, then its manager, each a field of its own). A document's draft is edited the same way while `allowed_actions` has `edit`: each value saves the whole draft with its version, so the server counts derived values again; documents edited as a table of lines (`fullWidth`) keep their form. Each record save is one request with the version, one audit entry, and no toast: "Đã lưu" shows by the value.
 
 ## Do / Don't
 
