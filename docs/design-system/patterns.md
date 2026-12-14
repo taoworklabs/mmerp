@@ -6,7 +6,7 @@ Code recipes, one per screen type: which template, which components, in which or
 | --- | --- | --- |
 | A list of documents or master data | `ListPage` | List page |
 | One document | `DocumentPage` | Document page |
-| One master-data record (an employee, a customer, a user) | `RecordPage` | Record page |
+| One master-data record (an employee, a customer, a user) | `DetailView` (`@/shared/detail`) | Record page |
 | A form that creates a record | `Page` + `Form` | Create page |
 | A small configuration list | `ListPage` + `FormModal` | Settings list |
 | Counts and entry points | `Page` + `TileGrid` | Dashboard |
@@ -105,31 +105,41 @@ The page resolves its query with `loaded()` (skeleton, not found with a link bac
 
 ## Record page
 
-Working examples: `web/src/hrm/pages/EmployeePage.tsx` with `hrm/components/EmployeeSummary.tsx` (key facts), `EmployeeProfile.tsx` (cards) and `EmployeeDigest.tsx` (right column); `web/src/sales/pages/CustomerPage.tsx` (a customer's quotations and orders as tabs); `web/src/core/pages/UserPage.tsx` (no activity; the main action, "Cấp vai trò", in the header).
+Working example: `web/src/hrm/pages/EmployeePage.tsx` with `hrm/components/EmployeeOverview.tsx` (the adapter: model, access, save, groups) and `EmployeeSummary.tsx` (key facts). Pages not moved yet (`CustomerPage`, `SupplierPage`, `UserPage`) still use `RecordPage` with `EditablePanel` cards; ESLint lists them in `web/eslint.config.js` and refuses new ones.
 
 ```tsx
-<RecordPage
-  title={e.full_name}
-  breadcrumbs={[{ label: t('hrm.employees.title'), to: '/hrm/employees' }]}        // ends with the page; a back button leads the title
-  leading={<PersonAvatar name={e.full_name} size="lg" />}
-  status={<EmployeeStatus status={e.status} />}                                    // beside the title
-  description={[e.code, e.org_unit_name, e.user_login].filter(Boolean).join(' · ')}
-  summary={<EmployeeSummary … />}                                                  // KeyFacts, 4–5 facts
-  actions={/* secondary buttons */}
-  more={/* MenuAction children; the destructive one `danger`, confirmed */}
-  tabs={[
-    { value: 'overview', label: t('shared.record.overview'), content: <RecordColumns main={<EmployeeProfile … />} side={<EmployeeDigest … />} /> },
-    { value: 'contracts', label: t('…_count', { count }), content: <ContractsTab … /> }, // full-width DataTable
-    …, attachments,
-    { value: 'activity', label: t('shared.document.tab.activity'), content: <ActivityFeed … /> },
-  ]}
-  aliases={{ history: 'activity', discussion: 'activity' }}                         // old ?tab= links
->
-  {move && <MoveModal … />}
-</RecordPage>
+const f = defineFields<EmployeeEdit>()                      // the model the page edits, not the read DTO
+const groups: FieldGroup<EmployeeEdit>[] = [
+  {
+    key: 'main', title: t('hrm.employee.section.main'), icon: IconUser, column: 'start',
+    fields: [
+      f.field('full_name', kinds.text({ maxLength: 200 }), { label: …, access: canEdit ? 'editable' : 'readonly', required: true }),
+      f.derived('code', { label: …, value: e.code }),                       // shown, never edited
+      f.field('org_unit_id', orgUnitKind({ … }), { label: …, access, display: () => e.org_unit_name }),
+    ],
+  },
+  …
+]
+
+<FieldEditProvider model={editModel(e)} save={save /* PATCH with e.version, then refresh */} reload={refresh}>
+  <DetailView
+    title={e.full_name}
+    breadcrumbs={[{ label: t('hrm.employees.title'), to: '/hrm/employees' }]}
+    leading={<PersonAvatar name={e.full_name} size="lg" />}
+    status={<EmployeeStatus status={e.status} />}
+    subtitle={/* code · unit · phone · email */}
+    facts={useEmployeeFacts(e)}                             // at most four
+    more={/* MenuAction children; the destructive one `danger`, confirmed */}
+    overview={<FieldGroups groups={groups} />}
+    tabs={[{ value: 'contracts', label: …, content: <ContractsTab … /> }, …]}   // full-width DataTables
+    attachments={{ docType: employeeDocType, id: e.id }}
+    activity={{ docType: employeeDocType, id: e.id }}
+    aliases={{ history: 'activity', discussion: 'activity' }}                  // old ?tab= links
+  />
+</FieldEditProvider>
 ```
 
-The overview's left column holds the `EditablePanel` cards, pairs `FieldList stacked` (label over value, two to a row, an address `'wide'`); each card shows every value its form edits, those also in the header (name, code, manager) included, so what can be changed is where it is read. An empty value is a `MissingValue` (`children` of `EditablePanel` as a function receives `open`). The right column holds digests, each a `Panel plain` (no frame: the values in cards read first; `RecordColumns` parts them with rules) with a "Xem tất cả" link to its tab: the current item, a figure, and `ActivityFeed recent={5}` (comments and changes only, no filter) under "Hoạt động gần đây". A part the user may not read is left out, not shown empty.
+The adapter owns everything the frame does not: the data, each field's `access` from `allowed_actions`, the mutation (a field with its own endpoint, like the attendance fields, is routed there by the patch's keys), what to refresh after a save. A lookup of the module's own records (an employee, an org unit) is a kind it defines with `defineKind`. A sensitive value is a `custom` field with `kinds.sensitive`: its presence and tail, "Hiện" an audited read, a new value typed into an empty input.
 
 ## Settings list
 

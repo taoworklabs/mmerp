@@ -57,5 +57,7 @@ export const Popover = {
   Trigger: BasePopover.Trigger,
   // Inside the popup, a Close is also what turns on its focus trap.
   Close: BasePopover.Close,
+  // Names the popup for assistive technology.
+  Title: BasePopover.Title,
   Popup: PopoverPopup,
 }

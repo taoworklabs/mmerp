@@ -1,9 +1,11 @@
-import { KeyFacts, Skeleton } from '@mmerp/ui'
+import { Anchor, Skeleton } from '@mmerp/ui'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { ApiError, type Employee } from '@/shared/api/hrm'
 import { useMe } from '@/shared/auth/me'
-import { currentYear, formatDecimal, today } from '@/shared/i18n'
+import type { Facts } from '@/shared/detail'
+import { currentYear, formatDate, formatDecimal, today } from '@/shared/i18n'
 import { MissingValue } from '@/shared/ui/MissingValue'
 import { LoadFailed } from '@/shared/ui/states'
 import { useLeaveBalances } from '../hooks/useEmployeeRecords'
@@ -23,10 +25,10 @@ export function useTenureText(e: Employee): string {
     .join(' ')
 }
 
-// EmployeeSummary is the employee's key facts under the page title. An empty fact links to where it
-// is filled in for who may (the manager through Transfer), and says "not filled in" to the rest;
-// a fact the user may not read is left out.
-export function EmployeeSummary({ employee: e, onTransfer }: { employee: Employee; onTransfer: () => void }) {
+// useEmployeeFacts is the employee's key facts under the page title: manager, tenure, the contract
+// in force and this year's leave. An empty fact links to where it is filled in for who may, and
+// says "not filled in" to the rest; a fact the user may not read is left out.
+export function useEmployeeFacts(e: Employee): Facts {
   const { t } = useTranslation()
   const me = useMe()
   const balances = useLeaveBalances(e)
@@ -36,18 +38,19 @@ export function EmployeeSummary({ employee: e, onTransfer }: { employee: Employe
   const facts: [string, ReactNode][] = [
     [
       t('hrm.employee.manager'),
-      e.manager_id && e.manager_code && e.manager_name ? (
-        <EmployeeLink id={e.manager_id}>{e.manager_name}</EmployeeLink>
-      ) : (
-        <MissingValue label={t('hrm.employee.manager')} onAdd={can('edit') ? onTransfer : undefined} />
-      ),
+      e.manager_id && e.manager_code && e.manager_name ? <EmployeeLink id={e.manager_id}>{e.manager_name}</EmployeeLink> : <MissingValue label={t('hrm.employee.manager')} />,
     ],
     [t('hrm.employee.tenure'), served],
   ]
   if (can('view_contracts')) {
+    const c = e.current_contract
     facts.push([
       t('hrm.employee.contract_type'),
-      e.current_contract?.contract_type ?? (
+      c ? (
+        <Anchor render={<Link to={`/hrm/contracts/${c.id}`} />}>
+          {c.contract_type} · {c.end_date ? t('hrm.employee.contract_until', { date: formatDate(c.end_date) }) : t('hrm.employee.contract_open_ended')}
+        </Anchor>
+      ) : (
         <MissingValue label={t('hrm.employee.contract_type')} to={can('create_contract') ? `/hrm/contracts/new?employee=${e.id}` : undefined} />
       ),
     ])
@@ -58,14 +61,16 @@ export function EmployeeSummary({ employee: e, onTransfer }: { employee: Employe
     const label = t('hrm.employee.leave_left', { year })
     facts.push([
       label,
-      balances.isPending
-        ? loading
-        : balances.isError
-          ? <LoadFailed onRetry={() => void balances.refetch()} />
-          : left
-          ? t('hrm.leave.balance_left', { left: formatDecimal(left.days) })
-          : <MissingValue label={label} to={can('adjust_leave_balance') ? "?tab=balances" : undefined} />,
+      balances.isPending ? (
+        loading
+      ) : balances.isError ? (
+        <LoadFailed onRetry={() => void balances.refetch()} />
+      ) : left ? (
+        t('hrm.leave.balance_left', { left: formatDecimal(left.days) })
+      ) : (
+        <MissingValue label={label} to={can('adjust_leave_balance') ? '?tab=balances' : undefined} />
+      ),
     ])
   }
-  return <KeyFacts facts={facts} />
+  return facts as Facts
 }

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { ApiError } from '@/shared/api/error'
-import { editReducer, initialEditState, isConflict, lowerFirst, unchanged, type EditAction, type EditState } from './editState'
+import { edited, editReducer, initialEditState, isConflict, lowerFirst, unchanged, type EditAction, type EditState } from './editState'
 
 const run = (...actions: EditAction[]) => actions.reduce<EditState>(editReducer, initialEditState)
 
@@ -33,6 +33,13 @@ test('keeps the editor and its draft through an error and a conflict, until the 
   expect(editReducer(conflict, { type: 'reloaded' })).toMatchObject({ open: 'name', conflict: null, drafts: { name: 'Bình' } })
   // While saving, a click elsewhere does not close it.
   expect(run({ type: 'open', key: 'name', start: 'An' }, { type: 'saving', key: 'name' }, { type: 'leave' }).open).toBe('name')
+})
+
+test('counts as edited only a draft that differs from where it started', () => {
+  const opened = run({ type: 'open', key: 'phone', start: '0912' }, { type: 'leave' })
+  expect(edited(opened)).toEqual([])
+  expect(edited(editReducer(opened, { type: 'change', key: 'phone', value: '0987' }))).toEqual(['phone'])
+  expect(edited(run({ type: 'open', key: 'phone', start: null }, { type: 'change', key: 'phone', value: '' }))).toEqual([])
 })
 
 test('helpers', () => {

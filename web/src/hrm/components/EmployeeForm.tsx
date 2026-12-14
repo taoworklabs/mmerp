@@ -5,9 +5,7 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Employee, type EmployeeInput } from '@/shared/api/hrm'
 import { CodeField, DateField, Form, FormActions, FormRow, FormSection, OrgUnitField, SelectField, SensitiveField, TextField, type ErrorFields } from '@/shared/ui/form'
-import { useDocumentMutation } from '@/shared/document'
 import { icon } from '@/shared/ui/theme'
-import { employeeDocType } from '../keys'
 import { EmployeeField } from './EmployeeField'
 
 export const sensitiveFields = ['national_id', 'social_insurance_no', 'tax_code', 'bank_account'] as const
@@ -77,29 +75,15 @@ const errorFields: ErrorFields<EmployeeValues> = {
   termination_before_hire: 'hire_date',
 }
 
-// useEmployeeForm holds the whole employee whichever part of it is on screen: the API saves it as a whole.
-// An edit is sent with the version it was opened on; a newer one opens the "data changed" dialog,
-// whose Reload loads the employee again and calls onReload (the card or modal closes).
-export function useEmployeeForm(employee: Employee | undefined, onSaved: (id: number) => Promise<void> | void, onReload?: () => void) {
-  const { t } = useTranslation()
-  const form = useForm<EmployeeValues>({ mode: 'onBlur', defaultValues: employeeValues(employee) })
-  // The version the form was opened on, not the one a later save elsewhere brings: an edit made on
-  // older values is refused (version_conflict) rather than writing them back.
-  const [version] = useState(employee?.version ?? 0)
-  const mutation = useDocumentMutation(employeeDocType, employee?.id ?? 0, version, { message: t('hrm.employee.conflict'), onReload })
+// useEmployeeForm holds a new employee; an existing one is edited a field at a time on its page.
+function useEmployeeForm(onSaved: (id: number) => Promise<void> | void) {
+  const form = useForm<EmployeeValues>({ mode: 'onBlur', defaultValues: employeeValues() })
   async function save(v: EmployeeValues) {
-    const dirty = form.formState.dirtyFields
-    const edited = sensitiveFields.filter((f) => dirty[f])
-    const body = toInput(v, edited)
-    if (employee) {
-      await mutation.run((at) => unwrap(api.PUT('/hrm/employees/{id}', { params: { path: { id: employee.id } }, body: { ...body, version: at } })))
-      await onSaved(employee.id)
-    } else {
-      const { id } = await unwrap(api.POST('/hrm/employees', { body: { ...body, code: v.code.trim() } }))
-      await onSaved(id)
-    }
+    const edited = sensitiveFields.filter((f) => form.formState.dirtyFields[f])
+    const { id } = await unwrap(api.POST('/hrm/employees', { body: { ...toInput(v, edited), code: v.code.trim() } }))
+    await onSaved(id)
   }
-  return { form, save, errorFields, dialog: mutation.dialog }
+  return { form, save, errorFields }
 }
 
 // MainFields: what every employee needs, the four required fields together.
@@ -181,7 +165,7 @@ export function SensitiveFields({ employee, canView, canEdit }: { employee?: Emp
 // actions: the list-level actions from the API (it is shown only with create).
 export function EmployeeForm({ actions, onSaved }: { actions: string[]; onSaved: (id: number) => Promise<void> | void }) {
   const { t } = useTranslation()
-  const { form, save, errorFields } = useEmployeeForm(undefined, onSaved)
+  const { form, save, errorFields } = useEmployeeForm(onSaved)
   // The sensitive details stay folded until asked for: they usually come later, with the papers.
   const [sensitiveOpen, setSensitiveOpen] = useState(false)
 

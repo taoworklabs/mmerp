@@ -92,16 +92,11 @@ test('show all reveals every sensitive value, each an audited read, and hide all
   await expect(card.getByRole('button', { name: 'Hiện tất cả' })).toBeVisible()
 })
 
-test('recent activity on the overview leaves reads out; the activity tab keeps them', async ({ page }) => {
+test('a sensitive read shows in the activity tab', async ({ page }) => {
   await signInAs(page, hrA, `/hrm/employees/${ids.ea}`)
   await page.getByRole('button', { name: 'Hiện Số CCCD hoặc hộ chiếu' }).click()
   await expect(page.getByText(nationalId)).toBeVisible()
-  await page.reload()
-  const recent = page.getByRole('region', { name: 'Hoạt động gần đây' })
-  await expect(recent.getByLabel('Bình luận', { exact: true })).toBeVisible()
-  await expect(recent.getByRole('group', { name: 'Lọc hoạt động' })).toHaveCount(0)
-  await expect(recent.getByText('xem thông tin nhạy cảm')).toHaveCount(0)
-  await recent.getByRole('link', { name: 'Xem tất cả' }).click()
+  await page.getByRole('tab', { name: 'Hoạt động' }).click()
   await expect(page).toHaveURL(/tab=activity/)
   await expect(page.getByText('xem thông tin nhạy cảm').first()).toBeVisible()
 })
@@ -120,8 +115,8 @@ test('status comes from the API, and the manager picker keeps one stable label',
   page.on('request', (r) => r.url().includes('/api/hrm/employees?') && searches++)
   await page.goto(`/hrm/employees/${left}`)
   await expect(page.getByText('Đã nghỉ việc')).toBeVisible()
-  await page.getByRole('button', { name: 'Sửa Thông tin chính' }).click()
-  const manager = page.getByRole('combobox', { name: 'Quản lý trực tiếp' })
+  await page.getByRole('button', { name: 'Sửa Quản lý trực tiếp' }).click()
+  const manager = page.getByRole('dialog', { name: 'Sửa quản lý trực tiếp' }).getByRole('combobox', { name: 'Quản lý trực tiếp' })
   await expect(manager).toHaveValue(`M${run} · Nhân viên M${run}`)
   searches = 0
   await page.waitForTimeout(1500)

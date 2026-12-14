@@ -2,9 +2,10 @@ import { Button, CardColumns, FieldGrid, FieldPopover, FieldValue, Group, Panel,
 import { createContext, use, useEffect, useId, useReducer, useRef, type Dispatch, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { errorText } from '@/shared/i18n'
+import { useLeaveGuard } from '@/shared/ui/form'
 import { Notice } from '@/shared/ui/Notice'
 import { icon } from '@/shared/ui/theme'
-import { editReducer, initialEditState, isConflict, lowerFirst, unchanged, type EditAction, type EditState } from './editState'
+import { edited, editReducer, initialEditState, isConflict, lowerFirst, unchanged, type EditAction, type EditState } from './editState'
 import { emptyValue, type Field, type FieldGroup } from './fields'
 
 // How long "Đã lưu" stays beside a field after its save.
@@ -47,6 +48,8 @@ export function FieldEditProvider<M>({ model, save, reload, mode = 'record', chi
   latest.current = { model, save, reload }
   const fades = useRef<ReturnType<typeof setTimeout>[]>([])
   useEffect(() => () => fades.current.forEach(clearTimeout), [])
+  // A draft left in a closed editor is still an unsaved change: leaving asks first.
+  const leave = useLeaveGuard(edited(state).length > 0 || state.saving !== null)
 
   async function submit(field: Field<M>) {
     const kind = field.kind
@@ -77,6 +80,7 @@ export function FieldEditProvider<M>({ model, save, reload, mode = 'record', chi
   return (
     <EditContext value={{ model, state, dispatch, submit, reload: reloadAfterConflict, draft: mode === 'draft' }}>
       {children}
+      {leave}
     </EditContext>
   )
 }
@@ -125,7 +129,7 @@ function EditableField<M>({ field }: { field: Field<M> }) {
   const empty = emptyValue(value)
   const editable = field.access === 'editable'
   const open = state.open === key
-  const kept = key in state.drafts && !open
+  const kept = !open && edited(state).includes(key)
   const saving = state.saving === key
   const Editor = field.kind.Editor
   const cancel = () => dispatch({ type: 'cancel', key })
@@ -175,6 +179,7 @@ function EditableField<M>({ field }: { field: Field<M> }) {
             onChange={(v) => dispatch({ type: 'change', key, value: v })}
             error={state.errors[key]}
             required={field.required}
+            description={field.hint}
             options={field.kind.options ?? {}}
           />
           {state.conflict === key && (

@@ -14,11 +14,12 @@ type Num = number | null | undefined
 // Text is trimmed and '' stored as null, so clearing a value clears it.
 const trimmed = <V extends Text>(v: V): V => ((typeof v === 'string' ? v.trim() || null : v) ?? null) as V
 
-function TextEditor({ id, label, value, onChange, error, required, options }: EditorProps<Text>) {
+function TextEditor({ id, label, value, onChange, error, required, description, options }: EditorProps<Text>) {
   return (
     <TextInput
       id={id}
       label={label}
+      description={description}
       required={required}
       value={value ?? ''}
       error={error}
@@ -31,11 +32,12 @@ function TextEditor({ id, label, value, onChange, error, required, options }: Ed
   )
 }
 
-function TextareaEditor({ id, label, value, onChange, error, required, options }: EditorProps<Text>) {
+function TextareaEditor({ id, label, value, onChange, error, required, description, options }: EditorProps<Text>) {
   return (
     <Textarea
       id={id}
       label={label}
+      description={description}
       required={required}
       value={value ?? ''}
       error={error}
@@ -48,13 +50,14 @@ function TextareaEditor({ id, label, value, onChange, error, required, options }
   )
 }
 
-function DateEditor({ id, label, value, onChange, error, required }: EditorProps<Text>) {
+function DateEditor({ id, label, value, onChange, error, required, description }: EditorProps<Text>) {
   const { t } = useTranslation()
   const clearing = useClearing(!required, label)
   return (
     <DateInput
       id={id}
       label={label}
+      description={description}
       required={required}
       value={value ?? null}
       error={error}
@@ -71,21 +74,34 @@ function DateEditor({ id, label, value, onChange, error, required }: EditorProps
   )
 }
 
-function SelectEditor({ id, label, value, onChange, error, required, options }: EditorProps<Text>) {
+function SelectEditor({ id, label, value, onChange, error, required, description, options }: EditorProps<Text | Num>) {
   const clearing = useClearing(!required, label)
   const data = options.choices as Option[]
-  const shared = { id, label, required, error, data, value: value ?? null, onChange: (v: string | null) => onChange(v), autoFocus: true }
+  // Choices are strings; a kind over ids turns them back into numbers.
+  const numeric = !!options.numeric
+  const shared = {
+    id,
+    label,
+    description,
+    required,
+    error,
+    data,
+    value: value === null || value === undefined ? null : String(value),
+    onChange: (v: string | null) => onChange(numeric && v !== null ? Number(v) : v),
+    autoFocus: true,
+  }
   // Typed into when the list is long, like the form's SelectField.
   if (data.length > 7) return <Combobox {...shared} {...clearing} nothingFound="—" />
   return <Select {...shared} {...clearing} />
 }
 
-function NumberEditor({ id, label, value, onChange, error, required, options }: EditorProps<Num>) {
+function NumberEditor({ id, label, value, onChange, error, required, description, options }: EditorProps<Num>) {
   const { i18n } = useTranslation()
   return (
     <NumberInput
       id={id}
       label={label}
+      description={description}
       required={required}
       value={value ?? null}
       error={error}
@@ -99,12 +115,12 @@ function NumberEditor({ id, label, value, onChange, error, required, options }: 
 }
 
 // A masked value is never shown in its editor: the input starts empty and a new value replaces it.
-function SensitiveEditor({ id, label, value, onChange, error, required }: EditorProps<Text>) {
-  return <TextInput id={id} label={label} required={required} value={value ?? ''} error={error} autoComplete="off" autoFocus onChange={(e) => onChange(e.currentTarget.value)} />
+function SensitiveEditor({ id, label, value, onChange, error, required, description }: EditorProps<Text>) {
+  return <TextInput id={id} label={label} description={description} required={required} value={value ?? ''} error={error} autoComplete="off" autoFocus onChange={(e) => onChange(e.currentTarget.value)} />
 }
 
 // The editors take any text (or number) value; the kind's type parameter is what the model holds.
-const editor = <V,>(Editor: ComponentType<EditorProps<Text>> | ComponentType<EditorProps<Num>>) => Editor as unknown as ComponentType<EditorProps<V>>
+const editor = <V,>(Editor: ComponentType<EditorProps<Text>> | ComponentType<EditorProps<Num>> | ComponentType<EditorProps<Text | Num>>) => Editor as unknown as ComponentType<EditorProps<V>>
 
 const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const phone = /^\+?[\d\s().-]{6,}$/
@@ -148,6 +164,12 @@ export const kinds = {
     Editor: editor<V>(SelectEditor),
     options: { choices },
   }),
+  // A choice of records by id (a shift type).
+  selectId: <V extends Num>(choices: { value: number; label: string }[]): FieldKind<V> => ({
+    display: (v) => choices.find((c) => c.value === v)?.label ?? v,
+    Editor: editor<V>(SelectEditor),
+    options: { choices: choices.map((c) => ({ value: String(c.value), label: c.label })), numeric: true },
+  }),
   number: <V extends Num>(o: { scale?: number; min?: number } = {}): FieldKind<V> => ({
     display: (v) => formatNumber(v as number),
     Editor: editor<V>(NumberEditor),
@@ -161,8 +183,9 @@ export const kinds = {
   }),
   // A masked value (a national ID): read as its presence and last digits, shown on request (an
   // audited read), replaced by typing a new one; '' clears it.
-  sensitive: (o: { label: string; present: boolean; tail?: string | null; canView: boolean; revealAll?: boolean; reveal: () => Promise<string | null> }): FieldKind<string | null> => ({
-    display: () => <SensitiveValue label={o.label} present={o.present} tail={o.tail} canView={o.canView} revealAll={o.revealAll} reveal={o.reveal} />,
+  // key remounts the value, masking it again (after a save, or "Ẩn tất cả").
+  sensitive: (o: { label: string; present: boolean; tail?: string | null; canView: boolean; revealAll?: boolean; key?: string; reveal: () => Promise<string | null> }): FieldKind<string | null> => ({
+    display: () => <SensitiveValue key={o.key} label={o.label} present={o.present} tail={o.tail} canView={o.canView} revealAll={o.revealAll} reveal={o.reveal} />,
     Editor: editor<string | null>(SensitiveEditor),
     normalize: (v) => (v ?? '').trim(),
   }),

@@ -88,28 +88,31 @@ With rows selected, the filter bar row becomes `BulkBar`: `☑ 12 selected  [Act
 
 ### Record detail
 
-Every record without a lifecycle (an employee, a customer, a user) uses `RecordPage`.
+Every record without a lifecycle (an employee, a customer, a user) is a `DetailView` (`@/shared/detail`), its overview a `FieldGroups`. Pages not moved yet still assemble `RecordPage`, `RecordColumns` and `EditablePanel`; ESLint lists them and refuses new ones.
 
 ```
 Employees › Nguyễn Văn An
-(NA) Nguyễn Văn An [Active]                                   [Secondary] [⋯]
-     NV0001 · Kế toán · an.nguyen
-Manager        Tenure        Contract type        Leave left 2026
-+ Add          4 years       Open-ended           12 days
+(NA) Nguyễn Văn An [Active]                                              [⋯]
+     NV0001 · Kế toán · 0912 345 678 · an@example.com
+Manager        Tenure        Contract type           Leave left 2026
+Trần Thị B     4 years       Open-ended · đến …      12 days
 Overview | Contracts (2) | Leave | Dependants | Files (1) | Activity
-┌ ~1.6 ───────────────────────────────────┐ ┌ ~1 ──────────────────────────┐
-│ ▣ Main details                  ✎ Sửa │   Current contract    See all
-│ Label            Label                 │  ──────────────────────────────
-│ value            value                 │   Leave 2026          See all
-└────────────────────────────────────────┘  ──────────────────────────────
-                                              Recent activity     See all
+┌ Main details ─────────────────────┐ ┌ Personal and contact ─────────────┐
+│ Name ✎            Code            │ │ Date of birth ✎   Gender ✎        │
+│ Department ✎      Manager ✎       │ │ Phone ✎           Email ✎         │
+└───────────────────────────────────┘ │ Address ✎                         │
+┌ Attendance ───────────────────────┐ ├───────────────────────────────────┤
+│ Shift ✎           Clock ID ✎      │ ┌ Sensitive ─────────── Show all ───┐
+│                                   │ │ National ID •••• 6789 Show ✎      │
+└───────────────────────────────────┘ └───────────────────────────────────┘
 ```
 
-- Header: back button, breadcrumb ending with the page; status beside the title (`status`); key facts as a line under it; `KeyFacts` (`summary`) under that. A destructive action sits in `more`, in red, and confirms.
-- Tabs on the header's rule, the whole width, the open tab on `?tab=` (replaced; the first tab is the bare URL); counts in labels once known. Tables in tabs are full `DataTable`s, not cards. "Hoạt động" (Activity) is the `ActivityFeed` with its filter; this is the one place the activity is a tab.
-- Overview: `RecordColumns`, about 1.6/1, one column below 1024px with the right one under. Left: `EditablePanel` cards, pairs `FieldList stacked`, one to a row below 768px. Right: digests as `Panel plain`, unframed, parted by rules, never cards.
+- Header, in this order: back button and breadcrumb ending with the page, title with the status beside it, a subtitle (code, unit, contacts as links), a warning if there is one, at most four key facts (`KeyFacts` tiles), actions on the right and the rarer and destructive ones in `more` (red, confirmed).
+- Tabs on the header's rule, the whole width, the open tab on `?tab=` (replaced; the first tab is the bare URL); counts in labels once known. Tables in tabs are full `DataTable`s, not cards. Attachments and "Hoạt động" (the `ActivityFeed` with its filter) come last, each only when the page declares it.
+- Overview: the groups as cards in two columns placed by the page, the last card of each column stretching so both end on one line; one column below 1024px in the order declared. Each value is label over value, two to a row (one below 768px), an address taking the row. A `related` side column holds digests only where a record needs them.
+- Editing: each value the user may change has a pencil; the value or the pencil opens a popover anchored under it (a sheet at the bottom below 768px) with that value's input, Hủy and Lưu. Enter saves, Esc cancels and returns focus to the pencil, a click outside closes it and keeps the draft ("Có thay đổi chưa lưu" by the label, and leaving the page asks), one popover open at a time. The error shows under the input, "Đã lưu" by the label after the save. Nothing on the page moves. A value the user may not change is plain text; one they may not see is left out. Two values that depend on each other in meaning (a department and its manager) are two fields, each saved on its own.
+- Each save sends that one value with the record's version (`PATCH`); if the record changed since (another field, tab or user), the popover says so and offers "Xem bản mới" (the new values load, the draft stays to be saved on them) or "Bỏ thay đổi của tôi". Two saves of different fields never write over each other.
 - Below 1024px the actions stay in the header (wrapping under the title below 768px); `KeyFacts` go two to a row below 768px; the tab line scrolls sideways.
-- A group of values is an `EditablePanel`: "Sửa", when the user may edit, turns that card alone into the group's form (`FormFields`, two fields to a row; `FormActions` with `onCancel`: Hủy, Lưu) in place, back once saved or cancelled. No `FormModal` for a group. The card saves with the record's version as it was when the card opened (an employee's `version`); if the record changed since (another card, tab or user), the save is refused and the "Dữ liệu đã thay đổi" dialog's Reload closes the card on the newer values. A single value saved on its own (a user's email) may stay an `InlineEditField`.
 - People link to their profile (`EmployeeLink` in HRM); a phone is a `tel:` link, an email a `mailto:` link.
 
 ### Document detail

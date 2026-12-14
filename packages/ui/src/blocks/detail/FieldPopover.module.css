@@ -12,6 +12,9 @@
 }
 
 .title {
+  margin: 0;
+  font-size: var(--mmerp-font-size-sm);
+  line-height: var(--mmerp-line-height-sm);
   font-weight: var(--mmerp-font-weight-heading);
 }
 

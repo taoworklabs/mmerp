@@ -452,6 +452,8 @@
   "shared.detail.conflict_discard": "Bỏ thay đổi của tôi",
   "shared.detail.invalid_phone": "Số điện thoại không hợp lệ.",
   "shared.detail.invalid_email": "Email không hợp lệ.",
+  "shared.detail.replace": "Thay đổi {{label}}",
+  "shared.detail.sensitive_hint": "Nhập giá trị mới để thay giá trị cũ; để trống rồi lưu để xóa.",
   "shared.page.back": "Quay lại",
   "shared.page.breadcrumb": "Đường dẫn",
   "shared.section.edit": "Sửa",
