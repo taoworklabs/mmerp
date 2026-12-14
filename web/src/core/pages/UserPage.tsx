@@ -1,4 +1,4 @@
-import { Button, FieldList, KeyFacts, Panel, RecordColumns, Stack, Text } from '@mmerp/ui'
+import { Button, Panel, Stack, Text } from '@mmerp/ui'
 import { IconKey, IconLock, IconLockOpen, IconMail, IconPlus, IconTrash, IconUserCircle } from '@tabler/icons-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -6,15 +6,15 @@ import { useForm } from 'react-hook-form'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
-import { api, ApiError, unwrap, type Grant } from '@/shared/api/core'
+import { api, ApiError, unwrap, type Grant, type User } from '@/shared/api/core'
+import { DetailView, defineFields, FieldEditProvider, FieldGroups, kinds, type FieldGroup } from '@/shared/detail'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { Form, FormActions, OrgUnitField, PasswordField, SelectField, passwordErrorText } from '@/shared/ui/form'
-import { MissingValue } from '@/shared/ui/MissingValue'
-import { InlineEditField } from '@/shared/ui/InlineEditField'
 import { MenuAction } from '@/shared/ui/MenuAction'
+import { MissingValue } from '@/shared/ui/MissingValue'
 import { notifySuccess } from '@/shared/ui/notify'
-import { FormModal, RecordPage, SeeAll, TabContent } from '@/shared/ui/page'
+import { FormModal, SeeAll, TabContent } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { loaded } from '@/shared/ui/loaded'
 import { ContentSkeleton, EmptyState, ErrorState } from '@/shared/ui/states'
@@ -27,22 +27,58 @@ import { UserBadges } from '../components/UserBadges'
 export function UserPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
+  const user = useQuery({ queryKey: coreKeys.users.detail(id), queryFn: () => unwrap(api.GET('/users/{id}', { params: { path: { id } } })) })
+  const state = loaded(user, t, { to: '/admin/users', label: t('core.user.back') })
+  if (!state.ok) return state.fallback
+  // Keyed, so the drafts of one user never carry over to the next.
+  return <UserView key={state.data.id} user={state.data} />
+}
+
+// The values the page edits: the name and where email notifications go, each saved on its own.
+type UserEdit = { name: string; email: string | null }
+
+const f = defineFields<UserEdit>()
+
+function UserView({ user: u }: { user: User }) {
+  const { t } = useTranslation()
+  const id = u.id
   const [granting, setGranting] = useState(false)
   const [resetting, setResetting] = useState(false)
   const qc = useQueryClient()
   const action = useAction()
-  const user = useQuery({ queryKey: coreKeys.users.detail(id), queryFn: () => unwrap(api.GET('/users/{id}', { params: { path: { id } } })) })
   const grants = useGrants(id)
-
-  const state = loaded(user, t, { to: '/admin/users', label: t('core.user.back') })
-  if (!state.ok) return state.fallback
-  const u = state.data
   const count = grants.data?.length
+  const reload = () => qc.invalidateQueries({ queryKey: coreKeys.users.all() })
+  // Each value has its own endpoint; a field's patch holds only its own key.
+  async function save(patch: Partial<UserEdit>) {
+    if (patch.name !== undefined) await unwrap(api.PUT('/users/{id}/name', { params: { path: { id } }, body: { name: patch.name } }))
+    if (patch.email !== undefined) await unwrap(api.PUT('/users/{id}/email', { params: { path: { id } }, body: { email: patch.email } }))
+    await reload()
+  }
+  const groups: FieldGroup<UserEdit>[] = [
+    {
+      key: 'account',
+      title: t('core.user.account'),
+      icon: IconUserCircle,
+      column: 'start',
+      fields: [
+        f.derived('login', { label: t('core.user.login'), value: u.login }),
+        f.field('name', kinds.text({ maxLength: 200 }), { label: t('core.user.name'), access: 'editable', required: true }),
+      ],
+    },
+    {
+      key: 'contact',
+      title: t('core.user.contact'),
+      icon: IconMail,
+      column: 'start',
+      fields: [f.field('email', kinds.email(), { label: t('core.user.email'), access: 'editable', hint: t('core.user.email_hint') })],
+    },
+  ]
   const toggleLock = () =>
     action.run(
       async () => {
         await unwrap(api.POST(u.locked ? '/users/{id}/unlock' : '/users/{id}/lock', { params: { path: { id } } }))
-        await qc.invalidateQueries({ queryKey: coreKeys.users.all() })
+        await reload()
       },
       {
         confirm: u.locked
@@ -52,52 +88,44 @@ export function UserPage() {
       },
     )
   return (
-    <RecordPage
-      title={u.name}
-      description={u.login}
-      leading={<PersonAvatar name={u.name} size="lg" />}
-      status={<UserBadges user={u} />}
-      breadcrumbs={[{ label: t('core.user.title'), to: '/admin/users' }]}
-      summary={
-        <KeyFacts
-          facts={[
-            [t('core.user.login'), u.login],
-            [t('core.user.email'), u.email || <MissingValue label={t('core.user.email')} />],
-            [t('core.user.roles'), count === undefined ? '…' : count],
-          ]}
-        />
-      }
-      actions={
-        <Button variant="default" leftSection={<IconPlus {...icon.button} />} onClick={() => setGranting(true)}>
-          {t('core.user.grant')}
-        </Button>
-      }
-      more={
-        !u.root && (
-          <>
-            <MenuAction icon={IconKey} onClick={() => setResetting(true)}>
-              {t('core.user.reset_password')}
-            </MenuAction>
-            <MenuAction icon={u.locked ? IconLockOpen : IconLock} danger={!u.locked} onClick={() => void toggleLock()}>
-              {u.locked ? t('core.user.unlock') : t('core.user.lock')}
-            </MenuAction>
-          </>
-        )
-      }
-      tabs={[
-        {
-          value: 'overview',
-          label: t('shared.record.overview'),
-          content: <RecordColumns main={<UserProfile userId={id} login={u.login} name={u.name} email={u.email} />} side={<RolesDigest userId={id} />} />,
-        },
-        { value: 'roles', label: count ? t('core.user.roles_count', { count }) : t('core.user.roles'), content: <RolesTab userId={id} root={u.root} /> },
-      ]}
-    >
-      {granting && <GrantModal userId={id} onClose={() => setGranting(false)} />}
-      {resetting && <ResetPasswordModal userId={id} onClose={() => setResetting(false)} />}
-      {action.error && <ErrorState message={action.error} />}
-      {action.dialog}
-    </RecordPage>
+    <FieldEditProvider model={{ name: u.name, email: u.email ?? null }} save={save} reload={reload}>
+      <DetailView
+        title={u.name}
+        subtitle={u.login}
+        leading={<PersonAvatar name={u.name} size="lg" />}
+        status={<UserBadges user={u} />}
+        breadcrumbs={[{ label: t('core.user.title'), to: '/admin/users' }]}
+        warning={action.error && <ErrorState message={action.error} />}
+        facts={[
+          [t('core.user.email'), u.email || <MissingValue label={t('core.user.email')} />],
+          [t('core.user.roles'), count === undefined ? '…' : count],
+        ]}
+        actions={
+          <Button variant="default" leftSection={<IconPlus {...icon.button} />} onClick={() => setGranting(true)}>
+            {t('core.user.grant')}
+          </Button>
+        }
+        more={
+          !u.root && (
+            <>
+              <MenuAction icon={IconKey} onClick={() => setResetting(true)}>
+                {t('core.user.reset_password')}
+              </MenuAction>
+              <MenuAction icon={u.locked ? IconLockOpen : IconLock} danger={!u.locked} onClick={() => void toggleLock()}>
+                {u.locked ? t('core.user.unlock') : t('core.user.lock')}
+              </MenuAction>
+            </>
+          )
+        }
+        overview={<FieldGroups groups={groups} />}
+        related={<RolesDigest userId={id} />}
+        tabs={[{ value: 'roles', label: count ? t('core.user.roles_count', { count }) : t('core.user.roles'), content: <RolesTab userId={id} root={u.root} /> }]}
+      >
+        {granting && <GrantModal userId={id} onClose={() => setGranting(false)} />}
+        {resetting && <ResetPasswordModal userId={id} onClose={() => setResetting(false)} />}
+        {action.dialog}
+      </DetailView>
+    </FieldEditProvider>
   )
 }
 
@@ -234,49 +262,6 @@ function GrantModal({ userId, onClose }: { userId: number; onClose: () => void }
         <FormActions submitLabel={t('core.user.grant')} onCancel={onClose} cancelLabel={t('core.common.cancel')} />
       </Form>
     </FormModal>
-  )
-}
-
-// UserProfile: the account, read only, and where the user's email notifications go, if anywhere;
-// the address is one value changed on its own, so it is edited in place.
-function UserProfile({ userId, login, name, email }: { userId: number; login: string; name: string; email: string | null }) {
-  const { t } = useTranslation()
-  const qc = useQueryClient()
-  return (
-    <>
-      <Panel title={t('core.user.account')} icon={<IconUserCircle {...icon.text} aria-hidden />}>
-        <Stack gap="xxs">
-          <FieldList stacked rows={[[t('core.user.login'), login]]} />
-          <InlineEditField
-            label={t('core.user.name')}
-            value={name}
-            maxLength={200}
-            validate={(v) => (v.trim() ? null : t('core.user.name_required'))}
-            onSave={async (v) => {
-              await unwrap(api.PUT('/users/{id}/name', { params: { path: { id: userId } }, body: { name: v.trim() } }))
-              await qc.invalidateQueries({ queryKey: coreKeys.users.all() })
-            }}
-          />
-        </Stack>
-      </Panel>
-      <Panel title={t('core.user.contact')} icon={<IconMail {...icon.text} aria-hidden />}>
-        <Stack gap="xxs">
-          <InlineEditField
-            label={t('core.user.email')}
-            value={email ?? ''}
-            maxLength={254}
-            validate={(v) => (v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) ? t('core.user.email_invalid') : null)}
-            onSave={async (v) => {
-              await unwrap(api.PUT('/users/{id}/email', { params: { path: { id: userId } }, body: { email: v || null } }))
-              await qc.invalidateQueries({ queryKey: coreKeys.users.detail(userId) })
-            }}
-          />
-          <Text size="xs" tone="dimmed">
-            {t('core.user.email_hint')}
-          </Text>
-        </Stack>
-      </Panel>
-    </>
   )
 }
 

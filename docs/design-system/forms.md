@@ -10,7 +10,6 @@ Forms use React Hook Form through `@/shared/ui/form`: `Form`, `FormSection`, `Fo
 | One group of a record's or document's values (an employee's personal details, a leave request), on its page | Each value in its own popover (`FieldGroups`), saved with the record's version; values that only make sense together (a leave's dates and half days) are one field. Never a `FormModal` |
 | Needs at most 6 fields, and the result is worked on its own page or lives in a list (timesheet period, payroll period, item, user, a setting) | `FormModal` on the list |
 | Configuration with more than 6 fields or tables of its own (approval rules, mail server) | A page |
-| One value of a master-data record, changed often | `InlineEditField` on the record page (below) |
 
 There is no "Create another" option; series entry goes through Excel import.
 
@@ -167,30 +166,9 @@ const lineColumns: LineColumn[] = [
 - Rows saved on their own, apart from the document's form (a payroll's adjustments), sit in a `Section` holding its own `Form`, `LinesTable` and page `FormActions`; see `hrm/components/AdjustmentsSection.tsx`. A table never goes into a `FormModal`.
 - A read-only document (no `edit` in `allowed_actions`) shows its lines with `LinesTable readOnly lines={…}`: the same columns, each column's `value` as text (a column without `cell`, such as the net amount, shows only there; one without `value` only while editing), all from the stored line; then `LinesTotals` without the note. It needs no form, so a document's card can show it too.
 
-## Inline edit
+## Editing a record's values
 
-`InlineEditField` edits one value of a master-data record on its page, without a form:
-
-```tsx
-<InlineEditField
-  label={t('core.user.email')}
-  value={email ?? ''}
-  maxLength={254}
-  validate={(v) => (v && !isEmail(v) ? t('core.user.email_invalid') : null)}
-  onSave={(v) => unwrap(api.PUT('/users/{id}/email', { params: { path: { id } }, body: { email: v || null } }))} // its own endpoint
-/>
-```
-
-| Interaction | Behaviour |
-| --- | --- |
-| Read view | The value as text under its label, in the input's exact box; a tint and border on hover and focus show it is editable |
-| Start | Click, or Tab to it and Enter |
-| Save | Enter or ✓: validates, saves, returns to the read view; the error shows under the input otherwise |
-| Cancel | Esc or ✕: back to the read view, unchanged |
-| Leaving the input | Keeps it open: a half-typed value is neither saved nor lost |
-| No permission | `readOnly`: plain text, not a button |
-
-Use it only for a single value of master data that saves on its own, apart from the record (a user's email, in `core/pages/UserPage.tsx`). A record on a `DetailView` edits each of its values in a popover instead (`FieldGroups`, `layout.md`), sensitive values included (a new value replaces the masked one) and values another depends on (a department, then its manager, each a field of its own). A document's draft is edited the same way while `allowed_actions` has `edit`: each value saves the whole draft with its version, so the server counts derived values again; documents edited as a table of lines (`fullWidth`) keep their form. Each record save is one request with the version, one audit entry, and no toast: "Đã lưu" shows by the value.
+A record on a `DetailView` edits each of its values in a popover (`FieldGroups`, `layout.md`), sensitive values included (a new value replaces the masked one) and values another depends on (a department, then its manager, each a field of its own). A document's draft is edited the same way while `allowed_actions` has `edit`: each value saves the whole draft with its version, so the server counts derived values again; documents edited as a table of lines (`fullWidth`) keep their form. Each record save is one request with the version, one audit entry, and no toast: "Đã lưu" shows by the value.
 
 ## Do / Don't
 

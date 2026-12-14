@@ -41,7 +41,6 @@ import {
 } from '@/shared/ui/form'
 import { DocumentStatusFilter } from '@/shared/document'
 import { MissingValue } from '@/shared/ui/MissingValue'
-import { InlineEditField } from '@/shared/ui/InlineEditField'
 import { ModalFooter } from '@/shared/ui/ModalFooter'
 import { FormModal } from '@/shared/ui/page'
 import { EmptyState } from '@/shared/ui/states'
@@ -59,7 +58,6 @@ const code = {
 </Form>`,
   filters: `import { DocumentStatusFilter } from '@/shared/document'
 // values live on the URL: useListParams from '@/shared/url/listParams'`,
-  inline: `<InlineEditField label value onSave validate? readOnly? />`,
   lines: `<LinesTable name label columns newLine addLabel lineLabel removeLabel minLines? footer? />
 <LinesTable readOnly label lines columns lineLabel footer? />
 import { LinesTotals } from '@/shared/ui/form'`,
@@ -206,37 +204,6 @@ export function FiltersDoc() {
         </>
       }
       code={code.filters}
-    />
-  )
-}
-
-export function InlineEditFieldDoc() {
-  const { t } = useTranslation()
-  const [name, setName] = useState('Công ty CP Demo')
-  return (
-    <DocPage
-      path="mmerp/inline-edit-field"
-      example={
-        <Case label={t('shared.devui.case_inline_edit')}>
-          <InlineEditField
-            label={t('shared.devui.name')}
-            value={name}
-            validate={(v) => (v ? null : t('shared.form.required'))}
-            onSave={async (v) => {
-              await new Promise((r) => setTimeout(r, 400))
-              setName(v)
-            }}
-          />
-        </Case>
-      }
-      variants={
-        <>
-          <Case label={t('shared.devui.case_inline_read_only')}>
-            <InlineEditField label={t('shared.devui.code')} value="KH001" readOnly onSave={async () => {}} />
-          </Case>
-        </>
-      }
-      code={code.inline}
     />
   )
 }

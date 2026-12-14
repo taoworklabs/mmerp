@@ -48,7 +48,6 @@ Run every item against the change before calling it done. An item that does not 
 - [ ] `FormActions` without `onCancel` on a page, with it in a modal or an `EditablePanel` card; a create page passes `cancelTo` (its list); submit never disabled to signal errors.
 - [ ] Same data, same field (`MonthField`, `IntegerField`, `MoneyField`…).
 - [ ] Lines in `LinesTable` inside `FormSection wide`; totals only from the server, with their note.
-- [ ] `InlineEditField` only for single master-data values; never documents, money, rates, sensitive fields.
 
 ## Actions (`actions.md`)
 
