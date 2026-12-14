@@ -23,7 +23,7 @@ export function OvertimePage() {
       docType={overtimeDocType}
       doc={o}
       list={{ label: t('hrm.overtimes.title'), to: paths.list }}
-      facts={[
+      subtitle={[
         <EmployeeLink key="employee" id={o.employee_id}>
           {o.employee_name}
         </EmployeeLink>,

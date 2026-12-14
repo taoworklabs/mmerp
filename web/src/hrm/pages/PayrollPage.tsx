@@ -42,7 +42,7 @@ export function PayrollPage() {
       docType={payrollDocType}
       doc={p}
       list={{ label: t('hrm.payrolls.title'), to: '/hrm/payrolls' }}
-      facts={[p.legal_entity_name, formatMonth(p.period_start.slice(0, 7))]}
+      subtitle={[p.legal_entity_name, formatMonth(p.period_start.slice(0, 7))]}
       fullWidth
       extraActions={(onError) => (
         <>

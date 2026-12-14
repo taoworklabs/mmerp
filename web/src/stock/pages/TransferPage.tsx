@@ -21,7 +21,7 @@ export function TransferPage() {
       docType={transferDocType}
       doc={d}
       list={{ label: t('stock.transfers.title'), to: list }}
-      facts={[`${d.from_warehouse_code} → ${d.to_warehouse_code}`, formatDate(d.date)]}
+      subtitle={[`${d.from_warehouse_code} → ${d.to_warehouse_code}`, formatDate(d.date)]}
       attachments
       // The editable lines table needs the whole width; approval and history become tabs.
       fullWidth

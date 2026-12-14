@@ -20,7 +20,7 @@ export function ContractPage() {
       docType={contractDocType}
       doc={c}
       list={{ label: t('hrm.contracts.title'), to: '/hrm/contracts' }}
-      facts={[
+      subtitle={[
         <EmployeeLink key="employee" id={c.employee_id}>
           {c.employee_name}
         </EmployeeLink>,

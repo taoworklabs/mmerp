@@ -34,7 +34,7 @@ export function DocPage({ kind }: { kind: Kind }) {
       docType={docType}
       doc={d}
       list={{ label: t(`sales.${pathOf(kind)}.title`), to: list }}
-      facts={[
+      subtitle={[
         d.customer.name,
         d.org_unit_name,
         invoices.length > 0 && d.paid !== undefined && t('sales.order.paid_of', { paid: formatNumber(d.paid), total: formatNumber(d.total) }),

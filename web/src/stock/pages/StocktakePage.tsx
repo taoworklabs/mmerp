@@ -21,7 +21,7 @@ export function StocktakePage() {
       docType={stocktakeDocType}
       doc={d}
       list={{ label: t('stock.stocktakes.title'), to: list }}
-      facts={[`${d.warehouse_code} · ${d.warehouse_name}`, formatDate(d.date)]}
+      subtitle={[`${d.warehouse_code} · ${d.warehouse_name}`, formatDate(d.date)]}
       attachments
       // The editable lines table needs the whole width; approval and history become tabs.
       fullWidth

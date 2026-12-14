@@ -1,7 +1,9 @@
 import { KeyFacts, RecordColumns, Stack } from '@mmerp/ui'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ActivityFeed, useAttachmentSection } from '@/shared/document'
+// Not the index: DocumentScreen, in it, is built on DetailView.
+import { ActivityFeed } from '@/shared/document/ActivityFeed'
+import { useAttachmentSection } from '@/shared/document/AttachmentPanel'
 import { DocumentPage, RecordPage, type Crumb, type RecordTab } from '@/shared/ui/page'
 import type { DocumentSection } from '@/shared/ui/page'
 
@@ -93,13 +95,6 @@ function Frame(props: DetailViewProps & { files: DocumentSection | null }) {
   const { t } = useTranslation()
   const { title, breadcrumbs, status, subtitle, warning, facts, actions, children, files } = props
   const header = { title, breadcrumbs, status, description: subtitle, summary: summary(warning, facts), actions }
-  const body = (
-    <Stack gap="lg">
-      {props.overview}
-      {props.content}
-    </Stack>
-  )
-
   if (isDocument(props)) {
     const sections = [props.related && { key: 'related', ...props.related }, files].filter((s): s is DocumentSection => !!s)
     return (
@@ -111,12 +106,20 @@ function Frame(props: DetailViewProps & { files: DocumentSection | null }) {
         activity={<ActivityFeed docType={props.activity.docType} id={props.activity.id} />}
         fullWidth={props.variant === 'wide-document'}
       >
-        {body}
+        {/* The document's column spaces its parts itself. */}
+        {props.overview}
+        {props.content}
         {children}
       </DocumentPage>
     )
   }
 
+  const body = (
+    <Stack gap="lg">
+      {props.overview}
+      {props.content}
+    </Stack>
+  )
   const tabs: RecordTab[] = [
     { value: 'overview', label: t('shared.record.overview'), content: props.related ? <RecordColumns main={body} side={props.related} /> : body },
     ...(props.tabs ?? []),

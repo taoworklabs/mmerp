@@ -23,7 +23,7 @@ export function ClosingPage() {
       docType={closingDocType}
       doc={d}
       list={{ label: t('accounting.closings.title'), to: list }}
-      facts={[entities.find((o) => o.value === String(d.legal_entity_id))?.label, formatDate(d.date), d.description]}
+      subtitle={[entities.find((o) => o.value === String(d.legal_entity_id))?.label, formatDate(d.date), d.description]}
       attachments
       fullWidth
     >

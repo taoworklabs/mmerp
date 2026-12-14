@@ -5,7 +5,7 @@ Code recipes, one per screen type: which template, which components, in which or
 | The screen shows | Template | Recipe |
 | --- | --- | --- |
 | A list of documents or master data | `ListPage` | List page |
-| One document | `DocumentPage` | Document page |
+| One document | `DocumentScreen` (`@/shared/document`, a `DetailView` document) | Document page |
 | One master-data record (an employee, a customer, a user) | `DetailView` (`@/shared/detail`) | Record page |
 | A form that creates a record | `Page` + `Form` | Create page |
 | A small configuration list | `ListPage` + `FormModal` | Settings list |
@@ -74,34 +74,27 @@ Working example: `web/src/hrm/pages/LeavePage.tsx` with `hrm/components/LeaveDet
 
 ```tsx
 const doc = useDoc(kind, id)                                                       // the area's query hook
-const [error, setError] = useState<string | null>(null)
 const state = loaded(doc, t, { to: list, label: t('sales.quotes.back') })         // skeleton · not found with a link back · error
 if (!state.ok) return state.fallback
 const d = state.data
 return (
-  <DocumentPage
-    title={d.number}
-    breadcrumbs={[{ label: t('sales.quotes.title'), to: '/sales/quotes' }]}       // its own list
-    description={<Group gap="xs" component="span"><span>{d.customer.name}</span><span aria-hidden>·</span><DocumentStatus docType={docType} status={d.status} /></Group>}
-    actions={
-      <Group gap="xs">
-        <ApprovalDecision docType={docType} id={d.id} onError={setError} />        // Từ chối · Duyệt, for the actor at the current step
-        <DocumentActions docType={docType} id={d.id} version={d.version} number={d.number} actions={d.allowed_actions} onError={setError}
-          listPath={list} printLabel={t('sales.quote.print')} />                  // print (a job, template printing.<docType> unless printKind) when allowed; delete through the core route, then back to this list
-      </Group>
-    }
-    error={error}
-    approval={<ApprovalPanel docType={docType} id={d.id} decideElsewhere />}             // steps only; decisions are in the header; `subject` names who it is for (leave)
-    sections={[attachments]}                                                       // useAttachmentSection
-    activity={<ActivityFeed docType={docType} id={d.id} />}
+  <DocumentScreen
+    docType={docType}
+    doc={d}                                                                        // number, status, version, allowed_actions
+    list={{ label: t('sales.quotes.title'), to: '/sales/quotes' }}                 // the breadcrumb; where a deleted draft leaves for
+    subtitle={[d.customer.name, d.org_unit_name]}                                  // joined by "·", falsy parts left out
+    badges={<DocProgress doc={d} />}                                               // after the status
+    attachments                                                                    // the record type takes files
     fullWidth                                                                      // only with a wide table (lines, grid, payroll)
+    extraActions={(onError) => <CreateOrderButton quote={d} onError={onError} />}  // the document's own buttons, before the lifecycle ones
+    printLabel={t('sales.quote.print')}
   >
     <DocForm key={d.version} kind={kind} doc={d} />                                // view = edit; remounts on a new version
-  </DocumentPage>
+  </DocumentScreen>
 )
 ```
 
-The page resolves its query with `loaded()` (skeleton, not found with a link back to the list, error). Without `fullWidth` the children are `EditablePanel` cards (`LeaveDetails`: `editable={allowed_actions.includes('edit')}`, `edit={(close) => <LeaveForm … onClose={close} />}`), keyed by `version`. Lines: `LinesTable` in a `FormSection wide` on a `fullWidth` page (`forms.md`). The person a document is for is an `EmployeeLink` in the description.
+`DocumentScreen` is a `DetailView` document with the lifecycle drawn from `allowed_actions`: "Từ chối" and "Duyệt" (`ApprovalDecision`) for the actor at the current step, then `DocumentActions` (print, delete through the core route, then back to the list); the approval steps (`ApprovalPanel decideElsewhere`, `subject` naming whom it is for), attachments and activity in the side column, or as tabs when `fullWidth`. A failed action shows in the page's banner. Without `fullWidth` the children are `EditablePanel` cards (`LeaveDetails`: `editable={allowed_actions.includes('edit')}`, `edit={(close) => <LeaveForm … onClose={close} />}`), keyed by `version`. Lines: `LinesTable` in a `FormSection wide` on a `fullWidth` page (`forms.md`). The person a document is for is an `EmployeeLink` in the subtitle.
 
 ## Record page
 

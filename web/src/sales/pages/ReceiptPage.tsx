@@ -21,7 +21,7 @@ export function ReceiptPage() {
       docType={receiptDocType}
       doc={d}
       list={{ label: t('sales.receipts.title'), to: list }}
-      facts={[d.customer_name, d.org_unit_name, formatDate(d.date), t(`sales.receipt.method_${d.method}`), `${formatNumber(d.amount)} đ`]}
+      subtitle={[d.customer_name, d.org_unit_name, formatDate(d.date), t(`sales.receipt.method_${d.method}`), `${formatNumber(d.amount)} đ`]}
       attachments
       fullWidth
       printLabel={t('sales.receipt.print')}
