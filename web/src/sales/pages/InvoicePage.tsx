@@ -28,7 +28,7 @@ export function InvoicePage() {
       docType={invoiceDocType}
       doc={d}
       list={{ label: t('sales.invoices.title'), to: list }}
-      facts={[
+      subtitle={[
         d.customer.name,
         <Anchor key="order" render={<Link to={`/sales/orders/${d.order_id}`} />} size="sm">
           {t('sales.delivery.order_link', { number: d.order_number })}

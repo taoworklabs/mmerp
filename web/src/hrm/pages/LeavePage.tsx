@@ -35,7 +35,7 @@ export function LeavePage() {
       docType={leaveDocType}
       doc={l}
       list={{ label: t('hrm.leaves.title'), to: paths.list }}
-      facts={[
+      subtitle={[
         <EmployeeLink key="employee" id={l.employee_id}>
           {l.employee_name}
         </EmployeeLink>,

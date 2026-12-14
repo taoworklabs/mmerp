@@ -22,7 +22,7 @@ export function DeliveryPage() {
       docType={deliveryDocType}
       doc={d}
       list={{ label: t('sales.deliveries.title'), to: list }}
-      facts={[
+      subtitle={[
         <Anchor key="order" render={<Link to={`/sales/orders/${d.order_id}`} />} size="sm">
           {t('sales.delivery.order_link', { number: d.order_number })}
         </Anchor>,

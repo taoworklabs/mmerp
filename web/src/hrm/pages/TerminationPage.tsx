@@ -21,7 +21,7 @@ export function TerminationPage() {
       docType={terminationDocType}
       doc={x}
       list={{ label: t('hrm.terminations.title'), to: '/hrm/terminations' }}
-      facts={[
+      subtitle={[
         <EmployeeLink key="employee" id={x.employee_id}>
           {x.employee_name}
         </EmployeeLink>,

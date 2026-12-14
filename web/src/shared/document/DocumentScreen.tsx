@@ -1,9 +1,8 @@
 import { Group } from '@mmerp/ui'
 import { Fragment, useState, type ReactNode } from 'react'
-import { DocumentPage, type Crumb, type DocumentSection } from '@/shared/ui/page'
-import { ActivityFeed } from './ActivityFeed'
+import { DetailView } from '@/shared/detail'
+import type { Crumb } from '@/shared/ui/page'
 import { ApprovalDecision, ApprovalPanel } from './ApprovalPanel'
-import { useAttachmentSection } from './AttachmentPanel'
 import { DocumentActions } from './DocumentActions'
 import { DocumentStatus, type DocStatus } from './DocumentStatus'
 
@@ -14,14 +13,15 @@ type Props = {
   doc: Doc
   // The document's list: the breadcrumb, and where a deleted draft leaves for.
   list: Crumb
-  // Key facts in the header, joined by "·"; falsy ones are left out.
-  facts: ReactNode[]
+  // The line under the title, joined by "·"; falsy parts are left out.
+  subtitle: ReactNode[]
   // Shown after the status (progress, a linked document).
   badges?: ReactNode
   // Whom the approval is about, when it is a person.
   subject?: string
   // The record type takes attachments.
   attachments?: boolean
+  // The lines table needs the whole width: approval, attachments and activity become tabs.
   fullWidth?: boolean
   // The document's own buttons, before the lifecycle ones; a failure goes to the page's banner.
   extraActions?: (onError: (message: string | null) => void) => ReactNode
@@ -32,21 +32,14 @@ type Props = {
   children: ReactNode
 }
 
-// DocumentScreen is one document's page: number, facts and status in the header, approval
-// decision and lifecycle buttons from allowed_actions, then approval, attachments and activity.
-export function DocumentScreen(props: Props) {
-  return props.attachments ? <WithAttachments {...props} /> : <Screen {...props} sections={[]} />
-}
-
-function WithAttachments(props: Props) {
-  const attachments = useAttachmentSection(props.docType, props.doc.id)
-  return <Screen {...props} sections={[attachments]} />
-}
-
-function Screen({ docType, doc: d, list, facts, badges, subject, fullWidth, extraActions, actions, printLabel, printKind, sections, children }: Props & { sections: DocumentSection[] }) {
+// DocumentScreen is a document's DetailView with its lifecycle: number and status in the header,
+// approval decision and lifecycle buttons from allowed_actions, then approval, attachments and
+// activity in the side column.
+export function DocumentScreen({ docType, doc: d, list, subtitle, badges, subject, attachments, fullWidth, extraActions, actions, printLabel, printKind, children }: Props) {
   const [error, setError] = useState<string | null>(null)
   return (
-    <DocumentPage
+    <DetailView
+      variant={fullWidth ? 'wide-document' : 'document'}
       title={d.number}
       breadcrumbs={[list]}
       status={
@@ -55,9 +48,9 @@ function Screen({ docType, doc: d, list, facts, badges, subject, fullWidth, extr
           {badges}
         </Group>
       }
-      description={
+      subtitle={
         <Group gap="xs" render={<span />}>
-          {facts
+          {subtitle
             .filter((f) => f !== null && f !== undefined && f !== false && f !== '')
             .map((f, i) => (
               <Fragment key={i}>
@@ -86,11 +79,9 @@ function Screen({ docType, doc: d, list, facts, badges, subject, fullWidth, extr
         </Group>
       }
       approval={<ApprovalPanel docType={docType} id={d.id} subject={subject} decideElsewhere />}
-      sections={sections}
-      fullWidth={fullWidth}
-      activity={<ActivityFeed docType={docType} id={d.id} />}
-    >
-      {children}
-    </DocumentPage>
+      attachments={attachments ? { docType, id: d.id } : undefined}
+      activity={{ docType, id: d.id }}
+      overview={children}
+    />
   )
 }

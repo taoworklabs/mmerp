@@ -21,7 +21,7 @@ export function PaymentPage() {
       docType={paymentDocType}
       doc={d}
       list={{ label: t('purchase.payments.title'), to: list }}
-      facts={[d.supplier_name, d.org_unit_name, formatDate(d.date), t(`purchase.payment.method_${d.method}`), `${formatNumber(d.amount)} đ`]}
+      subtitle={[d.supplier_name, d.org_unit_name, formatDate(d.date), t(`purchase.payment.method_${d.method}`), `${formatNumber(d.amount)} đ`]}
       attachments
       fullWidth
       printLabel={t('purchase.payment.print')}

@@ -29,7 +29,7 @@ export function OrderPage() {
       docType={orderDocType}
       doc={d}
       list={{ label: t('purchase.orders.title'), to: list }}
-      facts={[
+      subtitle={[
         d.supplier.name,
         d.org_unit_name,
         invoices.length > 0 && d.paid !== undefined && t('purchase.order.paid_of', { paid: formatNumber(d.paid), total: formatNumber(d.total) }),

@@ -22,7 +22,7 @@ export function GoodsReceiptPage() {
       docType={goodsReceiptDocType}
       doc={d}
       list={{ label: t('purchase.goods_receipts.title'), to: list }}
-      facts={[
+      subtitle={[
         <Anchor key="order" render={<Link to={`/purchase/orders/${d.order_id}`} />} size="sm">
           {t('purchase.goods_receipt.order_link', { number: d.order_number })}
         </Anchor>,

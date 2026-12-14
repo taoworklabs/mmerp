@@ -58,8 +58,8 @@ Pick the type first; the template follows.
 | The screen shows | Type | Template |
 | --- | --- | --- |
 | Many documents or master-data records | List | `ListPage` |
-| One document (number, status, lifecycle) | Document detail | `DocumentPage` |
-| One master-data record | Record detail with tabs | `RecordPage` |
+| One document (number, status, lifecycle) | Document detail | `DocumentScreen` (a `DetailView` document) |
+| One master-data record | Record detail with tabs | `DetailView` |
 | A form that creates a record or document | Create page | `Page` + `Form` |
 | A short create/edit form (≤ 6 fields) | Create/edit modal | `FormModal` on its list |
 | Small configuration lists | Settings | `ListPage` + `FormModal` |

@@ -21,7 +21,7 @@ export function AdjustmentPage() {
       docType={adjustmentDocType}
       doc={d}
       list={{ label: t('stock.adjustments.title'), to: list }}
-      facts={[`${d.warehouse_code} · ${d.warehouse_name}`, formatDate(d.date), d.reason]}
+      subtitle={[`${d.warehouse_code} · ${d.warehouse_name}`, formatDate(d.date), d.reason]}
       attachments
       // The editable lines table needs the whole width; approval and history become tabs.
       fullWidth
