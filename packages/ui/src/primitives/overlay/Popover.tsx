@@ -55,5 +55,7 @@ function PopoverPopup({
 export const Popover = {
   Root: BasePopover.Root,
   Trigger: BasePopover.Trigger,
+  // Inside the popup, a Close is also what turns on its focus trap.
+  Close: BasePopover.Close,
   Popup: PopoverPopup,
 }

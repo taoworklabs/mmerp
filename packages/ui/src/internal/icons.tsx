@@ -9,6 +9,7 @@ import {
   IconDots,
   IconEye,
   IconEyeOff,
+  IconPencil,
   IconSearch,
   IconX,
   type Icon,
@@ -34,3 +35,4 @@ export const ChevronRightIcon = kitIcon(IconChevronRight)
 export const DotsIcon = kitIcon(IconDots)
 export const EyeIcon = kitIcon(IconEye)
 export const EyeOffIcon = kitIcon(IconEyeOff)
+export const PencilIcon = kitIcon(IconPencil)
