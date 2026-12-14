@@ -1,0 +1,63 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { expect, test, vi } from 'vitest'
+import { FieldEditProvider, FieldGroups } from './FieldEdit'
+import { defineFields } from './fields'
+import { kinds } from './kinds'
+
+// Base UI's popover loads the kit's own React in this server render; closed, it renders nothing anyway.
+vi.mock('@mmerp/ui', async (original) => ({ ...(await original<typeof import('@mmerp/ui')>()), FieldPopover: () => null }))
+
+type Model = { full_name: string; phone: string | null; hire_date: string; headcount: number | null; note: string | null }
+const f = defineFields<Model>()
+
+test('a field only compiles with a kind of its value type', () => {
+  f.field('phone', kinds.phone(), { label: 'Phone', access: 'editable' })
+  f.field('headcount', kinds.number(), { label: 'Headcount', access: 'editable' })
+  // @ts-expect-error a number is not edited as a date
+  f.field('headcount', kinds.date(), { label: 'Headcount', access: 'editable' })
+  // @ts-expect-error not a field of the model
+  f.field('nope', kinds.text(), { label: 'Nope', access: 'editable' })
+  expect(f.field('phone', kinds.phone(), { label: 'Phone', access: 'readonly' }).toPatch(null)).toEqual({ phone: null })
+})
+
+test('text kinds trim and clear, and check what they can', () => {
+  const t = ((k: string) => k) as never
+  const text = kinds.text<string | null>()
+  expect(text.normalize?.('  An ')).toBe('An')
+  expect(text.normalize?.('   ')).toBeNull()
+  expect(kinds.email<string | null>().check?.('an@example', t)).toBe('shared.detail.invalid_email')
+  expect(kinds.email<string | null>().check?.('an@example.com', t)).toBeNull()
+  expect(kinds.phone<string | null>().check?.('0912 345 678', t)).toBeNull()
+  expect(kinds.phone<string | null>().check?.('abc', t)).toBe('shared.detail.invalid_phone')
+})
+
+test('renders each field by its access: hidden left out, read-only without a pencil', () => {
+  const model: Model = { full_name: 'An', phone: null, hire_date: '2026-01-05', headcount: 3, note: 'x' }
+  const html = renderToStaticMarkup(
+    <FieldEditProvider model={model} save={async () => {}} reload={async () => {}}>
+      <FieldGroups
+        groups={[
+          {
+            key: 'main',
+            title: 'Main',
+            column: 'start',
+            fields: [
+              f.field('full_name', kinds.text(), { label: 'Name', access: 'editable', required: true }),
+              f.field('hire_date', kinds.date(), { label: 'Hired', access: 'readonly' }),
+              f.field('note', kinds.textarea(), { label: 'Secret note', access: 'hidden' }),
+              f.field('phone', kinds.phone(), { label: 'Phone', access: 'editable' }),
+            ],
+          },
+          { key: 'hidden', title: 'Nothing to see', column: 'end', fields: [f.field('note', kinds.text(), { label: 'Note', access: 'hidden' })] },
+        ]}
+      />
+    </FieldEditProvider>,
+  )
+  expect(html).toContain('Name')
+  expect(html).not.toContain('Secret note')
+  expect(html).not.toContain('Nothing to see')
+  // One pencil per editable field: Name and Phone, not Hired.
+  expect(html.match(/<button/g)?.length).toBe(2)
+  // An empty value says so.
+  expect(html).toContain('shared.field.missing')
+})

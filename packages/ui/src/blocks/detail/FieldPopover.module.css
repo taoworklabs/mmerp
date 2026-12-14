@@ -1,0 +1,29 @@
+.popup {
+  max-width: calc(100vw - 2 * var(--mmerp-space-md));
+  padding: var(--mmerp-space-sm);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mmerp-space-xs);
+  margin-bottom: var(--mmerp-space-xs);
+}
+
+.title {
+  font-weight: var(--mmerp-font-weight-heading);
+}
+
+.form {
+  display: grid;
+  gap: var(--mmerp-space-xs);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mmerp-space-xs);
+  margin-top: var(--mmerp-space-xxs);
+}

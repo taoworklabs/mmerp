@@ -1,0 +1,5 @@
+export { DetailView, type DetailViewProps, type DocRef, type DocumentViewProps, type Facts, type RecordViewProps } from './DetailView'
+export { isConflict } from './editState'
+export { FieldEditProvider, FieldGroups } from './FieldEdit'
+export { defineFields, defineKind, type Access, type EditorProps, type Field, type FieldGroup, type FieldKind } from './fields'
+export { kinds } from './kinds'

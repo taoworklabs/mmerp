@@ -1,0 +1,169 @@
+import { Anchor, Combobox, DateInput, NumberInput, Select, Textarea, TextInput } from '@mmerp/ui'
+import { IconCalendar } from '@tabler/icons-react'
+import type { ComponentType } from 'react'
+import { useTranslation } from 'react-i18next'
+import { calendarLocale, formatDate, formatMoney, formatNumber } from '@/shared/i18n'
+import { SensitiveValue, type Option } from '@/shared/ui/form'
+import { parseDate, useClearing } from '@/shared/ui/form/fields'
+import { icon } from '@/shared/ui/theme'
+import type { EditorProps, FieldKind } from './fields'
+
+type Text = string | null | undefined
+type Num = number | null | undefined
+
+// Text is trimmed and '' stored as null, so clearing a value clears it.
+const trimmed = <V extends Text>(v: V): V => ((typeof v === 'string' ? v.trim() || null : v) ?? null) as V
+
+function TextEditor({ id, label, value, onChange, error, required, options }: EditorProps<Text>) {
+  return (
+    <TextInput
+      id={id}
+      label={label}
+      required={required}
+      value={value ?? ''}
+      error={error}
+      type={options.type as 'text' | 'tel' | 'email' | undefined}
+      maxLength={options.maxLength as number | undefined}
+      autoComplete={(options.autoComplete as string | undefined) ?? 'off'}
+      autoFocus
+      onChange={(e) => onChange(e.currentTarget.value)}
+    />
+  )
+}
+
+function TextareaEditor({ id, label, value, onChange, error, required, options }: EditorProps<Text>) {
+  return (
+    <Textarea
+      id={id}
+      label={label}
+      required={required}
+      value={value ?? ''}
+      error={error}
+      maxLength={options.maxLength as number | undefined}
+      autosize
+      minRows={3}
+      autoFocus
+      onChange={(e) => onChange(e.currentTarget.value)}
+    />
+  )
+}
+
+function DateEditor({ id, label, value, onChange, error, required }: EditorProps<Text>) {
+  const { t } = useTranslation()
+  const clearing = useClearing(!required, label)
+  return (
+    <DateInput
+      id={id}
+      label={label}
+      required={required}
+      value={value ?? null}
+      error={error}
+      onChange={(v) => onChange(v ?? null)}
+      parse={parseDate}
+      format={formatDate}
+      locale={calendarLocale()}
+      labels={{ previousMonth: t('shared.form.previous_month'), nextMonth: t('shared.form.next_month') }}
+      leftSection={<IconCalendar {...icon.text} />}
+      placeholder={t('shared.form.date_placeholder')}
+      autoFocus
+      {...clearing}
+    />
+  )
+}
+
+function SelectEditor({ id, label, value, onChange, error, required, options }: EditorProps<Text>) {
+  const clearing = useClearing(!required, label)
+  const data = options.choices as Option[]
+  const shared = { id, label, required, error, data, value: value ?? null, onChange: (v: string | null) => onChange(v), autoFocus: true }
+  // Typed into when the list is long, like the form's SelectField.
+  if (data.length > 7) return <Combobox {...shared} {...clearing} nothingFound="—" />
+  return <Select {...shared} {...clearing} />
+}
+
+function NumberEditor({ id, label, value, onChange, error, required, options }: EditorProps<Num>) {
+  const { i18n } = useTranslation()
+  return (
+    <NumberInput
+      id={id}
+      label={label}
+      required={required}
+      value={value ?? null}
+      error={error}
+      onChange={(v) => onChange(v)}
+      locale={i18n.language === 'en' ? 'en-US' : 'vi-VN'}
+      format={{ maximumFractionDigits: (options.scale as number | undefined) ?? 0 }}
+      min={options.min as number | undefined}
+      autoFocus
+    />
+  )
+}
+
+// A masked value is never shown in its editor: the input starts empty and a new value replaces it.
+function SensitiveEditor({ id, label, value, onChange, error, required }: EditorProps<Text>) {
+  return <TextInput id={id} label={label} required={required} value={value ?? ''} error={error} autoComplete="off" autoFocus onChange={(e) => onChange(e.currentTarget.value)} />
+}
+
+// The editors take any text (or number) value; the kind's type parameter is what the model holds.
+const editor = <V,>(Editor: ComponentType<EditorProps<Text>> | ComponentType<EditorProps<Num>>) => Editor as unknown as ComponentType<EditorProps<V>>
+
+const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const phone = /^\+?[\d\s().-]{6,}$/
+
+// kinds is the registry of shared field kinds. Each is generic in the model's value, so a field of
+// the wrong type does not compile: field('hire_date', kinds.date(), …) needs a string there.
+export const kinds = {
+  text: <V extends Text>(o: { maxLength?: number } = {}): FieldKind<V> => ({
+    display: (v) => v,
+    Editor: editor<V>(TextEditor),
+    options: o,
+    normalize: trimmed,
+  }),
+  textarea: <V extends Text>(o: { maxLength?: number } = {}): FieldKind<V> => ({
+    display: (v) => v,
+    Editor: editor<V>(TextareaEditor),
+    options: o,
+    normalize: trimmed,
+    width: 440,
+  }),
+  phone: <V extends Text>(): FieldKind<V> => ({
+    display: (v) => <Anchor href={`tel:${String(v).replace(/\s/g, '')}`}>{v}</Anchor>,
+    Editor: editor<V>(TextEditor),
+    options: { type: 'tel', maxLength: 50, autoComplete: 'tel' },
+    normalize: trimmed,
+    check: (v, t) => (v && !phone.test(v) ? t('shared.detail.invalid_phone') : null),
+  }),
+  email: <V extends Text>(): FieldKind<V> => ({
+    display: (v) => <Anchor href={`mailto:${v}`}>{v}</Anchor>,
+    Editor: editor<V>(TextEditor),
+    options: { type: 'email', maxLength: 200, autoComplete: 'email' },
+    normalize: trimmed,
+    check: (v, t) => (v && !email.test(v) ? t('shared.detail.invalid_email') : null),
+  }),
+  date: <V extends Text>(): FieldKind<V> => ({
+    display: (v) => formatDate(v),
+    Editor: editor<V>(DateEditor),
+  }),
+  select: <V extends Text>(choices: Option[]): FieldKind<V> => ({
+    display: (v) => choices.find((c) => c.value === v)?.label ?? v,
+    Editor: editor<V>(SelectEditor),
+    options: { choices },
+  }),
+  number: <V extends Num>(o: { scale?: number; min?: number } = {}): FieldKind<V> => ({
+    display: (v) => formatNumber(v as number),
+    Editor: editor<V>(NumberEditor),
+    options: o,
+  }),
+  // Money in the currency's minor unit (đồng), a whole number.
+  money: <V extends Num>(): FieldKind<V> => ({
+    display: (v) => formatMoney(v as number),
+    Editor: editor<V>(NumberEditor),
+    options: { scale: 0, min: 0 },
+  }),
+  // A masked value (a national ID): read as its presence and last digits, shown on request (an
+  // audited read), replaced by typing a new one; '' clears it.
+  sensitive: (o: { label: string; present: boolean; tail?: string | null; canView: boolean; revealAll?: boolean; reveal: () => Promise<string | null> }): FieldKind<string | null> => ({
+    display: () => <SensitiveValue label={o.label} present={o.present} tail={o.tail} canView={o.canView} revealAll={o.revealAll} reveal={o.reveal} />,
+    Editor: editor<string | null>(SensitiveEditor),
+    normalize: (v) => (v ?? '').trim(),
+  }),
+}

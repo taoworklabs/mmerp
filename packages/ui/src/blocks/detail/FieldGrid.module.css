@@ -1,0 +1,14 @@
+/* The fields' own padding makes the gaps; the grid pulls it back so values line up with the title. */
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--mmerp-space-xs);
+  align-items: start;
+  margin: calc(-1 * var(--mmerp-space-xs));
+}
+
+@media (min-width: 48em) {
+  .root {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
