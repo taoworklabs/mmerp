@@ -35,6 +35,7 @@ type HrmEmployee struct {
 	BankAccount       []byte
 	ShiftTypeID       pgtype.Int8
 	AttendanceCode    pgtype.Text
+	Version           int32
 }
 
 type HrmLeaveType struct {

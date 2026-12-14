@@ -11,27 +11,27 @@ import (
 func TestEmployeeAttendance(t *testing.T) {
 	f := newLeaveFixture(t)
 	x := must(t)(f.hrm.SaveShiftType(f.hr, 0, officeShift()))
-	f.check(f.hrm.SetEmployeeAttendance(f.hr, f.emp, hrm.EmployeeAttendance{ShiftTypeID: &x, AttendanceCode: str(" 0012 ")}))
+	f.check(f.hrm.SetEmployeeAttendance(f.hr, f.emp, hrm.EmployeeAttendance{ShiftTypeID: &x, AttendanceCode: str(" 0012 "), Version: f.version(f.emp)}))
 	e, err := f.hrm.Employee(f.hr, f.emp)
 	f.check(err)
 	if e.ShiftTypeID == nil || *e.ShiftTypeID != x || e.AttendanceCode == nil || *e.AttendanceCode != "0012" || !contains(e.AllowedActions, "edit_attendance") {
 		t.Fatalf("employee = %v %v %v", e.ShiftTypeID, e.AttendanceCode, e.AllowedActions)
 	}
 	// A profile edit leaves both alone.
-	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}))
+	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}, f.version(f.emp)))
 	if e, _ = f.hrm.Employee(f.hr, f.emp); e.ShiftTypeID == nil || e.AttendanceCode == nil {
 		t.Fatal("a profile edit cleared the attendance fields")
 	}
 	other := must(t)(f.hrm.CreateEmployee(f.hr, employee("B1", f.a)))
-	wantErr(t, f.hrm.SetEmployeeAttendance(f.hr, other, hrm.EmployeeAttendance{AttendanceCode: str("0012")}), "attendance_code_taken")
+	wantErr(t, f.hrm.SetEmployeeAttendance(f.hr, other, hrm.EmployeeAttendance{AttendanceCode: str("0012"), Version: f.version(other)}), "attendance_code_taken")
 	// Null clears both.
-	f.check(f.hrm.SetEmployeeAttendance(f.hr, f.emp, hrm.EmployeeAttendance{}))
+	f.check(f.hrm.SetEmployeeAttendance(f.hr, f.emp, hrm.EmployeeAttendance{Version: f.version(f.emp)}))
 	if e, _ = f.hrm.Employee(f.hr, f.emp); e.ShiftTypeID != nil || e.AttendanceCode != nil {
 		t.Fatalf("not cleared: %v %v", e.ShiftTypeID, e.AttendanceCode)
 	}
 	// Who may edit the profile but not timekeeping may not change them.
 	editor := f.ctxFor("editor", "viewer@*")
-	if err := f.hrm.SetEmployeeAttendance(editor, f.emp, hrm.EmployeeAttendance{}); !errors.Is(err, platform.ErrForbidden) {
+	if err := f.hrm.SetEmployeeAttendance(editor, f.emp, hrm.EmployeeAttendance{Version: f.version(f.emp)}); !errors.Is(err, platform.ErrForbidden) {
 		t.Fatalf("err = %v, want forbidden", err)
 	}
 	if e, _ = f.hrm.Employee(editor, f.emp); contains(e.AllowedActions, "edit_attendance") {

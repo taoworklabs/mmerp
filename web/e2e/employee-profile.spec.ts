@@ -112,3 +112,25 @@ test('leaving a record asks only when something was edited', async ({ page }) =>
   await page.evaluate(() => history.back())
   await expect(page.getByRole('dialog', { name: 'Rời trang?' })).toBeVisible()
 })
+
+test('a card saved on an older version is refused, not written over the newer one', async ({ page }) => {
+  await signInAs(page, hrA, `/hrm/employees/${ids.ea}`)
+  const main = page.getByRole('region', { name: 'Thông tin chính' })
+  const personal = page.getByRole('region', { name: 'Cá nhân và liên hệ' })
+  // Both cards are opened on the same version.
+  await main.getByRole('button', { name: 'Sửa Thông tin chính' }).click()
+  await personal.getByRole('button', { name: 'Sửa Cá nhân và liên hệ' }).click()
+  await personal.getByRole('textbox', { name: 'Điện thoại' }).fill('0912 345 678')
+  await personal.getByRole('button', { name: 'Lưu' }).click()
+  await expect(personal.getByRole('link', { name: '0912 345 678' })).toBeVisible()
+
+  await main.getByRole('textbox', { name: 'Họ tên' }).fill('Tên ghi đè')
+  await main.getByRole('button', { name: 'Lưu' }).click()
+  const changed = page.getByRole('dialog', { name: 'Dữ liệu đã thay đổi' })
+  await expect(changed).toBeVisible()
+  await changed.getByRole('button', { name: 'Tải lại' }).click()
+  // Reload closes the stale edit; the phone saved first stands and the name is unchanged.
+  await expect(main.getByRole('textbox', { name: 'Họ tên' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Tên ghi đè' })).toHaveCount(0)
+  await expect(personal.getByRole('link', { name: '0912 345 678' })).toBeVisible()
+})

@@ -473,7 +473,7 @@ func TestEmployeeCurrentContractFollowsContractScope(t *testing.T) {
 	moved := employee("E", f.b)
 	moved.UserLogin = str("e")
 	moved.ManagerID = e.ManagerID
-	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, moved.EmployeeInput))
+	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, moved.EmployeeInput, f.version(f.emp)))
 	newUnit := f.ctxFor("newunit", "hr@B")
 	got, err := f.hrm.Employee(newUnit, f.emp)
 	f.check(err)

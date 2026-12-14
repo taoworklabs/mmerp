@@ -242,7 +242,7 @@ func (q *Queries) PayrollTerminations(ctx context.Context, arg PayrollTerminatio
 }
 
 const setEmployeeTerminationDate = `-- name: SetEmployeeTerminationDate :exec
-UPDATE hrm.employees SET termination_date = $1 WHERE id = $2
+UPDATE hrm.employees SET termination_date = $1, version = version + 1 WHERE id = $2
 `
 
 type SetEmployeeTerminationDateParams struct {

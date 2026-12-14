@@ -2,6 +2,7 @@
   "shared.app.title": "Hệ thống quản trị doanh nghiệp",
   "shared.locale.vi": "Tiếng Việt",
   "shared.locale.en": "English",
+  "shared.state.load_failed": "Không tải được",
   "shared.state.retry": "Thử lại",
   "shared.state.loading": "Đang tải",
   "shared.notfound.title": "Không tìm thấy trang",

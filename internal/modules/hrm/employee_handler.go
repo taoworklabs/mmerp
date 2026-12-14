@@ -17,7 +17,7 @@ type employeeInput struct{ Body NewEmployee }
 
 type updateEmployeeInput struct {
 	ID   int64 `path:"id"`
-	Body EmployeeInput
+	Body EmployeeUpdate
 }
 
 type sensitiveInput struct {
@@ -78,7 +78,7 @@ func registerEmployeeHandlers(api huma.API, s *Service) {
 		})
 	huma.Register(api, huma.Operation{OperationID: "update-employee", Method: http.MethodPut, Path: "/hrm/employees/{id}", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *updateEmployeeInput) (*struct{}, error) {
-			return nil, s.UpdateEmployee(ctx, in.ID, in.Body)
+			return nil, s.UpdateEmployee(ctx, in.ID, in.Body.EmployeeInput, in.Body.Version)
 		})
 	huma.Register(api, huma.Operation{OperationID: "reveal-employee-sensitive", Method: http.MethodGet, Path: "/hrm/employees/{id}/sensitive/{field}",
 		Description: "Each call is audited."},

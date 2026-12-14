@@ -221,7 +221,12 @@ func TestTerminationLegacyDate(t *testing.T) {
 	e.TerminationDate = str("2026-05-31")
 	emp := must(t)(f.hrm.CreateEmployee(f.hr, e))
 	id := must(t)(f.hrm.CreateTermination(f.hr, hrm.NewTermination{EmployeeID: emp, TerminationFields: quit("2026-04-15", "contract_expired")}))
+	before := f.version(emp)
 	f.check(f.postTermination(id))
+	// A profile opened before the termination cannot save the old date back.
+	if f.version(emp) == before {
+		t.Fatal("posting the termination kept the employee's version")
+	}
 	if got := f.terminationDate(emp); got != "2026-04-15" {
 		t.Fatalf("posted: %q", got)
 	}
@@ -239,7 +244,7 @@ func TestTerminationLegalEntityChanged(t *testing.T) {
 	f.check(err)
 	moved := employee("E", other)
 	moved.UserLogin, moved.ManagerID = str("e"), e.ManagerID
-	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, moved.EmployeeInput))
+	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, moved.EmployeeInput, f.version(f.emp)))
 	wantErr(t, f.postTermination(id), "termination_legal_entity_changed")
 }
 
@@ -250,10 +255,10 @@ func TestEmployeeTerminationDateReadOnly(t *testing.T) {
 	e := employee("L", f.a)
 	e.TerminationDate = str("2026-05-31")
 	emp := must(t)(f.hrm.CreateEmployee(f.hr, e))
-	f.check(f.hrm.UpdateEmployee(f.hr, emp, e.EmployeeInput))
+	f.check(f.hrm.UpdateEmployee(f.hr, emp, e.EmployeeInput, f.version(emp)))
 	for _, date := range []*string{str("2026-06-30"), nil} {
 		e.TerminationDate = date
-		wantErr(t, f.hrm.UpdateEmployee(f.hr, emp, e.EmployeeInput), "termination_via_document")
+		wantErr(t, f.hrm.UpdateEmployee(f.hr, emp, e.EmployeeInput, f.version(emp)), "termination_via_document")
 	}
 	if got := f.terminationDate(emp); got != "2026-05-31" {
 		t.Fatalf("date %q", got)
@@ -305,7 +310,7 @@ func TestTerminationCancelAfterLegalEntityChanged(t *testing.T) {
 	f.check(err)
 	moved := employee("E", other)
 	moved.UserLogin, moved.ManagerID, moved.TerminationDate = str("e"), e.ManagerID, e.TerminationDate
-	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, moved.EmployeeInput))
+	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, moved.EmployeeInput, f.version(f.emp)))
 	wantErr(t, f.cancelTermination(id), "termination_legal_entity_changed")
 }
 
@@ -316,7 +321,7 @@ func leaver(t *testing.T) *contractFixture {
 	f.check(err)
 	in := employee("E", f.a)
 	in.UserLogin, in.ManagerID, in.HireDate = str("e"), e.ManagerID, "2007-07-01"
-	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, in.EmployeeInput))
+	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, in.EmployeeInput, f.version(f.emp)))
 	orig := must(t)(f.original("2025-01-01", "", 20_000_000))
 	f.check(f.post(orig))
 	f.check(f.post(must(t)(f.appendix(orig, "2026-01-01", 24_000_000))))
@@ -403,7 +408,7 @@ func TestEmployeeTerminationLinkAfterMove(t *testing.T) {
 	f.check(err)
 	moved := employee("E", f.b)
 	moved.UserLogin, moved.ManagerID = str("e"), e.ManagerID
-	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, moved.EmployeeInput))
+	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, moved.EmployeeInput, f.version(f.emp)))
 	got, err := f.hrm.Employee(f.ctxFor("hrb", "hr@B"), f.emp)
 	f.check(err)
 	if got.Termination != nil || slices.Contains(got.AllowedActions, "create_termination") {

@@ -17,7 +17,7 @@ WHERE id = @id;
 SELECT active FROM hrm.shift_types WHERE id = $1;
 
 -- name: SetEmployeeShift :exec
-UPDATE hrm.employees SET shift_type_id = sqlc.narg(shift_type_id) WHERE id = @id;
+UPDATE hrm.employees SET shift_type_id = sqlc.narg(shift_type_id), version = version + 1 WHERE id = @id;
 
 -- name: UpsertShiftDay :exec
 INSERT INTO hrm.shift_days (employee_id, date, shift_type_id) VALUES (@employee_id, @date, sqlc.narg(shift_type_id))
@@ -83,4 +83,4 @@ SELECT unnest(@employee_ids::bigint[]), unnest(@ats::timestamptz[]), 'import', @
 ON CONFLICT (employee_id, at) DO NOTHING;
 
 -- name: SetEmployeeAttendance :exec
-UPDATE hrm.employees SET shift_type_id = sqlc.narg(shift_type_id), attendance_code = sqlc.narg(attendance_code) WHERE id = @id;
+UPDATE hrm.employees SET shift_type_id = sqlc.narg(shift_type_id), attendance_code = sqlc.narg(attendance_code), version = version + 1 WHERE id = @id;

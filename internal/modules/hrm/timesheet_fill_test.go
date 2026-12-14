@@ -32,7 +32,7 @@ func (f *fillFixture) move(employee, unit int64) {
 	e, err := f.hrm.Employee(f.hr, employee)
 	f.check(err)
 	e.OrgUnitID = unit
-	f.check(f.hrm.UpdateEmployee(f.hr, employee, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}))
+	f.check(f.hrm.UpdateEmployee(f.hr, employee, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}, f.version(employee)))
 }
 
 func (f *fillFixture) sheet(unit int64, month string) int64 {

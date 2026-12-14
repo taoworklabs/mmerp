@@ -35,7 +35,7 @@ func (f *reportFixture) setIdentifiers(emp int64, si, tax, id string) {
 	e, err := f.hrm.Employee(f.pay, emp)
 	f.check(err)
 	sv := &hrm.SensitiveValues{SocialInsuranceNo: &si, TaxCode: &tax, NationalID: &id}
-	f.check(f.hrm.UpdateEmployee(f.pay, emp, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields, Sensitive: sv}))
+	f.check(f.hrm.UpdateEmployee(f.pay, emp, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields, Sensitive: sv}, f.version(emp)))
 }
 
 // edit changes an employee's plain fields.
@@ -44,7 +44,7 @@ func (f *reportFixture) edit(emp int64, change func(*hrm.EmployeeFields)) {
 	e, err := f.hrm.Employee(f.pay, emp)
 	f.check(err)
 	change(&e.EmployeeFields)
-	f.check(f.hrm.UpdateEmployee(f.pay, emp, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}))
+	f.check(f.hrm.UpdateEmployee(f.pay, emp, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}, f.version(emp)))
 }
 
 // hire creates an employee in unit, hired on date, with a contract to the end of the year.

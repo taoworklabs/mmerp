@@ -6,7 +6,7 @@ import { useMe } from '@/shared/auth/me'
 import { ActivityFeed } from '@/shared/document'
 import { currentYear, formatDate, formatDecimal } from '@/shared/i18n'
 import { SeeAll } from '@/shared/ui/page'
-import { ContentSkeleton } from '@/shared/ui/states'
+import { ContentSkeleton, LoadFailed } from '@/shared/ui/states'
 import { useLeaveBalances } from '../hooks/useEmployeeRecords'
 import { employeeDocType } from '../keys'
 
@@ -31,7 +31,8 @@ export function EmployeeDigest({ employee: e }: { employee: Employee }) {
                 {current.number}
               </Anchor>
               <Text size="sm" tone="dimmed">
-                {t('hrm.employee.contract_since', { type: current.contract_type, date: formatDate(current.start_date) })}
+                {t('hrm.employee.contract_since', { type: current.contract_type, date: formatDate(current.start_date) })} ·{' '}
+                {current.end_date ? t('hrm.employee.contract_until', { date: formatDate(current.end_date) }) : t('hrm.employee.contract_open_ended')}
               </Text>
             </Stack>
           ) : (
@@ -45,6 +46,8 @@ export function EmployeeDigest({ employee: e }: { employee: Employee }) {
         <Panel plain title={t('hrm.employee.leave_year', { year })} actions={<SeeAll tab="balances" />}>
           {balances.isPending ? (
             <ContentSkeleton />
+          ) : balances.isError ? (
+            <LoadFailed onRetry={() => void balances.refetch()} />
           ) : (
             <Text weight={600}>{left ? t('hrm.leave.balance_left', { left: formatDecimal(left.days) }) : <Text render={<span />} tone="dimmed" size="sm">{t('hrm.balance.empty')}</Text>}</Text>
           )}

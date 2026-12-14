@@ -360,7 +360,7 @@ func (q *Queries) PunchesBetween(ctx context.Context, arg PunchesBetweenParams) 
 }
 
 const setEmployeeAttendance = `-- name: SetEmployeeAttendance :exec
-UPDATE hrm.employees SET shift_type_id = $1, attendance_code = $2 WHERE id = $3
+UPDATE hrm.employees SET shift_type_id = $1, attendance_code = $2, version = version + 1 WHERE id = $3
 `
 
 type SetEmployeeAttendanceParams struct {
@@ -375,7 +375,7 @@ func (q *Queries) SetEmployeeAttendance(ctx context.Context, arg SetEmployeeAtte
 }
 
 const setEmployeeShift = `-- name: SetEmployeeShift :exec
-UPDATE hrm.employees SET shift_type_id = $1 WHERE id = $2
+UPDATE hrm.employees SET shift_type_id = $1, version = version + 1 WHERE id = $2
 `
 
 type SetEmployeeShiftParams struct {

@@ -45,6 +45,16 @@ type fixture struct {
 	ctxFor func(login string, grants ...string) context.Context
 }
 
+// version reads employee id's version, for an edit made on what is stored now.
+func (f *fixture) version(id int64) int32 {
+	f.t.Helper()
+	var v int32
+	if err := f.system.QueryRow(context.Background(), "SELECT version FROM hrm.employees WHERE id = $1", id).Scan(&v); err != nil {
+		f.t.Fatal(err)
+	}
+	return v
+}
+
 // newFixture builds company C with departments A and B. ctxFor creates a user
 // with grants like "hr@A" or "viewer@*" and returns a ctx acting as them.
 func newFixture(t *testing.T) *fixture {
@@ -112,6 +122,45 @@ func employee(code string, unit int64) hrm.NewEmployee {
 	return hrm.NewEmployee{Code: code, EmployeeInput: hrm.EmployeeInput{EmployeeFields: hrm.EmployeeFields{FullName: "Nhân viên " + code, OrgUnitID: unit, HireDate: "2026-01-05"}}}
 }
 
+// An edit made on an older version of the employee is refused and changes nothing, whether it
+// comes from the profile or the attendance card; each saved edit moves the version on.
+func TestEmployeeVersionConflict(t *testing.T) {
+	f := newFixture(t)
+	hr := f.ctxFor("hr", "hr@A")
+	id := must(t)(f.hrm.CreateEmployee(hr, employee("V1", f.a)))
+	read := func() hrm.Employee {
+		e, err := f.hrm.Employee(hr, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	opened := read()
+	// Two cards opened on the same version: the first save wins, the second is refused.
+	personal := hrm.EmployeeInput{EmployeeFields: opened.EmployeeFields}
+	personal.Phone = str("0912 345 678")
+	if err := f.hrm.UpdateEmployee(hr, id, personal, opened.Version); err != nil {
+		t.Fatal(err)
+	}
+	main := hrm.EmployeeInput{EmployeeFields: opened.EmployeeFields}
+	main.FullName = "Nhân viên V1 mới"
+	wantErr(t, f.hrm.UpdateEmployee(hr, id, main, opened.Version), "version_conflict")
+	saved := read()
+	if saved.Phone == nil || *saved.Phone != "0912 345 678" || saved.FullName != "Nhân viên V1" {
+		t.Fatalf("after the refused save: phone %v, name %q", saved.Phone, saved.FullName)
+	}
+	if saved.Version != opened.Version+1 {
+		t.Fatalf("version %d after one save on %d", saved.Version, opened.Version)
+	}
+	wantErr(t, f.hrm.SetEmployeeAttendance(hr, id, hrm.EmployeeAttendance{AttendanceCode: str("77"), Version: opened.Version}), "version_conflict")
+	if err := f.hrm.SetEmployeeAttendance(hr, id, hrm.EmployeeAttendance{AttendanceCode: str("77"), Version: saved.Version}); err != nil {
+		t.Fatal(err)
+	}
+	if after := read(); after.Version != saved.Version+1 || after.AttendanceCode == nil || *after.AttendanceCode != "77" {
+		t.Fatalf("after the attendance save: version %d, code %v", after.Version, after.AttendanceCode)
+	}
+}
+
 // An employee saved without a code gets the next one of the series, past typed codes;
 // the code then never changes.
 func TestIssuedEmployeeCodes(t *testing.T) {
@@ -132,7 +181,7 @@ func TestIssuedEmployeeCodes(t *testing.T) {
 	if c := code(must(t)(f.hrm.CreateEmployee(hr, employee(" ", f.a)))); c != "NV00003" {
 		t.Fatalf("issued past a typed code: %q", c)
 	}
-	if err := f.hrm.UpdateEmployee(hr, first, employee("", f.a).EmployeeInput); err != nil {
+	if err := f.hrm.UpdateEmployee(hr, first, employee("", f.a).EmployeeInput, f.version(first)); err != nil {
 		t.Fatal(err)
 	}
 	if c := code(first); c != "NV00001" {
@@ -179,11 +228,11 @@ func TestScopeLimitsEmployees(t *testing.T) {
 	if err != nil || !slices.Equal(e.AllowedActions, []string{}) {
 		t.Fatalf("viewer actions = %v %v", e.AllowedActions, err)
 	}
-	if err := f.hrm.UpdateEmployee(viewer, ea, employee("A1", f.a).EmployeeInput); !errors.Is(err, platform.ErrForbidden) {
+	if err := f.hrm.UpdateEmployee(viewer, ea, employee("A1", f.a).EmployeeInput, f.version(ea)); !errors.Is(err, platform.ErrForbidden) {
 		t.Fatalf("viewer edits: %v", err)
 	}
 	moved := employee("A1", f.b)
-	if err := f.hrm.UpdateEmployee(hrA, ea, moved.EmployeeInput); !errors.Is(err, platform.ErrForbidden) {
+	if err := f.hrm.UpdateEmployee(hrA, ea, moved.EmployeeInput, f.version(ea)); !errors.Is(err, platform.ErrForbidden) {
 		t.Fatalf("hr_a moves employee out of scope: %v", err)
 	}
 
@@ -305,14 +354,14 @@ func TestSensitiveFields(t *testing.T) {
 	// Plain fields edited without touching sensitive ones keep them.
 	upd := employee("A1", f.a)
 	upd.FullName = "Tên mới"
-	if err := f.hrm.UpdateEmployee(hrA, id, upd.EmployeeInput); err != nil {
+	if err := f.hrm.UpdateEmployee(hrA, id, upd.EmployeeInput, f.version(id)); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := f.hrm.RevealSensitive(sens, id, "national_id"); v == nil || *v != "079123456789" {
 		t.Fatalf("after plain update: %v", v)
 	}
 	upd.Sensitive = &hrm.SensitiveValues{NationalID: str("")}
-	if err := f.hrm.UpdateEmployee(sens, id, upd.EmployeeInput); err != nil {
+	if err := f.hrm.UpdateEmployee(sens, id, upd.EmployeeInput, f.version(id)); err != nil {
 		t.Fatal(err)
 	}
 	if e, _ := f.hrm.Employee(sens, id); e.Sensitive.NationalID || e.FullName != "Tên mới" {
@@ -324,11 +373,11 @@ func TestMoveCannotGrantSensitiveAccess(t *testing.T) {
 	f := newFixture(t)
 	mover := f.ctxFor("mover", "hr@A", "hr@B", "sensitive_viewer@B")
 	id := must(t)(f.hrm.CreateEmployee(mover, employee("A1", f.a)))
-	if err := f.hrm.UpdateEmployee(mover, id, employee("A1", f.b).EmployeeInput); !errors.Is(err, platform.ErrForbidden) {
+	if err := f.hrm.UpdateEmployee(mover, id, employee("A1", f.b).EmployeeInput, f.version(id)); !errors.Is(err, platform.ErrForbidden) {
 		t.Fatalf("move into own sensitive scope: %v", err)
 	}
 	both := f.ctxFor("both", "hr@A", "hr@B", "sensitive_viewer@A", "sensitive_viewer@B")
-	if err := f.hrm.UpdateEmployee(both, id, employee("A1", f.b).EmployeeInput); err != nil {
+	if err := f.hrm.UpdateEmployee(both, id, employee("A1", f.b).EmployeeInput, f.version(id)); err != nil {
 		t.Fatalf("move with sensitive access on both sides: %v", err)
 	}
 }
@@ -367,11 +416,11 @@ func TestManagerAndAccountLinks(t *testing.T) {
 	cyc := employee("M", f.a)
 	cyc.ManagerID = &e
 	var perr *platform.Error
-	if err := f.hrm.UpdateEmployee(hr, boss, cyc.EmployeeInput); !errors.Is(err, hrm.ErrManagerCycle) || !errors.As(err, &perr) || perr.Params["name"] != "E · Nhân viên E" {
+	if err := f.hrm.UpdateEmployee(hr, boss, cyc.EmployeeInput, f.version(boss)); !errors.Is(err, hrm.ErrManagerCycle) || !errors.As(err, &perr) || perr.Params["name"] != "E · Nhân viên E" {
 		t.Fatalf("manager cycle: %v %+v", err, perr)
 	}
 	cyc.ManagerID = &boss
-	if err := f.hrm.UpdateEmployee(hr, boss, cyc.EmployeeInput); !errors.Is(err, hrm.ErrManagerSelf) {
+	if err := f.hrm.UpdateEmployee(hr, boss, cyc.EmployeeInput, f.version(boss)); !errors.Is(err, hrm.ErrManagerSelf) {
 		t.Fatalf("own manager: %v", err)
 	}
 	// The manager picker for the boss offers neither the boss nor anyone under them.
@@ -494,10 +543,10 @@ func TestManagerCycleFormedAtOnce(t *testing.T) {
 	var second error
 	var wg sync.WaitGroup
 	if err := platform.InTx(hr, func(ctx context.Context) error {
-		if err := f.hrm.UpdateEmployee(ctx, a, managed("A", &b).EmployeeInput); err != nil {
+		if err := f.hrm.UpdateEmployee(ctx, a, managed("A", &b).EmployeeInput, f.version(a)); err != nil {
 			return err
 		}
-		wg.Go(func() { second = f.hrm.UpdateEmployee(hr, c, managed("C", &d).EmployeeInput) })
+		wg.Go(func() { second = f.hrm.UpdateEmployee(hr, c, managed("C", &d).EmployeeInput, f.version(c)) })
 		pgtest.AwaitLockWait(t, f.system)
 		return nil
 	}); err != nil {

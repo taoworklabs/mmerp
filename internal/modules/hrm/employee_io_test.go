@@ -209,7 +209,7 @@ func TestEmployeeExportMovedOutOfReach(t *testing.T) {
 			j, err := f.core.DataIO.Job(hr, job)
 			f.check(err)
 			moved := employee("E1", f.b).EmployeeInput
-			f.check(f.hrm.UpdateEmployee(boss, id, moved))
+			f.check(f.hrm.UpdateEmployee(boss, id, moved, f.version(id)))
 			if _, _, err := f.core.DataIO.File(hr, *j.FileID); !errors.Is(err, platform.ErrNotFound) {
 				t.Fatalf("download after the move: %v", err)
 			}
