@@ -80,7 +80,7 @@ func (s *Service) Get(ctx context.Context, id int64) (Partner, error) {
 		return Partner{}, err
 	}
 	actions, err := s.Actions(ctx, id)
-	return Partner{ID: r.ID, Code: r.Code, PartnerFields: fields(r), AllowedActions: actions}, err
+	return Partner{ID: r.ID, Code: r.Code, Version: r.Version, PartnerFields: fields(r), AllowedActions: actions}, err
 }
 
 // Actions is the allowed_actions of a partner the caller has already checked is visible.
@@ -117,7 +117,43 @@ func (s *Service) Create(ctx context.Context, code string, f PartnerFields) (int
 // Update replaces a partner's identity, in the caller's transaction if there is one. An
 // unchanged identity saves without partner edit, so a product may save its role alone.
 func (s *Service) Update(ctx context.Context, id int64, f PartnerFields) error {
-	f = clean(f)
+	return s.update(ctx, id, func(PartnerFields) PartnerFields { return f }, nil)
+}
+
+// Patch changes the identity fields that sent names (the keys of the request body), made on the
+// partner at p.Version, and returns the partner as saved. The fields left out keep what is stored
+// when the partner is locked, so two edits of different fields never write each other's old
+// values back.
+func (s *Service) Patch(ctx context.Context, id int64, p PartnerPatch, sent map[string]bool) (Partner, error) {
+	if err := s.requireAnywhere(ctx, PermEdit); err != nil {
+		return Partner{}, err
+	}
+	merge := func(f PartnerFields) PartnerFields {
+		// The name cannot be cleared; the handler refuses null for it.
+		if p.Name != nil {
+			f.Name = *p.Name
+		}
+		set := func(key string, dst **string, v *string) {
+			if sent[key] {
+				*dst = v
+			}
+		}
+		set("tax_code", &f.TaxCode, p.TaxCode)
+		set("address", &f.Address, p.Address)
+		set("phone", &f.Phone, p.Phone)
+		set("email", &f.Email, p.Email)
+		set("contact_name", &f.ContactName, p.ContactName)
+		return f
+	}
+	if err := s.update(ctx, id, merge, &p.Version); err != nil {
+		return Partner{}, err
+	}
+	return s.Get(ctx, id)
+}
+
+// update writes the identity build makes of the locked partner's. A nil version skips the version
+// check: a product saving its role with the identity it read has always overwritten.
+func (s *Service) update(ctx context.Context, id int64, build func(PartnerFields) PartnerFields, version *int32) error {
 	return platform.InTx(ctx, func(ctx context.Context) error {
 		r, err := store.LockPartner.Run(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -126,7 +162,11 @@ func (s *Service) Update(ctx context.Context, id int64, f PartnerFields) error {
 		if err != nil {
 			return err
 		}
+		if version != nil && *version != r.Version {
+			return record.ErrVersionConflict
+		}
 		old := fields(r)
+		f := clean(build(old))
 		if reflect.DeepEqual(old, f) {
 			return nil
 		}

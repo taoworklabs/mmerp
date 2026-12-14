@@ -3,13 +3,14 @@ import { IconCalendar } from '@tabler/icons-react'
 import type { ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
 import { calendarLocale, formatDate, formatMoney, formatNumber } from '@/shared/i18n'
-import { SensitiveValue, type Option } from '@/shared/ui/form'
+import { OrgUnitSelect, SensitiveValue, type Option } from '@/shared/ui/form'
 import { parseDate, useClearing } from '@/shared/ui/form/fields'
 import { icon } from '@/shared/ui/theme'
 import type { EditorProps, FieldKind } from './fields'
 
 type Text = string | null | undefined
 type Num = number | null | undefined
+type Flag = boolean | null | undefined
 
 // Text is trimmed and '' stored as null, so clearing a value clears it.
 const trimmed = <V extends Text>(v: V): V => ((typeof v === 'string' ? v.trim() || null : v) ?? null) as V
@@ -74,11 +75,11 @@ function DateEditor({ id, label, value, onChange, error, required, description }
   )
 }
 
-function SelectEditor({ id, label, value, onChange, error, required, description, options }: EditorProps<Text | Num>) {
+function SelectEditor({ id, label, value, onChange, error, required, description, options }: EditorProps<Text | Num | Flag>) {
   const clearing = useClearing(!required, label)
   const data = options.choices as Option[]
-  // Choices are strings; a kind over ids turns them back into numbers.
-  const numeric = !!options.numeric
+  // Choices are strings; a kind over ids or a flag turns them back.
+  const back = (v: string) => (options.numeric ? Number(v) : options.flag ? v === 'true' : v)
   const shared = {
     id,
     label,
@@ -87,7 +88,7 @@ function SelectEditor({ id, label, value, onChange, error, required, description
     error,
     data,
     value: value === null || value === undefined ? null : String(value),
-    onChange: (v: string | null) => onChange(numeric && v !== null ? Number(v) : v),
+    onChange: (v: string | null) => onChange(v === null ? v : back(v)),
     autoFocus: true,
   }
   // Typed into when the list is long, like the form's SelectField.
@@ -114,13 +115,29 @@ function NumberEditor({ id, label, value, onChange, error, required, description
   )
 }
 
+function OrgUnitEditor({ id, label, value, onChange, error, required, options }: EditorProps<Num>) {
+  return (
+    <OrgUnitSelect
+      id={id}
+      label={label}
+      required={required}
+      error={error}
+      autoFocus
+      product={options.product as string}
+      permission={options.permission as string}
+      value={value === null || value === undefined ? null : String(value)}
+      onChange={(v) => onChange(v ? Number(v) : null)}
+    />
+  )
+}
+
 // A masked value is never shown in its editor: the input starts empty and a new value replaces it.
 function SensitiveEditor({ id, label, value, onChange, error, required, description }: EditorProps<Text>) {
   return <TextInput id={id} label={label} description={description} required={required} value={value ?? ''} error={error} autoComplete="off" autoFocus onChange={(e) => onChange(e.currentTarget.value)} />
 }
 
 // The editors take any text (or number) value; the kind's type parameter is what the model holds.
-const editor = <V,>(Editor: ComponentType<EditorProps<Text>> | ComponentType<EditorProps<Num>> | ComponentType<EditorProps<Text | Num>>) => Editor as unknown as ComponentType<EditorProps<V>>
+const editor = <V,>(Editor: ComponentType<EditorProps<Text>> | ComponentType<EditorProps<Num>> | ComponentType<EditorProps<Text | Num | Flag>>) => Editor as unknown as ComponentType<EditorProps<V>>
 
 const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const phone = /^\+?[\d\s().-]{6,}$/
@@ -170,10 +187,29 @@ export const kinds = {
     Editor: editor<V>(SelectEditor),
     options: { choices: choices.map((c) => ({ value: String(c.value), label: c.label })), numeric: true },
   }),
+  // Yes or no, chosen between two named states (Đang giao dịch, Ngừng giao dịch); a required field.
+  flag: <V extends Flag>(o: { on: string; off: string }): FieldKind<V> => ({
+    display: (v) => (v ? o.on : o.off),
+    Editor: editor<V>(SelectEditor),
+    options: {
+      choices: [
+        { value: 'true', label: o.on },
+        { value: 'false', label: o.off },
+      ],
+      flag: true,
+    },
+  }),
   number: <V extends Num>(o: { scale?: number; min?: number } = {}): FieldKind<V> => ({
     display: (v) => formatNumber(v as number),
     Editor: editor<V>(NumberEditor),
     options: o,
+  }),
+  // An org unit among those where the user holds permission; the page shows its name.
+  orgUnit: <V extends Num>(o: { product: string; permission: string }): FieldKind<V> => ({
+    display: (v) => String(v),
+    Editor: editor<V>(OrgUnitEditor),
+    options: o,
+    width: 420,
   }),
   // Money in the currency's minor unit (đồng), a whole number.
   money: <V extends Num>(): FieldKind<V> => ({

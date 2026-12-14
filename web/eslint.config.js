@@ -54,10 +54,6 @@ const detailViewPending = [
   'src/purchase/components/SupplierOverview.tsx',
   'src/purchase/components/SupplierProfile.tsx',
   'src/purchase/pages/SupplierPage.tsx',
-  'src/sales/components/CustomerOverview.tsx',
-  'src/sales/components/CustomerProfile.tsx',
-  'src/sales/pages/CustomerPage.tsx',
-  'src/sales/pages/PartnerPage.tsx',
 ]
 
 // Only the kit touches Base UI.

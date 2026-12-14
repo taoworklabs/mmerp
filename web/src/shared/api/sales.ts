@@ -8,7 +8,8 @@ export const api = productClient<'/sales/'>()
 export { ApiError } from './error'
 
 export type Customer = components['schemas']['Customer']
-export type CustomerUpdate = components['schemas']['CustomerUpdate']
+// The customer role's fields as its page edits them; the version is the page's.
+export type CustomerPatch = Omit<components['schemas']['CustomerPatch'], '$schema' | 'version'>
 export type NewCustomer = components['schemas']['NewCustomer']
 export type CustomerListItem = components['schemas']['CustomerListItem']
 export type LineItem = components['schemas']['LineItem']

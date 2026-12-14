@@ -2082,7 +2082,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change some of a partner's identity
+         * @description Changes the fields sent and returns the partner as saved; a field left out is unchanged, null clears it. null for name is invalid_request; a version other than the stored one is version_conflict.
+         */
+        patch: operations["patch-partner"];
         trace?: never;
     };
     "/period-locks": {
@@ -2573,7 +2577,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change some of a customer's fields
+         * @description Changes the fields sent and returns the customer as saved; a field left out is unchanged, null clears it. The identity is changed with PATCH /partners/{id}. null for org_unit_id or active is invalid_request; a version other than the stored one is version_conflict.
+         */
+        patch: operations["patch-customer"];
         trace?: never;
     };
     "/sales/customers/{id}/open-invoices": {
@@ -3970,8 +3978,12 @@ export interface components {
             partner_code: string;
             /** Format: int64 */
             partner_id: number;
+            /** Format: int32 */
+            partner_version: number;
             /** @description Prefilled on new quotations and orders */
             payment_terms: string | null;
+            /** Format: int32 */
+            version: number;
         };
         CustomerCopy: {
             address: string | null;
@@ -4005,6 +4017,23 @@ export interface components {
             payment_terms: string | null;
             phone: string | null;
             tax_code: string | null;
+        };
+        CustomerPatch: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/CustomerPatch.json
+             */
+            readonly $schema?: string;
+            active?: boolean;
+            /** Format: int64 */
+            org_unit_id?: number;
+            payment_terms?: string | null;
+            /**
+             * Format: int32
+             * @description The customer's version the edit was made on; another is version_conflict
+             */
+            version: number;
         };
         CustomerUpdate: {
             /**
@@ -6286,6 +6315,8 @@ export interface components {
             name: string;
             phone: string | null;
             tax_code: string | null;
+            /** Format: int32 */
+            version: number;
         };
         PartnerBalanceRow: {
             account_code: string;
@@ -6356,6 +6387,25 @@ export interface components {
             name: string;
             phone: string | null;
             tax_code: string | null;
+        };
+        PartnerPatch: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PartnerPatch.json
+             */
+            readonly $schema?: string;
+            address?: string | null;
+            contact_name?: string | null;
+            email?: string | null;
+            name?: string;
+            phone?: string | null;
+            tax_code?: string | null;
+            /**
+             * Format: int32
+             * @description The partner's version the edit was made on; another is version_conflict
+             */
+            version: number;
         };
         Payroll: {
             /**
@@ -14366,6 +14416,42 @@ export interface operations {
             };
         };
     };
+    "patch-partner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerPatch"];
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Partner"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "list-period-locks": {
         parameters: {
             query?: never;
@@ -15794,6 +15880,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "patch-customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerPatch"];
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
             };
             /** @description Error */
             default: {

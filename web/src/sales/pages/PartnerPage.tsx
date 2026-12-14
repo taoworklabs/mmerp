@@ -1,75 +1,95 @@
-import { Anchor, FieldList, Panel, RecordColumns } from '@mmerp/ui'
-import { IconAddressBook } from '@tabler/icons-react'
+import { Anchor, Group } from '@mmerp/ui'
+import { IconAddressBook, IconId } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
-import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
-import { api as coreApi, type Partner } from '@/shared/api/core'
+import { api as coreApi, type Partner, type PartnerPatch } from '@/shared/api/core'
 import { api, unwrap, type CustomerListItem } from '@/shared/api/sales'
 import { useInvalidateRecord } from '@/shared/area'
-import { ActivityFeed, useAttachmentSection } from '@/shared/document'
-import { canEditPartner, PartnerFields, partnerBody, partnerValues, usePartner, type PartnerValues } from '@/shared/master'
+import { defineFields, DetailView, FieldEditProvider, FieldGroups, type FieldGroup } from '@/shared/detail'
+import { canEditPartner, usePartner } from '@/shared/master'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
-import { MissingValue } from '@/shared/ui/MissingValue'
-import { EditablePanel, Form, FormActions, FormFields } from '@/shared/ui/form'
 import { loaded } from '@/shared/ui/loaded'
-import { notifySuccess } from '@/shared/ui/notify'
-import { RecordPage, SeeAll, TabContent } from '@/shared/ui/page'
+import { TabContent } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
 import { CustomerStatus } from '../components/CustomerStatus'
+import { useIdentityFields } from '../components/identityFields'
 import { partnerType, salesKeys } from '../keys'
 
 // PartnerPage: a partner's identity, its own files and activity, and the customers it is in
 // the units the user may see.
 export function PartnerPage() {
   const { t } = useTranslation()
-  const invalidate = useInvalidateRecord()
   const id = Number(useParams().id)
   const partner = usePartner(id)
-  const attachments = useAttachmentSection(partnerType, id)
-  const customers = usePartnerCustomers(id)
-
   const state = loaded(partner, t, { to: '/sales/customers', label: t('sales.customers.back') })
   if (!state.ok) return state.fallback
-  const p = state.data
-  const saved = async () => {
-    await invalidate(partnerType, p.id)
-    notifySuccess(t('sales.partner.saved'))
-  }
+  // Keyed, so the drafts of one partner never carry over to the next.
+  return <PartnerView key={state.data.id} partner={state.data} />
+}
+
+function PartnerView({ partner: p }: { partner: Partner }) {
+  const { t } = useTranslation()
+  const overview = usePartnerOverview(p)
+  const customers = usePartnerCustomers(p.id)
   const count = customers.data?.total
   return (
-    <RecordPage
-      title={p.name}
-      breadcrumbs={[{ label: t('sales.customers.title'), to: '/sales/customers' }]}
-      leading={<PersonAvatar name={p.name} size="lg" />}
-      description={[p.code, p.tax_code].filter(Boolean).join(' · ')}
-      tabs={[
-        {
-          value: 'overview',
-          label: t('shared.record.overview'),
-          content: (
-            <RecordColumns
-              main={<PartnerProfile key={p.id} partner={p} onSaved={saved} />}
-              side={
-                <Panel plain title={t('shared.record.recent_activity')} actions={<SeeAll tab="activity" />}>
-                  <ActivityFeed docType={partnerType} id={p.id} recent={5} />
-                </Panel>
-              }
-            />
-          ),
-        },
+    <FieldEditProvider model={overview.model} save={overview.save} reload={overview.reload}>
+      <DetailView
+        title={p.name}
+        breadcrumbs={[{ label: t('sales.customers.title'), to: '/sales/customers' }]}
+        leading={<PersonAvatar name={p.name} size="lg" />}
+        subtitle={
+          <Group gap="xs" render={<span />}>
+            {[p.code, p.tax_code].filter(Boolean).join(' · ')}
+            {p.phone && <Anchor href={`tel:${p.phone.replace(/\s/g, '')}`}>{p.phone}</Anchor>}
+            {p.email && <Anchor href={`mailto:${p.email}`}>{p.email}</Anchor>}
+          </Group>
+        }
+        overview={<FieldGroups groups={overview.groups} />}
         // A list the user may not read has no tab.
-        ...(customers.isError
-          ? []
-          : [{ value: 'customers', label: count ? t('sales.partner.customers_count', { count }) : t('sales.partner.customers'), content: <CustomersTab partner={p.id} /> }]),
-        { value: attachments.key, label: attachments.title, content: attachments.content },
-        { value: 'activity', label: t('shared.document.tab.activity'), content: <ActivityFeed docType={partnerType} id={p.id} /> },
-      ]}
-    />
+        tabs={
+          customers.isError
+            ? []
+            : [{ value: 'customers', label: count ? t('sales.partner.customers_count', { count }) : t('sales.partner.customers'), content: <CustomersTab partner={p.id} /> }]
+        }
+        attachments={{ docType: partnerType, id: p.id }}
+        activity={{ docType: partnerType, id: p.id }}
+      />
+    </FieldEditProvider>
   )
+}
+
+const f = defineFields<PartnerPatch>()
+
+function editModel(p: Partner): PartnerPatch {
+  return { name: p.name, tax_code: p.tax_code ?? null, address: p.address ?? null, phone: p.phone ?? null, email: p.email ?? null, contact_name: p.contact_name ?? null }
+}
+
+// usePartnerOverview is the partner page's adapter: the identity, edited by who may edit the
+// partner and saved at the version the page shows.
+function usePartnerOverview(p: Partner) {
+  const { t } = useTranslation()
+  const invalidate = useInvalidateRecord()
+  const ident = useIdentityFields(canEditPartner(p) ? 'editable' : 'readonly')
+  const refresh = () => invalidate(partnerType, p.id)
+  async function save(patch: Partial<PartnerPatch>) {
+    await unwrap(coreApi.PATCH('/partners/{id}', { params: { path: { id: p.id } }, body: { ...patch, version: p.version } }))
+    await refresh()
+  }
+  const groups: FieldGroup<PartnerPatch>[] = [
+    {
+      key: 'identity',
+      title: t('sales.partner.identity'),
+      icon: IconId,
+      column: 'start',
+      fields: [ident.name, f.derived('code', { label: t('shared.partner.code'), value: p.code }), ident.tax_code],
+    },
+    { key: 'contact', title: t('sales.partner.contact'), icon: IconAddressBook, column: 'end', fields: ident.contact },
+  ]
+  return { model: editModel(p), save, reload: refresh, groups }
 }
 
 // usePartnerCustomers: the partner's customers in the units the user may see.
@@ -94,64 +114,5 @@ function CustomersTab({ partner }: { partner: number }) {
         {(rows) => <DataTable label={t('sales.partner.customers')} columns={columns} rows={rows} rowKey={(c) => c.id} href={(c) => `/sales/customers/${c.id}`} />}
       </QueryView>
     </TabContent>
-  )
-}
-
-// PartnerProfile: the identity read as label–value pairs, edited in place by who may edit the partner.
-function PartnerProfile({ partner: p, onSaved }: { partner: Partner; onSaved: () => Promise<void> }) {
-  const { t } = useTranslation()
-  const canEdit = canEditPartner(p)
-  const or = (open: () => void, label: string, value: ReactNode) => value || <MissingValue label={label} onAdd={canEdit ? open : undefined} />
-  return (
-    <EditablePanel
-      title={t('sales.partner.identity')}
-      icon={IconAddressBook}
-      editable={canEdit}
-      edit={(close) => (
-        <IdentityForm
-          partner={p}
-          onClose={close}
-          onSaved={async () => {
-            await onSaved()
-            close()
-          }}
-        />
-      )}
-    >
-      {(open) => (
-        <FieldList
-          stacked
-          rows={[
-            [t('shared.partner.name'), p.name],
-            [t('shared.partner.code'), p.code],
-            [t('shared.partner.tax_code'), or(open, t('shared.partner.tax_code'), p.tax_code)],
-            [t('shared.partner.contact_name'), or(open, t('shared.partner.contact_name'), p.contact_name)],
-            [
-              t('shared.partner.phone'),
-              or(open, t('shared.partner.phone'), p.phone && <Anchor href={`tel:${p.phone.replace(/\s/g, '')}`}>{p.phone}</Anchor>),
-            ],
-            [t('shared.partner.email'), or(open, t('shared.partner.email'), p.email && <Anchor href={`mailto:${p.email}`}>{p.email}</Anchor>)],
-            [t('shared.partner.address'), or(open, t('shared.partner.address'), p.address), 'wide'],
-          ]}
-        />
-      )}
-    </EditablePanel>
-  )
-}
-
-function IdentityForm({ partner: p, onClose, onSaved }: { partner: Partner; onClose: () => void; onSaved: () => Promise<void> }) {
-  const { t } = useTranslation()
-  const form = useForm<PartnerValues>({ mode: 'onBlur', defaultValues: partnerValues(p) })
-  async function save(v: PartnerValues) {
-    await unwrap(coreApi.PUT('/partners/{id}', { params: { path: { id: p.id } }, body: partnerBody(v) }))
-    await onSaved()
-  }
-  return (
-    <Form form={form} onSubmit={save} errorFields={{ partner_tax_code_taken: 'tax_code' }}>
-      <FormFields>
-        <PartnerFields />
-      </FormFields>
-      <FormActions submitLabel={t('sales.common.save')} onCancel={onClose} cancelLabel={t('sales.common.cancel')} />
-    </Form>
   )
 }

@@ -1,37 +1,133 @@
-import { Anchor, Group, KeyFacts, Panel, Stack, Text } from '@mmerp/ui'
+import { Anchor } from '@mmerp/ui'
+import { IconAddressBook, IconBuildingStore, IconId } from '@tabler/icons-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import type { Customer } from '@/shared/api/sales'
-import { ActivityFeed, DocumentStatus } from '@/shared/document'
-import { formatDate, formatNumber } from '@/shared/i18n'
+import { api as coreApi, type PartnerPatch } from '@/shared/api/core'
+import { api, unwrap, type Customer, type CustomerPatch } from '@/shared/api/sales'
+import { useInvalidateRecord } from '@/shared/area'
+import { useCan } from '@/shared/auth/me'
+import { defineFields, kinds, type Facts, type FieldGroup } from '@/shared/detail'
+import { formatNumber } from '@/shared/i18n'
+import { canEditPartner } from '@/shared/master'
 import { DataTable } from '@/shared/ui/DataTable'
 import { MissingValue } from '@/shared/ui/MissingValue'
-import { SeeAll, TabContent } from '@/shared/ui/page'
+import { TabContent } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
-import { ContentSkeleton, EmptyState } from '@/shared/ui/states'
+import { EmptyState } from '@/shared/ui/states'
 import { useCustomerDocs } from '../hooks/useSales'
-import { customerDocType, docTypeOf, pathOf, type Kind } from '../keys'
+import { customerDocType, partnerType, pathOf, type Kind } from '../keys'
 import { useDocColumns } from './docColumns'
+import { CustomerStatus } from './CustomerStatus'
+import { useIdentityFields } from './identityFields'
 
-const kinds: Kind[] = ['quote', 'order']
+// CustomerEdit is the customer as its page edits it: the identity, which is the partner's and saved
+// on the partner, and the customer role's own fields.
+export type CustomerEdit = PartnerPatch & CustomerPatch
 
-// CustomerSummary is the customer's key facts under the page title: who to talk to, the default
+const f = defineFields<CustomerEdit>()
+
+function editModel(c: Customer): CustomerEdit {
+  const p = c.partner
+  return {
+    name: p.name,
+    tax_code: p.tax_code ?? null,
+    address: p.address ?? null,
+    phone: p.phone ?? null,
+    email: p.email ?? null,
+    contact_name: p.contact_name ?? null,
+    payment_terms: c.payment_terms ?? null,
+    org_unit_id: c.org_unit_id,
+    active: c.active,
+  }
+}
+
+// useCustomerOverview is the customer page's adapter. The identity is the partner's: only who may
+// edit both the customer and the partner edits it, and it is saved on the partner at the partner's
+// version; the role's fields on the customer at the customer's.
+export function useCustomerOverview(c: Customer) {
+  const { t } = useTranslation()
+  const invalidate = useInvalidateRecord()
+  const canSeePartner = useCan('partner.view')
+  const role = c.allowed_actions.includes('edit') ? 'editable' : 'readonly'
+  const identity = role === 'editable' && canEditPartner({ allowed_actions: c.partner_actions }) ? 'editable' : 'readonly'
+  const refresh = () => invalidate(customerDocType, c.id)
+  const ident = useIdentityFields(identity, t('sales.customer.name'))
+
+  async function save(patch: Partial<CustomerEdit>) {
+    // One field at a time: either the role's or the identity's.
+    const { payment_terms, org_unit_id, active, ...partner } = patch
+    if (Object.keys(partner).length > 0) {
+      await unwrap(coreApi.PATCH('/partners/{id}', { params: { path: { id: c.partner_id } }, body: { ...partner, version: c.partner_version } }))
+      await invalidate(partnerType, c.partner_id)
+    } else {
+      await unwrap(api.PATCH('/sales/customers/{id}', { params: { path: { id: c.id } }, body: { payment_terms, org_unit_id, active, version: c.version } }))
+    }
+    await refresh()
+  }
+
+  const groups: FieldGroup<CustomerEdit>[] = [
+    {
+      key: 'general',
+      title: t('sales.customer.section.general'),
+      icon: IconId,
+      column: 'start',
+      fields: [
+        ident.name,
+        f.derived('code', { label: t('sales.customer.code'), value: c.code }),
+        f.derived('partner', {
+          label: t('sales.customer.partner'),
+          value: canSeePartner ? <Anchor render={<Link to={`/sales/partners/${c.partner_id}`} />}>{c.partner_code}</Anchor> : c.partner_code,
+        }),
+        ident.tax_code,
+      ],
+    },
+    { key: 'contact', title: t('sales.partner.contact'), icon: IconAddressBook, column: 'end', fields: ident.contact },
+    {
+      key: 'sales',
+      title: t('sales.customer.section.sales'),
+      icon: IconBuildingStore,
+      column: 'start',
+      fields: [
+        f.field('org_unit_id', kinds.orgUnit({ product: 'sales', permission: 'sales.customer.edit' }), {
+          label: t('sales.customer.org_unit'),
+          access: role,
+          required: true,
+          display: () => c.org_unit_name,
+        }),
+        f.field('active', kinds.flag({ on: t('sales.customer.status.active'), off: t('sales.customer.status.inactive') }), {
+          label: t('sales.customer.status'),
+          access: role,
+          required: true,
+          hint: t('sales.customer.status_hint'),
+          display: (v) => <CustomerStatus active={v} />,
+        }),
+        f.field('payment_terms', kinds.textarea({ maxLength: 1000 }), {
+          label: t('sales.customer.payment_terms'),
+          access: role,
+          hint: t('sales.customer.payment_terms_hint'),
+          wide: true,
+        }),
+      ],
+    },
+  ]
+  return { model: editModel(c), save, reload: refresh, groups }
+}
+
+// useCustomerFacts is the customer's key facts under the page title: who to talk to, the default
 // terms, and how many quotations and orders they have. A list the user may not read is left out.
-export function CustomerSummary({ customer: c }: { customer: Customer }) {
+export function useCustomerFacts(c: Customer): Facts {
   const { t } = useTranslation()
   const quotes = useCustomerDocs('quote', c.id)
   const orders = useCustomerDocs('order', c.id)
   const count = (q: typeof quotes) => (q.isPending ? '…' : formatNumber(q.data?.total ?? 0))
-  return (
-    <KeyFacts
-      facts={[
-        [t('sales.customer.contact_name'), c.partner.contact_name || <MissingValue label={t('sales.customer.contact_name')} />],
-        [t('sales.customer.payment_terms'), c.payment_terms || <MissingValue label={t('sales.customer.payment_terms')} />],
-        ...(!quotes.isError ? [[t('sales.quotes.title'), count(quotes)] as [string, string]] : []),
-        ...(!orders.isError ? [[t('sales.orders.title'), count(orders)] as [string, string]] : []),
-      ]}
-    />
-  )
+  const facts: [string, ReactNode][] = [
+    [t('sales.customer.contact_name'), c.partner.contact_name || <MissingValue label={t('sales.customer.contact_name')} />],
+    [t('sales.customer.payment_terms'), c.payment_terms || <MissingValue label={t('sales.customer.payment_terms')} />],
+  ]
+  if (!quotes.isError) facts.push([t('sales.quotes.title'), count(quotes)])
+  if (!orders.isError) facts.push([t('sales.orders.title'), count(orders)])
+  return facts as Facts
 }
 
 // CustomerDocsTab: the customer's quotations or orders, newest first, each opening its page.
@@ -45,55 +141,5 @@ export function CustomerDocsTab({ customer: c, kind }: { customer: Customer; kin
         {(rows) => <DataTable label={t(`sales.${pathOf(kind)}.title`)} columns={columns} rows={rows} rowKey={(d) => d.id} href={(d) => `/sales/${pathOf(kind)}/${d.id}`} />}
       </QueryView>
     </TabContent>
-  )
-}
-
-// Latest is a digest of the customer's three latest quotations or orders.
-function Latest({ customer: c, kind }: { customer: Customer; kind: Kind }) {
-  const { t } = useTranslation()
-  const list = useCustomerDocs(kind, c.id)
-  if (list.isError) return null
-  return (
-    <Panel plain title={t(`sales.customer.latest_${kind}`)} actions={<SeeAll tab={pathOf(kind)} />}>
-      {list.isPending ? (
-        <ContentSkeleton />
-      ) : list.data.items.length === 0 ? (
-        <Text size="sm" tone="dimmed">
-          {t(`sales.${pathOf(kind)}.empty`)}
-        </Text>
-      ) : (
-        <Stack gap="sm">
-          {list.data.items.slice(0, 3).map((d) => (
-            <Stack key={d.id} gap={0}>
-              <Group gap="sm" justify="space-between" wrap={false}>
-                <Anchor render={<Link to={`/sales/${pathOf(kind)}/${d.id}`} />} weight={600}>
-                  {d.number}
-                </Anchor>
-                <DocumentStatus docType={docTypeOf(kind)} status={d.status} />
-              </Group>
-              <Text size="sm" tone="dimmed">
-                {t('sales.customer.doc_line', { date: formatDate(d.date), total: formatNumber(d.total) })}
-              </Text>
-            </Stack>
-          ))}
-        </Stack>
-      )}
-    </Panel>
-  )
-}
-
-// CustomerDigest is the overview's right column: the latest quotations and orders, then the latest
-// comments and changes, each leading to its tab.
-export function CustomerDigest({ customer: c }: { customer: Customer }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      {kinds.map((k) => (
-        <Latest key={k} customer={c} kind={k} />
-      ))}
-      <Panel plain title={t('shared.record.recent_activity')} actions={<SeeAll tab="activity" />}>
-        <ActivityFeed docType={customerDocType} id={c.id} recent={5} />
-      </Panel>
-    </>
   )
 }

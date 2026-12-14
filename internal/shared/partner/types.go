@@ -28,6 +28,18 @@ type PartnerFields struct {
 	ContactName *string `json:"contact_name" maxLength:"200"`
 }
 
+// PartnerPatch changes some of a partner's identity, made on the partner as read at Version. A
+// field left out is unchanged; null clears one that may be empty.
+type PartnerPatch struct {
+	Version     int32   `json:"version" doc:"The partner's version the edit was made on; another is version_conflict"`
+	Name        *string `json:"name,omitempty" minLength:"1" maxLength:"300" nullable:"false"`
+	TaxCode     *string `json:"tax_code,omitempty" nullable:"true" maxLength:"20"`
+	Address     *string `json:"address,omitempty" nullable:"true" maxLength:"500"`
+	Phone       *string `json:"phone,omitempty" nullable:"true" maxLength:"50"`
+	Email       *string `json:"email,omitempty" nullable:"true" maxLength:"200"`
+	ContactName *string `json:"contact_name,omitempty" nullable:"true" maxLength:"200"`
+}
+
 type NewPartner struct {
 	Code string `json:"code,omitempty" maxLength:"50" doc:"Empty or absent: issued from the partner.partner code series"`
 	PartnerFields
@@ -42,6 +54,8 @@ type PartnerListItem struct {
 type Partner struct {
 	ID   int64  `json:"id"`
 	Code string `json:"code"`
+	// Bumped by every write of the identity; sent back with an edit.
+	Version int32 `json:"version"`
 	PartnerFields
 	// edit, attach.
 	AllowedActions []string `json:"allowed_actions" nullable:"false"`

@@ -14,7 +14,7 @@ import { employeeDocType } from '../keys'
 import { tenure } from '../tenure'
 import { revealSensitive, sensitiveFields } from './EmployeeForm'
 import { EmployeeLink } from './EmployeeLink'
-import { employeeKind, orgUnitKind } from './employeeKinds'
+import { employeeKind } from './employeeKinds'
 
 // EmployeeEdit is the employee as its page edits it: the fields PATCH takes, and the attendance
 // fields, which have a permission and an endpoint of their own.
@@ -113,7 +113,7 @@ export function useEmployeeOverview(e: Employee) {
       fields: [
         f.field('full_name', kinds.text({ maxLength: 200 }), { label: t('hrm.employee.full_name'), access: edit, required: true }),
         f.derived('code', { label: t('hrm.employee.code'), value: e.code }),
-        f.field('org_unit_id', orgUnitKind({ product: 'hrm', permission: 'hrm.employee.edit' }), {
+        f.field('org_unit_id', kinds.orgUnit({ product: 'hrm', permission: 'hrm.employee.edit' }), {
           label: t('hrm.employee.org_unit'),
           access: edit,
           required: true,

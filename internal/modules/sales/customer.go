@@ -68,7 +68,7 @@ func (s *Service) Customer(ctx context.Context, id int64) (Customer, error) {
 	}
 	// The identity is the partner's, so its own actions decide who edits it.
 	partnerActions, err := s.d.Partner.Actions(ctx, c.PartnerID)
-	return Customer{ID: id, Code: c.Code, PartnerID: c.PartnerID, PartnerCode: c.PartnerCode, Partner: partnerFields(c),
+	return Customer{ID: id, Code: c.Code, Version: c.Version, PartnerID: c.PartnerID, PartnerCode: c.PartnerCode, PartnerVersion: c.PartnerVersion, Partner: partnerFields(c),
 		CustomerFields: customerFields(c), OrgUnitName: c.OrgUnitName, AllowedActions: actions, PartnerActions: partnerActions}, err
 }
 
@@ -118,10 +118,40 @@ func (s *Service) CreateCustomer(ctx context.Context, in NewCustomer) (int64, er
 // UpdateCustomer replaces a customer's fields and, when given, its partner's identity;
 // moving it needs edit at both org units, changing the identity needs partner edit.
 func (s *Service) UpdateCustomer(ctx context.Context, id int64, in CustomerUpdate) error {
+	return s.updateCustomer(ctx, id, func(CustomerFields) CustomerFields { return in.CustomerFields }, in.Partner, nil)
+}
+
+// PatchCustomer changes the customer role's fields that sent names (the keys of the request
+// body), made on the customer at p.Version, and returns the customer as saved. The identity is
+// the partner's and is changed on the partner, at its own version.
+func (s *Service) PatchCustomer(ctx context.Context, id int64, p CustomerPatch, sent map[string]bool) (Customer, error) {
+	merge := func(f CustomerFields) CustomerFields {
+		if sent["payment_terms"] {
+			f.PaymentTerms = p.PaymentTerms
+		}
+		// Neither can be cleared; the handler refuses null for them.
+		if p.OrgUnitID != nil {
+			f.OrgUnitID = *p.OrgUnitID
+		}
+		if p.Active != nil {
+			f.Active = *p.Active
+		}
+		return f
+	}
+	if err := s.updateCustomer(ctx, id, merge, nil, &p.Version); err != nil {
+		return Customer{}, err
+	}
+	return s.Customer(ctx, id)
+}
+
+// updateCustomer writes the fields build makes of the locked customer's and, when given, the
+// partner's identity. A nil version skips the version check.
+func (s *Service) updateCustomer(ctx context.Context, id int64, build func(CustomerFields) CustomerFields, identity *partner.PartnerFields, version *int32) error {
 	return platform.InTx(ctx, func(ctx context.Context) error {
 		// Locked first, so the checks and the audit diff see what a concurrent edit left;
 		// the partner row comes after.
-		if err := store.LockCustomer.Run(ctx, id); err != nil {
+		stored, err := store.LockCustomer.Run(ctx, id)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		ref := record.Ref{Type: customerType, ID: id}
@@ -135,11 +165,15 @@ func (s *Service) UpdateCustomer(ctx context.Context, id int64, in CustomerUpdat
 		if err := s.d.Record.WriteGate(ctx, ref); err != nil {
 			return err
 		}
+		in := build(customerFields(old))
 		if err := s.require(ctx, PermCustomerEdit, old.OrgUnitID, in.OrgUnitID); err != nil {
 			return err
 		}
-		if in.Partner != nil {
-			if err := s.d.Partner.Update(ctx, old.PartnerID, *in.Partner); err != nil {
+		if version != nil && *version != stored {
+			return record.ErrVersionConflict
+		}
+		if identity != nil {
+			if err := s.d.Partner.Update(ctx, old.PartnerID, *identity); err != nil {
 				return err
 			}
 		}
@@ -152,7 +186,7 @@ func (s *Service) UpdateCustomer(ctx context.Context, id int64, in CustomerUpdat
 		if err != nil {
 			return err
 		}
-		return s.d.Audit.RecordChanges(ctx, "sales.customer_updated", audit.Ref{Type: customerType, ID: id}, customerChanges(customerFields(old), in.CustomerFields))
+		return s.d.Audit.RecordChanges(ctx, "sales.customer_updated", audit.Ref{Type: customerType, ID: id}, customerChanges(customerFields(old), in))
 	})
 }
 
@@ -206,12 +240,25 @@ type CustomerUpdate struct {
 	Partner *partner.PartnerFields `json:"partner,omitempty" doc:"Absent: the identity is left as it is"`
 }
 
+// CustomerPatch changes some of a customer role's fields, made on the customer as read at
+// Version. A field left out is unchanged; null clears one that may be empty.
+type CustomerPatch struct {
+	Version      int32   `json:"version" doc:"The customer's version the edit was made on; another is version_conflict"`
+	PaymentTerms *string `json:"payment_terms,omitempty" nullable:"true" maxLength:"1000"`
+	OrgUnitID    *int64  `json:"org_unit_id,omitempty" nullable:"false"`
+	Active       *bool   `json:"active,omitempty" nullable:"false"`
+}
+
 type Customer struct {
-	ID          int64                 `json:"id"`
-	Code        string                `json:"code"`
-	PartnerID   int64                 `json:"partner_id"`
-	PartnerCode string                `json:"partner_code"`
-	Partner     partner.PartnerFields `json:"partner"`
+	ID   int64  `json:"id"`
+	Code string `json:"code"`
+	// Bumped by every write of the customer role; sent back with an edit.
+	Version     int32  `json:"version"`
+	PartnerID   int64  `json:"partner_id"`
+	PartnerCode string `json:"partner_code"`
+	// The partner's version, sent back with an edit of the identity.
+	PartnerVersion int32                 `json:"partner_version"`
+	Partner        partner.PartnerFields `json:"partner"`
 	CustomerFields
 	OrgUnitName string `json:"org_unit_name"`
 	// edit, attach.

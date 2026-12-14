@@ -4,20 +4,20 @@ VALUES ($1, $2, $3, $4, $5)
 RETURNING id;
 
 -- name: UpdateCustomer :exec
-UPDATE sales.customers SET payment_terms = $2, org_unit_id = $3, active = $4 WHERE id = $1;
+UPDATE sales.customers SET payment_terms = $2, org_unit_id = $3, active = $4, version = version + 1 WHERE id = $1;
 
 -- name: GetCustomer :one
 -- The customer role with its partner's identity.
-SELECT c.id, c.code, c.partner_id, p.code AS partner_code, p.name, p.tax_code, p.address, p.phone, p.email,
-       p.contact_name, c.payment_terms, c.org_unit_id, c.active, u.name AS org_unit_name
+SELECT c.id, c.code, c.version, c.partner_id, p.code AS partner_code, p.version AS partner_version, p.name, p.tax_code,
+       p.address, p.phone, p.email, p.contact_name, c.payment_terms, c.org_unit_id, c.active, u.name AS org_unit_name
 FROM sales.customers c
 JOIN partner.partners p ON p.id = c.partner_id
 JOIN iam.org_units u ON u.id = c.org_unit_id
 WHERE c.id = $1;
 
--- name: LockCustomer :exec
+-- name: LockCustomer :one
 -- NO KEY: documents referencing the customer stay creatable meanwhile.
-SELECT 1 FROM sales.customers WHERE id = $1 FOR NO KEY UPDATE;
+SELECT version FROM sales.customers WHERE id = $1 FOR NO KEY UPDATE;
 
 -- name: CustomerActive :one
 -- Read under a share lock, so the customer cannot be deactivated while a document posts.

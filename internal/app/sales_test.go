@@ -95,6 +95,50 @@ func TestPrintQuote(t *testing.T) {
 	}
 }
 
+// PATCH tells a left-out field from a null one by the keys of the body; the customer and its
+// partner each check their own version.
+func TestPatchCustomerAndPartner(t *testing.T) {
+	f := newSalesFixture(t, []string{"sales"})
+	path := fmt.Sprintf("/api/sales/customers/%d", f.customer)
+	var c struct {
+		PartnerID      int64   `json:"partner_id"`
+		Version        int32   `json:"version"`
+		PartnerVersion int32   `json:"partner_version"`
+		PaymentTerms   *string `json:"payment_terms"`
+		Active         bool    `json:"active"`
+		Partner        struct {
+			Name        string  `json:"name"`
+			Phone       *string `json:"phone"`
+			ContactName *string `json:"contact_name"`
+		} `json:"partner"`
+	}
+	if err := json.Unmarshal(f.ok(f.staffA, "PATCH", path, `{"version":1,"payment_terms":null}`, 200), &c); err != nil ||
+		c.PaymentTerms != nil || !c.Active || c.Version != 2 || c.PartnerVersion != 1 {
+		t.Fatalf("patch customer: %+v %v", c, err)
+	}
+	wantCode(t, f.staffA.do("PATCH", path, `{"version":2,"active":null}`), 422, "invalid_request")
+	wantCode(t, f.staffA.do("PATCH", path, `{"version":1,"active":false}`), 409, "version_conflict")
+
+	partner := fmt.Sprintf("/api/partners/%d", c.PartnerID)
+	var p struct {
+		Name        string  `json:"name"`
+		Phone       *string `json:"phone"`
+		ContactName *string `json:"contact_name"`
+		Version     int32   `json:"version"`
+	}
+	if err := json.Unmarshal(f.ok(f.staffA, "PATCH", partner, `{"version":1,"phone":"0909","contact_name":null}`, 200), &p); err != nil ||
+		p.Name != "Công ty Ánh Dương" || p.Phone == nil || *p.Phone != "0909" || p.ContactName != nil || p.Version != 2 {
+		t.Fatalf("patch partner: %+v %v", p, err)
+	}
+	wantCode(t, f.staffA.do("PATCH", partner, `{"version":2,"name":null}`), 422, "invalid_request")
+	wantCode(t, f.staffA.do("PATCH", partner, `{"version":1,"name":"X"}`), 409, "version_conflict")
+	if err := json.Unmarshal(f.ok(f.staffA, "GET", path, "", 200), &c); err != nil || c.Version != 2 || c.PartnerVersion != 2 || *c.Partner.Phone != "0909" {
+		t.Fatalf("customer after both: %+v %v", c, err)
+	}
+	// B cannot see the customer.
+	wantCode(t, f.staffB.do("PATCH", path, `{"version":2}`), 404, "not_found")
+}
+
 // With Sales off, quotations and customers read and print; nothing writes, and no write
 // action is offered.
 func TestSalesProductOff(t *testing.T) {
