@@ -15,11 +15,13 @@ export interface CardColumnsProps extends Omit<React.ComponentPropsWithRef<'div'
 
 // CardColumns lays a record's cards out in two columns whose last cards stretch, so both columns end
 // on one line; one column below 64em, in the order the cards are given. Placement is fixed by the
-// page, never measured at run time, so a card never jumps when another one grows.
+// page, never measured at run time, so a card never jumps when another one grows. Cards all in one
+// column take the whole width (a document's values, in its main column).
 export function CardColumns({ cards, className, ...props }: CardColumnsProps) {
+  const used = (['start', 'end'] as const).filter((column) => cards.some((card) => card.column === column))
   return (
-    <div className={cx(styles.root, className)} {...props}>
-      {(['start', 'end'] as const).map((column) => (
+    <div className={cx(styles.root, used.length < 2 && styles.single, className)} {...props}>
+      {used.map((column) => (
         <div key={column} className={styles.column}>
           {cards.map(
             (card, index) =>

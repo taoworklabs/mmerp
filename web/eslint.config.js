@@ -45,10 +45,6 @@ const detailView = {
 // Pages not moved to DetailView yet; remove a file once it is, never add one.
 const detailViewPending = [
   'src/core/pages/UserPage.tsx',
-  'src/hrm/components/ContractDetails.tsx',
-  'src/hrm/components/LeaveDetails.tsx',
-  'src/hrm/components/OvertimeDetails.tsx',
-  'src/hrm/components/TerminationDetails.tsx',
   // A personal dashboard, not a detail page, showing its figures as KeyFacts.
   'src/hrm/me/DaysPage.tsx',
 ]

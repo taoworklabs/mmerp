@@ -1,4 +1,4 @@
-import { Anchor, Combobox, DateInput, NumberInput, Select, Textarea, TextInput } from '@mmerp/ui'
+import { Anchor, Checkbox, Combobox, DateInput, NumberInput, Select, Textarea, TextInput } from '@mmerp/ui'
 import { IconCalendar } from '@tabler/icons-react'
 import type { ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -51,7 +51,8 @@ function TextareaEditor({ id, label, value, onChange, error, required, descripti
   )
 }
 
-function DateEditor({ id, label, value, onChange, error, required, description }: EditorProps<Text>) {
+// DateEditor is the date kind's input, for a module's own kind made of dates (a leave's period).
+export function DateEditor({ id, label, value, onChange, error, required, description }: EditorProps<Text>) {
   const { t } = useTranslation()
   const clearing = useClearing(!required, label)
   return (
@@ -73,6 +74,11 @@ function DateEditor({ id, label, value, onChange, error, required, description }
       {...clearing}
     />
   )
+}
+
+// CheckboxEditor is a yes or no inside a module's own kind (a leave's half days).
+export function CheckboxEditor({ id, label, value, onChange, description, disabled }: EditorProps<boolean> & { disabled?: boolean }) {
+  return <Checkbox id={id} label={label} description={description} checked={value} onChange={onChange} disabled={disabled} />
 }
 
 function SelectEditor({ id, label, value, onChange, error, required, description, options }: EditorProps<Text | Num | Flag>) {

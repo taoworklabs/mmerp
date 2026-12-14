@@ -31,7 +31,7 @@ export function TerminationPage() {
       attachments
       printLabel={t('hrm.termination.print')}
     >
-      <TerminationDetails termination={x} />
+      <TerminationDetails key={x.id} termination={x} />
     </DocumentScreen>
   )
 }

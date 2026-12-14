@@ -38,7 +38,7 @@
     flex: 1;
   }
 
-  .column:empty {
-    display: none;
+  .single {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

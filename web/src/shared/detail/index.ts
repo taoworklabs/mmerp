@@ -2,4 +2,4 @@ export { DetailView, type DetailViewProps, type DocRef, type DocumentViewProps, 
 export { isConflict } from './editState'
 export { FieldEditProvider, FieldGroups } from './FieldEdit'
 export { defineFields, defineKind, type Access, type EditorProps, type Field, type FieldGroup, type FieldKind } from './fields'
-export { kinds } from './kinds'
+export { CheckboxEditor, DateEditor, kinds } from './kinds'
