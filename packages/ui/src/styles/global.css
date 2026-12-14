@@ -3,7 +3,9 @@
   height: var(--mmerp-control-height);
 }
 
-:focus-visible {
+/* Zero-specificity too: a primitive that draws its ring elsewhere (an input inside its box, a popup)
+   keeps its outline: none whichever order the built sheets come in. */
+:where(:focus-visible) {
   outline: 2px solid var(--mmerp-color-primary-6);
   outline-offset: 2px;
 }

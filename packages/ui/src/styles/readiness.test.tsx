@@ -43,12 +43,16 @@ describe('production interactions', () => {
 
   it('gives text and number fields a visible keyboard focus ring, including errors', async () => {
     await render(<><TextInput label="Name" error="Required" /><NumberInput label="Quantity" value={1} onChange={() => {}} /></>)
+    // A production build may put the global sheet after the modules: the ring must still be one.
+    const global = [...document.querySelectorAll('style')].find((s) => s.textContent?.includes('[data-mmerp-control]:has('))
+    if (global) document.head.append(global)
     for (const name of ['Name', 'Quantity']) {
       const input = page.getByRole('textbox', { name }).element() as HTMLElement
       input.focus()
       const wrapper = input.closest('[data-mmerp-control]')!
       expect(getComputedStyle(wrapper).outlineStyle).toBe('solid')
       expect(getComputedStyle(wrapper).outlineWidth).toBe('2px')
+      expect(getComputedStyle(input).outlineStyle).toBe('none')
     }
   })
 
