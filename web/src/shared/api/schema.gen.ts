@@ -4440,6 +4440,8 @@ export interface components {
             termination_date: string | null;
             /** @description Login of the linked account */
             user_login: string | null;
+            /** Format: int32 */
+            version: number;
         };
         EmployeeAttendance: {
             /**
@@ -4455,33 +4457,11 @@ export interface components {
              * @description The default shift; null for none
              */
             shift_type_id: number | null;
-        };
-        EmployeeInput: {
             /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example /api/schemas/EmployeeInput.json
+             * Format: int32
+             * @description The employee's version the edit was made on; another is version_conflict
              */
-            readonly $schema?: string;
-            address: string | null;
-            /** Format: date */
-            date_of_birth: string | null;
-            email: string | null;
-            full_name: string;
-            /** @enum {string|null} */
-            gender: "male" | "female" | "other" | null;
-            /** Format: date */
-            hire_date: string;
-            /** Format: int64 */
-            manager_id: number | null;
-            /** Format: int64 */
-            org_unit_id: number;
-            phone: string | null;
-            sensitive?: components["schemas"]["SensitiveValues"];
-            /** Format: date */
-            termination_date: string | null;
-            /** @description Login of the linked account */
-            user_login: string | null;
+            version: number;
         };
         EmployeeList: {
             /**
@@ -4510,6 +4490,38 @@ export interface components {
             status: "active" | "terminated";
             /** Format: date */
             termination_date: string | null;
+        };
+        EmployeeUpdate: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/EmployeeUpdate.json
+             */
+            readonly $schema?: string;
+            address: string | null;
+            /** Format: date */
+            date_of_birth: string | null;
+            email: string | null;
+            full_name: string;
+            /** @enum {string|null} */
+            gender: "male" | "female" | "other" | null;
+            /** Format: date */
+            hire_date: string;
+            /** Format: int64 */
+            manager_id: number | null;
+            /** Format: int64 */
+            org_unit_id: number;
+            phone: string | null;
+            sensitive?: components["schemas"]["SensitiveValues"];
+            /** Format: date */
+            termination_date: string | null;
+            /** @description Login of the linked account */
+            user_login: string | null;
+            /**
+             * Format: int32
+             * @description The employee's version the edit was made on; another is version_conflict
+             */
+            version: number;
         };
         Error: {
             /**
@@ -11308,7 +11320,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EmployeeInput"];
+                "application/json": components["schemas"]["EmployeeUpdate"];
             };
         };
         responses: {

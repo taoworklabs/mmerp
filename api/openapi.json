@@ -3553,11 +3553,16 @@
               "string",
               "null"
             ]
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "code",
+          "version",
           "shift_type_id",
           "attendance_code",
           "org_unit_name",
@@ -3610,116 +3615,17 @@
               "integer",
               "null"
             ]
+          },
+          "version": {
+            "description": "The employee's version the edit was made on; another is version_conflict",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
           "shift_type_id",
-          "attendance_code"
-        ],
-        "type": "object"
-      },
-      "EmployeeInput": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "/api/schemas/EmployeeInput.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "address": {
-            "maxLength": 500,
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "date_of_birth": {
-            "format": "date",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "email": {
-            "maxLength": 200,
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "full_name": {
-            "maxLength": 200,
-            "minLength": 1,
-            "type": "string"
-          },
-          "gender": {
-            "enum": [
-              "male",
-              "female",
-              "other"
-            ],
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "hire_date": {
-            "format": "date",
-            "type": "string"
-          },
-          "manager_id": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "org_unit_id": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "phone": {
-            "maxLength": 50,
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sensitive": {
-            "$ref": "#/components/schemas/SensitiveValues"
-          },
-          "termination_date": {
-            "format": "date",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "user_login": {
-            "description": "Login of the linked account",
-            "maxLength": 200,
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "full_name",
-          "date_of_birth",
-          "gender",
-          "phone",
-          "email",
-          "address",
-          "org_unit_id",
-          "manager_id",
-          "user_login",
-          "hire_date",
-          "termination_date"
+          "attendance_code",
+          "version"
         ],
         "type": "object"
       },
@@ -3814,6 +3720,117 @@
           "hire_date",
           "termination_date",
           "status"
+        ],
+        "type": "object"
+      },
+      "EmployeeUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/EmployeeUpdate.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "address": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date_of_birth": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "full_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "gender": {
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hire_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "manager_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "org_unit_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "phone": {
+            "maxLength": 50,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sensitive": {
+            "$ref": "#/components/schemas/SensitiveValues"
+          },
+          "termination_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_login": {
+            "description": "Login of the linked account",
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "The employee's version the edit was made on; another is version_conflict",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "full_name",
+          "date_of_birth",
+          "gender",
+          "phone",
+          "email",
+          "address",
+          "org_unit_id",
+          "manager_id",
+          "user_login",
+          "hire_date",
+          "termination_date"
         ],
         "type": "object"
       },
@@ -20203,7 +20220,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EmployeeInput"
+                "$ref": "#/components/schemas/EmployeeUpdate"
               }
             }
           },

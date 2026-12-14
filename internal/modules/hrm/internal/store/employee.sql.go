@@ -284,7 +284,7 @@ func (q *Queries) EmployeesByCodes(ctx context.Context, codes []string) ([]Emplo
 }
 
 const getEmployee = `-- name: GetEmployee :one
-SELECT e.id, e.code, e.full_name, e.date_of_birth, e.gender, e.phone, e.email, e.address, e.org_unit_id, e.manager_id, e.user_id, e.hire_date, e.termination_date, e.national_id, e.social_insurance_no, e.tax_code, e.bank_account, e.shift_type_id, e.attendance_code, u.name AS org_unit_name, m.code AS manager_code, m.full_name AS manager_name, a.login AS user_login
+SELECT e.id, e.code, e.full_name, e.date_of_birth, e.gender, e.phone, e.email, e.address, e.org_unit_id, e.manager_id, e.user_id, e.hire_date, e.termination_date, e.national_id, e.social_insurance_no, e.tax_code, e.bank_account, e.shift_type_id, e.attendance_code, e.version, u.name AS org_unit_name, m.code AS manager_code, m.full_name AS manager_name, a.login AS user_login
 FROM hrm.employees e
 JOIN iam.org_units u ON u.id = e.org_unit_id
 LEFT JOIN hrm.employees m ON m.id = e.manager_id
@@ -312,6 +312,7 @@ type GetEmployeeRow struct {
 	BankAccount       []byte
 	ShiftTypeID       pgtype.Int8
 	AttendanceCode    pgtype.Text
+	Version           int32
 	OrgUnitName       string
 	ManagerCode       pgtype.Text
 	ManagerName       pgtype.Text
@@ -341,6 +342,7 @@ func (q *Queries) GetEmployee(ctx context.Context, id int64) (GetEmployeeRow, er
 		&i.BankAccount,
 		&i.ShiftTypeID,
 		&i.AttendanceCode,
+		&i.Version,
 		&i.OrgUnitName,
 		&i.ManagerCode,
 		&i.ManagerName,
@@ -383,7 +385,7 @@ func (q *Queries) IsManager(ctx context.Context, arg IsManagerParams) (bool, err
 }
 
 const lockEmployee = `-- name: LockEmployee :one
-SELECT id, code, full_name, date_of_birth, gender, phone, email, address, org_unit_id, manager_id, user_id, hire_date, termination_date, national_id, social_insurance_no, tax_code, bank_account, shift_type_id, attendance_code FROM hrm.employees WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, code, full_name, date_of_birth, gender, phone, email, address, org_unit_id, manager_id, user_id, hire_date, termination_date, national_id, social_insurance_no, tax_code, bank_account, shift_type_id, attendance_code, version FROM hrm.employees WHERE id = $1 FOR NO KEY UPDATE
 `
 
 // NO KEY: serialises edits of the employee without blocking writes of rows that reference it.
@@ -410,6 +412,7 @@ func (q *Queries) LockEmployee(ctx context.Context, id int64) (HrmEmployee, erro
 		&i.BankAccount,
 		&i.ShiftTypeID,
 		&i.AttendanceCode,
+		&i.Version,
 	)
 	return i, err
 }
@@ -480,7 +483,7 @@ const updateEmployee = `-- name: UpdateEmployee :exec
 UPDATE hrm.employees SET full_name = $2, date_of_birth = $3, gender = $4, phone = $5, email = $6,
     address = $7, org_unit_id = $8, manager_id = $9, user_id = $10, hire_date = $11, termination_date = $12,
     national_id = $13, social_insurance_no = $14, tax_code = $15, bank_account = $16,
-    shift_type_id = $17, attendance_code = $18
+    shift_type_id = $17, attendance_code = $18, version = version + 1
 WHERE id = $1
 `
 

@@ -8,7 +8,9 @@ import { ModalFooter } from '@/shared/ui/ModalFooter'
 // useDocumentMutation runs a write on a document at the version the user sees, then
 // refreshes everything the owning area declared. A version conflict opens the
 // "data changed" dialog; render `dialog`. Other errors are rethrown for the caller to show.
-export function useDocumentMutation(docType: string, id: number, version: number) {
+// A master record (an employee) uses it too: `message` names what changed, `onReload` closes the
+// edit made on the old version once the new one is loaded.
+export function useDocumentMutation(docType: string, id: number, version: number, opts?: { message?: string; onReload?: () => void }) {
   const { t } = useTranslation()
   const invalidate = useInvalidateRecord()
   const [conflict, setConflict] = useState(false)
@@ -28,12 +30,13 @@ export function useDocumentMutation(docType: string, id: number, version: number
   const reload = async () => {
     setConflict(false)
     await invalidate(docType, id)
+    opts?.onReload?.()
   }
 
   const dialog: ReactNode = conflict && (
     <Dialog open onOpenChange={() => void reload()} title={t('shared.document.conflict.title')} closeLabel={t('shared.modal.close')} initialFocus={reloadRef}>
       <Stack gap="md">
-        <Text>{t('shared.document.conflict.message')}</Text>
+        <Text>{opts?.message ?? t('shared.document.conflict.message')}</Text>
         <ModalFooter>
           <Button onClick={() => void reload()} ref={reloadRef}>
             {t('shared.document.conflict.reload')}

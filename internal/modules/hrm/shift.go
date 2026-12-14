@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/taoworklabs/mmerp/internal/core/audit"
+	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
@@ -272,6 +273,9 @@ func (s *Service) SetEmployeeAttendance(ctx context.Context, id int64, in Employ
 		old, err := store.LockEmployee.Run(ctx, id)
 		if err != nil {
 			return err
+		}
+		if in.Version != old.Version {
+			return record.ErrVersionConflict
 		}
 		if in.ShiftTypeID != nil && (!old.ShiftTypeID.Valid || old.ShiftTypeID.Int64 != *in.ShiftTypeID) {
 			if err := checkShiftActive(ctx, *in.ShiftTypeID); err != nil {

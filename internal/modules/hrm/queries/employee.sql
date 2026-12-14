@@ -34,7 +34,7 @@ RETURNING id;
 UPDATE hrm.employees SET full_name = $2, date_of_birth = $3, gender = $4, phone = $5, email = $6,
     address = $7, org_unit_id = $8, manager_id = $9, user_id = $10, hire_date = $11, termination_date = $12,
     national_id = $13, social_insurance_no = $14, tax_code = $15, bank_account = $16,
-    shift_type_id = $17, attendance_code = $18
+    shift_type_id = $17, attendance_code = $18, version = version + 1
 WHERE id = $1;
 
 -- name: EmployeeCodeTaken :one

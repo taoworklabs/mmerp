@@ -1,4 +1,4 @@
-import { Button, Page as KitPage, Paper, Skeleton, Stack, Text, ThemeIcon } from '@mmerp/ui'
+import { Anchor, Button, Group, Page as KitPage, Paper, Skeleton, Stack, Text, ThemeIcon } from '@mmerp/ui'
 import { IconInbox, type Icon as TablerIcon } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -51,6 +51,22 @@ export function ErrorState(props: { message: string; onRetry?: () => void } | { 
         )}
       </Stack>
     </Notice>
+  )
+}
+
+// LoadFailed is ErrorState for a single value (a key fact, a figure in a digest): one line that
+// says it could not load, and Retry. A value that failed is never shown as empty.
+export function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <Group gap="xs" render={<span />} role="alert">
+      <Text render={<span />} size="sm" tone="danger">
+        {t('shared.state.load_failed')}
+      </Text>
+      <Anchor render={<button />} type="button" size="sm" onClick={onRetry}>
+        {t('shared.state.retry')}
+      </Anchor>
+    </Group>
   )
 }
 

@@ -547,7 +547,7 @@ func (s *Service) importEmployees(ctx context.Context, _ json.RawMessage, rows [
 				w.id, ids[strings.ToLower(w.code)] = id, id
 			}
 		} else {
-			err = s.updateEmployee(ctx, w.id, w.in, false)
+			err = s.updateEmployee(ctx, w.id, w.in, false, nil)
 		}
 		if err == nil {
 			if w.manager != "" {

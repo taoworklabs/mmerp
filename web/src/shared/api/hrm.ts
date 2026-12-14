@@ -8,7 +8,8 @@ export const api = productClient<'/hrm/'>()
 export { ApiError } from './error'
 
 export type Employee = components['schemas']['Employee']
-export type EmployeeInput = components['schemas']['EmployeeInput']
+// The profile's values, as sent by an edit (with its version) and by a create (with a code).
+export type EmployeeInput = Omit<components['schemas']['EmployeeUpdate'], 'version'>
 export type EmployeeListItem = components['schemas']['EmployeeListItem']
 export type Dependent = components['schemas']['Dependent']
 export type DependentInput = components['schemas']['DependentInput']

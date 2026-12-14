@@ -12,6 +12,7 @@ import { MissingValue } from '@/shared/ui/MissingValue'
 import { EditablePanel, Form, FormActions, FormFields, OrgUnitField, SelectField, SensitiveValue, TextField } from '@/shared/ui/form'
 import { FormModal } from '@/shared/ui/page'
 import { icon } from '@/shared/ui/theme'
+import { useDocumentMutation } from '@/shared/document'
 import { employeeDocType } from '../keys'
 import { tenure } from '../tenure'
 import { EmployeeField } from './EmployeeField'
@@ -50,8 +51,9 @@ export function EmployeeProfile({ employee: e, onSaved }: { employee: Employee; 
     setAll(!all)
   }
   const edit = (part: Part) => (close: () => void) => <PartForm employee={e} part={part} onClose={close} onSaved={saved} />
-  // An empty value: "+ Bổ sung" opening the card's form for who may edit.
-  const or = (open: () => void, label: string, value: ReactNode) => value || <MissingValue label={label} onAdd={canEdit ? open : undefined} />
+  const canAttendance = e.allowed_actions.includes('edit_attendance')
+  // An empty value: "+ Bổ sung" opening the card's form for who may edit that card.
+  const or = (open: () => void, label: string, value: ReactNode, editable = canEdit) => value || <MissingValue label={label} onAdd={editable ? open : undefined} />
 
   return (
     <>
@@ -101,15 +103,15 @@ export function EmployeeProfile({ employee: e, onSaved }: { employee: Employee; 
       <EditablePanel
         title={t('hrm.employee.section.attendance')}
         icon={IconClockHour4}
-        editable={e.allowed_actions.includes('edit_attendance')}
+        editable={canAttendance}
         edit={(close) => <AttendanceForm employee={e} onClose={close} onSaved={saved} />}
       >
         {(open) => (
           <FieldList
             stacked
             rows={[
-              [t('hrm.employee.shift'), or(open, t('hrm.employee.shift'), shiftName(e.shift_type_id ?? undefined))],
-              [t('hrm.employee.attendance_code'), or(open, t('hrm.employee.attendance_code'), e.attendance_code)],
+              [t('hrm.employee.shift'), or(open, t('hrm.employee.shift'), shiftName(e.shift_type_id ?? undefined), canAttendance)],
+              [t('hrm.employee.attendance_code'), or(open, t('hrm.employee.attendance_code'), e.attendance_code, canAttendance)],
             ]}
           />
         )}
@@ -158,10 +160,14 @@ export function EmployeeProfile({ employee: e, onSaved }: { employee: Employee; 
 // PartForm edits one part in its card with a form holding the whole employee: the API saves it as a whole.
 function PartForm({ employee: e, part, onClose, onSaved }: { employee: Employee; part: Part; onClose: () => void; onSaved: () => Promise<void> }) {
   const { t } = useTranslation()
-  const { form, save, errorFields } = useEmployeeForm(e, async () => {
-    await onSaved()
-    onClose()
-  })
+  const { form, save, errorFields, dialog } = useEmployeeForm(
+    e,
+    async () => {
+      await onSaved()
+      onClose()
+    },
+    onClose,
+  )
   return (
     // Errors mapped to a field belong to the main part; elsewhere they show as the form's banner.
     <Form form={form} onSubmit={save} errorFields={part === 'main' ? errorFields : undefined}>
@@ -171,6 +177,7 @@ function PartForm({ employee: e, part, onClose, onSaved }: { employee: Employee;
         {part === 'sensitive' && <SensitiveFields employee={e} canView={e.allowed_actions.includes('view_sensitive')} canEdit />}
       </FormFields>
       <FormActions submitLabel={t('hrm.common.save')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
+      {dialog}
     </Form>
   )
 }
@@ -178,10 +185,14 @@ function PartForm({ employee: e, part, onClose, onSaved }: { employee: Employee;
 // MoveModal moves an employee to another department (and manager).
 export function MoveModal({ employee: e, move, onClose, onSaved }: { employee: Employee; move: Move; onClose: () => void; onSaved: () => Promise<void> }) {
   const { t } = useTranslation()
-  const { form, save, errorFields } = useEmployeeForm(e, async () => {
-    await onSaved()
-    onClose()
-  })
+  const { form, save, errorFields, dialog } = useEmployeeForm(
+    e,
+    async () => {
+      await onSaved()
+      onClose()
+    },
+    onClose,
+  )
   return (
     <FormModal open title={t(`hrm.employee.${move}_title`, { name: e.full_name })} onOpenChange={onClose}>
       <Form form={form} onSubmit={save} errorFields={errorFields}>
@@ -193,6 +204,7 @@ export function MoveModal({ employee: e, move, onClose, onSaved }: { employee: E
           current={e.manager_id && e.manager_code && e.manager_name ? { id: e.manager_id, code: e.manager_code, name: e.manager_name } : undefined}
         />
         <FormActions submitLabel={t(`hrm.employee.${move}`)} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
+        {dialog}
       </Form>
     </FormModal>
   )
@@ -206,17 +218,22 @@ function AttendanceForm({ employee: e, onClose, onSaved }: { employee: Employee;
   const shifts = (useShiftTypes().data ?? [])
     .filter((x) => x.active || x.id === e.shift_type_id)
     .map((x) => ({ value: String(x.id), label: `${x.name} (${x.start_time}–${x.end_time})` }))
+  // The version the card was opened on, as in useEmployeeForm.
+  const [version] = useState(e.version)
+  const mutation = useDocumentMutation(employeeDocType, e.id, version, { message: t('hrm.employee.conflict'), onReload: onClose })
   const form = useForm<AttendanceValues>({
     mode: 'onBlur',
     defaultValues: { shift_type_id: e.shift_type_id ? String(e.shift_type_id) : null, attendance_code: e.attendance_code ?? '' },
   })
   async function save(v: AttendanceValues) {
     const code = v.attendance_code.trim()
-    await unwrap(
-      api.PUT('/hrm/employees/{id}/attendance', {
-        params: { path: { id: e.id } },
-        body: { shift_type_id: v.shift_type_id ? Number(v.shift_type_id) : null, attendance_code: code || null },
-      }),
+    await mutation.run((at) =>
+      unwrap(
+        api.PUT('/hrm/employees/{id}/attendance', {
+          params: { path: { id: e.id } },
+          body: { shift_type_id: v.shift_type_id ? Number(v.shift_type_id) : null, attendance_code: code || null, version: at },
+        }),
+      ),
     )
     await onSaved()
     onClose()
@@ -228,6 +245,7 @@ function AttendanceForm({ employee: e, onClose, onSaved }: { employee: Employee;
         <TextField name="attendance_code" label={t('hrm.employee.attendance_code')} description={t('hrm.employee.attendance_code_hint')} maxLength={50} short />
       </FormFields>
       <FormActions submitLabel={t('hrm.common.save')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
+      {mutation.dialog}
     </Form>
   )
 }

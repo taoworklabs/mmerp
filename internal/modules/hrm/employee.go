@@ -162,7 +162,7 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 		}
 	}
 	return Employee{
-		ID: e.ID, Code: e.Code,
+		ID: e.ID, Code: e.Code, Version: e.Version,
 		EmployeeFields: EmployeeFields{
 			FullName: e.FullName, DateOfBirth: platform.DatePtr(e.DateOfBirth), Gender: platform.TextPtr(e.Gender),
 			Phone: platform.TextPtr(e.Phone), Email: platform.TextPtr(e.Email), Address: platform.TextPtr(e.Address), OrgUnitID: e.OrgUnitID,
@@ -238,13 +238,15 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 	return id, err
 }
 
-// UpdateEmployee replaces the plain fields and the sensitive fields listed in in.
-func (s *Service) UpdateEmployee(ctx context.Context, id int64, in EmployeeInput) error {
-	return s.updateEmployee(ctx, id, in, true)
+// UpdateEmployee replaces the plain fields and the sensitive fields listed in in, made on the
+// employee at version.
+func (s *Service) UpdateEmployee(ctx context.Context, id int64, in EmployeeInput, version int32) error {
+	return s.updateEmployee(ctx, id, in, true, &version)
 }
 
 // updateEmployee is UpdateEmployee; without checkCycle the caller checks the manager tree itself.
-func (s *Service) updateEmployee(ctx context.Context, id int64, in EmployeeInput, checkCycle bool) error {
+// A nil version (an import, which overwrites by design) skips the version check.
+func (s *Service) updateEmployee(ctx context.Context, id int64, in EmployeeInput, checkCycle bool, version *int32) error {
 	return platform.InTx(ctx, func(ctx context.Context) error {
 		if _, err := s.visible(ctx, id); err != nil {
 			return err
@@ -255,6 +257,9 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, in EmployeeInput
 		}
 		if err := s.require(ctx, PermEdit, old.OrgUnitID); err != nil {
 			return err
+		}
+		if version != nil && *version != old.Version {
+			return record.ErrVersionConflict
 		}
 		row, err := s.prepare(ctx, old, in)
 		if err != nil {

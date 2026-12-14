@@ -49,6 +49,12 @@ type SensitiveTails struct {
 	BankAccount       *string `json:"bank_account"`
 }
 
+// EmployeeUpdate is an edit of the profile, made on the employee as read at Version.
+type EmployeeUpdate struct {
+	EmployeeInput
+	Version int32 `json:"version" doc:"The employee's version the edit was made on; another is version_conflict"`
+}
+
 type NewEmployee struct {
 	Code string `json:"code,omitempty" maxLength:"50" doc:"Empty or absent: issued from the hrm.employee code series"`
 	EmployeeInput
@@ -57,6 +63,8 @@ type NewEmployee struct {
 type Employee struct {
 	ID   int64  `json:"id"`
 	Code string `json:"code"`
+	// Bumped by every write of the employee; sent back with an edit.
+	Version int32 `json:"version"`
 	EmployeeFields
 	// Set with PUT /hrm/employees/{id}/attendance, not with the profile.
 	ShiftTypeID    *int64            `json:"shift_type_id" doc:"The default shift; without one, attendance gives no days worked"`
@@ -124,4 +132,5 @@ type EmployeeExportParams struct {
 type EmployeeAttendance struct {
 	ShiftTypeID    *int64  `json:"shift_type_id" doc:"The default shift; null for none"`
 	AttendanceCode *string `json:"attendance_code" maxLength:"50" doc:"The employee's ID on the time clock, unique; null or empty for none"`
+	Version        int32   `json:"version" doc:"The employee's version the edit was made on; another is version_conflict"`
 }

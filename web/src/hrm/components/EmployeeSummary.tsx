@@ -5,6 +5,7 @@ import { ApiError, type Employee } from '@/shared/api/hrm'
 import { useMe } from '@/shared/auth/me'
 import { currentYear, formatDecimal, today } from '@/shared/i18n'
 import { MissingValue } from '@/shared/ui/MissingValue'
+import { LoadFailed } from '@/shared/ui/states'
 import { useLeaveBalances } from '../hooks/useEmployeeRecords'
 import { tenure } from '../tenure'
 import { EmployeeLink } from './EmployeeLink'
@@ -59,7 +60,9 @@ export function EmployeeSummary({ employee: e, onTransfer }: { employee: Employe
       label,
       balances.isPending
         ? loading
-        : left
+        : balances.isError
+          ? <LoadFailed onRetry={() => void balances.refetch()} />
+          : left
           ? t('hrm.leave.balance_left', { left: formatDecimal(left.days) })
           : <MissingValue label={label} to={can('adjust_leave_balance') ? "?tab=balances" : undefined} />,
     ])

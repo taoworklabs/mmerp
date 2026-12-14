@@ -2,6 +2,7 @@
   "shared.app.title": "Business management suite",
   "shared.locale.vi": "Tiếng Việt",
   "shared.locale.en": "English",
+  "shared.state.load_failed": "Couldn't load",
   "shared.state.retry": "Try again",
   "shared.state.loading": "Loading",
   "shared.notfound.title": "Page not found",
