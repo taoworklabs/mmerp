@@ -989,7 +989,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change some fields of an employee
+         * @description Changes the fields sent and returns the employee as saved; a field left out is unchanged, null clears it. null for full_name, org_unit_id or hire_date is invalid_request; a version other than the stored one is version_conflict.
+         */
+        patch: operations["patch-employee"];
         trace?: never;
     };
     "/hrm/employees/{id}/attendance": {
@@ -4490,6 +4494,36 @@ export interface components {
             status: "active" | "terminated";
             /** Format: date */
             termination_date: string | null;
+        };
+        EmployeePatch: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/EmployeePatch.json
+             */
+            readonly $schema?: string;
+            address?: string | null;
+            /** Format: date */
+            date_of_birth?: string | null;
+            email?: string | null;
+            full_name?: string;
+            /** @enum {string|null} */
+            gender?: "male" | "female" | "other" | null;
+            /** Format: date */
+            hire_date?: string;
+            /** Format: int64 */
+            manager_id?: number | null;
+            /** Format: int64 */
+            org_unit_id?: number;
+            phone?: string | null;
+            sensitive?: components["schemas"]["SensitiveValues"];
+            /** @description Login of the linked account */
+            user_login?: string | null;
+            /**
+             * Format: int32
+             * @description The employee's version the edit was made on; another is version_conflict
+             */
+            version: number;
         };
         EmployeeUpdate: {
             /**
@@ -11330,6 +11364,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "patch-employee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmployeePatch"];
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Employee"];
+                };
             };
             /** @description Error */
             default: {

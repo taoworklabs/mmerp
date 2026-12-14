@@ -55,6 +55,24 @@ type EmployeeUpdate struct {
 	Version int32 `json:"version" doc:"The employee's version the edit was made on; another is version_conflict"`
 }
 
+// EmployeePatch changes some fields of an employee, made on the employee as read at Version. A
+// field left out is unchanged; null clears one that may be empty. The termination date is set by a
+// termination and the attendance fields by PUT /hrm/employees/{id}/attendance, so neither is here.
+type EmployeePatch struct {
+	Version     int32            `json:"version" doc:"The employee's version the edit was made on; another is version_conflict"`
+	FullName    *string          `json:"full_name,omitempty" minLength:"1" maxLength:"200" nullable:"false"`
+	DateOfBirth *string          `json:"date_of_birth,omitempty" nullable:"true" format:"date"`
+	Gender      *string          `json:"gender,omitempty" nullable:"true" enum:"male,female,other"`
+	Phone       *string          `json:"phone,omitempty" nullable:"true" maxLength:"50"`
+	Email       *string          `json:"email,omitempty" nullable:"true" maxLength:"200"`
+	Address     *string          `json:"address,omitempty" nullable:"true" maxLength:"500"`
+	OrgUnitID   *int64           `json:"org_unit_id,omitempty" nullable:"false"`
+	ManagerID   *int64           `json:"manager_id,omitempty" nullable:"true"`
+	UserLogin   *string          `json:"user_login,omitempty" nullable:"true" maxLength:"200" doc:"Login of the linked account"`
+	HireDate    *string          `json:"hire_date,omitempty" format:"date" nullable:"false"`
+	Sensitive   *SensitiveValues `json:"sensitive,omitempty"`
+}
+
 type NewEmployee struct {
 	Code string `json:"code,omitempty" maxLength:"50" doc:"Empty or absent: issued from the hrm.employee code series"`
 	EmployeeInput

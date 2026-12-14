@@ -278,6 +278,7 @@ A change is done when what it adds keeps the contract intact from table to scree
 - **Queries:** only through sqlc, no dynamically assembled SQL.
 - **Frontend:** only use types generated from OpenAPI; never redeclare API types by hand.
 - **API readable by agents:** every Huma operation has a `Summary` (what it does, in a few words) and a `Description` (when to use it, what it returns, its error codes); request and response fields carry `doc` tags with units and meaning (money in minor units, which date). Errors are stable codes with parameters. An agent reads this spec to pick and call operations ([platform.md](./platform.md#api-and-ai-access)). Many existing operations lack them; add them when touching a route.
+- **Editing a record:** a `PATCH` changes only the keys its body sends (null clears a field, a key left out keeps it) and carries the `version` it was made on; another version is `version_conflict`. Keys are read with `platform.Present`, which also refuses null for fields that cannot be empty.
 - **Localisation:** a number the law changes from time to time is data, not a constant; a country concept is a kind with an amount, not a field ([Localisation](#localisation)).
 - **Lists through the data engine:** list filters and sort keys are declared through `data.List`, so screens and agents filter the same way.
 - **Module-specific status:** each status column has a single transition function, with tests for forbidden transitions.
