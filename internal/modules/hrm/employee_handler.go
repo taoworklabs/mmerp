@@ -20,6 +20,12 @@ type updateEmployeeInput struct {
 	Body EmployeeUpdate
 }
 
+type patchEmployeeInput struct {
+	ID      int64 `path:"id"`
+	RawBody []byte
+	Body    EmployeePatch
+}
+
 type sensitiveInput struct {
 	ID    int64  `path:"id"`
 	Field string `path:"field" enum:"national_id,social_insurance_no,tax_code,bank_account"`
@@ -79,6 +85,18 @@ func registerEmployeeHandlers(api huma.API, s *Service) {
 	huma.Register(api, huma.Operation{OperationID: "update-employee", Method: http.MethodPut, Path: "/hrm/employees/{id}", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *updateEmployeeInput) (*struct{}, error) {
 			return nil, s.UpdateEmployee(ctx, in.ID, in.Body.EmployeeInput, in.Body.Version)
+		})
+	huma.Register(api, huma.Operation{OperationID: "patch-employee", Method: http.MethodPatch, Path: "/hrm/employees/{id}",
+		Summary: "Change some fields of an employee",
+		Description: "Changes the fields sent and returns the employee as saved; a field left out is unchanged, null clears it. " +
+			"null for full_name, org_unit_id or hire_date is invalid_request; a version other than the stored one is version_conflict."},
+		func(ctx context.Context, in *patchEmployeeInput) (*employeeOutput, error) {
+			sent, err := platform.Present(in.RawBody, "full_name", "org_unit_id", "hire_date")
+			if err != nil {
+				return nil, err
+			}
+			e, err := s.PatchEmployee(ctx, in.ID, in.Body, sent)
+			return &employeeOutput{Body: e}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "reveal-employee-sensitive", Method: http.MethodGet, Path: "/hrm/employees/{id}/sensitive/{field}",
 		Description: "Each call is audited."},

@@ -51,6 +51,24 @@ func TestEmployeeAPI(t *testing.T) {
 		t.Fatalf("actions = %d %s", rec.Code, rec.Body)
 	}
 
+	// PATCH tells a left-out field from a null one by the keys of the body.
+	path := fmt.Sprintf("/api/hrm/employees/%d", emp)
+	rec = c.do("PATCH", path, `{"version":1,"phone":"0912","date_of_birth":null}`)
+	var patched struct {
+		FullName string  `json:"full_name"`
+		Phone    *string `json:"phone"`
+		Version  int32   `json:"version"`
+	}
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &patched) != nil || patched.FullName != "An" || patched.Phone == nil || *patched.Phone != "0912" || patched.Version != 2 {
+		t.Fatalf("patch = %d %s", rec.Code, rec.Body)
+	}
+	rec = c.do("PATCH", path, `{"version":2,"phone":null}`)
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &patched) != nil || patched.Phone != nil || patched.FullName != "An" {
+		t.Fatalf("clear phone = %d %s", rec.Code, rec.Body)
+	}
+	wantCode(t, c.do("PATCH", path, `{"version":3,"full_name":null}`), 422, "invalid_request")
+	wantCode(t, c.do("PATCH", path, `{"version":1,"full_name":"B"}`), 409, "version_conflict")
+
 	off := &client{t: t, h: app.New(env(t, pool, nil), app.Modules(), nil), cookie: c.cookie}
 	if rec := off.do("GET", "/api/hrm/employees", ""); rec.Code != 200 {
 		t.Fatalf("disabled product list = %d", rec.Code)

@@ -241,12 +241,55 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 // UpdateEmployee replaces the plain fields and the sensitive fields listed in in, made on the
 // employee at version.
 func (s *Service) UpdateEmployee(ctx context.Context, id int64, in EmployeeInput, version int32) error {
-	return s.updateEmployee(ctx, id, in, true, &version)
+	return s.updateEmployee(ctx, id, func(store.GetEmployeeRow) EmployeeInput { return in }, true, &version)
 }
 
-// updateEmployee is UpdateEmployee; without checkCycle the caller checks the manager tree itself.
-// A nil version (an import, which overwrites by design) skips the version check.
-func (s *Service) updateEmployee(ctx context.Context, id int64, in EmployeeInput, checkCycle bool, version *int32) error {
+// PatchEmployee changes the fields of p that sent names (the keys of the request body) and returns
+// the employee as saved. The fields left out keep what is stored when the employee is locked, so
+// two edits of different fields never write each other's old values back.
+func (s *Service) PatchEmployee(ctx context.Context, id int64, p EmployeePatch, sent map[string]bool) (Employee, error) {
+	merge := func(cur store.GetEmployeeRow) EmployeeInput {
+		in := EmployeeInput{EmployeeFields: EmployeeFields{
+			FullName: cur.FullName, DateOfBirth: platform.DatePtr(cur.DateOfBirth), Gender: platform.TextPtr(cur.Gender),
+			Phone: platform.TextPtr(cur.Phone), Email: platform.TextPtr(cur.Email), Address: platform.TextPtr(cur.Address),
+			OrgUnitID: cur.OrgUnitID, ManagerID: platform.Int8Ptr(cur.ManagerID), UserLogin: platform.TextPtr(cur.UserLogin),
+			HireDate: *platform.DatePtr(cur.HireDate), TerminationDate: platform.DatePtr(cur.TerminationDate),
+		}, Sensitive: p.Sensitive}
+		f := &in.EmployeeFields
+		set := func(key string, apply func()) {
+			if sent[key] {
+				apply()
+			}
+		}
+		// The three required fields cannot be cleared; the handler refuses null for them.
+		if p.FullName != nil {
+			set("full_name", func() { f.FullName = *p.FullName })
+		}
+		if p.OrgUnitID != nil {
+			set("org_unit_id", func() { f.OrgUnitID = *p.OrgUnitID })
+		}
+		if p.HireDate != nil {
+			set("hire_date", func() { f.HireDate = *p.HireDate })
+		}
+		set("date_of_birth", func() { f.DateOfBirth = p.DateOfBirth })
+		set("gender", func() { f.Gender = p.Gender })
+		set("phone", func() { f.Phone = p.Phone })
+		set("email", func() { f.Email = p.Email })
+		set("address", func() { f.Address = p.Address })
+		set("manager_id", func() { f.ManagerID = p.ManagerID })
+		set("user_login", func() { f.UserLogin = p.UserLogin })
+		return in
+	}
+	if err := s.updateEmployee(ctx, id, merge, true, &p.Version); err != nil {
+		return Employee{}, err
+	}
+	return s.Employee(ctx, id)
+}
+
+// updateEmployee is UpdateEmployee with the input built from the locked employee; without
+// checkCycle the caller checks the manager tree itself. A nil version (an import, which
+// overwrites by design) skips the version check.
+func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store.GetEmployeeRow) EmployeeInput, checkCycle bool, version *int32) error {
 	return platform.InTx(ctx, func(ctx context.Context) error {
 		if _, err := s.visible(ctx, id); err != nil {
 			return err
@@ -261,6 +304,11 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, in EmployeeInput
 		if version != nil && *version != old.Version {
 			return record.ErrVersionConflict
 		}
+		cur, err := store.GetEmployee.Run(ctx, id)
+		if err != nil {
+			return err
+		}
+		in := build(cur)
 		row, err := s.prepare(ctx, old, in)
 		if err != nil {
 			return err

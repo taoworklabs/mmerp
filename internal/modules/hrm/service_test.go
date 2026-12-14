@@ -161,6 +161,87 @@ func TestEmployeeVersionConflict(t *testing.T) {
 	}
 }
 
+// A patch changes only the fields it names: a value sets one, null clears it, a left-out one
+// keeps what is stored, even when another edit saved it after the patch was opened.
+func TestPatchEmployee(t *testing.T) {
+	f := newFixture(t)
+	hr := f.ctxFor("hr", "hr@A", "hr@B")
+	sens := f.ctxFor("sens", "hr@A", "sensitive_viewer@A")
+	in := employee("P1", f.a)
+	in.Phone, in.Email = str("0901"), str("p1@example.com")
+	id := must(t)(f.hrm.CreateEmployee(hr, in))
+	all := func(keys ...string) map[string]bool {
+		m := map[string]bool{}
+		for _, k := range keys {
+			m[k] = true
+		}
+		return m
+	}
+
+	opened := f.version(id)
+	e, err := f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: opened, Phone: str("0912"), Email: nil}, all("phone", "email"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Phone == nil || *e.Phone != "0912" || e.Email != nil || e.FullName != "Nhân viên P1" || e.Version != opened+1 {
+		t.Fatalf("after the patch: %+v", e)
+	}
+	// The same patch on the old version is refused and saves nothing.
+	_, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: opened, FullName: str("Đổi tên")}, all("full_name"))
+	wantErr(t, err, "version_conflict")
+
+	// A field set in the struct but not sent is not written.
+	e, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version, FullName: str("Tên mới"), Phone: nil}, all("full_name"))
+	if err != nil || e.FullName != "Tên mới" || e.Phone == nil || *e.Phone != "0912" {
+		t.Fatalf("name patch: %+v %v", e, err)
+	}
+	var data string
+	f.check(f.system.QueryRow(f.admin, `SELECT data::text FROM audit.log WHERE action = 'hrm.employee_updated' AND doc_id = $1 ORDER BY id DESC LIMIT 1`, id).Scan(&data))
+	if !strings.Contains(data, "full_name") || strings.Contains(data, "phone") {
+		t.Fatalf("audit of the name patch = %s", data)
+	}
+
+	// Moving to B needs edit rights there; the move keeps the other fields.
+	viewer := f.ctxFor("hr_a_only", "hr@A")
+	_, err = f.hrm.PatchEmployee(viewer, id, hrm.EmployeePatch{Version: e.Version, OrgUnitID: &f.b}, all("org_unit_id"))
+	if !errors.Is(err, platform.ErrForbidden) {
+		t.Fatalf("move by hr of A only: %v", err)
+	}
+	e, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version, OrgUnitID: &f.b}, all("org_unit_id"))
+	if err != nil || e.OrgUnitID != f.b || e.FullName != "Tên mới" {
+		t.Fatalf("move: %+v %v", e, err)
+	}
+	e, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version, OrgUnitID: &f.a}, all("org_unit_id"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Sensitive values need their own permission and change only the fields listed.
+	_, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version, Sensitive: &hrm.SensitiveValues{TaxCode: str("8001")}}, all("sensitive"))
+	if !errors.Is(err, platform.ErrForbidden) {
+		t.Fatalf("hr without the sensitive role: %v", err)
+	}
+	e, err = f.hrm.PatchEmployee(sens, id, hrm.EmployeePatch{Version: e.Version, Sensitive: &hrm.SensitiveValues{TaxCode: str("8001"), NationalID: str("079123456789")}}, all("sensitive"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err = f.hrm.PatchEmployee(sens, id, hrm.EmployeePatch{Version: e.Version, Sensitive: &hrm.SensitiveValues{TaxCode: str("")}}, all("sensitive"))
+	if err != nil || e.Sensitive.TaxCode || !e.Sensitive.NationalID {
+		t.Fatalf("clearing the tax code: %+v %v", e.Sensitive, err)
+	}
+
+	// The manager and the account link may be cleared again.
+	mgr := must(t)(f.hrm.CreateEmployee(hr, employee("P2", f.a)))
+	e, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version, ManagerID: &mgr}, all("manager_id"))
+	if err != nil || e.ManagerID == nil || *e.ManagerID != mgr {
+		t.Fatalf("set manager: %+v %v", e.ManagerID, err)
+	}
+	e, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version}, all("manager_id"))
+	if err != nil || e.ManagerID != nil {
+		t.Fatalf("clear manager: %+v %v", e.ManagerID, err)
+	}
+}
+
 // An employee saved without a code gets the next one of the series, past typed codes;
 // the code then never changes.
 func TestIssuedEmployeeCodes(t *testing.T) {
