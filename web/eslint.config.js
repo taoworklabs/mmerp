@@ -26,7 +26,7 @@ const pageTemplate = {
 
 // A record's or document's page is a DetailView: the pieces it is made of may not be assembled by
 // hand in an area. Checked by name, so no import path (a barrel, a file, an alias) gets round it.
-const detailPieces = new Set(['RecordPage', 'DocumentPage', 'DetailPage', 'EditablePanel', 'RecordColumns', 'KeyFacts', 'InlineEditField'])
+const detailPieces = new Set(['RecordPage', 'DocumentPage', 'DetailPage', 'EditablePanel', 'RecordColumns', 'KeyFacts'])
 const shared = /^(@\/shared\/|@mmerp\/ui$)/
 const detailView = {
   meta: { type: 'problem', messages: { piece: '{{name}} assembles a detail page by hand: use DetailView and FieldGroups from @/shared/detail.', all: 'Import names from {{source}}, not the whole module.' } },
@@ -42,10 +42,9 @@ const detailView = {
     return { ImportDeclaration: check, ExportNamedDeclaration: check, ExportAllDeclaration: (node) => shared.test(node.source.value) && context.report({ node, messageId: 'all', data: { source: node.source.value } }) }
   },
 }
-// Pages not moved to DetailView yet; remove a file once it is, never add one.
-const detailViewPending = [
-  'src/core/pages/UserPage.tsx',
-  // A personal dashboard, not a detail page, showing its figures as KeyFacts.
+// Pages that are not a record's or document's page and so stay outside DetailView; never add a detail page.
+const detailViewExempt = [
+  // A personal dashboard, showing its figures as KeyFacts.
   'src/hrm/me/DaysPage.tsx',
 ]
 
@@ -97,7 +96,7 @@ export default tseslint.config(
   },
   {
     files: areaFiles,
-    ignores: [...nonAreas, ...detailViewPending],
+    ignores: [...nonAreas, ...detailViewExempt],
     plugins: { detail: { rules: { 'detail-view': detailView } } },
     rules: { 'detail/detail-view': 'error' },
   },

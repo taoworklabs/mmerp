@@ -16,7 +16,7 @@ import { Overview } from './start'
 import { ApprovalPanelDoc, ActivityFeedDoc, AttachmentPanelDoc, DocumentPreviewDoc, DocumentStatusDoc } from './documents'
 import { BulkBarDoc, MoreActionsDoc, NoticeDoc, NotifyDoc, QueryViewDoc, SidePanelDoc, StatesDoc, UseActionDoc, UseConfirmDoc } from './actions'
 import { BulkPattern, ConfirmDeletePattern, CreateEditPattern, DocumentApprovalPattern, FilterSearchPattern, LoadingEmptyErrorPattern } from './patterns'
-import { EditablePanelDoc, FiltersDoc, FormDoc, FormModalDoc, InlineEditFieldDoc, LinesTableDoc } from './forms'
+import { EditablePanelDoc, FiltersDoc, FormDoc, FormModalDoc, LinesTableDoc } from './forms'
 import { CellGridDoc, DataTableDoc, DayGridDoc, FieldListDoc, KeyFactsDoc, PanelDoc, PersonAvatarDoc, SectionDoc, StatusBadgeDoc, TilesDoc, TreeListDoc } from './display'
 import { AnchorDoc, ButtonDoc, LayoutTextDoc, LoaderDoc, SkeletonDoc, TooltipDoc } from './kit'
 import { Colour, Icons, Principles, Spacing, Surfaces, Typography } from './foundations'
@@ -51,7 +51,6 @@ const pages: Record<Path, ComponentType> = {
   'mmerp/filters': FiltersDoc,
   'mmerp/form': FormDoc,
   'mmerp/form-modal': FormModalDoc,
-  'mmerp/inline-edit-field': InlineEditFieldDoc,
   'kit/key-facts': KeyFactsDoc,
   'mmerp/lines-table': LinesTableDoc,
   'mmerp/more-actions': MoreActionsDoc,

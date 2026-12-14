@@ -98,7 +98,7 @@ return (
 
 ## Record page
 
-Working example: `web/src/hrm/pages/EmployeePage.tsx` with `hrm/components/EmployeeOverview.tsx` (the adapter: model, access, save, groups) and `EmployeeSummary.tsx` (key facts). A record whose values are saved in two places, each with its own version and permission, routes each field in its adapter: `sales/components/CustomerOverview.tsx` saves the identity on the partner and the rest on the customer (its identity fields come from `useIdentityFields` in `@/shared/master`, shared with the partner and supplier pages). Pages not moved yet (`UserPage`) still use `RecordPage` with `EditablePanel` cards; ESLint lists them in `web/eslint.config.js` and refuses new ones.
+Working example: `web/src/hrm/pages/EmployeePage.tsx` with `hrm/components/EmployeeOverview.tsx` (the adapter: model, access, save, groups) and `EmployeeSummary.tsx` (key facts). A record whose values are saved in two places, each with its own version and permission, routes each field in its adapter: `sales/components/CustomerOverview.tsx` saves the identity on the partner and the rest on the customer (its identity fields come from `useIdentityFields` in `@/shared/master`, shared with the partner and supplier pages). A value with an endpoint of its own and no version (a user's name and email, `core/pages/UserPage.tsx`) is saved there by its patch key. ESLint refuses a page assembled by hand.
 
 ```tsx
 const f = defineFields<EmployeeEdit>()                      // the model the page edits, not the read DTO
