@@ -4,12 +4,12 @@ VALUES ($1, $2, $3, $4, $5)
 RETURNING id;
 
 -- name: UpdateSupplier :exec
-UPDATE purchase.suppliers SET payment_terms = $2, org_unit_id = $3, active = $4 WHERE id = $1;
+UPDATE purchase.suppliers SET payment_terms = $2, org_unit_id = $3, active = $4, version = version + 1 WHERE id = $1;
 
 -- name: GetSupplier :one
 -- The supplier role with its partner's identity.
-SELECT s.id, s.code, s.partner_id, p.code AS partner_code, p.name, p.tax_code, p.address, p.phone, p.email,
-       p.contact_name, s.payment_terms, s.org_unit_id, s.active, u.name AS org_unit_name
+SELECT s.id, s.code, s.version, s.partner_id, p.code AS partner_code, p.version AS partner_version, p.name, p.tax_code,
+       p.address, p.phone, p.email, p.contact_name, s.payment_terms, s.org_unit_id, s.active, u.name AS org_unit_name
 FROM purchase.suppliers s
 JOIN partner.partners p ON p.id = s.partner_id
 JOIN iam.org_units u ON u.id = s.org_unit_id

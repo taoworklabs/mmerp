@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/shared/api/core'
 import { canEditPartner } from '@/shared/master'
-import { supplierUpdateBody, newSupplierBody, takenPartnerId, withPartner, type SupplierValues } from './SupplierForm'
+import { newSupplierBody, takenPartnerId, withPartner, type SupplierValues } from './SupplierForm'
 
 const typed: SupplierValues = {
   code: '',
@@ -37,15 +37,6 @@ describe('new supplier', () => {
     expect(body.partner_id).toBe(7)
     expect(body).not.toHaveProperty('partner')
     expect(body).toMatchObject({ org_unit_id: 4, active: true, payment_terms: null })
-  })
-})
-
-describe('supplier edit', () => {
-  it('sends the identity only from the general card', () => {
-    expect(supplierUpdateBody(typed, true).partner).toMatchObject({ name: 'Ánh Dương' })
-    const role = supplierUpdateBody(typed, false)
-    expect(role).not.toHaveProperty('partner')
-    expect(role).toEqual({ payment_terms: null, org_unit_id: 4, active: true })
   })
 })
 

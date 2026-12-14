@@ -2427,7 +2427,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change some of a supplier's fields
+         * @description Changes the fields sent and returns the supplier as saved; a field left out is unchanged, null clears it. The identity is changed with PATCH /partners/{id}. null for org_unit_id or active is invalid_request; a version other than the stored one is version_conflict.
+         */
+        patch: operations["patch-supplier"];
         trace?: never;
     };
     "/purchase/suppliers/{id}/open-invoices": {
@@ -7556,8 +7560,12 @@ export interface components {
             partner_code: string;
             /** Format: int64 */
             partner_id: number;
+            /** Format: int32 */
+            partner_version: number;
             /** @description Prefilled on new purchase orders */
             payment_terms: string | null;
+            /** Format: int32 */
+            version: number;
         };
         PurchaseSupplierCopy: {
             address: string | null;
@@ -7591,6 +7599,23 @@ export interface components {
             payment_terms: string | null;
             phone: string | null;
             tax_code: string | null;
+        };
+        PurchaseSupplierPatch: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PurchaseSupplierPatch.json
+             */
+            readonly $schema?: string;
+            active?: boolean;
+            /** Format: int64 */
+            org_unit_id?: number;
+            payment_terms?: string | null;
+            /**
+             * Format: int32
+             * @description The supplier's version the edit was made on; another is version_conflict
+             */
+            version: number;
         };
         PurchaseSupplierUpdate: {
             /**
@@ -15452,6 +15477,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "patch-supplier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseSupplierPatch"];
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseSupplier"];
+                };
             };
             /** @description Error */
             default: {

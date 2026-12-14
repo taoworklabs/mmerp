@@ -68,7 +68,7 @@ func (s *Service) Supplier(ctx context.Context, id int64) (Supplier, error) {
 	}
 	// The identity is the partner's, so its own actions decide who edits it.
 	partnerActions, err := s.d.Partner.Actions(ctx, c.PartnerID)
-	return Supplier{ID: id, Code: c.Code, PartnerID: c.PartnerID, PartnerCode: c.PartnerCode, Partner: partnerFields(c),
+	return Supplier{ID: id, Code: c.Code, Version: c.Version, PartnerID: c.PartnerID, PartnerCode: c.PartnerCode, PartnerVersion: c.PartnerVersion, Partner: partnerFields(c),
 		SupplierFields: supplierFields(c), OrgUnitName: c.OrgUnitName, AllowedActions: actions, PartnerActions: partnerActions}, err
 }
 
@@ -118,6 +118,35 @@ func (s *Service) CreateSupplier(ctx context.Context, in NewSupplier) (int64, er
 // UpdateSupplier replaces a supplier's fields and, when given, its partner's identity;
 // moving it needs edit at both org units, changing the identity needs partner edit.
 func (s *Service) UpdateSupplier(ctx context.Context, id int64, in SupplierUpdate) error {
+	return s.updateSupplier(ctx, id, func(SupplierFields) SupplierFields { return in.SupplierFields }, in.Partner, nil)
+}
+
+// PatchSupplier changes the supplier role's fields that sent names (the keys of the request
+// body), made on the supplier at p.Version, and returns the supplier as saved. The identity is
+// the partner's and is changed on the partner, at its own version.
+func (s *Service) PatchSupplier(ctx context.Context, id int64, p SupplierPatch, sent map[string]bool) (Supplier, error) {
+	merge := func(f SupplierFields) SupplierFields {
+		if sent["payment_terms"] {
+			f.PaymentTerms = p.PaymentTerms
+		}
+		// Neither can be cleared; the handler refuses null for them.
+		if p.OrgUnitID != nil {
+			f.OrgUnitID = *p.OrgUnitID
+		}
+		if p.Active != nil {
+			f.Active = *p.Active
+		}
+		return f
+	}
+	if err := s.updateSupplier(ctx, id, merge, nil, &p.Version); err != nil {
+		return Supplier{}, err
+	}
+	return s.Supplier(ctx, id)
+}
+
+// updateSupplier writes the fields build makes of the locked supplier's and, when given, the
+// partner's identity. A nil version skips the version check.
+func (s *Service) updateSupplier(ctx context.Context, id int64, build func(SupplierFields) SupplierFields, identity *partner.PartnerFields, version *int32) error {
 	return platform.InTx(ctx, func(ctx context.Context) error {
 		// Locked first, so the checks and the audit diff see what a concurrent edit left;
 		// the partner row comes after.
@@ -135,11 +164,15 @@ func (s *Service) UpdateSupplier(ctx context.Context, id int64, in SupplierUpdat
 		if err := s.d.Record.WriteGate(ctx, ref); err != nil {
 			return err
 		}
+		in := build(supplierFields(old))
 		if err := s.require(ctx, PermSupplierEdit, old.OrgUnitID, in.OrgUnitID); err != nil {
 			return err
 		}
-		if in.Partner != nil {
-			if err := s.d.Partner.Update(ctx, old.PartnerID, *in.Partner); err != nil {
+		if version != nil && *version != old.Version {
+			return record.ErrVersionConflict
+		}
+		if identity != nil {
+			if err := s.d.Partner.Update(ctx, old.PartnerID, *identity); err != nil {
 				return err
 			}
 		}
@@ -152,7 +185,7 @@ func (s *Service) UpdateSupplier(ctx context.Context, id int64, in SupplierUpdat
 		if err != nil {
 			return err
 		}
-		return s.d.Audit.RecordChanges(ctx, "purchase.supplier_updated", audit.Ref{Type: supplierType, ID: id}, supplierChanges(supplierFields(old), in.SupplierFields))
+		return s.d.Audit.RecordChanges(ctx, "purchase.supplier_updated", audit.Ref{Type: supplierType, ID: id}, supplierChanges(supplierFields(old), in))
 	})
 }
 
@@ -206,12 +239,25 @@ type SupplierUpdate struct {
 	Partner *partner.PartnerFields `json:"partner,omitempty" doc:"Absent: the identity is left as it is"`
 }
 
+// SupplierPatch changes some of a supplier role's fields, made on the supplier as read at
+// Version. A field left out is unchanged; null clears one that may be empty.
+type SupplierPatch struct {
+	Version      int32   `json:"version" doc:"The supplier's version the edit was made on; another is version_conflict"`
+	PaymentTerms *string `json:"payment_terms,omitempty" nullable:"true" maxLength:"1000"`
+	OrgUnitID    *int64  `json:"org_unit_id,omitempty" nullable:"false"`
+	Active       *bool   `json:"active,omitempty" nullable:"false"`
+}
+
 type Supplier struct {
-	ID          int64                 `json:"id"`
-	Code        string                `json:"code"`
-	PartnerID   int64                 `json:"partner_id"`
-	PartnerCode string                `json:"partner_code"`
-	Partner     partner.PartnerFields `json:"partner"`
+	ID   int64  `json:"id"`
+	Code string `json:"code"`
+	// Bumped by every write of the supplier role; sent back with an edit.
+	Version     int32  `json:"version"`
+	PartnerID   int64  `json:"partner_id"`
+	PartnerCode string `json:"partner_code"`
+	// The partner's version, sent back with an edit of the identity.
+	PartnerVersion int32                 `json:"partner_version"`
+	Partner        partner.PartnerFields `json:"partner"`
 	SupplierFields
 	OrgUnitName string `json:"org_unit_name"`
 	// edit, attach.

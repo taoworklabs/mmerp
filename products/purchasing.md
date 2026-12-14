@@ -79,7 +79,7 @@ Supplier identity (a supplier may be a person) and its copies on documents: ordi
 
 ## Frontend
 
-Area `web/src/purchase`, menu: suppliers, purchase orders, goods receipts, supplier invoices, payments; configuration: approval rules. Documents use `DocumentPage`; the approval inbox previews orders, invoices and payments.
+Area `web/src/purchase`, menu: suppliers, purchase orders, goods receipts, supplier invoices, payments; configuration: approval rules. Documents use `DocumentScreen`; the approval inbox previews orders, invoices and payments. A supplier's page edits each value in place (`DetailView`): the supplier's own fields are saved on the supplier and the identity on its partner, each at its own version.
 
 ## Proving flow
 

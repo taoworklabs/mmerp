@@ -12716,6 +12716,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "partner_version": {
+            "format": "int32",
+            "type": "integer"
+          },
           "payment_terms": {
             "description": "Prefilled on new purchase orders",
             "maxLength": 1000,
@@ -12723,13 +12727,19 @@
               "string",
               "null"
             ]
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "code",
+          "version",
           "partner_id",
           "partner_code",
+          "partner_version",
           "partner",
           "org_unit_name",
           "allowed_actions",
@@ -12872,6 +12882,43 @@
           "org_unit_name",
           "active",
           "payment_terms"
+        ],
+        "type": "object"
+      },
+      "PurchaseSupplierPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PurchaseSupplierPatch.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "org_unit_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "payment_terms": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "The supplier's version the edit was made on; another is version_conflict",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
         ],
         "type": "object"
       },
@@ -26604,6 +26651,65 @@
             "description": "Error"
           }
         },
+        "tags": [
+          "purchase",
+          "purchase"
+        ]
+      },
+      "patch": {
+        "description": "Changes the fields sent and returns the supplier as saved; a field left out is unchanged, null clears it. The identity is changed with PATCH /partners/{id}. null for org_unit_id or active is invalid_request; a version other than the stored one is version_conflict.",
+        "operationId": "patch-supplier",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseSupplierPatch"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseSupplier"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Change some of a supplier's fields",
         "tags": [
           "purchase",
           "purchase"
