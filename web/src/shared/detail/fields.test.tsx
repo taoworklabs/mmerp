@@ -6,6 +6,8 @@ import { kinds } from './kinds'
 
 // Base UI's popover loads the kit's own React in this server render; closed, it renders nothing anyway.
 vi.mock('@mmerp/ui', async (original) => ({ ...(await original<typeof import('@mmerp/ui')>()), FieldPopover: () => null }))
+// The leave guard needs the app's router.
+vi.mock('@/shared/ui/form', async (original) => ({ ...(await original<typeof import('@/shared/ui/form')>()), useLeaveGuard: () => null }))
 
 type Model = { full_name: string; phone: string | null; hire_date: string; headcount: number | null; note: string | null }
 const f = defineFields<Model>()

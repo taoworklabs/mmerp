@@ -4,5 +4,7 @@
   ["no-restricted-syntax", "hrm/InlineStyle.tsx"],
   ["no-restricted-syntax", "app/InlineStyle.tsx"],
   ["i18next/no-literal-string", "sales/Literal.tsx"],
-  ["mmerp/page-template", "sales/pages/NoTemplatePage.tsx"]
+  ["mmerp/page-template", "sales/pages/NoTemplatePage.tsx"],
+  ["detail/detail-view", "sales/pages/HandMadeRecordPage.tsx"],
+  ["detail/detail-view", "hrm/AllOfPage.tsx"]
 ]

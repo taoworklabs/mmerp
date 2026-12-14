@@ -42,12 +42,16 @@ test('HR creates an employee with a sensitive field, edits it and adds a depende
   await expect(main.getByText('05/01/2026')).toBeVisible()
   await expect(page.getByText('••••••').first()).toBeVisible()
 
-  // Each part of the profile is edited on its own, in place in its card.
-  await main.getByRole('button', { name: 'Sửa Thông tin chính' }).click()
-  await main.getByRole('textbox', { name: 'Họ tên' }).fill('Lê Văn Đổi')
-  await main.getByRole('button', { name: 'Lưu' }).click()
+  // Each value is edited on its own, in a popover anchored to it; Enter saves.
+  await main.getByRole('button', { name: 'Sửa Họ tên' }).click()
+  const editor = page.getByRole('dialog', { name: 'Sửa họ tên' })
+  await expect(editor.getByRole('textbox', { name: 'Họ tên' })).toBeFocused()
+  await editor.getByRole('textbox', { name: 'Họ tên' }).fill('Lê Văn Đổi')
+  await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Lê Văn Đổi' })).toBeVisible()
-  await expect(main.getByRole('textbox', { name: 'Họ tên' })).toHaveCount(0)
+  await expect(editor).toHaveCount(0)
+  await expect(main.getByText('Đã lưu')).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Sửa Họ tên' })).toBeFocused()
   await expect(main.getByText(`Phòng A ${run}`)).toBeVisible()
 
   await page.getByRole('tab', { name: 'Người phụ thuộc' }).click()
@@ -95,42 +99,78 @@ test('leaving a record asks only when something was edited', async ({ page }) =>
     await page.getByRole('table', { name: 'Nhân viên' }).getByRole('link', { name: `A${run}-00` }).click()
     await expect(page).toHaveURL(new RegExp(`/hrm/employees/${ids.ea}$`))
   }
+  // Only opened, an editor loses nothing.
   await openFromList()
-  await page.getByRole('button', { name: 'Sửa Thông tin chính' }).click()
-  await page.getByRole('textbox', { name: 'Họ tên' }).fill('Tên đang sửa')
+  await page.getByRole('button', { name: 'Sửa Họ tên' }).click()
+  await page.evaluate(() => history.back())
+  await expect(page).toHaveURL(/\/hrm\/employees\?/)
+
+  await openFromList()
+  await page.getByRole('button', { name: 'Sửa Họ tên' }).click()
+  await page.getByRole('dialog', { name: 'Sửa họ tên' }).getByRole('textbox', { name: 'Họ tên' }).fill('Tên đang sửa')
+  // A click elsewhere closes the editor and keeps the draft, which still counts. While the editor
+  // is open the rest of the page is hidden from assistive technology, so it is found by tag.
+  await page.locator('h1').click()
+  await expect(page.getByRole('dialog', { name: 'Sửa họ tên' })).toHaveCount(0)
+  await expect(page.getByText('Có thay đổi chưa lưu')).toBeVisible()
   await page.evaluate(() => history.back())
   await expect(page.getByRole('dialog', { name: 'Rời trang?' })).toBeVisible()
   await page.getByRole('button', { name: 'Quay lại' }).click()
   await expect(page).toHaveURL(new RegExp(`/hrm/employees/${ids.ea}$`))
+  // Reopened, the editor holds the draft; Esc drops it.
+  await page.getByRole('button', { name: 'Sửa Họ tên' }).click()
+  await expect(page.getByRole('textbox', { name: 'Họ tên' })).toHaveValue('Tên đang sửa')
+  await page.keyboard.press('Escape')
+  await expect(page.getByText('Có thay đổi chưa lưu')).toHaveCount(0)
 
-  // Typing into a revealed sensitive field counts too.
+  // A new sensitive value typed in counts too.
   await openFromList()
-  await page.getByRole('button', { name: 'Sửa Thông tin nhạy cảm' }).click()
-  const sensitive = page.getByRole('region', { name: 'Thông tin nhạy cảm' })
-  await sensitive.getByRole('button', { name: 'Hiện Số CCCD hoặc hộ chiếu' }).click()
-  await sensitive.getByRole('textbox', { name: 'Số CCCD hoặc hộ chiếu' }).fill('123')
+  await page.getByRole('button', { name: 'Thay đổi Số CCCD hoặc hộ chiếu' }).click()
+  await page.getByRole('textbox', { name: 'Số CCCD hoặc hộ chiếu' }).fill('123')
   await page.evaluate(() => history.back())
   await expect(page.getByRole('dialog', { name: 'Rời trang?' })).toBeVisible()
 })
 
-test('a card saved on an older version is refused, not written over the newer one', async ({ page }) => {
+test('an edit made on an older version is refused in its editor, then saved on the newer one', async ({ page, baseURL }) => {
   await signInAs(page, hrA, `/hrm/employees/${ids.ea}`)
   const main = page.getByRole('region', { name: 'Thông tin chính' })
   const personal = page.getByRole('region', { name: 'Cá nhân và liên hệ' })
-  // Both cards are opened on the same version.
-  await main.getByRole('button', { name: 'Sửa Thông tin chính' }).click()
-  await personal.getByRole('button', { name: 'Sửa Cá nhân và liên hệ' }).click()
-  await personal.getByRole('textbox', { name: 'Điện thoại' }).fill('0912 345 678')
-  await personal.getByRole('button', { name: 'Lưu' }).click()
-  await expect(personal.getByRole('link', { name: '0912 345 678' })).toBeVisible()
+  await main.getByRole('button', { name: 'Sửa Họ tên' }).click()
+  const editor = page.getByRole('dialog', { name: 'Sửa họ tên' })
+  await editor.getByRole('textbox', { name: 'Họ tên' }).fill('Tên sau xung đột')
 
-  await main.getByRole('textbox', { name: 'Họ tên' }).fill('Tên ghi đè')
-  await main.getByRole('button', { name: 'Lưu' }).click()
-  const changed = page.getByRole('dialog', { name: 'Dữ liệu đã thay đổi' })
-  await expect(changed).toBeVisible()
-  await changed.getByRole('button', { name: 'Tải lại' }).click()
-  // Reload closes the stale edit; the phone saved first stands and the name is unchanged.
-  await expect(main.getByRole('textbox', { name: 'Họ tên' })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Tên ghi đè' })).toHaveCount(0)
+  // Meanwhile someone else saves the phone.
+  const api = await signedInApi(baseURL!)
+  const { version } = await (await api.get(`/api/hrm/employees/${ids.ea}`)).json()
+  expect((await api.patch(`/api/hrm/employees/${ids.ea}`, { data: { version, phone: '0912 345 678' } })).status()).toBe(200)
+
+  await editor.getByRole('button', { name: 'Lưu' }).click()
+  await expect(editor.getByText('Bản ghi vừa được người khác sửa')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tên sau xung đột' })).toHaveCount(0)
+  await editor.getByRole('button', { name: 'Xem bản mới' }).click()
+  // The newer version is shown under the editor (hidden from assistive technology meanwhile, so
+  // found by its label), which keeps the draft to be saved on it.
+  await expect(page.locator('section[aria-label="Cá nhân và liên hệ"]').getByText('0912 345 678')).toBeVisible()
+  await expect(editor.getByRole('textbox', { name: 'Họ tên' })).toHaveValue('Tên sau xung đột')
+  await editor.getByRole('button', { name: 'Lưu' }).click()
+  await expect(page.getByRole('heading', { name: 'Tên sau xung đột' })).toBeVisible()
+  // Neither save wrote over the other.
   await expect(personal.getByRole('link', { name: '0912 345 678' })).toBeVisible()
+})
+
+test('a value is edited in a sheet on a phone, and a rejected one shows why under the input', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 })
+  await signInAs(page, hrA, `/hrm/employees/${ids.ea}`)
+  await page.getByRole('button', { name: 'Sửa Email' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Sửa email' })
+  await expect(sheet).toBeVisible()
+  // At the bottom of the screen once it has slid in.
+  await expect.poll(async () => Math.round(((await sheet.boundingBox())?.y ?? 0) + ((await sheet.boundingBox())?.height ?? 0))).toBe(740)
+  await sheet.getByRole('textbox', { name: 'Email' }).fill('khong-hop-le')
+  await sheet.getByRole('button', { name: 'Lưu' }).click()
+  await expect(sheet.getByText('Email không hợp lệ.')).toBeVisible()
+  await sheet.getByRole('textbox', { name: 'Email' }).fill('an@example.com')
+  await sheet.getByRole('button', { name: 'Lưu' }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Cá nhân và liên hệ' }).getByRole('link', { name: 'an@example.com' })).toBeVisible()
 })

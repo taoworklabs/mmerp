@@ -5,6 +5,8 @@ import { ApiError } from '@/shared/api/error'
 export type EditState = {
   open: string | null
   drafts: Record<string, unknown>
+  // What each draft started from, to tell an edited draft from one only opened.
+  starts: Record<string, unknown>
   errors: Record<string, string>
   // The field whose save met a newer version of the record.
   conflict: string | null
@@ -28,7 +30,7 @@ export type EditAction =
   | { type: 'reloaded' }
   | { type: 'fade'; key: string }
 
-export const initialEditState: EditState = { open: null, drafts: {}, errors: {}, conflict: null, saving: null, saved: null }
+export const initialEditState: EditState = { open: null, drafts: {}, starts: {}, errors: {}, conflict: null, saving: null, saved: null }
 
 const without = <T>(m: Record<string, T>, key: string) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== key))
 
@@ -37,17 +39,18 @@ export function editReducer(s: EditState, a: EditAction): EditState {
     case 'open':
       // Another field's editor closes; its draft is kept like after a click elsewhere.
       if (s.saving) return s
-      return { ...s, open: a.key, drafts: a.key in s.drafts ? s.drafts : { ...s.drafts, [a.key]: a.start }, conflict: null }
+      if (a.key in s.drafts) return { ...s, open: a.key, conflict: null }
+      return { ...s, open: a.key, drafts: { ...s.drafts, [a.key]: a.start }, starts: { ...s.starts, [a.key]: a.start }, conflict: null }
     case 'change':
       return { ...s, drafts: { ...s.drafts, [a.key]: a.value }, errors: without(s.errors, a.key) }
     case 'leave':
       return s.saving ? s : { ...s, open: null, conflict: null }
     case 'cancel':
-      return { ...s, open: s.open === a.key ? null : s.open, drafts: without(s.drafts, a.key), errors: without(s.errors, a.key), conflict: null }
+      return { ...s, open: s.open === a.key ? null : s.open, drafts: without(s.drafts, a.key), starts: without(s.starts, a.key), errors: without(s.errors, a.key), conflict: null }
     case 'saving':
       return { ...s, saving: a.key, errors: without(s.errors, a.key), conflict: null }
     case 'saved':
-      return { ...s, saving: null, open: s.open === a.key ? null : s.open, drafts: without(s.drafts, a.key), saved: a.note ? a.key : s.saved }
+      return { ...s, saving: null, open: s.open === a.key ? null : s.open, drafts: without(s.drafts, a.key), starts: without(s.starts, a.key), saved: a.note ? a.key : s.saved }
     case 'failed':
       return { ...s, saving: null, errors: { ...s.errors, [a.key]: a.error } }
     case 'conflict':
@@ -57,6 +60,11 @@ export function editReducer(s: EditState, a: EditAction): EditState {
     case 'fade':
       return s.saved === a.key ? { ...s, saved: null } : s
   }
+}
+
+// edited lists the fields whose draft differs from what it started from: what leaving would lose.
+export function edited(s: EditState): string[] {
+  return Object.keys(s.drafts).filter((k) => !unchanged(s.drafts[k], s.starts[k]))
 }
 
 // isConflict: the record changed since it was read (409 version_conflict, or 412 for a stale If-Match).

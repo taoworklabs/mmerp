@@ -1,6 +1,7 @@
 import { Combobox } from '@mmerp/ui'
 import { IconSitemap } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
+import type * as React from 'react'
 import { useController, useFormContext } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type OrgUnit } from '@/shared/api/core'
@@ -80,7 +81,45 @@ export function OrgUnitFilter({ product, permission, label, value, onChange }: F
   )
 }
 
-// OrgUnitField shows the tree, limited to the units where the user has the permission.
+type SelectProps = Scope & {
+  id?: string
+  label: string
+  required?: boolean
+  clearable?: boolean
+  readOnly?: boolean
+  autoFocus?: boolean
+  error?: string
+  value: string | null
+  onChange: (value: string | null) => void
+  onBlur?: () => void
+  ref?: React.Ref<HTMLInputElement>
+}
+
+// OrgUnitSelect is the tree, limited to the units where the user has the permission, as a plain
+// input: the form's OrgUnitField and a record's field editor both use it.
+export function OrgUnitSelect({ product, permission, label, required, clearable, readOnly, error, ...input }: SelectProps) {
+  const { data = [] } = useOrgUnits({ product, permission })
+  const tree = useTreeSelect(data)
+  const chosen = tree.unitOf(input.value)
+  const clearing = useClearing(clearable, label)
+  return (
+    <Combobox
+      {...input}
+      data={tree.data}
+      renderOption={tree.renderOption}
+      // The chosen unit keeps the kind icon it has in the list.
+      leftSection={chosen && <OrgUnitIcon kind={chosen.kind} size={20} />}
+      label={label}
+      required={required && !readOnly}
+      error={error}
+      nothingFound="—"
+      {...clearing}
+      readOnly={readOnly}
+    />
+  )
+}
+
+// OrgUnitField is OrgUnitSelect in a form.
 export function OrgUnitField({
   name,
   label,
@@ -94,27 +133,20 @@ export function OrgUnitField({
   const { t } = useTranslation()
   const { control } = useFormContext()
   const { field, fieldState } = useController({ name, control, rules: { required: required ? t('shared.form.required') : false } })
-  const { data = [] } = useOrgUnits({ product, permission })
-  const tree = useTreeSelect(data)
-  const chosen = tree.unitOf(field.value ?? null)
-  const clearing = useClearing(clearable, label)
   return (
-    <Combobox
-      data={tree.data}
-      renderOption={tree.renderOption}
-      // The chosen unit keeps the kind icon it has in the list.
-      leftSection={chosen && <OrgUnitIcon kind={chosen.kind} size={20} />}
+    <OrgUnitSelect
       id={fieldId(name)}
       ref={field.ref}
       label={label}
-      required={required && !readOnly}
+      product={product}
+      permission={permission}
+      required={required}
+      clearable={clearable}
+      readOnly={readOnly}
       error={fieldState.error?.message ?? error}
       value={field.value ?? null}
       onChange={field.onChange}
       onBlur={field.onBlur}
-      nothingFound="—"
-      {...clearing}
-      readOnly={readOnly}
     />
   )
 }

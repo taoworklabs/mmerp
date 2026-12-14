@@ -25,6 +25,27 @@ export function UnsavedProvider({ children }: { children: ReactNode }) {
   return <UnsavedContext.Provider value={{ dirty, set }}>{children}</UnsavedContext.Provider>
 }
 
+// useLeaveGuard asks before leaving the page (in the app, or closing the tab) while dirty; render
+// the dialog it returns.
+export function useLeaveGuard(dirty: boolean): ReactNode {
+  const { t } = useTranslation()
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname + currentLocation.search !== nextLocation.pathname + nextLocation.search)
+  const [ask, dialog] = useConfirm()
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    void ask({ title: t('shared.form.leave_title'), message: t('shared.form.leave_unsaved'), confirmLabel: t('shared.form.leave'), danger: true }).then((ok) =>
+      ok ? blocker.proceed() : blocker.reset(),
+    )
+  }, [blocker, ask, t])
+  useEffect(() => {
+    if (!dirty) return
+    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', onUnload)
+    return () => window.removeEventListener('beforeunload', onUnload)
+  }, [dirty])
+  return dialog
+}
+
 // useUnsaved is true while a form of the page has unsaved edits; false outside a provider.
 export function useUnsaved() {
   return useContext(UnsavedContext)?.dirty ?? false
@@ -115,20 +136,7 @@ export function Form<T extends FieldValues>({ form, onSubmit, errorFields, id, c
     report?.(unsaved)
     return () => report?.(false)
   }, [report, unsaved])
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname + currentLocation.search !== nextLocation.pathname + nextLocation.search)
-  const [ask, dialog] = useConfirm()
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return
-    void ask({ title: t('shared.form.leave_title'), message: t('shared.form.leave_unsaved'), confirmLabel: t('shared.form.leave'), danger: true }).then((ok) =>
-      ok ? blocker.proceed() : blocker.reset(),
-    )
-  }, [blocker, ask, t])
-  useEffect(() => {
-    if (!dirty) return
-    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', onUnload)
-    return () => window.removeEventListener('beforeunload', onUnload)
-  }, [dirty])
+  const dialog = useLeaveGuard(dirty)
 
   return (
     <FormProvider {...form}>

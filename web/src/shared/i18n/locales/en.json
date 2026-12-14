@@ -452,6 +452,8 @@
   "shared.detail.conflict_discard": "Discard my change",
   "shared.detail.invalid_phone": "Not a valid phone number.",
   "shared.detail.invalid_email": "Not a valid email address.",
+  "shared.detail.replace": "Replace {{label}}",
+  "shared.detail.sensitive_hint": "Type a new value to replace the old one; save it empty to clear it.",
   "shared.page.back": "Back",
   "shared.page.breadcrumb": "Breadcrumb",
   "shared.section.edit": "Edit",

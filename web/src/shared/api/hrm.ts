@@ -10,6 +10,7 @@ export { ApiError } from './error'
 export type Employee = components['schemas']['Employee']
 // The profile's values, as sent by an edit (with its version) and by a create (with a code).
 export type EmployeeInput = Omit<components['schemas']['EmployeeUpdate'], 'version'>
+export type EmployeePatch = Omit<components['schemas']['EmployeePatch'], 'version'>
 export type EmployeeListItem = components['schemas']['EmployeeListItem']
 export type Dependent = components['schemas']['Dependent']
 export type DependentInput = components['schemas']['DependentInput']

@@ -90,7 +90,7 @@ describe('FieldValue and FieldPopover', () => {
     const value = page.getByText('nhà riêng').element()
     const before = value.getBoundingClientRect()
     await userEvent.click(page.getByRole('button', { name: 'Sửa Điện thoại' }))
-    const input = page.getByRole('textbox', { name: 'Điện thoại' })
+    const input = page.getByRole('dialog', { name: 'Sửa điện thoại' }).getByRole('textbox', { name: 'Điện thoại' })
     await expect.element(input).toHaveFocus()
     expect(value.getBoundingClientRect().top).toBe(before.top)
     expect(value.getBoundingClientRect().height).toBe(before.height)

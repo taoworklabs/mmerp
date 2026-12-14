@@ -190,7 +190,7 @@ const lineColumns: LineColumn[] = [
 | Leaving the input | Keeps it open: a half-typed value is neither saved nor lost |
 | No permission | `readOnly`: plain text, not a button |
 
-Use it only for a single value of master data that saves on its own, apart from the record (a user's email, in `core/pages/UserPage.tsx`); a record's groups of values are edited in their `EditablePanel` card instead (`EmployeeProfile`, `CustomerProfile`). Never for documents (they save as a whole with their version and approval), money, rates, quantities, sensitive fields, or a value whose change affects other fields; those stay in the form with one Save. Each inline save is one request, one version, one audit entry, and a toast is not needed: the value itself shows the result.
+Use it only for a single value of master data that saves on its own, apart from the record (a user's email, in `core/pages/UserPage.tsx`). A record on a `DetailView` edits each of its values in a popover instead (`FieldGroups`, `layout.md`), sensitive values included (a new value replaces the masked one) and values another depends on (a department, then its manager, each a field of its own). Documents keep their form and save as a whole with their version and approval; a document field edited in a popover only applies to the draft ("Áp dụng vào bản nháp"). Each record save is one request with the version, one audit entry, and no toast: "Đã lưu" shows by the value.
 
 ## Do / Don't
 

@@ -68,7 +68,7 @@ export function FieldPopover({ open, onClose, onSubmit, anchor, title, closeLabe
     >
       <Popover.Popup anchor={anchor} side="bottom" align="start" width={width} initialFocus={first} finalFocus={finalFocus} className={styles.popup}>
         <div className={styles.titleRow}>
-          <span className={styles.title}>{title}</span>
+          <Popover.Title className={styles.title}>{title}</Popover.Title>
           <Popover.Close render={<ActionIcon variant="subtle" tone="neutral" size="xs" aria-label={closeLabel} />}>
             <CloseIcon size={icon.text.size} />
           </Popover.Close>

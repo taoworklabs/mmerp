@@ -9,7 +9,17 @@ export type Access = 'hidden' | 'readonly' | 'editable'
 export type KindOptions = Record<string, unknown>
 
 // What an editor gets: the draft, how to change it, and why it cannot be saved.
-export type EditorProps<V> = { id: string; label: string; value: V; onChange: (value: V) => void; error?: string; required?: boolean; options: KindOptions }
+export type EditorProps<V> = {
+  id: string
+  label: string
+  value: V
+  onChange: (value: V) => void
+  error?: string
+  required?: boolean
+  // A line under the input on what to enter.
+  description?: string
+  options: KindOptions
+}
 
 // FieldKind is how one type of value is read, edited and checked. The shared kinds are in kinds.tsx;
 // a module adds its own (a lookup of employees) with defineKind.
@@ -41,6 +51,8 @@ export type Field<M> = {
   required?: boolean
   // Takes the whole row of its card (an address).
   wide?: boolean
+  // Shown under the input while editing: what to enter, where it is used.
+  hint?: string
   kind: FieldKind<unknown>
   read: (model: M) => unknown
   // What saving the draft sends.
@@ -71,6 +83,7 @@ type Options<M, V> = {
   access: Access
   required?: boolean
   wide?: boolean
+  hint?: string
   display?: (value: NonNullable<V>, model: M) => ReactNode
 }
 
@@ -94,6 +107,7 @@ export function defineFields<M>() {
       access: opts.access,
       required: opts.required,
       wide: opts.wide,
+      hint: opts.hint,
       kind: kind as FieldKind<unknown>,
       read: (m) => m[key],
       toPatch: (v) => ({ [key]: v }) as Partial<M>,
@@ -117,7 +131,7 @@ export function defineFields<M>() {
   function custom<V>(
     key: string,
     kind: FieldKind<V>,
-    opts: { label: string; access: Access; value: V; start?: V; toPatch: (value: V) => Partial<M>; extra?: ReactNode; editLabel?: string; wide?: boolean; required?: boolean },
+    opts: { label: string; access: Access; value: V; start?: V; toPatch: (value: V) => Partial<M>; extra?: ReactNode; editLabel?: string; hint?: string; wide?: boolean; required?: boolean },
   ): Field<M> {
     return {
       key,
@@ -125,6 +139,7 @@ export function defineFields<M>() {
       access: opts.access,
       wide: opts.wide,
       required: opts.required,
+      hint: opts.hint,
       kind: kind as FieldKind<unknown>,
       read: () => opts.value,
       start: 'start' in opts ? () => opts.start : undefined,
