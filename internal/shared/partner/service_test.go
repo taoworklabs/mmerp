@@ -184,3 +184,38 @@ func TestPartnerWriteWithSalesDisabled(t *testing.T) {
 		t.Fatalf("actions with products off: %+v %v", p, err)
 	}
 }
+
+// PATCH changes the fields sent, on the version the edit was made on.
+func TestPartnerPatch(t *testing.T) {
+	f := newFixture(t)
+	editor := f.user(t, "editor", "editor", f.a)
+	id := must(t)(f.partners.Create(editor, "", partner.PartnerFields{Name: "Ánh Dương", TaxCode: str("0312345678"), ContactName: str("Chị Hương")}))
+	p, err := f.partners.Patch(editor, id, partner.PartnerPatch{Version: 1, Phone: str(" 0909 "), TaxCode: nil}, map[string]bool{"phone": true, "tax_code": true})
+	if err != nil || p.Version != 2 || *p.Phone != "0909" || p.TaxCode != nil || p.Name != "Ánh Dương" || *p.ContactName != "Chị Hương" {
+		t.Fatalf("patched %+v %v", p, err)
+	}
+	// A field not sent is left as stored, even when the patch carries a value for it.
+	if p, err = f.partners.Patch(editor, id, partner.PartnerPatch{Version: 2, Name: str("Đổi"), Email: str("x@y.vn")}, map[string]bool{"name": true}); err != nil ||
+		p.Name != "Đổi" || p.Email != nil || p.Version != 3 {
+		t.Fatalf("name only %+v %v", p, err)
+	}
+	// Nothing changed: no new version.
+	if p, err = f.partners.Patch(editor, id, partner.PartnerPatch{Version: 3, Name: str("Đổi")}, map[string]bool{"name": true}); err != nil || p.Version != 3 {
+		t.Fatalf("unchanged %+v %v", p, err)
+	}
+	_, err = f.partners.Patch(editor, id, partner.PartnerPatch{Version: 2, Phone: str("1")}, map[string]bool{"phone": true})
+	_ = wantCode(t, err, "version_conflict")
+	viewer := f.user(t, "viewer", "viewer", f.a)
+	if _, err := f.partners.Patch(viewer, id, partner.PartnerPatch{Version: 3}, nil); !errors.Is(err, platform.ErrForbidden) {
+		t.Fatalf("viewer patches: %v", err)
+	}
+	// A save without a version (a product saving its role) still bumps it.
+	in := p.PartnerFields
+	in.Address = str("1 Lê Lợi")
+	if err := f.partners.Update(editor, id, in); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := f.partners.Get(editor, id); err != nil || p.Version != 4 {
+		t.Fatalf("after update %+v %v", p, err)
+	}
+}

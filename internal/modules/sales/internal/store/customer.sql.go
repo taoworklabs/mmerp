@@ -125,8 +125,8 @@ func (q *Queries) CustomerListBase(ctx context.Context) ([]CustomerListBaseRow, 
 }
 
 const getCustomer = `-- name: GetCustomer :one
-SELECT c.id, c.code, c.partner_id, p.code AS partner_code, p.name, p.tax_code, p.address, p.phone, p.email,
-       p.contact_name, c.payment_terms, c.org_unit_id, c.active, u.name AS org_unit_name
+SELECT c.id, c.code, c.version, c.partner_id, p.code AS partner_code, p.version AS partner_version, p.name, p.tax_code,
+       p.address, p.phone, p.email, p.contact_name, c.payment_terms, c.org_unit_id, c.active, u.name AS org_unit_name
 FROM sales.customers c
 JOIN partner.partners p ON p.id = c.partner_id
 JOIN iam.org_units u ON u.id = c.org_unit_id
@@ -134,20 +134,22 @@ WHERE c.id = $1
 `
 
 type GetCustomerRow struct {
-	ID           int64
-	Code         string
-	PartnerID    int64
-	PartnerCode  string
-	Name         string
-	TaxCode      pgtype.Text
-	Address      pgtype.Text
-	Phone        pgtype.Text
-	Email        pgtype.Text
-	ContactName  pgtype.Text
-	PaymentTerms pgtype.Text
-	OrgUnitID    int64
-	Active       bool
-	OrgUnitName  string
+	ID             int64
+	Code           string
+	Version        int32
+	PartnerID      int64
+	PartnerCode    string
+	PartnerVersion int32
+	Name           string
+	TaxCode        pgtype.Text
+	Address        pgtype.Text
+	Phone          pgtype.Text
+	Email          pgtype.Text
+	ContactName    pgtype.Text
+	PaymentTerms   pgtype.Text
+	OrgUnitID      int64
+	Active         bool
+	OrgUnitName    string
 }
 
 // The customer role with its partner's identity.
@@ -157,8 +159,10 @@ func (q *Queries) GetCustomer(ctx context.Context, id int64) (GetCustomerRow, er
 	err := row.Scan(
 		&i.ID,
 		&i.Code,
+		&i.Version,
 		&i.PartnerID,
 		&i.PartnerCode,
+		&i.PartnerVersion,
 		&i.Name,
 		&i.TaxCode,
 		&i.Address,
@@ -173,18 +177,20 @@ func (q *Queries) GetCustomer(ctx context.Context, id int64) (GetCustomerRow, er
 	return i, err
 }
 
-const lockCustomer = `-- name: LockCustomer :exec
-SELECT 1 FROM sales.customers WHERE id = $1 FOR NO KEY UPDATE
+const lockCustomer = `-- name: LockCustomer :one
+SELECT version FROM sales.customers WHERE id = $1 FOR NO KEY UPDATE
 `
 
 // NO KEY: documents referencing the customer stay creatable meanwhile.
-func (q *Queries) LockCustomer(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, lockCustomer, id)
-	return err
+func (q *Queries) LockCustomer(ctx context.Context, id int64) (int32, error) {
+	row := q.db.QueryRow(ctx, lockCustomer, id)
+	var version int32
+	err := row.Scan(&version)
+	return version, err
 }
 
 const updateCustomer = `-- name: UpdateCustomer :exec
-UPDATE sales.customers SET payment_terms = $2, org_unit_id = $3, active = $4 WHERE id = $1
+UPDATE sales.customers SET payment_terms = $2, org_unit_id = $3, active = $4, version = version + 1 WHERE id = $1
 `
 
 type UpdateCustomerParams struct {

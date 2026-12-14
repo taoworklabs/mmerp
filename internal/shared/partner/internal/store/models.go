@@ -17,4 +17,5 @@ type PartnerPartner struct {
 	Phone       pgtype.Text
 	Email       pgtype.Text
 	ContactName pgtype.Text
+	Version     int32
 }

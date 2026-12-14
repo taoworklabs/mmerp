@@ -32,6 +32,7 @@ test('an administrator changes the customer prefix; a customer saved without a c
   await expect(page.getByRole('region', { name: 'Thông tin chung' }).getByText(new RegExp(`^${prefix}\\d{5}$`))).toBeVisible()
 
   // The code reads but no longer edits.
-  await page.getByRole('button', { name: 'Sửa Thông tin chung' }).click()
-  await expect(page.getByRole('region', { name: 'Thông tin chung' }).getByRole('textbox', { name: 'Mã khách hàng' })).toHaveAttribute('readonly')
+  const general = page.getByRole('region', { name: 'Thông tin chung' })
+  await expect(general.getByRole('button', { name: 'Sửa Tên khách hàng' })).toBeVisible()
+  await expect(general.getByRole('button', { name: 'Sửa Mã khách hàng' })).toHaveCount(0)
 })

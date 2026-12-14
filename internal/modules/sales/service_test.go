@@ -832,3 +832,35 @@ func TestVatRateDates(t *testing.T) {
 		t.Fatalf("8 %% after it ends: %v", err)
 	}
 }
+
+// PATCH changes the role's fields sent, on the customer's version; the identity keeps its own.
+func TestPatchCustomer(t *testing.T) {
+	f := newFixture(t)
+	// Sales staff without partner edit still edit the role.
+	ctx := f.ctxFor("staff_only", "staff@A")
+	c, err := f.sales.PatchCustomer(ctx, f.customer, sales.CustomerPatch{Version: 1}, map[string]bool{"payment_terms": true})
+	if err != nil || c.PaymentTerms != nil || c.Version != 2 || c.PartnerVersion != 1 || !c.Active || c.OrgUnitID != f.a {
+		t.Fatalf("cleared terms %+v %v", c, err)
+	}
+	off := false
+	if c, err = f.sales.PatchCustomer(ctx, f.customer, sales.CustomerPatch{Version: 2, Active: &off, PaymentTerms: str("kept out")}, map[string]bool{"active": true}); err != nil ||
+		c.Active || c.PaymentTerms != nil || c.Version != 3 {
+		t.Fatalf("deactivated %+v %v", c, err)
+	}
+	_, err = f.sales.PatchCustomer(ctx, f.customer, sales.CustomerPatch{Version: 2, Active: &off}, map[string]bool{"active": true})
+	wantCode(t, err, "version_conflict")
+	// Moving it needs edit at the new unit too.
+	_, err = f.sales.PatchCustomer(ctx, f.customer, sales.CustomerPatch{Version: 3, OrgUnitID: &f.b}, map[string]bool{"org_unit_id": true})
+	wantCode(t, err, "forbidden")
+	// An edit of the identity bumps the partner's version, not the customer's.
+	f.check(f.partners.Update(f.staff, c.PartnerID, partner.PartnerFields{Name: "Công ty Mới"}))
+	if c, err = f.sales.Customer(ctx, f.customer); err != nil || c.Version != 3 || c.PartnerVersion != 2 {
+		t.Fatalf("after identity edit %+v %v", c, err)
+	}
+	_, err = f.sales.PatchCustomer(f.ctxFor("staff_b", "staff@B"), f.customer, sales.CustomerPatch{Version: 3}, nil)
+	if !errors.Is(err, platform.ErrNotFound) {
+		t.Fatalf("B patches: %v", err)
+	}
+	_, err = f.sales.PatchCustomer(platform.WithProducts(f.staff, nil), f.customer, sales.CustomerPatch{Version: 3}, nil)
+	wantCode(t, err, "product_not_enabled")
+}

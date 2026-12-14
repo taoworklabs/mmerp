@@ -1980,6 +1980,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "partner_version": {
+            "format": "int32",
+            "type": "integer"
+          },
           "payment_terms": {
             "description": "Prefilled on new quotations and orders",
             "maxLength": 1000,
@@ -1987,13 +1991,19 @@
               "string",
               "null"
             ]
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "code",
+          "version",
           "partner_id",
           "partner_code",
+          "partner_version",
           "partner",
           "org_unit_name",
           "allowed_actions",
@@ -2136,6 +2146,43 @@
           "org_unit_name",
           "active",
           "payment_terms"
+        ],
+        "type": "object"
+      },
+      "CustomerPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/CustomerPatch.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "org_unit_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "payment_terms": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "The customer's version the edit was made on; another is version_conflict",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
         ],
         "type": "object"
       },
@@ -9028,11 +9075,16 @@
               "string",
               "null"
             ]
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "code",
+          "version",
           "allowed_actions",
           "name",
           "tax_code",
@@ -9289,6 +9341,69 @@
           "phone",
           "email",
           "contact_name"
+        ],
+        "type": "object"
+      },
+      "PartnerPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PartnerPatch.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "address": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact_name": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 50,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tax_code": {
+            "maxLength": 20,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "The partner's version the edit was made on; another is version_conflict",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
         ],
         "type": "object"
       },
@@ -24758,6 +24873,65 @@
           "core"
         ]
       },
+      "patch": {
+        "description": "Changes the fields sent and returns the partner as saved; a field left out is unchanged, null clears it. null for name is invalid_request; a version other than the stored one is version_conflict.",
+        "operationId": "patch-partner",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartnerPatch"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Partner"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Change some of a partner's identity",
+        "tags": [
+          "core",
+          "core"
+        ]
+      },
       "put": {
         "operationId": "update-partner",
         "parameters": [
@@ -27133,6 +27307,65 @@
             "description": "Error"
           }
         },
+        "tags": [
+          "sales",
+          "sales"
+        ]
+      },
+      "patch": {
+        "description": "Changes the fields sent and returns the customer as saved; a field left out is unchanged, null clears it. The identity is changed with PATCH /partners/{id}. null for org_unit_id or active is invalid_request; a version other than the stored one is version_conflict.",
+        "operationId": "patch-customer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPatch"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Change some of a customer's fields",
         "tags": [
           "sales",
           "sales"

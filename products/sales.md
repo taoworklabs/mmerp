@@ -148,7 +148,7 @@ No sensitive fields.
 
 ## Frontend
 
-Area `web/src/sales`, menu: customers, quotations, orders, deliveries, invoices, receipts; configuration (collapsible): approval rules. Items live in the Stock area. Quotations and orders use `DocumentPage` with the lines table in the main column; the approval inbox shows a read-only preview of both.
+Area `web/src/sales`, menu: customers, quotations, orders, deliveries, invoices, receipts; configuration (collapsible): approval rules. Items live in the Stock area. Quotations and orders use `DocumentPage` with the lines table in the main column; the approval inbox shows a read-only preview of both. A customer's page and a partner's page edit each value in place (`DetailView`): the customer's own fields are saved on the customer and the identity on its partner, each at its own version, so an edit of one never conflicts with an edit of the other.
 
 ## Proving flow
 

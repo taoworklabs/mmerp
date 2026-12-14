@@ -43,7 +43,7 @@ func (q *Queries) CreatePartner(ctx context.Context, arg CreatePartnerParams) (i
 }
 
 const getPartner = `-- name: GetPartner :one
-SELECT id, code, name, tax_code, address, phone, email, contact_name FROM partner.partners WHERE id = $1
+SELECT id, code, name, tax_code, address, phone, email, contact_name, version FROM partner.partners WHERE id = $1
 `
 
 func (q *Queries) GetPartner(ctx context.Context, id int64) (PartnerPartner, error) {
@@ -58,12 +58,13 @@ func (q *Queries) GetPartner(ctx context.Context, id int64) (PartnerPartner, err
 		&i.Phone,
 		&i.Email,
 		&i.ContactName,
+		&i.Version,
 	)
 	return i, err
 }
 
 const lockPartner = `-- name: LockPartner :one
-SELECT id, code, name, tax_code, address, phone, email, contact_name FROM partner.partners WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, code, name, tax_code, address, phone, email, contact_name, version FROM partner.partners WHERE id = $1 FOR NO KEY UPDATE
 `
 
 // NO KEY: customers referencing the partner stay creatable meanwhile.
@@ -79,6 +80,7 @@ func (q *Queries) LockPartner(ctx context.Context, id int64) (PartnerPartner, er
 		&i.Phone,
 		&i.Email,
 		&i.ContactName,
+		&i.Version,
 	)
 	return i, err
 }
@@ -106,7 +108,7 @@ func (q *Queries) PartnerCodeTaken(ctx context.Context, lower string) (bool, err
 }
 
 const partnerListBase = `-- name: PartnerListBase :many
-SELECT id, code, name, tax_code, address, phone, email, contact_name FROM partner.partners
+SELECT id, code, name, tax_code, address, phone, email, contact_name, version FROM partner.partners
 `
 
 // data:base
@@ -128,6 +130,7 @@ func (q *Queries) PartnerListBase(ctx context.Context) ([]PartnerPartner, error)
 			&i.Phone,
 			&i.Email,
 			&i.ContactName,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -141,7 +144,7 @@ func (q *Queries) PartnerListBase(ctx context.Context) ([]PartnerPartner, error)
 
 const updatePartner = `-- name: UpdatePartner :exec
 UPDATE partner.partners
-SET name = $2, tax_code = $3, address = $4, phone = $5, email = $6, contact_name = $7
+SET name = $2, tax_code = $3, address = $4, phone = $5, email = $6, contact_name = $7, version = version + 1
 WHERE id = $1
 `
 

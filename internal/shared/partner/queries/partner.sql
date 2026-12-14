@@ -5,7 +5,7 @@ RETURNING id;
 
 -- name: UpdatePartner :exec
 UPDATE partner.partners
-SET name = $2, tax_code = $3, address = $4, phone = $5, email = $6, contact_name = $7
+SET name = $2, tax_code = $3, address = $4, phone = $5, email = $6, contact_name = $7, version = version + 1
 WHERE id = $1;
 
 -- name: GetPartner :one
@@ -23,4 +23,4 @@ SELECT EXISTS (SELECT 1 FROM partner.partners WHERE lower(code) = lower($1));
 
 -- name: PartnerListBase :many
 -- data:base
-SELECT id, code, name, tax_code, address, phone, email, contact_name FROM partner.partners;
+SELECT id, code, name, tax_code, address, phone, email, contact_name, version FROM partner.partners;

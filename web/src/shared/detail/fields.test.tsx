@@ -63,3 +63,20 @@ test('renders each field by its access: hidden left out, read-only without a pen
   // An empty value says so.
   expect(html).toContain('shared.field.missing')
 })
+
+test('a flag reads its named state, false included, and only compiles over a boolean', () => {
+  const g = defineFields<{ active: boolean; note: string | null }>()
+  const flag = kinds.flag<boolean>({ on: 'Trading', off: 'Stopped' })
+  // @ts-expect-error a flag is not text
+  g.field('note', kinds.flag({ on: 'Yes', off: 'No' }), { label: 'Note', access: 'editable' })
+  const html = renderToStaticMarkup(
+    <FieldEditProvider model={{ active: false, note: null }} save={async () => {}} reload={async () => {}}>
+      <FieldGroups groups={[{ key: 'main', title: 'Main', column: 'start', fields: [g.field('active', flag, { label: 'Status', access: 'editable', required: true })] }]} />
+    </FieldEditProvider>,
+  )
+  expect(html).toContain('Stopped')
+  expect(flag.options?.choices).toEqual([
+    { value: 'true', label: 'Trading' },
+    { value: 'false', label: 'Stopped' },
+  ])
+})

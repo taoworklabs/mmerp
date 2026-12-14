@@ -105,7 +105,7 @@ The page resolves its query with `loaded()` (skeleton, not found with a link bac
 
 ## Record page
 
-Working example: `web/src/hrm/pages/EmployeePage.tsx` with `hrm/components/EmployeeOverview.tsx` (the adapter: model, access, save, groups) and `EmployeeSummary.tsx` (key facts). Pages not moved yet (`CustomerPage`, `SupplierPage`, `UserPage`) still use `RecordPage` with `EditablePanel` cards; ESLint lists them in `web/eslint.config.js` and refuses new ones.
+Working example: `web/src/hrm/pages/EmployeePage.tsx` with `hrm/components/EmployeeOverview.tsx` (the adapter: model, access, save, groups) and `EmployeeSummary.tsx` (key facts). A record whose values are saved in two places, each with its own version and permission, routes each field in its adapter: `sales/components/CustomerOverview.tsx` saves the identity on the partner and the rest on the customer. Pages not moved yet (`SupplierPage`, `UserPage`) still use `RecordPage` with `EditablePanel` cards; ESLint lists them in `web/eslint.config.js` and refuses new ones.
 
 ```tsx
 const f = defineFields<EmployeeEdit>()                      // the model the page edits, not the read DTO
@@ -115,7 +115,7 @@ const groups: FieldGroup<EmployeeEdit>[] = [
     fields: [
       f.field('full_name', kinds.text({ maxLength: 200 }), { label: …, access: canEdit ? 'editable' : 'readonly', required: true }),
       f.derived('code', { label: …, value: e.code }),                       // shown, never edited
-      f.field('org_unit_id', orgUnitKind({ … }), { label: …, access, display: () => e.org_unit_name }),
+      f.field('org_unit_id', kinds.orgUnit({ … }), { label: …, access, display: () => e.org_unit_name }),
     ],
   },
   …
@@ -139,7 +139,7 @@ const groups: FieldGroup<EmployeeEdit>[] = [
 </FieldEditProvider>
 ```
 
-The adapter owns everything the frame does not: the data, each field's `access` from `allowed_actions`, the mutation (a field with its own endpoint, like the attendance fields, is routed there by the patch's keys), what to refresh after a save. A lookup of the module's own records (an employee, an org unit) is a kind it defines with `defineKind`. A sensitive value is a `custom` field with `kinds.sensitive`: its presence and tail, "Hiện" an audited read, a new value typed into an empty input.
+The adapter owns everything the frame does not: the data, each field's `access` from `allowed_actions`, the mutation (a field with its own endpoint, like the attendance fields, is routed there by the patch's keys), what to refresh after a save. A lookup of the module's own records (an employee) is a kind it defines with `defineKind`. A sensitive value is a `custom` field with `kinds.sensitive`: its presence and tail, "Hiện" an audited read, a new value typed into an empty input.
 
 ## Settings list
 

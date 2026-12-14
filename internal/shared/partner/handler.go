@@ -20,6 +20,12 @@ type updatePartnerInput struct {
 	Body PartnerFields
 }
 
+type patchPartnerInput struct {
+	ID      int64 `path:"id"`
+	RawBody []byte
+	Body    PartnerPatch
+}
+
 func registerHandlers(api huma.API, s *Service) {
 	huma.Register(api, huma.Operation{OperationID: "list-partners", Method: http.MethodGet, Path: "/partners"},
 		func(ctx context.Context, in *PartnerFilter) (*partnersOutput, error) {
@@ -38,5 +44,17 @@ func registerHandlers(api huma.API, s *Service) {
 	huma.Register(api, huma.Operation{OperationID: "update-partner", Method: http.MethodPut, Path: "/partners/{id}", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *updatePartnerInput) (*struct{}, error) {
 			return nil, s.Edit(ctx, in.ID, in.Body)
+		})
+	huma.Register(api, huma.Operation{OperationID: "patch-partner", Method: http.MethodPatch, Path: "/partners/{id}",
+		Summary: "Change some of a partner's identity",
+		Description: "Changes the fields sent and returns the partner as saved; a field left out is unchanged, null clears it. " +
+			"null for name is invalid_request; a version other than the stored one is version_conflict."},
+		func(ctx context.Context, in *patchPartnerInput) (*partnerOutput, error) {
+			sent, err := platform.Present(in.RawBody, "name")
+			if err != nil {
+				return nil, err
+			}
+			p, err := s.Patch(ctx, in.ID, in.Body, sent)
+			return &partnerOutput{Body: p}, err
 		})
 }
