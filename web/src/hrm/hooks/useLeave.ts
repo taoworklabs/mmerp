@@ -26,10 +26,14 @@ export function useLeaveTypes() {
 // useLeaveWorkingDays: how many days the chosen range can hold, the ceiling for the day
 // count. Idle until both dates are set, since that is when the ceiling is knowable.
 export function useLeaveWorkingDays(start: string | null, end: string | null, employee?: number) {
+  const ready = !!start && !!end && start <= end
   return useQuery({
     queryKey: hrmKeys.leaves.workingDays(start, end, employee),
     queryFn: () => unwrap(api.GET('/hrm/leaves/working-days', { params: { query: { start: start!, end: end!, employee_id: employee } } })),
-    enabled: !!start && !!end && start <= end,
+    enabled: ready,
+    // The last count stays while the next one loads: a hint that shrinks meanwhile moves the
+    // buttons below it, and a click begun on Lưu ends beside it.
+    placeholderData: (previous) => (ready ? previous : undefined),
     retry: false,
   })
 }

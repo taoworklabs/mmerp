@@ -1,26 +1,41 @@
 import { FieldList, Group, Panel, Stack, Text } from '@mmerp/ui'
 import { IconCalendarEvent, IconUsers } from '@tabler/icons-react'
-import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Leave, LeaveListItem } from '@/shared/api/hrm'
+import { api, unwrap, type Leave, type LeaveListItem } from '@/shared/api/hrm'
+import { useInvalidateRecord } from '@/shared/area'
+import { defineFields, FieldEditProvider, FieldGroups, kinds, type FieldGroup } from '@/shared/detail'
 import { DocumentStatus } from '@/shared/document'
 import { formatDate, formatDecimal } from '@/shared/i18n'
-import { MissingValue } from '@/shared/ui/MissingValue'
 import { icon } from '@/shared/ui/theme'
-import { EditablePanel } from '@/shared/ui/form'
+import { useLeaveTypes } from '../hooks/useLeave'
 import { leaveDocType } from '../keys'
 import { EmployeeLink } from './EmployeeLink'
-import { LeaveForm } from './LeaveForm'
+import { leavePeriodKind, type LeavePeriod } from './leavePeriod'
 
 // halves turns a day count in half-day steps ("2.5") into whole halves, so sums stay exact.
 const halves = (s: string) => Math.round(Number(s) * 2)
 
-// LeaveDetails is a leave request's values as label–value pairs; a draft the user may edit opens
-// its form in the same card. The balance is of the request's own kind: what it deducts from, or
-// that it deducts nothing.
+// The draft as its page edits it: the kind, the period (dates and half days, edited together), the reason.
+type LeaveEdit = { leave_type_id: number; period: LeavePeriod; reason: string | null }
+
+const f = defineFields<LeaveEdit>()
+
+const editModel = (l: Leave): LeaveEdit => ({
+  leave_type_id: l.leave_type_id,
+  period: { start_date: l.start_date, end_date: l.end_date, start_half: !!l.start_half, end_half: !!l.end_half },
+  reason: l.reason ?? null,
+})
+
+// LeaveDetails is a leave request's values, each edited in place while it is a draft the user may
+// edit; a change saves the whole draft at the version shown, and the server counts the days again.
+// The balance is of the request's own kind: what it deducts from, or that it deducts nothing.
 export function LeaveDetails({ leave: l, deducts }: { leave: Leave; deducts: boolean | undefined }) {
   const { t } = useTranslation()
-  const period = l.start_date === l.end_date ? formatDate(l.start_date) : `${formatDate(l.start_date)} – ${formatDate(l.end_date)}`
+  const invalidate = useInvalidateRecord()
+  const types = useLeaveTypes()
+  const access = l.allowed_actions.includes('edit') ? 'editable' : 'readonly'
+  const model = editModel(l)
+  const refresh = () => invalidate(leaveDocType, l.id)
   let balance: string | undefined
   if (deducts === false) balance = t('hrm.leave.no_deduct')
   else if (deducts && l.balance !== null && l.balance !== undefined) {
@@ -31,24 +46,36 @@ export function LeaveDetails({ leave: l, deducts }: { leave: Leave; deducts: boo
     const after = formatDecimal(String((halves(l.balance) - halves(l.days ?? '0')) / 2))
     balance = waiting ? t('hrm.leave.balance_after', { left, after }) : t('hrm.leave.balance_left', { left })
   }
-  const canEdit = l.allowed_actions.includes('edit')
+
+  async function save(patch: Partial<LeaveEdit>) {
+    const v = { ...model, ...patch }
+    // Without days the server counts them from the calendar.
+    const body = { version: l.version, leave_type_id: v.leave_type_id, ...v.period, reason: v.reason }
+    await unwrap(api.PUT('/hrm/leaves/{id}', { params: { path: { id: l.id } }, body }))
+    await refresh()
+  }
+
+  // Inactive kinds stay readable on requests that already use them.
+  const choices = (types.data ?? []).filter((x) => x.active || x.id === l.leave_type_id).map((x) => ({ value: x.id, label: x.name }))
+  const groups: FieldGroup<LeaveEdit>[] = [
+    {
+      key: 'leave',
+      title: t('hrm.leave.section'),
+      icon: IconCalendarEvent,
+      column: 'start',
+      fields: [
+        f.field('leave_type_id', kinds.selectId(choices), { label: t('hrm.leave.type'), access, required: true, display: () => l.leave_type_name }),
+        f.field('period', leavePeriodKind({ employee: l.employee_id }), { label: t('hrm.leave.period'), access, required: true }),
+        f.derived('days', { label: t('hrm.leave.days'), value: t('hrm.leave.days_value', { days: formatDecimal(l.days) }) }),
+        ...(balance ? [f.derived('balance', { label: t('hrm.leave.balance'), value: balance })] : []),
+        f.field('reason', kinds.textarea({ maxLength: 1000 }), { label: t('hrm.leave.reason'), access, hint: t('hrm.leave.reason_hint'), wide: true }),
+      ],
+    },
+  ]
   return (
-    // Keyed by version: a save or a reload after a conflict starts from the saved data, closed.
-    <EditablePanel key={l.version} title={t('hrm.leave.section')} icon={IconCalendarEvent} editable={canEdit} edit={(close) => <LeaveForm leave={l} onClose={close} />}>
-      {(open) => (
-        <FieldList
-          stacked
-          rows={[
-            [t('hrm.leave.type'), l.leave_type_name],
-            [t('hrm.leave.period'), period],
-            [t('hrm.leave.days'), t('hrm.leave.days_value', { days: formatDecimal(l.days) })],
-            ...(balance ? [[t('hrm.leave.balance'), balance] as [string, ReactNode]] : []),
-            // A draft offers to fill an empty value in; a decided request just has none.
-            [t('hrm.leave.reason'), l.reason || (canEdit ? <MissingValue label={t('hrm.leave.reason')} onAdd={open} /> : '—'), 'wide'],
-          ]}
-        />
-      )}
-    </EditablePanel>
+    <FieldEditProvider model={model} save={save} reload={refresh}>
+      <FieldGroups groups={groups} />
+    </FieldEditProvider>
   )
 }
 

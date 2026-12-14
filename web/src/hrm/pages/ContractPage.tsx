@@ -30,7 +30,7 @@ export function ContractPage() {
       attachments
       printLabel={t('hrm.contract.print')}
     >
-      <ContractDetails contract={c} />
+      <ContractDetails key={c.id} contract={c} />
     </DocumentScreen>
   )
 }

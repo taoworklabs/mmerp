@@ -107,28 +107,31 @@ test('an employee sends, withdraws and sends again; the manager approves one req
   await expect(m.getByText('Lý do: Trùng lịch dự án')).toBeVisible()
 })
 
-test('two tabs editing the same draft: the second save gets the reload dialog', async ({ browser }) => {
+test('two tabs editing the same draft: the second save is refused in its editor', async ({ browser }) => {
   const ctx = await browser.newContext()
   const one = await ctx.newPage()
   await signInAs(one, login.e, '/me/requests')
   const id = await newLeave(one, '10/06/2026', '10/06/2026')
   const two = await ctx.newPage()
   await two.goto(`/me/requests/leave/${id}`)
-  // A draft reads as values; its card turns into the form on Edit.
-  await two.getByRole('button', { name: 'Sửa Thông tin nghỉ' }).click()
-  await expect(two.getByRole('textbox', { name: /^Số ngày/ })).toHaveValue('1')
+  // A draft's values are edited one at a time, each in a popover; the period's dates and half days together.
+  await two.getByRole('region', { name: 'Thông tin nghỉ' }).getByRole('button', { name: 'Sửa Thời gian nghỉ' }).click()
+  const late = two.getByRole('dialog', { name: 'Sửa thời gian nghỉ' })
+  await expect(late.getByRole('textbox', { name: /^Đến ngày/ })).toHaveValue('10/06/2026')
 
-  await one.getByRole('button', { name: 'Sửa Thông tin nghỉ' }).click()
-  await one.getByRole('textbox', { name: /^Đến ngày/ }).fill('11/06/2026')
-  await one.getByRole('textbox', { name: /^Lý do/ }).click()
-  await one.getByRole('button', { name: 'Lưu' }).click()
-  await expect(one.getByText('Thông tin nghỉ')).toBeVisible()
+  await one.getByRole('region', { name: 'Thông tin nghỉ' }).getByRole('button', { name: 'Sửa Thời gian nghỉ' }).click()
+  const first = one.getByRole('dialog', { name: 'Sửa thời gian nghỉ' })
+  await first.getByRole('textbox', { name: /^Đến ngày/ }).fill('11/06/2026')
+  await first.getByRole('button', { name: 'Lưu' }).click()
+  await expect(first).toHaveCount(0)
+  // The server counts the days again.
+  await expect(one.getByRole('region', { name: 'Thông tin nghỉ' }).getByText('2 ngày làm việc')).toBeVisible()
 
-  await two.getByRole('textbox', { name: /^Đến ngày/ }).fill('12/06/2026')
-  await two.getByRole('textbox', { name: /^Lý do/ }).click()
-  await two.getByRole('button', { name: 'Lưu' }).click()
-  await expect(two.getByRole('dialog', { name: 'Dữ liệu đã thay đổi' })).toBeVisible()
-  await two.getByRole('button', { name: 'Tải lại' }).click()
+  await late.getByRole('textbox', { name: /^Đến ngày/ }).fill('12/06/2026')
+  await late.getByRole('button', { name: 'Lưu' }).click()
+  await expect(late.getByText('Bản ghi vừa được người khác sửa')).toBeVisible()
+  await late.getByRole('button', { name: 'Bỏ thay đổi của tôi' }).click()
+  await expect(late).toHaveCount(0)
   await expect(two.getByRole('region', { name: 'Thông tin nghỉ' }).getByText('2 ngày làm việc')).toBeVisible()
 })
 

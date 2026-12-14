@@ -70,7 +70,7 @@ Working example: `web/src/sales/pages/NewCustomerPage.tsx` with `sales/component
 
 ## Document page
 
-Working example: `web/src/hrm/pages/LeavePage.tsx` with `hrm/components/LeaveDetails.tsx` (values in `EditablePanel` cards, the side column), `web/src/sales/pages/DocPage.tsx` with `sales/components/DocForm.tsx` (lines, `fullWidth`).
+Working example: `web/src/hrm/pages/LeavePage.tsx` with `hrm/components/LeaveDetails.tsx` (values in `FieldGroups`, the side column), `web/src/sales/pages/DocPage.tsx` with `sales/components/DocForm.tsx` (lines, `fullWidth`).
 
 ```tsx
 const doc = useDoc(kind, id)                                                       // the area's query hook
@@ -94,7 +94,7 @@ return (
 )
 ```
 
-`DocumentScreen` is a `DetailView` document with the lifecycle drawn from `allowed_actions`: "Từ chối" and "Duyệt" (`ApprovalDecision`) for the actor at the current step, then `DocumentActions` (print, delete through the core route, then back to the list); the approval steps (`ApprovalPanel decideElsewhere`, `subject` naming whom it is for), attachments and activity in the side column, or as tabs when `fullWidth`. A failed action shows in the page's banner. Without `fullWidth` the children are `EditablePanel` cards (`LeaveDetails`: `editable={allowed_actions.includes('edit')}`, `edit={(close) => <LeaveForm … onClose={close} />}`), keyed by `version`. Lines: `LinesTable` in a `FormSection wide` on a `fullWidth` page (`forms.md`). The person a document is for is an `EmployeeLink` in the subtitle.
+`DocumentScreen` is a `DetailView` document with the lifecycle drawn from `allowed_actions`: "Từ chối" and "Duyệt" (`ApprovalDecision`) for the actor at the current step, then `DocumentActions` (print, delete through the core route, then back to the list); the approval steps (`ApprovalPanel decideElsewhere`, `subject` naming whom it is for), attachments and activity in the side column, or as tabs when `fullWidth`. A failed action shows in the page's banner. Without `fullWidth` the children are a `FieldEditProvider` with `FieldGroups`, as on a record page, keyed by the document's id: each field `editable` while `allowed_actions` has `edit` (a draft), and a field's save sends the whole draft with its version, so the server counts derived values (a leave's days) again. Values edited together are one field of a kind the module defines (a leave's dates and half days; a contract's allowances as a `LinesTable` in a wide popover). The form is for creating only. Lines: `LinesTable` in a `FormSection wide` on a `fullWidth` page (`forms.md`). The person a document is for is an `EmployeeLink` in the subtitle.
 
 ## Record page
 

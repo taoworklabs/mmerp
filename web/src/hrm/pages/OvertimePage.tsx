@@ -32,7 +32,7 @@ export function OvertimePage() {
       subject={o.employee_name}
       attachments
     >
-      <OvertimeDetails overtime={o} />
+      <OvertimeDetails key={o.id} overtime={o} />
     </DocumentScreen>
   )
 }

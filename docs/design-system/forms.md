@@ -6,8 +6,8 @@ Forms use React Hook Form through `@/shared/ui/form`: `Form`, `FormSection`, `Fo
 
 | The form | Where |
 | --- | --- |
-| Is the record itself (a document, an employee, a customer) | A page: `Page` + `Form` to create; a record is then read and edited on its own `RecordPage`, a document on its `DocumentPage` |
-| One group of a record's or document's values (an employee's personal details, a leave request), on its page | In its `EditablePanel` card, in place, whatever the number of fields: `Form` → `FormFields` → `FormActions onCancel`; a master-data group saves the whole record. Never a `FormModal` |
+| Is the record itself (a document, an employee, a customer) | A page: `Page` + `Form` to create; a record is then read and edited on its own `DetailView`, a document on its `DocumentScreen` |
+| One group of a record's or document's values (an employee's personal details, a leave request), on its page | Each value in its own popover (`FieldGroups`), saved with the record's version; values that only make sense together (a leave's dates and half days) are one field. Never a `FormModal` |
 | Needs at most 6 fields, and the result is worked on its own page or lives in a list (timesheet period, payroll period, item, user, a setting) | `FormModal` on the list |
 | Configuration with more than 6 fields or tables of its own (approval rules, mail server) | A page |
 | One value of a master-data record, changed often | `InlineEditField` on the record page (below) |
@@ -45,7 +45,7 @@ There is no "Create another" option; series entry goes through Excel import.
 - Label above every field, always visible, 12px weight 600 `dimmed` (the theme does it); never a placeholder instead of a label.
 - A placeholder shows a format, never a label or a value: date fields show `dd/mm/yyyy` (month fields `mm/yyyy`) and a calendar icon by themselves; a `TextField` takes `placeholder` for a sample starting "VD:" when the label does not make the format plain (phone). Read-only fields show none.
 - A read-only field in a form is a grey fill without an edge, in the input's place, so rows keep their height and the layout does not move between viewing and editing: no `*`, no help text. Each shared field marks its wrapper `data-readonly` when `readOnly`, and `FormSection`/`FormFields` do the rest; a screen sets nothing. A custom field built on a kit input must pass `readOnly` through to it (as `OrgUnitField` does), or it counts as still editable.
-- Values that are only read (a record, a document out of draft) are label–value pairs (`FieldList` in an `EditablePanel`), never a form of read-only inputs. Only `fullWidth` documents (payroll, timesheet, quotation, order) show their form read-only.
+- Values that are only read (a record, a document out of draft) are label–value pairs (`FieldGroups`), never a form of read-only inputs. Only `fullWidth` documents (payroll, timesheet, quotation, order) show their form read-only.
 - `required` adds `*` after the label; no legend, no "(required)".
 - `description` is one sentence under the input, only when the label is not enough.
 - In a table cell, `bare` drops the visible label (kept as `aria-label`) and the description: the column header names the field.

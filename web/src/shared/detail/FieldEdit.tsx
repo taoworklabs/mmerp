@@ -1,5 +1,5 @@
 import { Button, CardColumns, FieldGrid, FieldPopover, FieldValue, Group, Panel, Stack, Text } from '@mmerp/ui'
-import { createContext, use, useEffect, useId, useReducer, useRef, type Dispatch, type ReactNode } from 'react'
+import { createContext, use, useEffect, useId, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { errorText } from '@/shared/i18n'
 import { useLeaveGuard } from '@/shared/ui/form'
@@ -132,6 +132,11 @@ function EditableField<M>({ field }: { field: Field<M> }) {
   const kept = !open && edited(state).includes(key)
   const saving = state.saving === key
   const Editor = field.kind.Editor
+  // A save or a cancel drops the draft while the popover is still closing; until it is gone the
+  // editor keeps the last draft, since a kind's editor need not read a missing one.
+  const hasDraft = key in state.drafts
+  const [lastDraft, setLastDraft] = useState(state.drafts[key])
+  if (hasDraft && state.drafts[key] !== lastDraft) setLastDraft(state.drafts[key])
   const cancel = () => dispatch({ type: 'cancel', key })
   const shown = empty ? t('shared.field.missing') : field.display ? field.display(value, model) : field.kind.display(value)
   const note = state.saved === key ? t('shared.detail.saved') : kept ? t('shared.detail.draft_kept') : undefined
@@ -175,7 +180,7 @@ function EditableField<M>({ field }: { field: Field<M> }) {
           <Editor
             id={id}
             label={field.label}
-            value={state.drafts[key]}
+            value={hasDraft ? state.drafts[key] : lastDraft}
             onChange={(v) => dispatch({ type: 'change', key, value: v })}
             error={state.errors[key]}
             required={field.required}

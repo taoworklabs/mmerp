@@ -45,7 +45,7 @@ export function LeavePage() {
       subject={l.employee_name}
       attachments
     >
-      <LeaveDetails leave={l} deducts={deducts} />
+      <LeaveDetails key={l.id} leave={l} deducts={deducts} />
       <LeaveImpact overlapping={overlapping.data} />
     </DocumentScreen>
   )

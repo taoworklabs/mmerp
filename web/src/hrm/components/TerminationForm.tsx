@@ -2,11 +2,8 @@ import { IconCash, IconClipboardList, IconUserOff } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { api, unwrap, type Termination, type TerminationFields, type TerminationReason } from '@/shared/api/hrm'
-import { useDocumentMutation } from '@/shared/document'
-import { notifySuccess } from '@/shared/ui/notify'
-import { CheckboxField, DateField, Form, FormActions, FormFields, FormSection, IntegerField, SelectField, TextField, type ErrorFields } from '@/shared/ui/form'
-import { terminationDocType } from '../keys'
+import { api, unwrap, type TerminationFields, type TerminationReason } from '@/shared/api/hrm'
+import { CheckboxField, DateField, Form, FormActions, FormSection, IntegerField, SelectField, TextField, type ErrorFields } from '@/shared/ui/form'
 
 // The reasons of the Labour Code, in its order; `satisfies` fails tsc if the API changes them.
 export const terminationReasons = [
@@ -43,34 +40,27 @@ const errorFields: ErrorFields<Values> = {
   invalid_termination_months: 'insured_months',
 }
 
-export type TerminationPart = 'main' | 'allowance' | 'handover'
-
 type Props = {
-  termination?: Termination
   employeeId?: number
   onCreated?: (id: number) => Promise<void>
-  // Editing one card of a draft: that part's fields only; the whole termination saves.
-  part?: TerminationPart
-  onClose?: () => void
 }
 
-// TerminationForm creates a termination, or edits one card of a draft in place.
-export function TerminationForm({ termination: x, employeeId, onCreated, part, onClose }: Props) {
+// TerminationForm creates a termination; a draft is edited a field at a time on its page.
+export function TerminationForm({ employeeId, onCreated }: Props) {
   const { t } = useTranslation()
   // One id per opened form: sending it twice returns the document made the first time.
   const [requestId] = useState(() => crypto.randomUUID())
-  const mutation = useDocumentMutation(terminationDocType, x?.id ?? 0, x?.version ?? 0)
   const form = useForm<Values>({
     mode: 'onBlur',
     defaultValues: {
-      termination_date: x?.termination_date ?? null,
-      reason: x?.reason ?? null,
-      decision_date: x?.decision_date ?? null,
-      pension_eligible: x?.pension_eligible ?? false,
-      insured_months: x?.insured_months ?? null,
-      paid_months: x?.paid_months ?? 0,
-      handover: x?.handover ?? '',
-      note: x?.note ?? '',
+      termination_date: null,
+      reason: null,
+      decision_date: null,
+      pension_eligible: false,
+      insured_months: null,
+      paid_months: 0,
+      handover: '',
+      note: '',
     },
   })
 
@@ -84,12 +74,6 @@ export function TerminationForm({ termination: x, employeeId, onCreated, part, o
       paid_months: v.paid_months ?? 0,
       handover: v.handover.trim() || null,
       note: v.note.trim() || null,
-    }
-    if (x) {
-      await mutation.run((version) => unwrap(api.PUT('/hrm/terminations/{id}', { params: { path: { id: x.id } }, body: { version, ...body } })))
-      notifySuccess(t('hrm.termination.saved'))
-      onClose?.()
-      return
     }
     const { id } = await unwrap(api.POST('/hrm/terminations', { body: { request_id: requestId, employee_id: employeeId ?? 0, ...body } }))
     await onCreated?.(id)
@@ -119,14 +103,6 @@ export function TerminationForm({ termination: x, employeeId, onCreated, part, o
     ),
   }
 
-  if (part && onClose)
-    return (
-      <Form form={form} onSubmit={save} errorFields={errorFields}>
-        <FormFields>{fields[part]}</FormFields>
-        <FormActions submitLabel={t('hrm.common.save')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
-        {mutation.dialog}
-      </Form>
-    )
   return (
     <Form form={form} onSubmit={save} errorFields={errorFields}>
       <FormSection title={t('hrm.termination.section')} description={t('hrm.termination.section_hint')} icon={IconUserOff}>

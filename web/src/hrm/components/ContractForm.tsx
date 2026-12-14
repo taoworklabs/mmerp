@@ -5,14 +5,11 @@ import type { TFunction } from 'i18next'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Contract, type ContractFields } from '@/shared/api/hrm'
-import { useDocumentMutation } from '@/shared/document'
-import { notifySuccess } from '@/shared/ui/notify'
 import { formatNumber } from '@/shared/i18n'
-import { CheckboxField, DateField, Form, FormActions, FormFields, FormRow, FormSection, LinesTable, MoneyField, SelectField, TextField, type LineColumn, type ErrorFields } from '@/shared/ui/form'
+import { CheckboxField, DateField, Form, FormActions, FormRow, FormSection, LinesTable, MoneyField, SelectField, TextField, type LineColumn, type ErrorFields } from '@/shared/ui/form'
 import { useContractTypes } from '../hooks/useContract'
-import { contractDocType } from '../keys'
 
-type Line = { kind: 'allowance' | 'support'; name: string; amount: number | null; taxable: boolean }
+export type Line = { kind: 'allowance' | 'support'; name: string; amount: number | null; taxable: boolean }
 
 type Values = {
   contract_type_id: string | null
@@ -34,41 +31,30 @@ const errorFields: ErrorFields<Values> = {
 }
 
 type Props = {
-  contract?: Contract
-  // A new contract: the employee, and for an appendix its original (whose terms it starts from).
+  // The employee, and for an appendix its original (whose terms it starts from).
   employeeId?: number
   parent?: Contract
   onCreated?: (id: number) => Promise<void>
-  // Editing one card of a draft on the contract's page: its part's fields only (the form still holds
-  // the whole contract, which saves as a whole), Cancel, and after saving, close the form.
-  part?: ContractPart
-  onClose?: () => void
 }
 
-export type ContractPart = 'main' | 'terms' | 'lines'
-
-// ContractForm creates a contract or an appendix, or edits a draft when its allowed_actions
-// has edit; otherwise it is read-only. Terms are null when the user may not see salaries.
-export function ContractForm({ contract, employeeId, parent, onCreated, part, onClose }: Props) {
+// ContractForm creates a contract or an appendix; a draft is edited a field at a time on its page.
+export function ContractForm({ employeeId, parent, onCreated }: Props) {
   const { t } = useTranslation()
   // One id per opened form: sending it twice returns the document made the first time.
   const [requestId] = useState(() => crypto.randomUUID())
   const types = useContractTypes()
-  const mutation = useDocumentMutation(contractDocType, contract?.id ?? 0, contract?.version ?? 0)
-  const appendix = contract ? contract.parent_id !== null && contract.parent_id !== undefined : !!parent
-  const terms = contract ? contract.terms : (parent?.terms ?? null)
+  const appendix = !!parent
+  const terms = parent?.terms ?? null
   const form = useForm<Values>({
     mode: 'onBlur',
     defaultValues: {
-      contract_type_id: contract ? String(contract.contract_type_id) : parent ? String(parent.contract_type_id) : null,
-      start_date: contract?.start_date ?? null,
-      end_date: contract?.end_date ?? null,
+      contract_type_id: parent ? String(parent.contract_type_id) : null,
+      start_date: null,
+      end_date: null,
       salary: terms?.salary ?? null,
       lines: terms?.lines.map((l) => ({ ...l })) ?? [],
     },
   })
-  const editable = contract ? contract.allowed_actions.includes('edit') : true
-  const ro = !editable
   // Inactive kinds stay visible on contracts that already use them.
   const current = form.watch('contract_type_id')
   // The kind decides whether an original has an end date; the API checks the same.
@@ -85,22 +71,16 @@ export function ContractForm({ contract, employeeId, parent, onCreated, part, on
         lines: v.lines.map((l) => ({ kind: l.kind, name: l.name.trim(), amount: l.amount ?? 0, taxable: l.kind === 'allowance' || l.taxable })),
       },
     }
-    if (contract) {
-      await mutation.run((version) => unwrap(api.PUT('/hrm/contracts/{id}', { params: { path: { id: contract.id } }, body: { version, ...body } })))
-      notifySuccess(t('hrm.contract.saved'))
-      onClose?.()
-      return
-    }
     const { id } = await unwrap(api.POST('/hrm/contracts', { body: { request_id: requestId, employee_id: employeeId ?? 0, parent_id: parent?.id, ...body } }))
     await onCreated?.(id)
   }
 
   const mainInputs = (
     <>
-      <SelectField name="contract_type_id" label={t('hrm.contract.kind')} required readOnly={ro || appendix} data={options} />
-      <DateField name="start_date" label={t('hrm.contract.start_date')} required readOnly={ro} />
-      {!appendix && (fixedTerm || (ro && contract?.end_date)) && (
-        <DateField name="end_date" label={t('hrm.contract.end_date')} description={t('hrm.contract.end_date_required_hint')} required readOnly={ro} />
+      <SelectField name="contract_type_id" label={t('hrm.contract.kind')} required readOnly={appendix} data={options} />
+      <DateField name="start_date" label={t('hrm.contract.start_date')} required />
+      {!appendix && fixedTerm && (
+        <DateField name="end_date" label={t('hrm.contract.end_date')} description={t('hrm.contract.end_date_required_hint')} required />
       )}
     </>
   )
@@ -116,18 +96,6 @@ export function ContractForm({ contract, employeeId, parent, onCreated, part, on
     />
   )
 
-  if (part && onClose)
-    return (
-      <Form form={form} onSubmit={save} errorFields={errorFields}>
-        {part === 'lines' ? (
-          linesTable
-        ) : (
-          <FormFields>{part === 'main' ? mainInputs : <MoneyField name="salary" label={t('hrm.contract.salary')} required />}</FormFields>
-        )}
-        <FormActions submitLabel={t('hrm.common.save')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
-        {mutation.dialog}
-      </Form>
-    )
   return (
     <Form form={form} onSubmit={save} errorFields={errorFields}>
       <FormSection
@@ -138,29 +106,18 @@ export function ContractForm({ contract, employeeId, parent, onCreated, part, on
         {mainInputs}
       </FormSection>
       <FormSection title={t('hrm.contract.section_terms')} description={t('hrm.contract.section_terms_hint')} icon={IconCash}>
-        {terms === null && contract ? (
-          <Text size="sm" tone="dimmed">
-            {t('hrm.contract.terms_hidden')}
-          </Text>
-        ) : (
-          <MoneyField name="salary" label={t('hrm.contract.salary')} required readOnly={ro} />
-        )}
+        <MoneyField name="salary" label={t('hrm.contract.salary')} required />
       </FormSection>
-      {!(terms === null && contract) && (
-        <FormSection title={t('hrm.contract.section_lines')} description={t('hrm.contract.section_lines_hint')} icon={IconListDetails} wide>
-          <FormRow>
-            {ro ? <SavedLines lines={terms?.lines ?? []} /> : linesTable}
-          </FormRow>
-        </FormSection>
-      )}
-      {editable && <FormActions submitLabel={contract ? t('hrm.common.save') : t('hrm.common.create_draft')} cancelTo={contract ? undefined : `/hrm/employees/${employeeId}?tab=contracts`} />}
-      {mutation.dialog}
+      <FormSection title={t('hrm.contract.section_lines')} description={t('hrm.contract.section_lines_hint')} icon={IconListDetails} wide>
+        <FormRow>{linesTable}</FormRow>
+      </FormSection>
+      <FormActions submitLabel={t('hrm.common.create_draft')} cancelTo={`/hrm/employees/${employeeId}?tab=contracts`} />
     </Form>
   )
 }
 
 // lineColumns are the allowances and supports of the terms, one row each; only a support may be tax-free.
-function lineColumns(t: TFunction): LineColumn<Line>[] {
+export function lineColumns(t: TFunction): LineColumn<Line>[] {
   return [
     {
       key: 'kind',

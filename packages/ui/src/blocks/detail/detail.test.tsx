@@ -39,6 +39,18 @@ describe('CardColumns', () => {
     expect(box('c').top).toBeGreaterThan(box('b').bottom)
     expect(box('d').top).toBeGreaterThan(box('c').bottom)
   })
+
+  it('gives cards all in one column the whole width', async () => {
+    await page.viewport(1300, 900)
+    const cards = [
+      { key: 'a', column: 'start' as const, content: card('a', 100) },
+      { key: 'b', column: 'start' as const, content: card('b', 100) },
+    ]
+    const { container } = await render(<CardColumns cards={cards} />)
+    const root = (container.firstElementChild as HTMLElement).getBoundingClientRect()
+    const a = (container.querySelector('[data-testid="a"]') as HTMLElement).getBoundingClientRect()
+    expect(Math.abs(a.width - root.width)).toBeLessThanOrEqual(1)
+  })
 })
 
 function Harness({ onClose, onSubmit }: { onClose: (r: FieldPopoverCloseReason) => void; onSubmit: (v: string) => void }) {
