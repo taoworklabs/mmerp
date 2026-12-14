@@ -3,5 +3,6 @@
   ["no-restricted-imports", "shared/BaseUi.ts"],
   ["no-restricted-syntax", "hrm/InlineStyle.tsx"],
   ["no-restricted-syntax", "app/InlineStyle.tsx"],
-  ["i18next/no-literal-string", "sales/Literal.tsx"]
+  ["i18next/no-literal-string", "sales/Literal.tsx"],
+  ["mmerp/page-template", "sales/pages/NoTemplatePage.tsx"]
 ]

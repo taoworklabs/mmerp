@@ -20,7 +20,7 @@ Concerns shared by every product. Deployment is mainly on-premise on the organis
 
 **Enabled products** is the list of products the tenant may use. Each product maps to a set of modules. The architecture depends only on this list, not on where the list comes from.
 
-- **Taken from configuration.** The list is read from the `PRODUCTS` environment variable (for example `PRODUCTS=sales,inventory`), set by the operator at install time.
+- **Taken from configuration.** The list is read from the `PRODUCTS` environment variable (for example `PRODUCTS=hrm,sales,purchase`), set by the operator at install time.
 - Dependencies between products are declared in code. The app refuses to start if the list is missing a product that another product depends on ([backend.md](./backend.md#rules-between-modules)).
 - **Checked per request, not at startup.** `internal/app` always initialises and mounts every module. A middleware puts the tenant's list of enabled products in the context. A product's hook adapter reads the list from the context and becomes a no-op if that product is not enabled. This way, on-premise and cloud model B (one list per tenant, taken from a registry) run the same code path; only the source of the list differs.
 - **Product gate by action class.** Every operation belongs to exactly one of three classes:

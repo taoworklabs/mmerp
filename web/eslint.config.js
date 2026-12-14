@@ -7,6 +7,23 @@ import tseslint from 'typescript-eslint'
 const areaFiles = ['src/*/**/*.{ts,tsx}']
 const nonAreas = ['src/app/**', 'src/shared/**']
 
+// A screen's layout comes from a page template: shared/ui/page, or shared/document, which
+// builds its screens on them. This checks the import, not that the template wraps the page.
+const pageTemplate = {
+  meta: { type: 'problem', messages: { missing: 'A page takes its layout from a template in @/shared/ui/page or @/shared/document.' } },
+  create(context) {
+    let found = false
+    return {
+      ImportDeclaration(node) {
+        if (/^@\/shared\/(ui\/page|document)(\/|$)/.test(node.source.value)) found = true
+      },
+      'Program:exit'(node) {
+        if (!found) context.report({ node, messageId: 'missing' })
+      },
+    }
+  },
+}
+
 // Only the kit touches Base UI.
 const baseUi = { group: ['@base-ui/react', '@base-ui/react/*'], message: 'Import from @mmerp/ui; only the kit uses Base UI.' }
 
@@ -46,6 +63,12 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    files: ['src/*/pages/**/*.tsx'],
+    ignores: [...nonAreas, '**/*.test.tsx'],
+    plugins: { mmerp: { rules: { 'page-template': pageTemplate } } },
+    rules: { 'mmerp/page-template': 'error' },
   },
   {
     files: areaFiles,

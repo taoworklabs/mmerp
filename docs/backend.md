@@ -16,7 +16,7 @@ internal/
 │   └── partner/  item/  tax/  posting/  stock/
 ├── modules/          # business modules of each product, including accounting
 │   └── <module>/
-└── integration/      # one package per external provider (see platform.md)
+└── integration/      # one package per external provider, from the first one (see platform.md)
 migrations/           # one directory, global ordering by file name: YYYYMMDDHHMMSS_<module>_<description>.sql (UTC creation time, `make migration`), starting from one baseline
 ```
 
@@ -137,6 +137,9 @@ Rules a tool can enforce are enforced by a tool. For rules no tool can enforce, 
 | Documents | Call `record` before writing document tables | The `recordtest` contract suite (see [documents.md](./documents.md#guarantees)) |
 | Data access | Services query only through the data engine (`internal/platform/data`) | `forbidigo` forbids `store.New` and `platform.DBFrom` outside infrastructure, tests and `recordtest`; `depguard` (`no-pool`) forbids importing `pgxpool` in `core`, `shared`, `modules`; `forbidigo` forbids `pgx.Connect`. Package-level DB variables: checked in review |
 | Transactions | A write outside `platform.InTx` fails instead of committing on its own | The app pool is read-only outside a transaction; Postgres rejects the write with `25006` |
+| Transactions | No code outside infrastructure holds or passes a `pgx.Tx`; helpers take the transaction's ctx | `forbidigo` forbids `pgx.Tx` outside `platform`, `app`, `cmd`, test helpers and generated stores |
+| Integrations | Business code makes no network call; external calls run in River jobs | `forbidigo` forbids `net/http` clients and requests, `net` dialers, `tls.Dial` and `net/smtp` outside `platform`, `app`, `cmd` and the mail sender |
+| Migrations | Names are `YYYYMMDDHHMMSS_<module>_<description>.sql`; no float or naive `timestamp` columns and no tenant columns; a migration already on `main` is never edited or deleted | `scripts/check-migrations.mjs` in `make lint` |
 | Data engine | List scopes come from `iam.DataScope`, so a module cannot widen its own visibility | `data.Scope`'s fields are unexported; only `iam.(*Service).DataScope` builds a non-zero one |
 
 Dependencies between products are always interfaces, so when testing a module, the other products are replaced with fakes. Dependencies down to `core` and `shared` are direct imports, so tests use the real ones on the same Postgres.
@@ -266,7 +269,7 @@ When a second country arrives, each affected module moves its Vietnamese logic i
 
 ## Rules for every change
 
-A change is done when what it adds keeps the contract intact from table to screen. The `new-module`, `new-document-type` and `new-screen` skills apply the same rules; change one place and change both.
+A change is done when what it adds keeps the contract intact from table to screen. [Adding a module](#adding-a-module), [adding a document type](./documents.md#adding-a-document-type) and [adding a screen](./frontend.md#adding-a-screen) apply the same rules step by step; change one place and change both.
 
 - **Tables:** every new table belongs to exactly one module, and only that module's service writes to it.
 - **Fields:** status and type columns have a `CHECK` with exactly the set of values the service accepts; columns are `NOT NULL` unless empty has a meaning. The DB constraint and the service check say the same thing.
@@ -285,15 +288,13 @@ Terms live in [CONTEXT.md](../CONTEXT.md): one section for the core and one per 
 
 ## Adding a module
 
-1. Decide, and write into the product doc (`products/<product>.md`):
-   - the module's layer and scope;
-   - the entities it owns;
-   - `deps.go`: what the module needs from other modules;
-   - `hooks.go`: what hooks the module emits (synchronous or via job);
-   - the record types and shared features enabled;
-   - the business lines used for posting.
-2. Add terminology entries to `CONTEXT.md`.
-3. Migration creating the schema and tables, `queries/`, the sqlc entry in `sqlc.yaml`.
-4. Write the service, handler and `module.go`. Wire it in `internal/app`, including deps and hooks (a hook no module implements gets a no-op). Add the product's `depguard` rule, the same shape as the others (lax mode: allow the product's own package, deny `internal/modules`), so no existing rule changes. If the module has document types, run the `recordtest` suite for each.
-5. Run `make gen`, then build the frontend area (see [frontend.md](./frontend.md#adding-an-area)).
-6. Attach the module to a product, and declare which products that product depends on (see [platform.md](./platform.md#enabled-products)).
+Each step ends on what makes it done.
+
+1. **Decide and record.** Write into the product doc (`products/<product>.md`, or this document for a core or shared module): the module's layer and scope; the tables it owns; `deps.go`, what it needs from other modules; `hooks.go`, the hooks it emits (synchronous or via job); the record types and shared features it enables; the business lines it posts; and its personal and sensitive fields ([platform.md](./platform.md#personal-data)).
+2. **Name things.** Add every new domain noun to [CONTEXT.md](../CONTEXT.md) ([agents/domain.md](./agents/domain.md)); code identifiers use the English form of those terms.
+3. **Schema and queries.** A migration (`make migration name=<module>_init`) creates the schema named after the module; the module's `queries/` directory holds one `.sql` file per business area, with an entry in `sqlc.yaml`. Apply [Rules for every change](#rules-for-every-change). Done when `make gen` runs clean and `make lint` (the `queries/*.sql` and migration scans) passes.
+4. **Module shape.** Create the files of [Module shape](#module-shape), leaving out any that would be empty. Services query through the generated descriptors (`store.<Query>.Run(ctx, …)`, lists as a `data.List`), map constraints with one meaning with `data.RegisterConstraints` in `NewService`, and open transactions with `platform.InTx`. Register record types and roles through the core registration functions received in `Deps`; declare the permissions that guard sensitive data with `iam.RegisterSensitive` (otherwise tenant administrators hold them). An easily confused ID crossing the module boundary uses the owning module's ID type. Done when exported identifiers live only in the files [Isolation](#isolation) allows and the module compiles.
+5. **Wire it.** In `internal/app`, pass real implementations for every `deps.go` interface; a hook no module implements gets a no-op. Add the product's `depguard` rule, the same shape as the others (lax mode: allow the product's own package, deny `internal/modules`), so no existing rule changes. Done when `make lint` is green.
+6. **Document types.** Add each one as in [documents.md](./documents.md#adding-a-document-type); each passes the `recordtest` suite.
+7. **Test.** Test through the service interface against real Postgres, test-first. Done when `make test` is green.
+8. **Product and frontend.** Attach the module to a product and declare which products that product depends on ([platform.md](./platform.md#enabled-products)); build the area ([frontend.md](./frontend.md#adding-an-area)) and its screens ([frontend.md](./frontend.md#adding-a-screen)).

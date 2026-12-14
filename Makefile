@@ -37,6 +37,7 @@ lint: web/node_modules
 	pnpm -C web lint
 	node web/scripts/check-i18n.mjs
 	node scripts/check-queries.mjs
+	node scripts/check-migrations.mjs
 
 # CI provides Postgres itself and sets TEST_DATABASE_URL.
 db:

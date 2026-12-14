@@ -81,4 +81,4 @@ Run every item against the change before calling it done. An item that does not 
 ## Finish
 
 - [ ] `make lint` and `make test` are green.
-- [ ] A changed token or rule is updated in the kit tokens (`packages/ui/src/tokens/tokens.ts`), `references/tokens.md` and `docs/ui.md` together.
+- [ ] A changed token or rule is updated in the kit tokens (`packages/ui/src/tokens/tokens.ts`), `docs/design-system/tokens.md` and `docs/ui.md` together.
