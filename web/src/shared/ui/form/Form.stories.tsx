@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useForm } from 'react-hook-form'
 import { expect, userEvent, within } from 'storybook/test'
 import { CheckboxField, CodeField, DateField, DecimalField, FileField, MoneyField, MonthField, MultiSelectField, PasswordField, SelectField, TextField } from './fields'
-import { Form, FormActions, FormFields, FormRow, FormSection, InputRow } from './Form'
+import { Form, FormActions, FormRow, FormSection, InputRow } from './Form'
 import { LegalEntityField } from './LegalEntity'
 import { OrgUnitField } from './OrgUnitField'
 import { RemoteSelectField } from './RemoteSelectField'
@@ -12,7 +12,7 @@ import { SensitiveField } from './SensitiveField'
 const meta: Meta<typeof Form> = {
   title: 'App/Form/Form',
   component: Form,
-  subcomponents: { FormSection, FormFields, FormActions, TextField },
+  subcomponents: { FormSection, FormActions, TextField },
   parameters: {
     docs: {
       description: {
@@ -33,18 +33,17 @@ function CardFields() {
   const form = useForm({ defaultValues: { name: 'Nguyễn Văn An', code: 'NV001', date: null, salary: undefined } })
   return (
     <Form form={form} onSubmit={async () => {}}>
-      <FormFields>
+      <FormSection title="Thông tin chung">
         <TextField name="name" label="Tên" required />
         <TextField name="code" label="Mã" />
         <DateField name="date" label="Ngày" />
         <MoneyField name="salary" label="Số tiền" />
-      </FormFields>
+      </FormSection>
     </Form>
   )
 }
 
-// A card's fields edited in place: no section title, two to a row. Ctrl+S saves from any field; a
-// required field left empty says so.
+// Fields two to a row in a section. Ctrl+S saves from any field; a required field left empty says so.
 export const Fields: Story = {
   render: () => <CardFields />,
   play: async ({ canvasElement }) => {

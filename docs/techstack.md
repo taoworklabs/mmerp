@@ -90,7 +90,6 @@ CI runs `make gen` and fails if the generated code differs from the committed co
 | `make e2e` | Playwright (`web/e2e`) on a fresh `mmerp_e2e` database: `:8090` with `PRODUCTS=hrm,sales,accounting,purchase`, `:8091` with none (`scripts/e2e-server.sh`) |
 | `make db` | Postgres from compose on `localhost:5433` |
 | `make dev` | Postgres, the backend on `:8080` and the Vite dev server |
-| `make ui-dev` | Vite alone on `/dev/ui`, the component catalogue, with every API call answered in the browser |
 | `make storybook` | Storybook on `:6006`: the app's components (`web/src/**/*.stories.tsx`) and the kit's primitives, with i18n, the router, a query cache and every API call answered in the browser |
 | `make test-storybook` | The app's stories as browser tests: each renders, passes axe and runs its play function |
 | `make migration name=<module>_<description>` | An empty `migrations/YYYYMMDDHHMMSS_<module>_<description>.sql` named after the current UTC time. Migrations are SQL only, never edited once on `main` and never down-migrated; the schema before 2026-10-23 is one baseline |

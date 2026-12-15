@@ -26,7 +26,7 @@ const pageTemplate = {
 
 // A record's or document's page is a DetailView: the pieces it is made of may not be assembled by
 // hand in an area. Checked by name, so no import path (a barrel, a file, an alias) gets round it.
-const detailPieces = new Set(['RecordPage', 'DocumentPage', 'DetailPage', 'EditablePanel', 'RecordColumns', 'KeyFacts'])
+const detailPieces = new Set(['RecordPage', 'DocumentPage', 'DetailPage', 'RecordColumns', 'KeyFacts'])
 const shared = /^(@\/shared\/|@mmerp\/ui$)/
 const detailView = {
   meta: { type: 'problem', messages: { piece: '{{name}} assembles a detail page by hand: use DetailView and FieldGroups from @/shared/detail.', all: 'Import names from {{source}}, not the whole module.' } },
