@@ -1,32 +1,26 @@
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
-import { useInvalidateRecord } from '@/shared/area'
-import { notifySuccess } from '@/shared/ui/notify'
-import { Page } from '@/shared/ui/page'
-import { ErrorState, ForbiddenPage, PageSkeleton } from '@/shared/ui/states'
-import { EmployeeForm } from '../components/EmployeeForm'
+import { NewRecordView } from '@/shared/detail'
+import { useEmployeeFields } from '../components/EmployeeOverview'
 import { useEmployeeActions } from '../hooks/useEmployeeActions'
 import { employeeDocType } from '../keys'
 
 export function NewEmployeePage() {
   const { t } = useTranslation()
-  const invalidate = useInvalidateRecord()
-  const navigate = useNavigate()
   const actions = useEmployeeActions()
-  if (actions.isPending) return <PageSkeleton />
-  if (actions.isError) return <ErrorState queries={[actions]} />
-  if (!actions.data.includes('create')) return <ForbiddenPage />
+  const fields = useEmployeeFields(undefined, actions.data)
   return (
-    <Page centered title={t('hrm.employees.create')} breadcrumbs={[{ label: t('hrm.employees.title'), to: '/hrm/employees' }]}>
-      <EmployeeForm
-        actions={actions.data}
-        onSaved={async (id) => {
-          await invalidate(employeeDocType, id)
-          notifySuccess(t('hrm.employee.created'))
-          // The form is clean after a successful save, so leaving is not blocked.
-          setTimeout(() => navigate(`/hrm/employees/${id}`, { replace: true }))
-        }}
-      />
-    </Page>
+    <NewRecordView
+      docType={employeeDocType}
+      actions={actions}
+      title={t('hrm.employees.create')}
+      breadcrumbs={[{ label: t('hrm.employees.title'), to: '/hrm/employees' }]}
+      created={t('hrm.employee.created')}
+      openAt={(id) => `/hrm/employees/${id}`}
+      groups={fields.groups}
+      initial={fields.model}
+      create={fields.create}
+      errorFields={fields.errorFields}
+      submitLabel={t('hrm.employees.create')}
+    />
   )
 }

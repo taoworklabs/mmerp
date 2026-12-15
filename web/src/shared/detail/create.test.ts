@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createGate } from './CreatePage'
+import { createGate } from './create'
 
 const query = (over: object) => ({ isPending: false, isError: false, data: undefined, ...over })
 

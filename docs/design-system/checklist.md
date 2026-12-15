@@ -22,7 +22,7 @@ Run every item against the change before calling it done. An item that does not 
 
 ## Layout (`layout.md`)
 
-- [ ] The screen type is named (list, document, record, create page, modal, settings, dashboard, report, inbox) and uses that type's template; no page-level layout of its own.
+- [ ] The screen type is named (list, document, record, record create, create page, modal, settings, dashboard, report, inbox) and uses that type's template; no page-level layout of its own.
 - [ ] Create in a `FormModal` only for ≤ 6 fields whose result lives in a list or is worked on its own page; otherwise a page.
 - [ ] A record's page is a `DetailView`, a document's a `DocumentScreen`: values in `FieldGroups` cards, each value edited in its popover, never in a `FormModal`; read values are label–value pairs, never read-only inputs; an empty value the user may fill in is a `MissingValue` (on a document, only while the draft may be edited).
 - [ ] An empty value the user can add is a `MissingValue`, not "—".

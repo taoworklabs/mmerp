@@ -9,7 +9,7 @@ import { leaveDays } from '../leaveDays'
 // the range is one day, and the day count on all four.
 export type LeavePeriod = { start_date: string; end_date: string; start_half: boolean; end_half: boolean }
 
-function PeriodEditor({ id, value, onChange, error, options }: EditorProps<LeavePeriod>) {
+function PeriodEditor({ id, value, onChange, error, options, autoFocus }: EditorProps<LeavePeriod>) {
   const { t } = useTranslation()
   const p = value
   const oneDay = !!p.start_date && p.start_date === p.end_date
@@ -18,7 +18,7 @@ function PeriodEditor({ id, value, onChange, error, options }: EditorProps<Leave
   const set = (patch: Partial<LeavePeriod>) => onChange({ ...p, ...patch })
   return (
     <Stack gap="sm">
-      <DateEditor id={id} label={t('hrm.leave.start_date')} value={p.start_date} onChange={(v) => set({ start_date: v ?? '' })} required options={{}} />
+      <DateEditor id={id} label={t('hrm.leave.start_date')} value={p.start_date} onChange={(v) => set({ start_date: v ?? '' })} required options={{}} autoFocus={autoFocus} />
       <DateEditor id={`${id}-end`} label={t('hrm.leave.end_date')} value={p.end_date} onChange={(v) => set({ end_date: v ?? '' })} required error={error} options={{}} />
       <CheckboxEditor
         id={`${id}-start-half`}

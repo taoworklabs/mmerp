@@ -195,6 +195,7 @@ function EditableField<M>({ field }: { field: Field<M> }) {
             required={field.required}
             description={field.hint}
             options={field.kind.options ?? {}}
+            autoFocus
           />
           {state.conflict === key && (
             <Notice tone="warning">
