@@ -44,7 +44,8 @@ import { MissingValue } from '@/shared/ui/MissingValue'
 import { ModalFooter } from '@/shared/ui/ModalFooter'
 import { FormModal } from '@/shared/ui/page'
 import { EmptyState } from '@/shared/ui/states'
-import { Case, rows } from './Demo'
+import { Case } from './Demo'
+import { rows } from '@/shared/storybook/samples'
 import { DocPage } from './DocPage'
 
 // The main props of each component; data, not interface text.

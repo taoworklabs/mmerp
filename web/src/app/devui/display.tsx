@@ -17,7 +17,8 @@ import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
 import { LinkTile, StatTile, TileGrid } from '@/shared/ui/Tile'
 import { TreeList } from '@/shared/ui/TreeList'
-import { Case, rows, type Row, facts } from './Demo'
+import { Case } from './Demo'
+import { rows, type Row, facts } from '@/shared/storybook/samples'
 import { DocPage, DoDont } from './DocPage'
 
 function useColumns(sortable = false): Column<Row>[] {

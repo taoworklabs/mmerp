@@ -1,6 +1,5 @@
 import { Button, FieldList, Group, Menu, Stack, Text } from '@mmerp/ui'
 import { IconDownload, IconPencil, IconTrash } from '@tabler/icons-react'
-import type { UseQueryResult } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/shared/api/error'
@@ -14,7 +13,8 @@ import { QueryView } from '@/shared/ui/QueryView'
 import { SidePanel } from '@/shared/ui/SidePanel'
 import { ContentSkeleton, EmptyState, ErrorState, ForbiddenPage, NotFoundPage, PageSkeleton, ReadOnlyBanner } from '@/shared/ui/states'
 import { useAction } from '@/shared/ui/useAction'
-import { Case, rows, type Row } from './Demo'
+import { Case } from './Demo'
+import { fakeQuery, rows, type QueryCase } from '@/shared/storybook/samples'
 import { DocPage, DoDont } from './DocPage'
 
 // The main props of each component; data, not interface text.
@@ -45,16 +45,6 @@ if (await ask({ title, message, confirmLabel, danger? })) { … }
   bulkBar: `<BulkBar count={selected.size} onClear={clear}>{bulk actions}</BulkBar>`,
   sidePanel: `const peek = usePeek()   // the open row lives on the URL
 <SidePanel title href open onOpenChange>{preview}</SidePanel>`,
-}
-
-export const queryStates = ['loading', 'error', 'empty', 'no_results', 'not_found', 'data'] as const
-export type QueryCase = (typeof queryStates)[number]
-
-// fakeQuery stands for a query in each state QueryView tells apart, without fetching anything.
-export function fakeQuery(state: QueryCase): UseQueryResult<Row[]> {
-  const error = state === 'error' ? new ApiError(503, 'network_error') : state === 'not_found' ? new ApiError(404, 'not_found') : null
-  const data = state === 'empty' ? [] : rows
-  return { isPending: state === 'loading', isError: error !== null, error, data: error ? undefined : data, refetch: async () => undefined } as unknown as UseQueryResult<Row[]>
 }
 
 function Items({ dangerFirst }: { dangerFirst?: boolean }) {

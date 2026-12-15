@@ -3,7 +3,7 @@ import { IconAlertTriangle, IconAt, IconCircleCheck, IconHourglassHigh, IconUser
 import { useTranslation } from 'react-i18next'
 import { Fragment } from 'react'
 import { useSearchParams } from 'react-router'
-import { WithSampleSections } from '@/shared/document/samples'
+import { WithSampleSections } from '@/shared/storybook/document'
 import { formatMonth, formatNumber } from '@/shared/i18n'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { DataTable } from '@/shared/ui/DataTable'
@@ -12,8 +12,9 @@ import { EditablePanel, MonthFilter, OrgUnitFilter, SearchInput, SensitiveValue 
 import { AuthPage, DocumentPage, InboxGroup, InboxIcon, InboxList, InboxPage, InboxRow, ListPage, Page, RecordPage, SeeAll, TabContent } from '@/shared/ui/page'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { useListParams } from '@/shared/url/listParams'
-import { orgUnits } from '@/app/storybook/api'
-import { Case, type Row, rows, facts } from './Demo'
+import { orgUnits } from '@/shared/storybook/api'
+import { Case } from './Demo'
+import { type Row, rows, facts } from '@/shared/storybook/samples'
 
 // The body every template shows, so the templates differ only in their frame.
 function Sample({ rows: data = rows }: { rows?: Row[] }) {
