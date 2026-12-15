@@ -8,12 +8,14 @@ const run = runId()
 const staff = `sup_staff_${run}`
 const roleOnly = `sup_role_${run}`
 const name = `Công ty Thép Việt ${run}`
+const lone = `Công ty Kim Khí ${run}`
+const team = `Mua hàng NCC ${run}`
 let ids: { supplier: number; partner: number }
 
 test.beforeAll(async ({ baseURL }) => {
   const api = await signedInApi(baseURL!)
   const company = await created(api.post('/api/org-units', { data: { parent_id: null, kind: 'company', name: `Công ty NCC ${run}`, tax_code: '0101234567' } }))
-  const a = await created(api.post('/api/org-units', { data: { parent_id: company, kind: 'department', name: `Mua hàng NCC ${run}` } }))
+  const a = await created(api.post('/api/org-units', { data: { parent_id: company, kind: 'department', name: team } }))
   const supplier = await created(
     api.post('/api/purchase/suppliers', {
       data: {
@@ -31,6 +33,7 @@ test.beforeAll(async ({ baseURL }) => {
     { role: 'partner.editor', unit: a },
   ])
   await createUser(api, roleOnly, [{ role: 'purchase.staff', unit: a }])
+  await created(api.post('/api/partners', { data: { name: lone, tax_code: null, address: null, phone: null, email: null, contact_name: 'Chị Hoa' } }))
   ids = { supplier, partner }
 })
 
@@ -74,4 +77,18 @@ test('who may edit the supplier but not the partner edits only the role', async 
   await expect(page.getByRole('region', { name: 'Mua hàng' }).getByRole('button', { name: 'Sửa Điều kiện thanh toán' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Thông tin chung' }).getByRole('button', { name: /^Sửa / })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Liên hệ' }).getByRole('button', { name: /^Sửa / })).toHaveCount(0)
+})
+
+test('a new supplier is made over a partner picked, its identity filled and locked', async ({ page }) => {
+  await signInAs(page, staff, '/purchase/suppliers/new')
+  await page.getByRole('combobox', { name: 'Đối tác có sẵn' }).fill(lone)
+  await page.getByRole('option', { name: new RegExp(lone) }).click()
+  const contact = page.getByRole('textbox', { name: 'Người liên hệ' })
+  await expect(contact).toHaveValue('Chị Hoa')
+  await expect(contact).not.toBeEditable()
+  await page.getByRole('combobox', { name: 'Đơn vị phụ trách' }).click()
+  await page.getByRole('option', { name: team }).click()
+  await page.getByRole('button', { name: 'Thêm nhà cung cấp' }).click()
+  await expect(page.getByRole('heading', { name: lone })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Liên hệ' }).getByText('Chị Hoa')).toBeVisible()
 })

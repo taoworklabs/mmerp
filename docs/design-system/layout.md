@@ -60,8 +60,8 @@ Pick the type first; the template follows.
 | Many documents or master-data records | List | `ListPage` |
 | One document (number, status, lifecycle) | Document detail | `DocumentScreen` (a `DetailView` document) |
 | One master-data record | Record detail, with tabs or on one page | `DetailView` |
-| A new master-data record (an employee) | Record create | `NewRecordView` |
-| A form that creates a document, a customer or a supplier | Create page | `Page` + `Form` |
+| A new master-data record (an employee, a customer, a supplier) | Record create | `NewRecordView` |
+| A form that creates a document | Create page | `CreatePage` + `Form` |
 | A short create/edit form (≤ 6 fields) | Create/edit modal | `FormModal` on its list |
 | Small configuration lists | Settings | `ListPage` + `FormModal` |
 | Counts and entry points | Dashboard | `Page` + `TileGrid` |
@@ -177,7 +177,7 @@ After a successful create: toast, then the new record's page.
 
 ### Record create
 
-A new master-data record (an employee; customers and suppliers still use a create page) is created on the frame of its `DetailView`, from the same `FieldGroup`s: `NewRecordView` (`@/shared/detail`).
+A new master-data record (an employee, a customer, a supplier) is created on the frame of its `DetailView`, from the same `FieldGroup`s: `NewRecordView` (`@/shared/detail`).
 
 ```
 Employees › New employee

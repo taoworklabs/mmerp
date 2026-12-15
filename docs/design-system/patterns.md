@@ -64,11 +64,11 @@ Adding to it, when the list needs them (`tables.md`):
 
 ## Create page
 
-For a document, a customer or a supplier. A new employee is a record create page (below).
+For a document. A new employee, customer or supplier is a record create page (below).
 
-Working example: `web/src/sales/pages/NewCustomerPage.tsx` with `sales/components/CustomerForm.tsx`.
+Working example: `web/src/sales/pages/NewReceiptPage.tsx` with `sales/components/ReceiptForm.tsx`.
 
-`Page centered` with a breadcrumb to the list → `Form` (`mode: 'onBlur'`, `errorFields` for field error codes) → `FormSection`s → `FormActions` with `cancelTo` (the list), without `onCancel`. On success: `useInvalidateRecord()` for the new record, `notifySuccess`, navigate to the new record (`replace: true`). The route checks the create permission and shows `ForbiddenPage` without it. Details in `forms.md`.
+`CreatePage` (the breadcrumb to the list, the create gate) → `Form` (`mode: 'onBlur'`, `errorFields` for field error codes) → `FormSection`s → `FormActions` with `cancelTo` (the list), without `onCancel`. On success the form calls the `onCreated` `CreatePage` gives it: the new record refreshed, the toast, its page opened (`replace: true`). Without the create permission `CreatePage` shows `ForbiddenPage`. Details in `forms.md`.
 
 ## Record create page
 
@@ -91,7 +91,7 @@ const fields = useNewEmployeeFields(actions.data)             // the new record'
 />
 ```
 
-One hook builds the groups for both pages, given who may change what; each page has its own adapter around it (save a field, or create). Without a record, what the new one asks is `editable`; a field set elsewhere once the record exists says `create: false`; a value given only at creation (the code) is `editable` without a record and `readonly` with one. `create` receives the blank model with the asked values normalised into it (object parts, like the sensitive values, merged key by key) and sends the API's body; a `custom` field leaves out a value not typed in by returning `{}` from `toPatch`. When fields hang on each other (a picked partner fills and locks the identity), the adapter makes the form itself with `useRecordForm(initial)`, watches it, and passes it as `form`.
+One hook builds the groups for both pages, given who may change what; each page has its own adapter around it (save a field, or create). Without a record, what the new one asks is `editable`; a field set elsewhere once the record exists says `create: false`; a value given only at creation (the code) is `editable` without a record and `readonly` with one. `create` receives the blank model with the asked values normalised into it (object parts, like the sensitive values, merged key by key) and sends the API's body; a `custom` field leaves out a value not typed in by returning `{}` from `toPatch`. When fields hang on each other (a picked partner fills and locks the identity), the adapter makes the form itself with `useRecordForm(initial)`, watches it, and passes it as `form`: `useNewCustomerFields()` in `sales/components/CustomerOverview.tsx`, whose partner side (the pick, the identity filled and locked, the notice offering the partner a typed tax code belongs to) is `useNewPartnerRole` from `@/shared/master`, shared with suppliers.
 
 ## Document page
 

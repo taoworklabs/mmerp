@@ -6,7 +6,7 @@ Forms use React Hook Form through `@/shared/ui/form`: `Form`, `FormSection`, `Fo
 
 | The form | Where |
 | --- | --- |
-| Is the record itself (a document, an employee, a customer) | A page. An employee is created on `NewRecordView`, from the groups of its `DetailView`; a document, a customer or a supplier on `Page` + `Form`. A record is then read and edited on its own `DetailView`, a document on its `DocumentScreen` |
+| Is the record itself (a document, an employee, a customer) | A page. An employee, a customer or a supplier is created on `NewRecordView`, from the groups of its `DetailView`; a document on `CreatePage` + `Form`. A record is then read and edited on its own `DetailView`, a document on its `DocumentScreen` |
 | One group of a record's or document's values (an employee's personal details, a leave request), on its page | Each value in its own popover (`FieldGroups`), saved with the record's version; values that only make sense together (a leave's dates and half days) are one field. Never a `FormModal` |
 | Needs at most 6 fields, and the result is worked on its own page or lives in a list (timesheet period, payroll period, item, user, a setting) | `FormModal` on the list |
 | Configuration with more than 6 fields or tables of its own (approval rules, mail server) | A page |
@@ -69,16 +69,13 @@ Error text says what is wrong without repeating the label: "Chưa nhập." (Not 
 - `onSubmit` may return `false` when it has set field errors itself; the form then keeps its values and stays unsaved.
 
 ```tsx
-<Page centered title={t('sales.customers.create')} breadcrumbs={[{ label: t('sales.customers.title'), to: '/sales/customers' }]}>
-  <Form form={form} onSubmit={save} errorFields={{ customer_code_taken: 'code' }}>
-    <FormSection title={t('sales.customer.section.general')} description={t('sales.customer.section.general_hint')} icon={IconAddressBook}>
-      <TextField name="code" label={t('sales.customer.code')} required maxLength={50} />
-      <TextField name="name" label={t('sales.customer.name')} required maxLength={300} />
-      <TextField name="address" label={t('sales.customer.address')} maxLength={500} wide />
-    </FormSection>
-    <FormActions submitLabel={t('sales.customers.create')} cancelTo="/sales/customers" />
-  </Form>
-</Page>
+<Form form={form} onSubmit={save} errorFields={errorFields}>
+  <FormSection title={t('sales.receipt.section.general')} description={t('sales.receipt.section.general_hint')} icon={IconCash}>
+    <DateField name="date" label={t('sales.receipt.date')} required />
+    <TextField name="note" label={t('sales.receipt.note')} multiline maxLength={2000} />
+  </FormSection>
+  <FormActions submitLabel={t('sales.common.create_draft')} cancelTo="/sales/receipts" />
+</Form>
 ```
 
 ## Saving a document
