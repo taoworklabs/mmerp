@@ -40,8 +40,7 @@ export function useCustomerDocs(kind: Kind, customer: number) {
   return useQuery({
     queryKey: salesKeys.docs.customer(kind, customer),
     queryFn: () => {
-      // The latest 100; the tab links to the list for the rest.
-      const p = { params: { query: { customer_id: customer, sort: '-date' as const, page_size: 100 as const } } }
+      const p = { params: { query: { customer_id: customer, sort: '-date' as const, page_size: 20 as const } } }
       return unwrap(kind === 'quote' ? api.GET('/sales/quotes', p) : api.GET('/sales/orders', p))
     },
   })

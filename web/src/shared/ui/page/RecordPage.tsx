@@ -13,7 +13,8 @@ type Props = Omit<PageHeaderProps, 'tabs' | 'withBack' | 'plain'> & {
   // MenuAction children: the rarer and the destructive actions, in a "…" menu after the buttons.
   more?: ReactNode
   // The record's parts, the first (its overview) open by default; a label may carry a count.
-  tabs: RecordTab[]
+  // Without tabs the record reads on one page, its children the whole of it.
+  tabs?: RecordTab[]
   // Tab values of older links and the tab they now open.
   aliases?: Record<string, string>
   // Outside the tabs, e.g. a modal the header opens.
@@ -24,17 +25,43 @@ type Props = Omit<PageHeaderProps, 'tabs' | 'withBack' | 'plain'> & {
 // the page, title with status, key facts, actions on the right), then the record's parts as tabs on
 // the header's rule, each the full width; the open tab is on the URL. Centred at the detail width.
 export function RecordPage({ more, actions, tabs, aliases, children, ...header }: Props) {
-  const [search, setSearch] = useSearchParams()
-  const first = tabs[0]?.value ?? ''
-  const asked = search.get('tab') ?? ''
-  const wanted = aliases?.[asked] ?? asked
-  const tab = tabs.some((x) => x.value === wanted) ? wanted : first
   const all = (actions || more) && (
     <Group gap="xs" justify="end" wrap={false}>
       {actions}
       {more && <MoreActions place="page">{more}</MoreActions>}
     </Group>
   )
+  if (!tabs)
+    return (
+      <Page {...header} withBack actions={all} centered="detail">
+        {children}
+      </Page>
+    )
+  return (
+    <Tabbed tabs={tabs} aliases={aliases} header={header} actions={all}>
+      {children}
+    </Tabbed>
+  )
+}
+
+function Tabbed({
+  tabs,
+  aliases,
+  header,
+  actions: all,
+  children,
+}: {
+  tabs: RecordTab[]
+  aliases?: Record<string, string>
+  header: Omit<Props, 'more' | 'actions' | 'tabs' | 'aliases' | 'children'>
+  actions: ReactNode
+  children: ReactNode
+}) {
+  const [search, setSearch] = useSearchParams()
+  const first = tabs[0]?.value ?? ''
+  const asked = search.get('tab') ?? ''
+  const wanted = aliases?.[asked] ?? asked
+  const tab = tabs.some((x) => x.value === wanted) ? wanted : first
   return (
     <Tabs
       value={tab}

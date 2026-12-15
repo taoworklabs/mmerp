@@ -5,9 +5,9 @@ import type { Supplier } from '@/shared/api/purchase'
 import { DetailView, FieldEditProvider, FieldGroups } from '@/shared/detail'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { loaded } from '@/shared/ui/loaded'
-import { SupplierOrdersTab, useSupplierFacts, useSupplierOverview } from '../components/SupplierOverview'
+import { useSupplierFacts, useSupplierOverview, useSupplierSections } from '../components/SupplierOverview'
 import { SupplierStatus } from '../components/SupplierStatus'
-import { useSupplier, useSupplierOrders } from '../hooks/usePurchase'
+import { useSupplier } from '../hooks/usePurchase'
 import { supplierDocType } from '../keys'
 
 export function SupplierPage() {
@@ -24,8 +24,7 @@ function SupplierView({ supplier: s }: { supplier: Supplier }) {
   const { t } = useTranslation()
   const overview = useSupplierOverview(s)
   const facts = useSupplierFacts(s)
-  const orders = useSupplierOrders(s.id)
-  const count = orders.data?.total
+  const sections = useSupplierSections(s)
   const p = s.partner
   return (
     <FieldEditProvider model={overview.model} save={overview.save} reload={overview.reload}>
@@ -43,17 +42,10 @@ function SupplierView({ supplier: s }: { supplier: Supplier }) {
         }
         facts={facts}
         overview={<FieldGroups groups={overview.groups} />}
-        // A list the user may not read has no tab.
-        tabs={
-          orders.isError
-            ? []
-            : [{ value: 'orders', label: count ? t('purchase.orders.title_count', { count }) : t('purchase.orders.title'), content: <SupplierOrdersTab supplier={s} /> }]
-        }
+        arrangement="single"
+        sections={sections}
         attachments={{ docType: supplierDocType, id: s.id }}
         activity={{ docType: supplierDocType, id: s.id }}
-        activityDigest
-        // The activity was a card beside the profile; its old links land on its tab.
-        aliases={{ history: 'activity', discussion: 'activity' }}
       />
     </FieldEditProvider>
   )

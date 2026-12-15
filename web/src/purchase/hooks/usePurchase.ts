@@ -38,8 +38,7 @@ export function useOrder(id: number, enabled = true) {
 export function useSupplierOrders(supplier: number) {
   return useQuery({
     queryKey: purchaseKeys.orders.supplier(supplier),
-    // The latest 100; the tab links to the list for the rest.
-    queryFn: () => unwrap(api.GET('/purchase/orders', { params: { query: { supplier_id: supplier, sort: '-date', page_size: 100 } } })),
+    queryFn: () => unwrap(api.GET('/purchase/orders', { params: { query: { supplier_id: supplier, sort: '-date', page_size: 20 } } })),
   })
 }
 

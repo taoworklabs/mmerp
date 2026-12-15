@@ -1,21 +1,23 @@
 import { expect, test, type Page } from '@playwright/test'
 import { created, createUser, password, runId, signedInApi } from './api'
 
-// Toasts (Undo, survival across a route change) and the record tab row, driven as one catalogue user.
+// Toasts (Undo, survival across a route change) and a page's tab row, driven as one catalogue user.
 const run = runId()
 const user = `tst_${run}`
 const unit = `Đơn vị toast ${run}`
+let dept = 0
+let item = 0
 
 test.beforeAll(async ({ baseURL }) => {
   const api = await signedInApi(baseURL!)
   const company = await created(api.post('/api/org-units', { data: { parent_id: null, kind: 'company', name: `Công ty toast ${run}`, legal_name: `Công ty TNHH toast ${run}` } }))
-  const dept = await created(api.post('/api/org-units', { data: { parent_id: company, kind: 'department', name: unit } }))
+  dept = await created(api.post('/api/org-units', { data: { parent_id: company, kind: 'department', name: unit } }))
   await createUser(api, user, [
     { role: 'sales.staff', unit: dept },
     { role: 'partner.editor', unit: dept },
     { role: 'item.admin', unit: null },
   ])
-  await created(api.post('/api/items', { data: { code: `TS${run}`, name: `Bút toast ${run}`, unit: 'hộp', price: 1000, vat_rate: '10', active: true } }))
+  item = await created(api.post('/api/items', { data: { code: `TS${run}`, name: `Bút toast ${run}`, unit: 'hộp', price: 1000, vat_rate: '10', active: true } }))
 })
 
 async function open(page: Page, url: string) {
@@ -39,7 +41,7 @@ test('undo restores a retired item', async ({ page }) => {
   await expect(page.getByText(`Đã ngừng bán Bút toast ${run}.`)).toBeHidden()
 })
 
-test('toast survives navigation, and record tabs move by arrow keys', async ({ page }) => {
+test('toast survives navigation, and page tabs move by arrow keys', async ({ page }) => {
   await open(page, '/sales/customers/new')
   await page.getByRole('textbox', { name: 'Mã khách hàng' }).fill(`KT${run}`)
   await page.getByRole('textbox', { name: 'Tên khách hàng' }).fill(`Khách toast ${run}`)
@@ -50,6 +52,15 @@ test('toast survives navigation, and record tabs move by arrow keys', async ({ p
   await expect(page.getByRole('heading', { name: `Khách toast ${run}` })).toBeVisible()
   await expect(page.getByText('Đã thêm khách hàng.')).toBeVisible()
 
+  // A quotation's tabs (details, activity) move by arrow keys.
+  const customer = Number(/customers\/(\d+)/.exec(page.url())![1])
+  const line = { item_id: item, description: 'Bút', quantity: '1', unit_price: 1000, discount_percent: '0', vat_rate: '10' }
+  const quote = await created(
+    page.request.post('/api/sales/quotes', {
+      data: { request_id: crypto.randomUUID(), date: '2026-03-02', org_unit_id: dept, customer_id: customer, valid_until: '2026-03-31', delivery_date: null, payment_terms: null, delivery_terms: null, note: null, lines: [line] },
+    }),
+  )
+  await page.goto(`/sales/quotes/${quote}`)
   const tabs = page.getByRole('tab')
   await tabs.first().focus()
   await page.keyboard.press('ArrowRight')
