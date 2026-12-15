@@ -12,7 +12,7 @@ import { formatNumber } from '@/shared/i18n'
 import { canEditPartner, useIdentityFields } from '@/shared/master'
 import { DataTable } from '@/shared/ui/DataTable'
 import { MissingValue } from '@/shared/ui/MissingValue'
-import { TabContent } from '@/shared/ui/page'
+import { SeeAll, TabContent } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
 import { useCustomerDocs } from '../hooks/useSales'
@@ -134,8 +134,9 @@ export function CustomerDocsTab({ customer: c, kind }: { customer: Customer; kin
   const { t } = useTranslation()
   const list = useCustomerDocs(kind, c.id)
   const columns = useDocColumns(kind, { customer: false })
+  const cut = list.data && list.data.total > list.data.items.length
   return (
-    <TabContent>
+    <TabContent actions={cut && <SeeAll to={`/sales/${pathOf(kind)}?customer_id=${c.id}`} />}>
       <QueryView query={list} select={(d) => d.items} empty={<EmptyState title={t(`sales.${pathOf(kind)}.empty`)} />}>
         {(rows) => <DataTable label={t(`sales.${pathOf(kind)}.title`)} columns={columns} rows={rows} rowKey={(d) => d.id} href={(d) => `/sales/${pathOf(kind)}/${d.id}`} />}
       </QueryView>

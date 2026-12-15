@@ -37,6 +37,7 @@ func (s *Service) Deliveries(ctx context.Context, f DeliveryFilter) (DeliveryLis
 		Where: data.And(
 			data.When(f.Status != "", data.Eq("status", f.Status)),
 			data.When(f.OrderID != 0, data.Eq("order_id", f.OrderID)),
+			data.When(f.CustomerID != 0, data.Eq("customer_id", f.CustomerID)),
 			data.When(f.WarehouseID != 0, data.Eq("warehouse_id", f.WarehouseID)),
 		),
 	})

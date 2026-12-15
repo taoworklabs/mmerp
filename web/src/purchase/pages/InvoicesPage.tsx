@@ -10,25 +10,27 @@ import { useListView } from '@/shared/ui/ListView'
 import { ListPage } from '@/shared/ui/page'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { useListParams } from '@/shared/url/listParams'
+import { useSupplierFilter } from '../components/supplierFilter'
 import { useOrder } from '../hooks/usePurchase'
 import { paymentStateBadge } from '../invoiceLines'
 import { invoiceDocType, purchaseKeys } from '../keys'
 
 const sorts = ['-date', 'date', '-number', 'number', '-total', 'total'] as const satisfies readonly InvoiceSort[]
-const defaults = { filters: { q: '', status: '', order_id: '', payment_state: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
+const defaults = { filters: { q: '', supplier_id: '', status: '', order_id: '', payment_state: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
 const base = '/purchase/invoices'
 const paymentStates: PaymentState[] = ['unpaid', 'partial', 'paid']
 
-// InvoicesPage lists the invoices the user may see; opened from an order, only that order's.
+// InvoicesPage lists the invoices the user may see; opened from an order or a supplier, only theirs.
 // Invoices are made from an order, so the list has no create button.
 export function InvoicesPage() {
   const { t } = useTranslation()
   const [params, set, filterBar] = useListParams(defaults)
+  const supplier = useSupplierFilter(filterBar.bind('supplier_id'))
   const { q, status, order_id, payment_state } = params.filters as typeof defaults.filters
   const order = Number(order_id)
   const byOrder = Number.isInteger(order) && order > 0
   const orderNumber = useOrder(order, byOrder).data?.number
-  const query = { q, status, order: order_id, payment_state, sort: params.sort, page: params.page, pageSize: params.pageSize }
+  const query = { supplier: supplier.id, q, status, order: order_id, payment_state, sort: params.sort, page: params.page, pageSize: params.pageSize }
   const list = useQuery({
     queryKey: purchaseKeys.invoices.list(query),
     queryFn: () =>
@@ -42,6 +44,7 @@ export function InvoicesPage() {
               payment_state: (payment_state || undefined) as PaymentState | undefined,
               sort: params.sort as InvoiceSort,
               page: params.page,
+              supplier_id: supplier.id,
               page_size: params.pageSize as 50,
             },
           },
@@ -89,6 +92,7 @@ export function InvoicesPage() {
           {byOrder && (
             <FilterChip label={t('purchase.goods_receipt.order')} icon={IconReceipt} data={[{ value: order_id, label: orderNumber ?? order_id }]} {...filterBar.bind('order_id')} />
           )}
+          {supplier.chip}
         </>
       }
       tools={view.tools}

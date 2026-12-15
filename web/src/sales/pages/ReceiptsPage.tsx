@@ -12,11 +12,12 @@ import { useListView } from '@/shared/ui/ListView'
 import { ListPage } from '@/shared/ui/page'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { useCustomerFilter } from '../components/partyFilters'
 import { useReceiptActions } from '../hooks/useSales'
 import { receiptDocType, salesKeys } from '../keys'
 
 const sorts = ['-date', 'date', '-number', 'number', '-amount', 'amount'] as const satisfies readonly ReceiptSort[]
-const defaults = { filters: { q: '', status: '', method: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
+const defaults = { filters: { q: '', customer_id: '', status: '', method: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
 const base = '/sales/receipts'
 const methods = ['cash', 'bank'] as const
 
@@ -24,9 +25,10 @@ const methods = ['cash', 'bank'] as const
 export function ReceiptsPage() {
   const { t } = useTranslation()
   const [params, set, filterBar] = useListParams(defaults)
+  const customer = useCustomerFilter(filterBar.bind('customer_id'))
   const { q, status, method } = params.filters as typeof defaults.filters
   const canCreate = useReceiptActions().data?.includes('create')
-  const query = { q, status, method, sort: params.sort, page: params.page, pageSize: params.pageSize }
+  const query = { customer: customer.id, q, status, method, sort: params.sort, page: params.page, pageSize: params.pageSize }
   const list = useQuery({
     queryKey: salesKeys.receipts.list(query),
     queryFn: () =>
@@ -39,6 +41,7 @@ export function ReceiptsPage() {
               method: (method || undefined) as (typeof methods)[number] | undefined,
               sort: params.sort as ReceiptSort,
               page: params.page,
+              customer_id: customer.id,
               page_size: params.pageSize as 50,
             },
           },
@@ -79,6 +82,7 @@ export function ReceiptsPage() {
             data={methods.map((m) => ({ value: m, label: t(`sales.receipt.method_${m}`) }))}
             {...filterBar.bind('method')}
           />
+          {customer.chip}
         </>
       }
       tools={view.tools}

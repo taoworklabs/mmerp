@@ -10,20 +10,22 @@ import { ListPage } from '@/shared/ui/page'
 import { useListView } from '@/shared/ui/ListView'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { usePartnerFilter } from '../components/partyFilters'
 import { CustomerStatus } from '../components/CustomerStatus'
 import { useCustomerActions } from '../hooks/useSales'
 import { salesKeys } from '../keys'
 
 // Every sort the API offers; `satisfies` fails tsc if the API drops one.
 const sorts = ['code', '-code', 'name', '-name'] as const satisfies readonly CustomerSort[]
-const defaults = { filters: { q: '', active: '' }, sort: 'code', sorts: [...sorts], pageSize: 50 }
+const defaults = { filters: { q: '', partner_id: '', active: '' }, sort: 'code', sorts: [...sorts], pageSize: 50 }
 
 export function CustomersPage() {
   const { t } = useTranslation()
   const canCreate = useCustomerActions().data?.includes('create') ?? false
   const [params, set, filterBar] = useListParams(defaults)
+  const partner = usePartnerFilter(filterBar.bind('partner_id'))
   const { q, active } = params.filters as typeof defaults.filters
-  const query = { q, active, sort: params.sort, page: params.page, pageSize: params.pageSize }
+  const query = { partner: partner.id, q, active, sort: params.sort, page: params.page, pageSize: params.pageSize }
   const list = useQuery({
     queryKey: salesKeys.customers.list(query),
     queryFn: () =>
@@ -35,6 +37,7 @@ export function CustomersPage() {
               active: (active || undefined) as 'true' | 'false' | undefined,
               sort: params.sort as CustomerSort,
               page: params.page,
+              partner_id: partner.id,
               page_size: params.pageSize as 50,
             },
           },
@@ -82,6 +85,7 @@ export function CustomersPage() {
             ]}
             {...filterBar.bind('active')}
           />
+          {partner.chip}
         </>
       }
       tools={view.tools}

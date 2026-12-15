@@ -11,7 +11,7 @@ import { canEditPartner, useIdentityFields, usePartner } from '@/shared/master'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { loaded } from '@/shared/ui/loaded'
-import { TabContent } from '@/shared/ui/page'
+import { SeeAll, TabContent } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
 import { CustomerStatus } from '../components/CustomerStatus'
@@ -108,8 +108,9 @@ function CustomersTab({ partner }: { partner: number }) {
     { key: 'org_unit', header: t('sales.customer.org_unit'), role: 'meta', render: (c) => c.org_unit_name },
     { key: 'active', header: t('sales.customer.status'), role: 'status', kind: 'status', render: (c) => <CustomerStatus active={c.active} /> },
   ]
+  const cut = list.data && list.data.total > list.data.items.length
   return (
-    <TabContent>
+    <TabContent actions={cut && <SeeAll to={`/sales/customers?partner_id=${partner}`} />}>
       <QueryView query={list} select={(d) => d.items} empty={<EmptyState title={t('sales.partner.no_customers')} />}>
         {(rows) => <DataTable label={t('sales.partner.customers')} columns={columns} rows={rows} rowKey={(c) => c.id} href={(c) => `/sales/customers/${c.id}`} />}
       </QueryView>

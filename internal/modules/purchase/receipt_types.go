@@ -64,6 +64,7 @@ type GoodsReceiptFilter struct {
 	Q           string `query:"q" maxLength:"100" doc:"Number, order number or supplier name"`
 	Status      string `query:"status" enum:"draft,pending_approval,posted,cancelled"`
 	OrderID     int64  `query:"order_id"`
+	SupplierID  int64  `query:"supplier_id"`
 	WarehouseID int64  `query:"warehouse_id"`
 	Sort        string `query:"sort" enum:"date,-date,number,-number" default:"-date"`
 	platform.Paging

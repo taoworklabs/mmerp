@@ -12,7 +12,7 @@ import { formatNumber } from '@/shared/i18n'
 import { canEditPartner, useIdentityFields } from '@/shared/master'
 import { DataTable } from '@/shared/ui/DataTable'
 import { MissingValue } from '@/shared/ui/MissingValue'
-import { TabContent } from '@/shared/ui/page'
+import { SeeAll, TabContent } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
 import { useSupplierOrders } from '../hooks/usePurchase'
@@ -131,8 +131,9 @@ export function SupplierOrdersTab({ supplier: s }: { supplier: Supplier }) {
   const { t } = useTranslation()
   const list = useSupplierOrders(s.id)
   const columns = useOrderColumns({ supplier: false })
+  const cut = list.data && list.data.total > list.data.items.length
   return (
-    <TabContent>
+    <TabContent actions={cut && <SeeAll to={`/purchase/orders?supplier_id=${s.id}`} />}>
       <QueryView query={list} select={(d) => d.items} empty={<EmptyState title={t('purchase.orders.empty')} />}>
         {(rows) => <DataTable label={t('purchase.orders.title')} columns={columns} rows={rows} rowKey={(d) => d.id} href={(d) => `/purchase/orders/${d.id}`} />}
       </QueryView>

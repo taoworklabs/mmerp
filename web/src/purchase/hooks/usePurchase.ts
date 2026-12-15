@@ -18,8 +18,9 @@ export function useOrderActions() {
   })
 }
 
-export function useSupplier(id: number) {
+export function useSupplier(id: number, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: purchaseKeys.suppliers.detail(id),
     queryFn: () => unwrap(api.GET('/purchase/suppliers/{id}', { params: { path: { id } } })),
   })
@@ -37,7 +38,7 @@ export function useOrder(id: number, enabled = true) {
 export function useSupplierOrders(supplier: number) {
   return useQuery({
     queryKey: purchaseKeys.orders.supplier(supplier),
-    // ponytail: the latest 100 only; page the tab if a supplier ever has more
+    // The latest 100; the tab links to the list for the rest.
     queryFn: () => unwrap(api.GET('/purchase/orders', { params: { query: { supplier_id: supplier, sort: '-date', page_size: 100 } } })),
   })
 }

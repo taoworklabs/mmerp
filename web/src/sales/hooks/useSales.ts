@@ -18,8 +18,9 @@ export function useDocActions(kind: Kind) {
   })
 }
 
-export function useCustomer(id: number) {
+export function useCustomer(id: number, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: salesKeys.customers.detail(id),
     queryFn: () => unwrap(api.GET('/sales/customers/{id}', { params: { path: { id } } })),
   })
@@ -39,7 +40,7 @@ export function useCustomerDocs(kind: Kind, customer: number) {
   return useQuery({
     queryKey: salesKeys.docs.customer(kind, customer),
     queryFn: () => {
-      // ponytail: the latest 100 only; page the tab if a customer ever has more
+      // The latest 100; the tab links to the list for the rest.
       const p = { params: { query: { customer_id: customer, sort: '-date' as const, page_size: 100 as const } } }
       return unwrap(kind === 'quote' ? api.GET('/sales/quotes', p) : api.GET('/sales/orders', p))
     },

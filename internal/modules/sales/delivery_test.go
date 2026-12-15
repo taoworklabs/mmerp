@@ -577,6 +577,15 @@ func TestDeliveriesList(t *testing.T) {
 	if l, err := d.sales.Deliveries(d.ctxFor("staff_b", "staff@B"), f); err != nil || l.Total != 0 {
 		t.Fatalf("staff of B: %+v %v", l, err)
 	}
+	// Opened from the customer's page: its deliveries only.
+	f.CustomerID = l.Items[0].CustomerID
+	if l, err := d.sales.Deliveries(d.staff, f); err != nil || l.Total != 2 {
+		t.Fatalf("by customer: %+v %v", l, err)
+	}
+	f.CustomerID++
+	if l, err := d.sales.Deliveries(d.staff, f); err != nil || l.Total != 0 {
+		t.Fatalf("by another customer: %+v %v", l, err)
+	}
 }
 
 func TestDeliveryOptions(t *testing.T) {

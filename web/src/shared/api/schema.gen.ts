@@ -14643,6 +14643,7 @@ export interface operations {
                 q?: string;
                 status?: "draft" | "pending_approval" | "posted" | "cancelled";
                 order_id?: number;
+                supplier_id?: number;
                 warehouse_id?: number;
                 sort?: "date" | "-date" | "number" | "-number";
                 page?: number;
@@ -16034,6 +16035,7 @@ export interface operations {
                 q?: string;
                 status?: "draft" | "pending_approval" | "posted" | "cancelled";
                 order_id?: number;
+                customer_id?: number;
                 warehouse_id?: number;
                 sort?: "date" | "-date" | "number" | "-number";
                 page?: number;

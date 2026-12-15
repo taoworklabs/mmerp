@@ -10,6 +10,7 @@ import { ListPage } from '@/shared/ui/page'
 import { useListView } from '@/shared/ui/ListView'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { useCustomerFilter } from '../components/partyFilters'
 import { useDocColumns } from '../components/docColumns'
 import { useDocActions } from '../hooks/useSales'
 import { docTypeOf, pathOf, salesKeys, type Kind } from '../keys'
@@ -19,7 +20,7 @@ const deliveryStates = ['none', 'partial', 'full', 'not_applicable'] as const
 type DeliveryState = (typeof deliveryStates)[number]
 const paymentStates: PaymentState[] = ['unpaid', 'partial', 'paid']
 const invoiceStates = ['none', 'partial', 'full'] as const
-const defaults = { filters: { q: '', status: '', delivery_state: '', invoice_state: '', payment_state: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
+const defaults = { filters: { q: '', customer_id: '', status: '', delivery_state: '', invoice_state: '', payment_state: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
 
 // DocsPage lists the quotations or the orders the user may see.
 export function DocsPage({ kind: docKind }: { kind: Kind }) {
@@ -28,8 +29,9 @@ export function DocsPage({ kind: docKind }: { kind: Kind }) {
   const base = `/sales/${pathOf(docKind)}`
   const canCreate = useDocActions(docKind).data?.includes('create') ?? false
   const [params, set, filterBar] = useListParams(defaults)
+  const customer = useCustomerFilter(filterBar.bind('customer_id'))
   const { q, status, delivery_state, invoice_state, payment_state } = params.filters as typeof defaults.filters
-  const query = { q, status, delivery_state, invoice_state, payment_state, sort: params.sort, page: params.page, pageSize: params.pageSize }
+  const query = { customer: customer.id, q, status, delivery_state, invoice_state, payment_state, sort: params.sort, page: params.page, pageSize: params.pageSize }
   const list = useQuery({
     queryKey: salesKeys.docs.list(docKind, query),
     queryFn: () => {
@@ -40,6 +42,7 @@ export function DocsPage({ kind: docKind }: { kind: Kind }) {
             status: (status || undefined) as DocStatus | undefined,
             sort: params.sort as DocSort,
             page: params.page,
+            customer_id: customer.id,
             page_size: params.pageSize as 50,
           },
         },
@@ -99,6 +102,7 @@ export function DocsPage({ kind: docKind }: { kind: Kind }) {
               {...filterBar.bind('payment_state')}
             />
           )}
+          {customer.chip}
         </>
       }
       tools={view.tools}

@@ -36,6 +36,7 @@ func (s *Service) GoodsReceipts(ctx context.Context, f GoodsReceiptFilter) (Good
 		Where: data.And(
 			data.When(f.Status != "", data.Eq("status", f.Status)),
 			data.When(f.OrderID != 0, data.Eq("order_id", f.OrderID)),
+			data.When(f.SupplierID != 0, data.Eq("supplier_id", f.SupplierID)),
 			data.When(f.WarehouseID != 0, data.Eq("warehouse_id", f.WarehouseID)),
 		),
 	})

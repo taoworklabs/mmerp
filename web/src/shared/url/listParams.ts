@@ -35,6 +35,12 @@ export function serializeList(p: ListParams, defaults: ListDefaults): URLSearchP
   return out
 }
 
+// idFilter reads an id filter off the URL; anything but a positive whole number is no filter.
+export function idFilter(value: string | null | undefined): number | undefined {
+  const n = Number(value)
+  return Number.isInteger(n) && n > 0 ? n : undefined
+}
+
 // FilterBar serves a list's filter bar: whether any filter is off its default, a reset of them
 // all, and the value/onChange pair a filter chip takes for one filter.
 export type FilterBar = {
