@@ -30,6 +30,7 @@ Every table is `DataTable` (`@/shared/ui/DataTable`); a list screen is `ListPage
 | Legal entity | `LegalEntityFilter` when the page always shows one (settings, work calendar); otherwise `FilterChip` with `useLegalEntities(scope).options` |
 | Month | `MonthFilter` (value `YYYY-MM`, shown 08/2026) |
 | Year | `YearFilter` (always holds a year) |
+| The record a list was opened from (an order, a customer, a supplier, a partner) | `FilterChip` naming it, shown only while set: `?order_id=`, `?customer_id=`, `?supplier_id=`, `?partner_id=` (the area's `useCustomerFilter`, `useSupplierFilter`, `usePartnerFilter`; `idFilter` reads the id) |
 
 - Every business list has a search and sorts on its identifier and date; documents also filter by status and their key dimension (employee, org unit, period).
 - Filters, sort, page and page size live in the URL (`useListParams`); copying the URL reopens the same list. Changing a filter goes back to page 1.

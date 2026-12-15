@@ -10,6 +10,7 @@ import { ListPage } from '@/shared/ui/page'
 import { useListView } from '@/shared/ui/ListView'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { useSupplierFilter } from '../components/supplierFilter'
 import { useOrderColumns } from '../components/docColumns'
 import { useOrderActions } from '../hooks/usePurchase'
 import { orderDocType, purchaseKeys } from '../keys'
@@ -19,7 +20,7 @@ const goodsReceiptStates = ['none', 'partial', 'full', 'not_applicable'] as cons
 type GoodsReceiptState = (typeof goodsReceiptStates)[number]
 const paymentStates: PaymentState[] = ['unpaid', 'partial', 'paid']
 const invoiceStates = ['none', 'partial', 'full'] as const
-const defaults = { filters: { q: '', status: '', receipt_state: '', invoice_state: '', payment_state: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
+const defaults = { filters: { q: '', supplier_id: '', status: '', receipt_state: '', invoice_state: '', payment_state: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
 
 const base = '/purchase/orders'
 
@@ -28,8 +29,9 @@ export function OrdersPage() {
   const { t } = useTranslation()
   const canCreate = useOrderActions().data?.includes('create') ?? false
   const [params, set, filterBar] = useListParams(defaults)
+  const supplier = useSupplierFilter(filterBar.bind('supplier_id'))
   const { q, status, receipt_state, invoice_state, payment_state } = params.filters as typeof defaults.filters
-  const query = { q, status, receipt_state, invoice_state, payment_state, sort: params.sort, page: params.page, pageSize: params.pageSize }
+  const query = { supplier: supplier.id, q, status, receipt_state, invoice_state, payment_state, sort: params.sort, page: params.page, pageSize: params.pageSize }
   const list = useQuery({
     queryKey: purchaseKeys.orders.list(query),
     queryFn: () =>
@@ -41,6 +43,7 @@ export function OrdersPage() {
               status: (status || undefined) as DocStatus | undefined,
               sort: params.sort as OrderSort,
               page: params.page,
+              supplier_id: supplier.id,
               page_size: params.pageSize as 50,
               receipt_state: (receipt_state || undefined) as GoodsReceiptState | undefined,
               invoice_state: (invoice_state || undefined) as (typeof invoiceStates)[number] | undefined,
@@ -89,6 +92,7 @@ export function OrdersPage() {
             data={paymentStates.map((s) => ({ value: s, label: t(`purchase.payment_state.${s}`) }))}
             {...filterBar.bind('payment_state')}
           />
+          {supplier.chip}
         </>
       }
       tools={view.tools}

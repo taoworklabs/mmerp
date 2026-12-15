@@ -126,6 +126,15 @@ func TestGoodsReceiptPartial(t *testing.T) {
 	if err != nil || l.Total != 2 || l.Items[0].SupplierName != "Công ty NCC1" {
 		t.Fatalf("list %+v %v", l, err)
 	}
+	// Opened from the supplier's page: its receipts only.
+	bySupplier := purchase.GoodsReceiptFilter{SupplierID: l.Items[0].SupplierID, Sort: "-date", Paging: page}
+	if l, err := f.purchase.GoodsReceipts(f.staff, bySupplier); err != nil || l.Total != 2 {
+		t.Fatalf("by supplier %+v %v", l, err)
+	}
+	bySupplier.SupplierID++
+	if l, err := f.purchase.GoodsReceipts(f.staff, bySupplier); err != nil || l.Total != 0 {
+		t.Fatalf("by another supplier %+v %v", l, err)
+	}
 }
 
 func TestGoodsReceiptSerials(t *testing.T) {

@@ -72,11 +72,13 @@ export function RecordPage({ more, actions, tabs, aliases, children, ...header }
   )
 }
 
-// SeeAll, on a digest's title line, opens the tab holding the whole of it.
-export function SeeAll({ tab }: { tab: string }) {
+// SeeAll, on a digest's title line, opens the tab holding the whole of it; over a tab cut short,
+// the list holding the whole of it (`to`, filtered to the record).
+export function SeeAll(props: { tab: string } | { to: string }) {
   const { t } = useTranslation()
+  const tab = 'tab' in props
   return (
-    <Anchor render={<Link to={`?tab=${tab}`} replace />} size="sm">
+    <Anchor render={<Link to={tab ? `?tab=${props.tab}` : props.to} replace={tab} />} size="sm">
       {t('shared.record.see_all')}
     </Anchor>
   )

@@ -78,6 +78,7 @@ type DeliveryFilter struct {
 	Q           string `query:"q" maxLength:"100" doc:"Number, order number or customer name"`
 	Status      string `query:"status" enum:"draft,pending_approval,posted,cancelled"`
 	OrderID     int64  `query:"order_id"`
+	CustomerID  int64  `query:"customer_id"`
 	WarehouseID int64  `query:"warehouse_id"`
 	Sort        string `query:"sort" enum:"date,-date,number,-number" default:"-date"`
 	platform.Paging

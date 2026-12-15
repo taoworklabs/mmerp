@@ -25275,6 +25275,15 @@
           {
             "explode": false,
             "in": "query",
+            "name": "supplier_id",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
             "name": "warehouse_id",
             "schema": {
               "format": "int64",
@@ -27625,6 +27634,15 @@
             "explode": false,
             "in": "query",
             "name": "order_id",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "customer_id",
             "schema": {
               "format": "int64",
               "type": "integer"

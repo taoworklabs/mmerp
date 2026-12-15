@@ -9,23 +9,25 @@ import { FilterChip, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
 import { ListPage } from '@/shared/ui/page'
 import { useListParams } from '@/shared/url/listParams'
+import { useCustomerFilter } from '../components/partyFilters'
 import { useDoc } from '../hooks/useSales'
 import { deliveryDocType, salesKeys } from '../keys'
 
 const sorts = ['-date', 'date', '-number', 'number'] as const satisfies readonly DeliverySort[]
-const defaults = { filters: { q: '', status: '', order_id: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
+const defaults = { filters: { q: '', customer_id: '', status: '', order_id: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
 const base = '/sales/deliveries'
 
-// DeliveriesPage lists the deliveries the user may see; opened from an order, only that order's.
+// DeliveriesPage lists the deliveries the user may see; opened from an order or a customer, only theirs.
 // Deliveries are made from an order, so the list has no create button.
 export function DeliveriesPage() {
   const { t } = useTranslation()
   const [params, set, filterBar] = useListParams(defaults)
+  const customer = useCustomerFilter(filterBar.bind('customer_id'))
   const { q, status, order_id } = params.filters as typeof defaults.filters
   const order = Number(order_id)
   const byOrder = Number.isInteger(order) && order > 0
   const orderNumber = useDoc('order', order, byOrder).data?.number
-  const query = { q, status, order: order_id, sort: params.sort, page: params.page, pageSize: params.pageSize }
+  const query = { customer: customer.id, q, status, order: order_id, sort: params.sort, page: params.page, pageSize: params.pageSize }
   const list = useQuery({
     queryKey: salesKeys.deliveries.list(query),
     queryFn: () =>
@@ -38,6 +40,7 @@ export function DeliveriesPage() {
               order_id: byOrder ? order : undefined,
               sort: params.sort as DeliverySort,
               page: params.page,
+              customer_id: customer.id,
               page_size: params.pageSize as 50,
             },
           },
@@ -68,6 +71,7 @@ export function DeliveriesPage() {
           {byOrder && (
             <FilterChip label={t('sales.delivery.order')} icon={IconReceipt} data={[{ value: order_id, label: orderNumber ?? order_id }]} {...filterBar.bind('order_id')} />
           )}
+          {customer.chip}
         </>
       }
       tools={view.tools}

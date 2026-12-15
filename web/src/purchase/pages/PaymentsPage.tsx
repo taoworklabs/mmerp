@@ -12,11 +12,12 @@ import { useListView } from '@/shared/ui/ListView'
 import { ListPage } from '@/shared/ui/page'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { useSupplierFilter } from '../components/supplierFilter'
 import { usePaymentActions } from '../hooks/usePurchase'
 import { paymentDocType, purchaseKeys } from '../keys'
 
 const sorts = ['-date', 'date', '-number', 'number', '-amount', 'amount'] as const satisfies readonly PaymentSort[]
-const defaults = { filters: { q: '', status: '', method: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
+const defaults = { filters: { q: '', supplier_id: '', status: '', method: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
 const base = '/purchase/payments'
 const methods = ['cash', 'bank'] as const
 
@@ -24,9 +25,10 @@ const methods = ['cash', 'bank'] as const
 export function PaymentsPage() {
   const { t } = useTranslation()
   const [params, set, filterBar] = useListParams(defaults)
+  const supplier = useSupplierFilter(filterBar.bind('supplier_id'))
   const { q, status, method } = params.filters as typeof defaults.filters
   const canCreate = usePaymentActions().data?.includes('create')
-  const query = { q, status, method, sort: params.sort, page: params.page, pageSize: params.pageSize }
+  const query = { supplier: supplier.id, q, status, method, sort: params.sort, page: params.page, pageSize: params.pageSize }
   const list = useQuery({
     queryKey: purchaseKeys.payments.list(query),
     queryFn: () =>
@@ -39,6 +41,7 @@ export function PaymentsPage() {
               method: (method || undefined) as (typeof methods)[number] | undefined,
               sort: params.sort as PaymentSort,
               page: params.page,
+              supplier_id: supplier.id,
               page_size: params.pageSize as 50,
             },
           },
@@ -79,6 +82,7 @@ export function PaymentsPage() {
             data={methods.map((m) => ({ value: m, label: t(`purchase.payment.method_${m}`) }))}
             {...filterBar.bind('method')}
           />
+          {supplier.chip}
         </>
       }
       tools={view.tools}

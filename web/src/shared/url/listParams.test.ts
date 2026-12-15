@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseList, serializeList } from './listParams'
+import { idFilter, parseList, serializeList } from './listParams'
 
 const defaults = { filters: { q: '', status: '' }, sort: 'code', sorts: ['code', '-code', 'full_name', '-full_name'], pageSize: 50 }
 
@@ -28,5 +28,12 @@ describe('list params on the URL', () => {
       page: 1,
       pageSize: 50,
     })
+  })
+})
+
+describe('an id filter', () => {
+  it('is a positive whole number or no filter', () => {
+    expect(idFilter('42')).toBe(42)
+    for (const v of ['', null, undefined, '0', '-3', '1.5', 'abc']) expect(idFilter(v)).toBeUndefined()
   })
 })
