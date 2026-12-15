@@ -56,6 +56,7 @@ function PartnerView({ partner: p }: { partner: Partner }) {
         }
         attachments={{ docType: partnerType, id: p.id }}
         activity={{ docType: partnerType, id: p.id }}
+        activityDigest
       />
     </FieldEditProvider>
   )

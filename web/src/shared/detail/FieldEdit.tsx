@@ -24,6 +24,13 @@ type Ctx = {
 
 const EditContext = createContext<Ctx | null>(null)
 
+// Stacked: the overview shares its width with a side column, so its cards go in one column.
+const StackContext = createContext(false)
+
+export function StackedFields({ children }: { children: ReactNode }) {
+  return <StackContext value={true}>{children}</StackContext>
+}
+
 type ProviderProps<M> = {
   // The record as the page edits it, at the version saves are made on.
   model: M
@@ -91,10 +98,12 @@ function useEdit<M>() {
   return ctx as Omit<Ctx, 'model'> & { model: M }
 }
 
-// FieldGroups is a record's overview: its groups as cards in two columns (CardColumns), each field
+// FieldGroups is a record's overview: its groups as cards in two columns (CardColumns; one beside a
+// side column, StackedFields), each field
 // read as label over value and, where its access says so, edited in a popover anchored to it.
 // A group whose fields are all hidden is left out.
 export function FieldGroups<M>({ groups }: { groups: FieldGroup<M>[] }) {
+  const stacked = use(StackContext)
   const cards = groups.flatMap((g) => {
     const shown = g.fields.filter((f) => f.access !== 'hidden')
     if (!shown.length) return []
@@ -102,7 +111,7 @@ export function FieldGroups<M>({ groups }: { groups: FieldGroup<M>[] }) {
     return [
       {
         key: g.key,
-        column: g.column,
+        column: stacked ? 'start' : g.column,
         content: (
           <Panel title={g.title} icon={Icon && <Icon {...icon.text} aria-hidden />} actions={g.actions}>
             <FieldGrid>

@@ -36,9 +36,11 @@ func NewService(d Deps) *Service {
 	d.Numbering.RegisterSeries(supplierType, "purchase", "NC")
 	// A supplier's files are as open as the supplier.
 	d.Record.Register(record.Type{Code: supplierType, Product: "purchase", Kind: record.Catalog,
-		Perms:   record.Perms{View: PermSupplierView, Edit: PermSupplierEdit, ViewFiles: PermSupplierView, Attach: PermSupplierEdit},
-		Locate:  locateSupplier,
-		HasData: func(ctx context.Context) (bool, error) { return store.AnyCatalog.Run(ctx) }})
+		Perms:  record.Perms{View: PermSupplierView, Edit: PermSupplierEdit, ViewFiles: PermSupplierView, Attach: PermSupplierEdit},
+		Locate: locateSupplier,
+		// The identity edited on the supplier's page is the partner's, and so is its history.
+		HistoryFrom: supplierPartner,
+		HasData:     func(ctx context.Context) (bool, error) { return store.AnyCatalog.Run(ctx) }})
 	s.registerOrder()
 	s.registerGoodsReceipt()
 	s.registerInvoice()

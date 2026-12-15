@@ -23,6 +23,14 @@ func locateCustomer(ctx context.Context, id int64) (int64, error) {
 	return c.OrgUnitID, err
 }
 
+func customerPartner(ctx context.Context, id int64) ([]record.Ref, error) {
+	c, err := store.GetCustomer.Run(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return []record.Ref{{Type: partner.Type, ID: c.PartnerID}}, nil
+}
+
 // CustomerActions: create when the actor may edit customers somewhere and Sales is on.
 func (s *Service) CustomerActions(ctx context.Context) (Actions, error) {
 	return s.typeActions(ctx, customerType)

@@ -864,3 +864,37 @@ func TestPatchCustomer(t *testing.T) {
 	_, err = f.sales.PatchCustomer(platform.WithProducts(f.staff, nil), f.customer, sales.CustomerPatch{Version: 3}, nil)
 	wantCode(t, err, "product_not_enabled")
 }
+
+// A customer's history holds its partner's too, since its page edits the identity; only for who
+// may view the partner.
+func TestCustomerHistoryHoldsPartner(t *testing.T) {
+	f := newFixture(t)
+	c, err := f.sales.Customer(f.staff, f.customer)
+	f.check(err)
+	name := "Đổi tên"
+	_, err = f.partners.Patch(f.staff, c.PartnerID, partner.PartnerPatch{Version: c.PartnerVersion, Name: &name}, map[string]bool{"name": true})
+	f.check(err)
+	ref := record.Ref{Type: "sales.customer", ID: f.customer}
+	fromPartner := func(h []record.HistoryEntry) []record.HistoryEntry {
+		return slices.DeleteFunc(slices.Clone(h), func(e record.HistoryEntry) bool { return e.DocType != partner.Type })
+	}
+	h, err := f.rec.History(f.staff, ref)
+	f.check(err)
+	got := fromPartner(h)
+	if i := slices.IndexFunc(got, func(e record.HistoryEntry) bool { return e.Action == "partner.partner_updated" }); i < 0 || got[i].DocID != c.PartnerID {
+		t.Fatalf("partner entries %+v", got)
+	}
+	// One timeline, to the order of the writes: the partner was made just before its customer.
+	at := func(action string) int {
+		return slices.IndexFunc(h, func(e record.HistoryEntry) bool { return e.Action == action })
+	}
+	if p, c := at("partner.partner_created"), at("sales.customer_created"); p < 0 || c < 0 || p > c {
+		t.Fatalf("not one timeline %+v", h)
+	}
+	// Customer view alone: the customer's own history, nothing of the partner.
+	h, err = f.rec.History(f.ctxFor("staff_only", "staff@A"), ref)
+	f.check(err)
+	if len(h) == 0 || len(fromPartner(h)) > 0 {
+		t.Fatalf("without partner view %+v", h)
+	}
+}

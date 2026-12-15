@@ -118,6 +118,10 @@ type Type struct {
 	Refine func(ctx context.Context, id int64, action Action) (bool, error)
 	// Locate returns a catalog record's org unit, or platform.ErrNotFound. Catalogs only.
 	Locate func(ctx context.Context, id int64) (int64, error)
+	// HistoryFrom names other records whose history the record's own shows too, e.g. the
+	// partner holding a customer's identity, edited on the customer's page. Each shows only
+	// to who may view it.
+	HistoryFrom func(ctx context.Context, id int64) ([]Ref, error)
 
 	// Documents only.
 	NumberPrefix string  // e.g. NP gives NP-2026-00001
@@ -270,6 +274,9 @@ type HistoryEntry struct {
 	ActorName *string        `json:"actor_name"`
 	Action    string         `json:"action"`
 	Data      map[string]any `json:"data"`
+	// Set only on an entry of another record (Type.HistoryFrom): the record it happened to.
+	DocType string `json:"doc_type,omitempty"`
+	DocID   int64  `json:"doc_id,omitempty"`
 }
 
 var (

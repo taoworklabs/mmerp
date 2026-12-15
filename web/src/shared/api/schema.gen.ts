@@ -4677,6 +4677,9 @@ export interface components {
                 [key: string]: unknown;
             };
             /** Format: int64 */
+            doc_id?: number;
+            doc_type?: string;
+            /** Format: int64 */
             id: number;
         };
         Holiday: {

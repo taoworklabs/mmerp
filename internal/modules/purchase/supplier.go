@@ -23,6 +23,14 @@ func locateSupplier(ctx context.Context, id int64) (int64, error) {
 	return c.OrgUnitID, err
 }
 
+func supplierPartner(ctx context.Context, id int64) ([]record.Ref, error) {
+	c, err := store.GetSupplier.Run(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return []record.Ref{{Type: partner.Type, ID: c.PartnerID}}, nil
+}
+
 // SupplierActions: create when the actor may edit suppliers somewhere and Sales is on.
 func (s *Service) SupplierActions(ctx context.Context) (Actions, error) {
 	return s.typeActions(ctx, supplierType)

@@ -4242,6 +4242,13 @@
             "additionalProperties": {},
             "type": "object"
           },
+          "doc_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "doc_type": {
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"

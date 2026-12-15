@@ -17,7 +17,8 @@ import (
 	"github.com/taoworklabs/mmerp/internal/shared/partner/internal/store"
 )
 
-const partnerType = "partner.partner"
+// Type is the partner's record type, e.g. for another record's Type.HistoryFrom.
+const Type = "partner.partner"
 
 type Service struct{ d Deps }
 
@@ -32,9 +33,9 @@ func NewService(d Deps) *Service {
 		"viewer": {PermView},
 		"editor": {PermView, PermEdit},
 	})
-	d.Numbering.RegisterSeries(partnerType, "", "DT")
+	d.Numbering.RegisterSeries(Type, "", "DT")
 	// A partner's files are as open as the partner.
-	d.Record.Register(record.Type{Code: partnerType, Product: "partner", Kind: record.Catalog, Shared: true, Anywhere: true,
+	d.Record.Register(record.Type{Code: Type, Product: "partner", Kind: record.Catalog, Shared: true, Anywhere: true,
 		Perms:  record.Perms{View: PermView, Edit: PermEdit, ViewFiles: PermView, Attach: PermEdit},
 		Locate: locate})
 	return &Service{d: d}
@@ -67,7 +68,7 @@ func (s *Service) List(ctx context.Context, f PartnerFilter) (PartnerList, error
 
 // Visible fails with not found when the partner is missing or the actor may not view it.
 func (s *Service) Visible(ctx context.Context, id int64) error {
-	return s.d.Record.Visible(ctx, record.Ref{Type: partnerType, ID: id}, record.View)
+	return s.d.Record.Visible(ctx, record.Ref{Type: Type, ID: id}, record.View)
 }
 
 // Get returns one partner; one the actor may not view does not exist.
@@ -85,7 +86,7 @@ func (s *Service) Get(ctx context.Context, id int64) (Partner, error) {
 
 // Actions is the allowed_actions of a partner the caller has already checked is visible.
 func (s *Service) Actions(ctx context.Context, id int64) ([]string, error) {
-	return s.d.Record.Actions(ctx, record.Doc{Ref: record.Ref{Type: partnerType, ID: id}})
+	return s.d.Record.Actions(ctx, record.Doc{Ref: record.Ref{Type: Type, ID: id}})
 }
 
 // Create adds a partner, in the caller's transaction if there is one.
@@ -100,7 +101,7 @@ func (s *Service) Create(ctx context.Context, code string, f PartnerFields) (int
 			return err
 		}
 		var err error
-		if code, err = s.d.Numbering.Code(ctx, partnerType, code, store.PartnerCodeTaken.Run); err != nil {
+		if code, err = s.d.Numbering.Code(ctx, Type, code, store.PartnerCodeTaken.Run); err != nil {
 			return err
 		}
 		id, err = store.CreatePartner.Run(ctx, store.CreatePartnerParams{Code: code, Name: f.Name, TaxCode: platform.NullText(f.TaxCode),
@@ -108,7 +109,7 @@ func (s *Service) Create(ctx context.Context, code string, f PartnerFields) (int
 		if err != nil {
 			return err
 		}
-		return s.d.Audit.RecordChanges(ctx, "partner.partner_created", audit.Ref{Type: partnerType, ID: id},
+		return s.d.Audit.RecordChanges(ctx, "partner.partner_created", audit.Ref{Type: Type, ID: id},
 			append([]audit.Change{{Field: "code", New: code}}, changes(PartnerFields{}, f)...))
 	})
 	return id, err
@@ -180,7 +181,7 @@ func (s *Service) update(ctx context.Context, id int64, build func(PartnerFields
 			Address: platform.NullText(f.Address), Phone: platform.NullText(f.Phone), Email: platform.NullText(f.Email), ContactName: platform.NullText(f.ContactName)}); err != nil {
 			return err
 		}
-		return s.d.Audit.RecordChanges(ctx, "partner.partner_updated", audit.Ref{Type: partnerType, ID: id}, changes(old, f))
+		return s.d.Audit.RecordChanges(ctx, "partner.partner_updated", audit.Ref{Type: Type, ID: id}, changes(old, f))
 	})
 }
 

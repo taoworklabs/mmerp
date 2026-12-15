@@ -72,9 +72,11 @@ func NewService(d Deps) *Service {
 	d.Numbering.RegisterSeries(customerType, "sales", "KH")
 	// A customer's files are as open as the customer.
 	d.Record.Register(record.Type{Code: customerType, Product: "sales", Kind: record.Catalog,
-		Perms:   record.Perms{View: PermCustomerView, Edit: PermCustomerEdit, ViewFiles: PermCustomerView, Attach: PermCustomerEdit},
-		Locate:  locateCustomer,
-		HasData: func(ctx context.Context) (bool, error) { return store.AnyCatalog.Run(ctx) }})
+		Perms:  record.Perms{View: PermCustomerView, Edit: PermCustomerEdit, ViewFiles: PermCustomerView, Attach: PermCustomerEdit},
+		Locate: locateCustomer,
+		// The identity edited on the customer's page is the partner's, and so is its history.
+		HistoryFrom: customerPartner,
+		HasData:     func(ctx context.Context) (bool, error) { return store.AnyCatalog.Run(ctx) }})
 	for _, k := range []kind{quoteKind, orderKind} {
 		var actions map[record.Action]record.ModuleAction
 		if k == quoteKind {

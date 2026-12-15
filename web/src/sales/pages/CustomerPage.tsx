@@ -52,6 +52,7 @@ function CustomerView({ customer: c }: { customer: Customer }) {
         tabs={[...docTab('quote'), ...docTab('order')]}
         attachments={{ docType: customerDocType, id: c.id }}
         activity={{ docType: customerDocType, id: c.id }}
+        activityDigest
         // The activity was a card beside the profile; its old links land on its tab.
         aliases={{ history: 'activity', discussion: 'activity' }}
       />

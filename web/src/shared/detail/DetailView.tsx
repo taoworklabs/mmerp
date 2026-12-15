@@ -1,11 +1,15 @@
-import { KeyFacts, RecordColumns, Stack } from '@mmerp/ui'
+import { KeyFacts, Panel, RecordColumns, Stack } from '@mmerp/ui'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 // Not the index: DocumentScreen, in it, is built on DetailView.
 import { ActivityFeed } from '@/shared/document/ActivityFeed'
 import { useAttachmentSection } from '@/shared/document/AttachmentPanel'
-import { DocumentPage, RecordPage, type Crumb, type RecordTab } from '@/shared/ui/page'
+import { DocumentPage, RecordPage, SeeAll, type Crumb, type RecordTab } from '@/shared/ui/page'
 import type { DocumentSection } from '@/shared/ui/page'
+import { StackedFields } from './FieldEdit'
+
+// How many comments and changes the overview's activity digest shows.
+const digestSize = 5
 
 type Fact = [string, ReactNode]
 // At most four key facts: what is read first, not a second overview.
@@ -45,6 +49,9 @@ export type RecordViewProps = Header & {
   // Declared only where the record has them (a user has no activity).
   attachments?: DocRef
   activity?: DocRef
+  // Beside the overview, under related: the latest comments and changes, leading to the activity
+  // tab. For a record of a few groups, whose values read best next to what happened to them.
+  activityDigest?: boolean
   // Tab values of older links and the tab they now open.
   aliases?: Record<string, string>
 }
@@ -120,8 +127,29 @@ function Frame(props: DetailViewProps & { files: DocumentSection | null }) {
       {props.content}
     </Stack>
   )
+  const digest = props.activityDigest && props.activity && (
+    <Panel plain title={t('shared.document.tab.activity')} actions={<SeeAll tab="activity" />}>
+      <ActivityFeed docType={props.activity.docType} id={props.activity.id} recent={digestSize} />
+    </Panel>
+  )
+  const side = (props.related || digest) && (
+    <>
+      {props.related}
+      {digest}
+    </>
+  )
   const tabs: RecordTab[] = [
-    { value: 'overview', label: t('shared.record.overview'), content: props.related ? <RecordColumns main={body} side={props.related} /> : body },
+    {
+      value: 'overview',
+      label: t('shared.record.overview'),
+      content: side ? (
+        <StackedFields>
+          <RecordColumns main={body} side={side} />
+        </StackedFields>
+      ) : (
+        body
+      ),
+    },
     ...(props.tabs ?? []),
     ...(files ? [{ value: files.key, label: files.title, content: files.content }] : []),
     ...(props.activity ? [{ value: 'activity', label: t('shared.document.tab.activity'), content: <ActivityFeed docType={props.activity.docType} id={props.activity.id} /> }] : []),
