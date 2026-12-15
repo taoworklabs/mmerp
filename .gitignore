@@ -44,3 +44,4 @@ web/playwright-report/
 
 # Working plans and specs from agent skills stay local
 docs/superpowers/
+web/storybook-static/

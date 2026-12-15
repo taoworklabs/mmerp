@@ -12,7 +12,7 @@ Run every item against the change before calling it done. An item that does not 
 
 ## Components
 
-- [ ] Built from an existing `shared/ui` template and components; anything new and generic is in `shared/ui` with a `/dev/ui` entry and a row in `components.md`.
+- [ ] Built from an existing `shared/ui` template and components; anything new and generic is in `shared/ui` with a story and a row in `components.md`.
 - [ ] One primary button per view; others by `components.md` (default, subtle, light); the way out beside the primary is `subtle` grey; `tone="danger"` only for a step that loses data.
 - [ ] Buttons keep the default size (30px) everywhere, with `icon.button`; no `size` on a button. Controls in one strip share one height.
 - [ ] Status through `DocumentStatus` (documents) or `StatusBadge` (everything else).
@@ -75,7 +75,7 @@ Run every item against the change before calling it done. An item that does not 
 - [ ] Everything works by keyboard; the focus ring is visible; modals trap and return focus.
 - [ ] Icon-only buttons have an `aria-label` and a tooltip; decorative icons are `aria-hidden`.
 - [ ] Colour is never the only signal: states carry text, errors carry text and an icon.
-- [ ] Checked at 1280px and 1024px (`/dev/ui` for shared components); self-service screens also at 375px.
+- [ ] Checked at 1280px and 1024px (Storybook's viewports for shared components); self-service screens also at 375px.
 
 ## Finish
 

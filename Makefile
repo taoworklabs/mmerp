@@ -12,7 +12,7 @@ export ENCRYPTION_KEYS ?= 1:bW1lcnAgZGV2IGtleSAtIG5ldmVyIHByb2R1Y3Rpb24=
 # Dev-only first password of the root account, also used by e2e.
 export ROOT_PASSWORD ?= 1234@Abcd
 
-.PHONY: gen lint test e2e dev ui-dev storybook image smoke db reset-db seed migration
+.PHONY: gen lint test e2e dev ui-dev storybook test-storybook image smoke db reset-db seed migration
 
 # web links ../packages/ui, whose own dependencies must be installed first.
 web/node_modules: web/package.json web/pnpm-lock.yaml packages/ui/node_modules
@@ -73,9 +73,13 @@ dev: db web/node_modules
 ui-dev: web/node_modules
 	pnpm -C web dev --open /dev/ui
 
-# Storybook of the @mmerp/ui primitives (packages/ui), on :6006; no backend or Postgres.
-storybook: packages/ui/node_modules
-	pnpm -C packages/ui storybook
+# Storybook of the app's components and the kit's, on :6006; no backend or Postgres.
+storybook: web/node_modules
+	pnpm -C web storybook
+
+# The app's stories as browser tests: each renders, passes axe and runs its play function.
+test-storybook: web/node_modules
+	pnpm -C web test-storybook
 
 image:
 	docker build --build-arg VERSION=$(VERSION) -t $(IMAGE) .

@@ -41,7 +41,7 @@ Every choice below must satisfy these three constraints:
 | Data tables | The `@mmerp/ui` `Table`, wrapped in `DataTable` | Enough for predeclared columns. Add [TanStack Table](https://tanstack.com/table) when dynamic columns for custom fields arrive |
 | Router | [React Router](https://reactrouter.com), data mode | Builds the route tree from each area's manifest, lazily loaded ([frontend.md](./frontend.md#startup-flow)) |
 | Forms | [React Hook Form](https://react-hook-form.com) | |
-| UI kit | `@mmerp/ui` (`packages/ui`, consumed from source), built on [Base UI](https://base-ui.com) (`@base-ui/react`) | Tokens and primitives, viewed in Storybook (`make storybook`). Only the kit imports Base UI. Areas do not use convention-bearing components directly; they use the wrappers in `shared/ui` ([ui.md](./ui.md#enforcement)). Dates are the kit's own `DateInput` and calendar, parsed by `parseDate` in `shared/ui/form` |
+| UI kit | `@mmerp/ui` (`packages/ui`, consumed from source), built on [Base UI](https://base-ui.com) (`@base-ui/react`) | Tokens and primitives, viewed in Storybook (`make storybook`, with the app's components). Only the kit imports Base UI. Areas do not use convention-bearing components directly; they use the wrappers in `shared/ui` ([ui.md](./ui.md#enforcement)). Dates are the kit's own `DateInput` and calendar, parsed by `parseDate` in `shared/ui/form` |
 | Font | Inter, self-hosted via `@fontsource-variable/inter` | Full Vietnamese diacritics and tabular figures; not loaded from a CDN |
 | Icons | [Tabler Icons](https://tabler.io/icons) (`@tabler/icons-react`) | Also a peer dependency of `@mmerp/ui`: the kit's own icons (close, chevrons, sort arrows) are Tabler too, never hand-drawn, so they match the icons areas pass in |
 | i18n | [`react-i18next`](https://react.i18next.com) | See the i18n section below |
@@ -91,7 +91,8 @@ CI runs `make gen` and fails if the generated code differs from the committed co
 | `make db` | Postgres from compose on `localhost:5433` |
 | `make dev` | Postgres, the backend on `:8080` and the Vite dev server |
 | `make ui-dev` | Vite alone on `/dev/ui`, the component catalogue, with every API call answered in the browser |
-| `make storybook` | Storybook of the `@mmerp/ui` primitives on `:6006` |
+| `make storybook` | Storybook on `:6006`: the app's components (`web/src/**/*.stories.tsx`) and the kit's primitives, with i18n, the router, a query cache and every API call answered in the browser |
+| `make test-storybook` | The app's stories as browser tests: each renders, passes axe and runs its play function |
 | `make migration name=<module>_<description>` | An empty `migrations/YYYYMMDDHHMMSS_<module>_<description>.sql` named after the current UTC time. Migrations are SQL only, never edited once on `main` and never down-migrated; the schema before 2026-10-23 is one baseline |
 | `make reset-db` | Drops and recreates the dev database with `root` (password `1234@Abcd`) |
 | `make seed` | The demo company (HRM, then Sales, Purchasing and Accounting) through the API of a running `make dev`, on an empty database; other accounts use `Demo@2026` |

@@ -4,7 +4,7 @@ Mandatory rules for every screen. **Agents and people must read this document be
 
 Sources of truth in code:
 
-- `packages/ui` (`@mmerp/ui`): the tokens (`src/tokens/tokens.ts`: every colour, font size, spacing and radius, as `--mmerp-*` CSS variables) and the primitives built on them, each shown in Storybook (`make storybook`, `:6006`). Sizes shared by several components (control heights, table row heights per density, the stacking order) are tokens too; a size specific to one component (a calendar cell, the timeline bullet) lives in that component's CSS module, in the kit or in `shared/ui`; areas set no size apart from the column widths of a lines table.
+- `packages/ui` (`@mmerp/ui`): the tokens (`src/tokens/tokens.ts`: every colour, font size, spacing and radius, as `--mmerp-*` CSS variables) and the primitives built on them, each shown in Storybook (`make storybook`, `:6006`, beside the app's own components). Sizes shared by several components (control heights, table row heights per density, the stacking order) are tokens too; a size specific to one component (a calendar cell, the timeline bullet) lives in that component's CSS module, in the kit or in `shared/ui`; areas set no size apart from the column widths of a lines table.
 - `web/src/shared/ui/`: page templates and components. New screens are **assembled from what already exists here**.
 - The `/dev/ui` page, dev build only, in six layers: foundations, the `@mmerp/ui` primitives and blocks areas may import directly (linking to Storybook), the ready-made mmerp components (`shared/ui`, `shared/document`), patterns, and page templates. Each component page shows a live example, when to use it, its variants and states, do and don't, its import, and related entries. When unsure what to use, open this page first; the written rules stay here and in the [design system](./design-system/README.md) (tokens, components, layouts, forms, tables, actions, feedback, UI text, checklist).
 
@@ -246,7 +246,7 @@ What `shared/ui` already has (see also `/dev/ui`), to use before building your o
 - Outside `shared/ui`: `useListParams` (`shared/url`: filters, sort, page in the URL, and the `filterBar` a filter bar binds its chips to), `ExportButton`/`ImportDialog` (`shared/jobs`), `OrgTree` (`shared/org`).
 
 - Area components are **assembled from `shared/ui` primitives** and follow exactly the rules of this document: no custom colours, no inline `style`, no page-level layout of their own.
-- When an area needs a generic display pattern that `shared/ui` lacks (e.g. a new kind of input, a new state), add it to `shared/ui`, with an entry on `/dev/ui`, rather than building it inside the area.
+- When an area needs a generic display pattern that `shared/ui` lacks (e.g. a new kind of input, a new state), add it to `shared/ui`, with a story, rather than building it inside the area.
 - Never move a business component down into `shared`, even when a second area needs it. In that case build a generic picker in `shared/ui` on top of `core`'s search API by record type.
 
 ## Actions and feedback
@@ -336,5 +336,5 @@ The rules above are enforced by tools wherever tools can do it:
 - [ ] A selected item only gets a background, no accent bar on the left edge.
 - [ ] Fully usable with the keyboard; icon-only buttons have an `aria-label`.
 - [ ] The screen displays correctly at 1280px and 1024px; self-service screens display correctly at 375px.
-- [ ] New components are placed per the "Where components live" table; new components in `shared/ui` have an entry on `/dev/ui`.
+- [ ] New components are placed per the "Where components live" table; new components in `shared/ui` have a story.
 - [ ] Below 1024px, the screen uses the layout the page template switches to on its own; no separate small-screen layout.

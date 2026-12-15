@@ -4,7 +4,7 @@ WORKDIR /src
 COPY packages/ui/ packages/ui/
 RUN pnpm -C packages/ui install --frozen-lockfile
 WORKDIR /src/web
-COPY web/package.json web/pnpm-lock.yaml ./
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
 RUN pnpm build

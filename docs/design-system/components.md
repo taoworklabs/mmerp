@@ -1,6 +1,6 @@
 # Components
 
-What exists, how to use it, and how to build a new one. Imports are from `@/shared/ui/…` and `@/shared/document`. Most components here have a `/dev/ui` entry (`app/devui/catalogue.ts`) showing their states; Storybook covers the kit primitives.
+What exists, how to use it, and how to build a new one. Imports are from `@/shared/ui/…` and `@/shared/document`. Storybook (`make storybook`) shows the kit primitives and, story by story, the components here; components not moved yet still have their `/dev/ui` entry (`app/devui/catalogue.ts`).
 
 Areas take from `@mmerp/ui` only the layout and text primitives `Anchor`, `Button`, `Divider`, `Group`, `List`, `Loader`, `Skeleton`, `Stack`, `Text`, `Tooltip` and the look-only blocks `Panel`, `FieldList`, `KeyFacts`, `RecordColumns`, `ActionBar` (ESLint allowlist); everything else comes from `shared/ui`. When a screen needs something more, add it to `shared/ui` (and to the allowlist only if it is a plain primitive). `shared/ui` itself builds on any `@mmerp/ui` component, with the variants below; Storybook (`make storybook`, `:6006`) shows every primitive's props and states. Only the kit imports Base UI.
 
@@ -201,12 +201,12 @@ The kit blocks under them (`CardColumns`, `FieldGrid`, `FieldValue`, `FieldPopov
 
 ## Building a new component
 
-1. Check this file and `/dev/ui` first; extend an existing component with a prop before adding a new one.
+1. Check this file and Storybook first; extend an existing component with a prop before adding a new one.
 2. Decide where it lives: no business concept → `shared/ui`; a document feature → `shared/document`; a product concept (employee picker, payroll breakdown) → that product's area, assembled from `shared/ui` pieces.
 3. Build it on `@mmerp/ui` primitives and tokens. Styling that props cannot express goes in a CSS module next to it, using only `var(--mmerp-…)` variables; a size specific to the component is allowed there with a one-line comment saying why.
 4. Pick the variant, size, radius and colour from the tables above and in `tokens.md`; a new look needs a new row here first, agreed before code.
 5. Cover every state it can be in: loading, empty, error, disabled, selected, focus, read-only; keyboard reachable, `aria-label` on icon-only controls.
-6. Add it to `/dev/ui` (`app/devui`): an `mmerp` entry in `catalogue.ts` (name, import `source`, `related`) and a `DocPage` showing its example and each state as a labelled `Case`, or a `Case` in the page of the family it belongs to; its one-line `about_`, `use_` and `avoid_` texts go in both locales (`catalogue.test.ts` checks them). Add a row to this file.
+6. Add a story beside it (`Example.stories.tsx`, title `App/<group>/<Name>`): one story per state, a `play` function for what the user does with it (`make test-storybook` runs them, axe included). Sample text in a story is plain Vietnamese, not i18n keys. Add a row to this file.
 
 ```tsx
 // shared/ui/Example.tsx

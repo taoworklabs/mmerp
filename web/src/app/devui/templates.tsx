@@ -12,7 +12,7 @@ import { EditablePanel, MonthFilter, OrgUnitFilter, SearchInput, SensitiveValue 
 import { AuthPage, DocumentPage, InboxGroup, InboxIcon, InboxList, InboxPage, InboxRow, ListPage, Page, RecordPage, SeeAll, TabContent } from '@/shared/ui/page'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { useListParams } from '@/shared/url/listParams'
-import { orgUnits } from './api'
+import { orgUnits } from '@/app/storybook/api'
 import { Case, type Row, rows, facts } from './Demo'
 
 // The body every template shows, so the templates differ only in their frame.
