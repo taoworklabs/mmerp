@@ -4,11 +4,10 @@ import { useEffect, type ComponentType, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createBrowserRouter, Link, Navigate, Outlet, useLocation } from 'react-router'
 import { client } from '@/shared/api/client'
-import type { Me } from '@/shared/api/core'
 import { MeProvider } from '@/shared/auth/me'
 import { icon } from '@/shared/ui/theme'
 import classes from '../AppLayout.module.css'
-import { offline } from './api'
+import { me, offline } from '@/app/storybook/api'
 import devui from './DevUi.module.css'
 import { type Entry, entries, entryByPath, key, layers, type Path } from './catalogue'
 import { Linked, useEntryTitle } from './DocPage'
@@ -82,9 +81,6 @@ const pages: Record<Path, ComponentType> = {
 }
 
 const all = entries as readonly Entry[]
-
-// The signed-in user the catalogue pretends to be: components such as the activity feed read it.
-const me: Me = { authz_version: '0', id: 1, locale: 'vi', login: 'an.nguyen', name: 'Nguyễn Văn An', permissions: {}, products: [], products_with_data: [], must_change_password: false, timezone: 'Asia/Ho_Chi_Minh' }
 
 // TemplateNote sits above a template, outside it: the problem it solves, when to reach for it and
 // when another fits better, and the components it is built from.

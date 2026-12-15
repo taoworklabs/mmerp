@@ -30,7 +30,7 @@ Sources of truth in code:
 
 - **Tokens only.** Colour, font size, spacing, radius and shadow come from token keys (`gap="xs"`, `tone="dimmed"`, `tone="danger"`) or token CSS variables (`var(--mmerp-color-border)`, `var(--mmerp-color-elevation-surface-sunken)`). A pixel number or colour code is written only in the kit tokens, and a size specific to one component (a grid cell, column width) only in that component's CSS module in `shared/ui`; sizes several components share (control and table row heights) are tokens.
 - **Reuse first.** Look in the area's own `pages/` and `components/` for a screen or piece that already does the job (a list of the same records, a progress badge), then build from a `shared/ui/page` template and the existing components; [components.md](./components.md) lists them.
-- **New components follow [components.md](./components.md)**: built from theme tokens, in `shared/ui` with a CSS module when needed, every state covered, shown on `/dev/ui`.
+- **New components follow [components.md](./components.md)**: built from theme tokens, in `shared/ui` with a CSS module when needed, every state covered, each a story in Storybook.
 - **Areas carry no styling.** No `style` attribute, no CSS file, no colour code in an area: lint (`make lint`) rejects all three.
 
 ## Which reference to read

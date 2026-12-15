@@ -112,6 +112,7 @@ jobs:
         run: pnpm -C web exec playwright install --with-deps chromium
       - if: steps.browsers.outputs.cache-hit == 'true'
         run: pnpm -C web exec playwright install-deps chromium
+      - run: make test-storybook
       - run: make e2e
       - uses: actions/upload-artifact@v7
         if: failure()

@@ -25,5 +25,5 @@
       "react-dom/*": ["./node_modules/@types/react-dom/*"]
     }
   },
-  "include": ["src", "e2e", "vite.config.ts"]
+  "include": ["src", "e2e", ".storybook", "vite.config.ts", "vitest.storybook.config.ts"]
 }

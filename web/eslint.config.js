@@ -65,6 +65,8 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.tsx'],
+    // A story's text is sample data, not the app's wording.
+    ignores: ['**/*.stories.tsx'],
     ...i18next.configs['flat/recommended'],
   },
   {
