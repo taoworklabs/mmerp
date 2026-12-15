@@ -192,9 +192,10 @@ Employees › New employee
 ```
 
 - The header is the record page's without what needs a record: back button, breadcrumb, title. No status, facts, tabs, attachments or activity.
-- The cards stand where the record's page has them, each field it asks as its kind's input, two to a row (one below 768px), a wide one taking the row. A field is asked unless it says `create: false` (one kept by another endpoint, like the attendance fields) or is `derived`; a value given only at creation (the code) is `editable` there and `readonly` after. A card with nothing to ask is left out.
-- A group usually filled later (`later`, the button's label) shows only a `variant="light"` "Add …" button until asked for, then its fields, the first one focused.
-- One save for the whole record: required fields and each kind's check on submit, API errors at their field (`errorFields`, by field key) or as the form's banner, the footer counting what is left to fix. Leaving with something typed asks first.
+- The cards stand where the record's page has them, each field it asks as its kind's input, two to a row (one below 768px), a wide one taking the row. A field is asked unless it says `create: false` (one kept by another endpoint, like the attendance fields) or is `derived`; a value given only at creation (the code) is `editable` there and `readonly` after. A `readonly` field asked is shown in a read-only input and not checked (the identity of a partner picked to build on). A card with nothing to ask is left out.
+- What the page has to say about the record being made (the company a tax code already belongs to, the password rules) is a notice above the cards.
+- A group usually filled later (`later`, the button's label) shows only a `variant="light"` "Add …" button until asked for, then its fields, the first one focused; an error the API gives at one of its fields opens it and focuses that field.
+- One save for the whole record: each field checked when left (required, then its kind's check) and all of them on submit; API errors at their field (`errorFields`, by field key), its input focused, or as the form's banner. After a failed save the footer counts what is left to fix and each card's title how many of its fields. Leaving with something typed asks first.
 - Without `create` in the list's actions the page is `ForbiddenPage`. After a successful create: toast, then the new record's page (`replace`), where each value is edited on its own.
 
 ### Settings

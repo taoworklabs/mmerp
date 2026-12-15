@@ -72,11 +72,11 @@ Working example: `web/src/sales/pages/NewCustomerPage.tsx` with `sales/component
 
 ## Record create page
 
-Working example: `web/src/hrm/pages/NewEmployeePage.tsx`, with the same adapter as the record page (`useEmployeeFields(undefined, actions)` in `hrm/components/EmployeeOverview.tsx`).
+Working example: `web/src/hrm/pages/NewEmployeePage.tsx`, its adapter `useNewEmployeeFields(actions)` building the same groups as the record page's `useEmployeeFields(e)` (both from `useEmployeeGroups` in `hrm/components/employeeFields.tsx`).
 
 ```tsx
 const actions = useEmployeeActions()                          // the list's actions: create, and what else they allow
-const fields = useEmployeeFields(undefined, actions.data)     // no record: the new one
+const fields = useNewEmployeeFields(actions.data)             // the new record's adapter
 <NewRecordView
   docType={employeeDocType}
   actions={actions}                                          // skeleton · error · ForbiddenPage without create
@@ -84,14 +84,14 @@ const fields = useEmployeeFields(undefined, actions.data)     // no record: the 
   breadcrumbs={[{ label: t('hrm.employees.title'), to: '/hrm/employees' }]}
   created={t('hrm.employee.created')}
   groups={fields.groups}                                     // the record page's groups
-  initial={fields.model}                                     // a blank model
+  initial={fields.initial}                                   // a blank model
   create={fields.create}                                     // POST, resolving with the new id
   errorFields={fields.errorFields}                           // API error code → field key
   submitLabel={t('hrm.employees.create')}
 />
 ```
 
-The adapter builds one set of groups for both pages. Without a record, what the new one asks is `editable`; a field set elsewhere once the record exists says `create: false`; a value given only at creation (the code) is `editable` without a record and `readonly` with one. `create` receives the asked values normalised and merged into one model (object parts, like the sensitive values, merged key by key) and sends the API's body; a `custom` field leaves out a value not typed in by returning `{}` from `toPatch`.
+One hook builds the groups for both pages, given who may change what; each page has its own adapter around it (save a field, or create). Without a record, what the new one asks is `editable`; a field set elsewhere once the record exists says `create: false`; a value given only at creation (the code) is `editable` without a record and `readonly` with one. `create` receives the blank model with the asked values normalised into it (object parts, like the sensitive values, merged key by key) and sends the API's body; a `custom` field leaves out a value not typed in by returning `{}` from `toPatch`. When fields hang on each other (a picked partner fills and locks the identity), the adapter makes the form itself with `useRecordForm(initial)`, watches it, and passes it as `form`.
 
 ## Document page
 

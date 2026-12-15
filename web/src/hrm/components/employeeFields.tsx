@@ -1,0 +1,247 @@
+import { Anchor, Button } from '@mmerp/ui'
+import { IconAddressBook, IconClockHour4, IconEye, IconEyeOff, IconLock, IconUser } from '@tabler/icons-react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
+import { api, unwrap, type Employee, type EmployeePatch } from '@/shared/api/hrm'
+import { useMe } from '@/shared/auth/me'
+import { defineFields, kinds, type Access, type FieldGroup } from '@/shared/detail'
+import { formatDate, today } from '@/shared/i18n'
+import { icon } from '@/shared/ui/theme'
+import { useShiftTypes } from '../hooks/useShifts'
+import { tenure } from '../tenure'
+import { EmployeeLink } from './EmployeeLink'
+import { employeeKind } from './employeeKinds'
+
+const sensitiveFields = ['national_id', 'social_insurance_no', 'tax_code', 'bank_account'] as const
+type SensitiveName = (typeof sensitiveFields)[number]
+
+// revealSensitive fetches one sensitive value; the backend audits each call.
+const revealSensitive = async (id: number, field: SensitiveName) => {
+  const { value } = await unwrap(api.GET('/hrm/employees/{id}/sensitive/{field}', { params: { path: { id, field } } }))
+  return value
+}
+
+// EmployeeEdit is the employee as its pages edit it: the fields PATCH takes, the code (asked only
+// when creating), and the attendance fields, which have a permission and an endpoint of their own.
+export type EmployeeEdit = Omit<EmployeePatch, '$schema'> & { code?: string | null; shift_type_id?: number | null; attendance_code?: string | null }
+
+const f = defineFields<EmployeeEdit>()
+
+// A new employee: nothing filled in yet.
+export const blank: EmployeeEdit = {
+  code: null,
+  full_name: '',
+  date_of_birth: null,
+  gender: null,
+  phone: null,
+  email: null,
+  address: null,
+  manager_id: null,
+  user_login: null,
+  shift_type_id: null,
+  attendance_code: null,
+}
+
+export function editModel(e: Employee): EmployeeEdit {
+  return {
+    code: e.code,
+    full_name: e.full_name,
+    date_of_birth: e.date_of_birth ?? null,
+    gender: e.gender ?? null,
+    phone: e.phone ?? null,
+    email: e.email ?? null,
+    address: e.address ?? null,
+    org_unit_id: e.org_unit_id,
+    manager_id: e.manager_id ?? null,
+    user_login: e.user_login ?? null,
+    hire_date: e.hire_date,
+    shift_type_id: e.shift_type_id ?? null,
+    attendance_code: e.attendance_code ?? null,
+  }
+}
+
+// API errors shown at the field they are about.
+export const errorFields: Record<string, keyof EmployeeEdit> = {
+  employee_code_taken: 'code',
+  user_not_found: 'user_login',
+  user_already_linked: 'user_login',
+  manager_not_found: 'manager_id',
+  manager_cycle: 'manager_id',
+  manager_self: 'manager_id',
+}
+
+// What the employee's groups need from the page showing them.
+type Ctx = {
+  // Who may change the profile, the attendance and the sensitive values.
+  edit: Access
+  attendance: Access
+  sensitive: Access
+  canSensitive: boolean
+  // "Hiện tất cả" on the employee's page: every sensitive value with one shown, each read audited.
+  all?: boolean
+  setAll?: (all: boolean) => void
+  // After a sensitive value is shown: the read is in the activity.
+  refresh?: () => Promise<unknown>
+}
+
+// useEmployeeGroups is the employee as its pages show it, the page of an existing one (e) and the
+// page of a new one alike: the same cards, values and permissions.
+export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup<EmployeeEdit>[] {
+  const { t } = useTranslation()
+  const me = useMe()
+  const shifts = useShiftTypes().data ?? []
+  const { edit, attendance, canSensitive, all = false, setAll } = ctx
+  const now = today(me.timezone)
+  const manager = e?.manager_id && e.manager_code && e.manager_name ? { id: e.manager_id, code: e.manager_code, name: e.manager_name } : undefined
+  const sensitive = sensitiveFields.map((name) => {
+    const label = t(`hrm.employee.${name}`)
+    return f.custom(
+      name,
+      kinds.sensitive({
+        label,
+        present: !!e?.sensitive[name],
+        tail: e?.sensitive_tail[name],
+        canView: canSensitive,
+        revealAll: all,
+        reveal: async () => {
+          const value = await revealSensitive(e!.id, name)
+          // Each reveal is a read in the activity.
+          void ctx.refresh?.()
+          return value
+        },
+        // A new version, or "Ẩn tất cả", masks a value shown before.
+        key: `${e?.version}-${all}`,
+      }),
+      {
+        label,
+        access: ctx.sensitive,
+        value: e?.sensitive[name] ? label : null,
+        start: '',
+        hint: e ? t('shared.detail.sensitive_hint') : undefined,
+        editLabel: t('shared.detail.replace', { label }),
+        // A new employee sends only the values typed in; on the page '' clears one.
+        toPatch: (v) => (e || v ? { sensitive: { [name]: v ?? '' } } : {}),
+      },
+    )
+  })
+
+  return [
+    {
+      key: 'main',
+      title: t('hrm.employee.section.main'),
+      icon: IconUser,
+      column: 'start',
+      fields: [
+        f.field('full_name', kinds.text({ maxLength: 200 }), { label: t('hrm.employee.full_name'), access: edit, required: true }),
+        // Given when the employee is created (or taken from the series), never changed after.
+        f.field('code', kinds.text({ maxLength: 50 }), { label: t('hrm.employee.code'), access: e ? 'readonly' : 'editable', hint: e ? undefined : t('shared.form.code_hint') }),
+        f.field('org_unit_id', kinds.orgUnit({ product: 'hrm', permission: 'hrm.employee.edit' }), {
+          label: t('hrm.employee.org_unit'),
+          access: edit,
+          required: true,
+          display: () => e?.org_unit_name,
+        }),
+        f.field('manager_id', employeeKind({ current: manager, managerOf: e?.id }), {
+          label: t('hrm.employee.manager'),
+          access: edit,
+          display: () => manager && <EmployeeLink id={manager.id}>{`${manager.code} · ${manager.name}`}</EmployeeLink>,
+        }),
+        f.field('hire_date', kinds.date(), { label: t('hrm.employee.hire_date'), access: edit, required: true }),
+        f.field('user_login', kinds.text({ maxLength: 200 }), { label: t('hrm.employee.user_login'), access: edit, hint: t('hrm.employee.user_login_hint') }),
+        // Leaving is recorded by a termination; the date shows once there is one, with the termination.
+        ...(e?.termination_date ? [f.derived('termination_date', { label: t('hrm.employee.termination_date'), value: formatDate(e.termination_date) })] : []),
+        ...(e?.termination
+          ? [
+              f.derived('termination', {
+                label: t('hrm.employee.termination'),
+                value: <Anchor render={<Link to={`/hrm/terminations/${e.termination.id}`} />}>{e.termination.number}</Anchor>,
+              }),
+            ]
+          : []),
+      ],
+    },
+    {
+      key: 'personal',
+      title: t('hrm.employee.section.personal'),
+      icon: IconAddressBook,
+      column: 'end',
+      fields: [
+        f.field('date_of_birth', kinds.date(), {
+          label: t('hrm.employee.date_of_birth'),
+          access: edit,
+          display: (v) => `${formatDate(v)} (${t('hrm.employee.age', { count: tenure(v, now).years })})`,
+        }),
+        f.field('gender', kinds.select(['male', 'female', 'other'].map((g) => ({ value: g, label: t(`hrm.employee.gender.${g}`) }))), {
+          label: t('hrm.employee.gender'),
+          access: edit,
+        }),
+        f.field('phone', kinds.phone(), { label: t('hrm.employee.phone'), access: edit }),
+        f.field('email', kinds.email(), { label: t('hrm.employee.email'), access: edit }),
+        f.field('address', kinds.textarea({ maxLength: 500 }), { label: t('hrm.employee.address'), access: edit, wide: true }),
+      ],
+    },
+    {
+      key: 'attendance',
+      title: t('hrm.employee.section.attendance'),
+      icon: IconClockHour4,
+      column: 'start',
+      fields: [
+        f.field(
+          'shift_type_id',
+          kinds.selectId(shifts.filter((x) => x.active || x.id === e?.shift_type_id).map((x) => ({ value: x.id, label: `${x.name} (${x.start_time}–${x.end_time})` }))),
+          { label: t('hrm.employee.shift'), access: attendance, hint: t('hrm.employee.shift_hint'), display: (v) => shifts.find((x) => x.id === v)?.name ?? '', create: false },
+        ),
+        f.field('attendance_code', kinds.text({ maxLength: 50 }), { label: t('hrm.employee.attendance_code'), access: attendance, hint: t('hrm.employee.attendance_code_hint'), create: false }),
+      ],
+    },
+    {
+      key: 'sensitive',
+      title: t('hrm.employee.section.sensitive'),
+      icon: IconLock,
+      column: 'end',
+      fields: sensitive,
+      // They usually come later, with the papers.
+      later: t('hrm.employee.add_sensitive'),
+      actions: canSensitive && setAll && e && sensitiveFields.some((x) => e.sensitive[x]) && (
+        <Button variant="subtle" leftSection={all ? <IconEyeOff {...icon.button} /> : <IconEye {...icon.button} />} onClick={() => setAll(!all)}>
+          {t(all ? 'shared.sensitive.hide_all' : 'shared.sensitive.show_all')}
+        </Button>
+      ),
+    },
+  ]
+}
+
+// useNewEmployeeFields is the adapter of a new employee's page, the list's actions saying what it
+// may ask: created at once by POST; the attendance is set on its page once it exists.
+export function useNewEmployeeFields(actions: string[] = []) {
+  const canSensitive = actions.includes('view_sensitive')
+  const groups = useEmployeeGroups(undefined, {
+    // Only created with create allowed, so all it asks is editable.
+    edit: 'editable',
+    attendance: 'editable',
+    // Without the permission the values are left for someone who has it.
+    sensitive: canSensitive ? 'editable' : 'hidden',
+    canSensitive,
+  })
+  async function create(v: EmployeeEdit) {
+    const body = {
+      // Left empty, the next code of the employees' series.
+      code: v.code ?? undefined,
+      full_name: v.full_name ?? '',
+      date_of_birth: v.date_of_birth ?? null,
+      gender: v.gender ?? null,
+      phone: v.phone ?? null,
+      email: v.email ?? null,
+      address: v.address ?? null,
+      org_unit_id: v.org_unit_id!,
+      manager_id: v.manager_id ?? null,
+      user_login: v.user_login ?? null,
+      hire_date: v.hire_date!,
+      termination_date: null,
+      sensitive: v.sensitive,
+    }
+    const { id } = await unwrap(api.POST('/hrm/employees', { body }))
+    return id
+  }
+  return { initial: blank, create, errorFields, groups }
+}

@@ -15,7 +15,7 @@ type Flag = boolean | null | undefined
 // Text is trimmed and '' stored as null, so clearing a value clears it.
 const trimmed = <V extends Text>(v: V): V => ((typeof v === 'string' ? v.trim() || null : v) ?? null) as V
 
-function TextEditor({ id, label, value, onChange, error, required, description, options, autoFocus }: EditorProps<Text>) {
+function TextEditor({ id, label, value, onChange, error, required, description, options, autoFocus, readOnly, onBlur }: EditorProps<Text>) {
   return (
     <TextInput
       id={id}
@@ -28,12 +28,14 @@ function TextEditor({ id, label, value, onChange, error, required, description, 
       maxLength={options.maxLength as number | undefined}
       autoComplete={(options.autoComplete as string | undefined) ?? 'off'}
       autoFocus={autoFocus}
+      readOnly={readOnly}
+      onBlur={onBlur}
       onChange={(e) => onChange(e.currentTarget.value)}
     />
   )
 }
 
-function TextareaEditor({ id, label, value, onChange, error, required, description, options, autoFocus }: EditorProps<Text>) {
+function TextareaEditor({ id, label, value, onChange, error, required, description, options, autoFocus, readOnly, onBlur }: EditorProps<Text>) {
   return (
     <Textarea
       id={id}
@@ -46,13 +48,15 @@ function TextareaEditor({ id, label, value, onChange, error, required, descripti
       autosize
       minRows={3}
       autoFocus={autoFocus}
+      readOnly={readOnly}
+      onBlur={onBlur}
       onChange={(e) => onChange(e.currentTarget.value)}
     />
   )
 }
 
 // DateEditor is the date kind's input, for a module's own kind made of dates (a leave's period).
-export function DateEditor({ id, label, value, onChange, error, required, description, autoFocus }: EditorProps<Text>) {
+export function DateEditor({ id, label, value, onChange, error, required, description, autoFocus, readOnly, onBlur }: EditorProps<Text>) {
   const { t } = useTranslation()
   const clearing = useClearing(!required, label)
   return (
@@ -71,6 +75,8 @@ export function DateEditor({ id, label, value, onChange, error, required, descri
       leftSection={<IconCalendar {...icon.text} />}
       placeholder={t('shared.form.date_placeholder')}
       autoFocus={autoFocus}
+      readOnly={readOnly}
+      onBlur={onBlur}
       {...clearing}
     />
   )
@@ -81,7 +87,7 @@ export function CheckboxEditor({ id, label, value, onChange, description, disabl
   return <Checkbox id={id} label={label} description={description} checked={value} onChange={onChange} disabled={disabled} />
 }
 
-function SelectEditor({ id, label, value, onChange, error, required, description, options, autoFocus }: EditorProps<Text | Num | Flag>) {
+function SelectEditor({ id, label, value, onChange, error, required, description, options, autoFocus, readOnly, onBlur }: EditorProps<Text | Num | Flag>) {
   const clearing = useClearing(!required, label)
   const data = options.choices as Option[]
   // Choices are strings; a kind over ids or a flag turns them back.
@@ -96,13 +102,15 @@ function SelectEditor({ id, label, value, onChange, error, required, description
     value: value === null || value === undefined ? null : String(value),
     onChange: (v: string | null) => onChange(v === null ? v : back(v)),
     autoFocus,
+    readOnly,
+    onBlur,
   }
   // Typed into when the list is long, like the form's SelectField.
   if (data.length > 7) return <Combobox {...shared} {...clearing} nothingFound="—" />
   return <Select {...shared} {...clearing} />
 }
 
-function NumberEditor({ id, label, value, onChange, error, required, description, options, autoFocus }: EditorProps<Num>) {
+function NumberEditor({ id, label, value, onChange, error, required, description, options, autoFocus, readOnly, onBlur }: EditorProps<Num>) {
   const { i18n } = useTranslation()
   return (
     <NumberInput
@@ -117,11 +125,13 @@ function NumberEditor({ id, label, value, onChange, error, required, description
       format={{ maximumFractionDigits: (options.scale as number | undefined) ?? 0 }}
       min={options.min as number | undefined}
       autoFocus={autoFocus}
+      readOnly={readOnly}
+      onBlur={onBlur}
     />
   )
 }
 
-function OrgUnitEditor({ id, label, value, onChange, error, required, options, autoFocus }: EditorProps<Num>) {
+function OrgUnitEditor({ id, label, value, onChange, error, required, options, autoFocus, readOnly, onBlur }: EditorProps<Num>) {
   return (
     <OrgUnitSelect
       id={id}
@@ -129,6 +139,8 @@ function OrgUnitEditor({ id, label, value, onChange, error, required, options, a
       required={required}
       error={error}
       autoFocus={autoFocus}
+      readOnly={readOnly}
+      onBlur={onBlur}
       product={options.product as string}
       permission={options.permission as string}
       value={value === null || value === undefined ? null : String(value)}
@@ -138,8 +150,8 @@ function OrgUnitEditor({ id, label, value, onChange, error, required, options, a
 }
 
 // A masked value is never shown in its editor: the input starts empty and a new value replaces it.
-function SensitiveEditor({ id, label, value, onChange, error, required, description, autoFocus }: EditorProps<Text>) {
-  return <TextInput id={id} label={label} description={description} required={required} value={value ?? ''} error={error} autoComplete="off" autoFocus={autoFocus} onChange={(e) => onChange(e.currentTarget.value)} />
+function SensitiveEditor({ id, label, value, onChange, error, required, description, autoFocus, readOnly, onBlur }: EditorProps<Text>) {
+  return <TextInput id={id} label={label} description={description} required={required} value={value ?? ''} error={error} autoComplete="off" autoFocus={autoFocus} readOnly={readOnly} onBlur={onBlur} onChange={(e) => onChange(e.currentTarget.value)} />
 }
 
 // The editors take any text (or number) value; the kind's type parameter is what the model holds.

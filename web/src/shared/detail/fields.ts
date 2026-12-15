@@ -21,6 +21,10 @@ export type EditorProps<V> = {
   options: KindOptions
   // In a popover the input takes the focus at once; in a form of many fields none does.
   autoFocus?: boolean
+  // In a new record's form: shown, not changed (the identity of a partner picked to build on).
+  readOnly?: boolean
+  // In a new record's form: the field was left, so it is checked now.
+  onBlur?: () => void
 }
 
 // FieldKind is how one type of value is read, edited and checked. The shared kinds are in kinds.tsx;
