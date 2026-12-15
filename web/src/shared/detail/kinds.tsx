@@ -1,4 +1,4 @@
-import { Anchor, Checkbox, Combobox, DateInput, NumberInput, Select, Textarea, TextInput } from '@mmerp/ui'
+import { Anchor, Checkbox, Combobox, DateInput, NumberInput, PasswordInput, Select, Textarea, TextInput } from '@mmerp/ui'
 import { IconCalendar } from '@tabler/icons-react'
 import type { ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -154,6 +154,27 @@ function SensitiveEditor({ id, label, value, onChange, error, required, descript
   return <TextInput id={id} label={label} description={description} required={required} value={value ?? ''} error={error} autoComplete="off" autoFocus={autoFocus} readOnly={readOnly} onBlur={onBlur} onChange={(e) => onChange(e.currentTarget.value)} />
 }
 
+// A password is typed for a new record only and never shown back.
+function PasswordEditor({ id, label, value, onChange, error, required, description, autoFocus, readOnly, onBlur }: EditorProps<Text>) {
+  const { t } = useTranslation()
+  return (
+    <PasswordInput
+      id={id}
+      label={label}
+      description={description}
+      required={required}
+      value={value ?? ''}
+      error={error}
+      autoComplete="new-password"
+      autoFocus={autoFocus}
+      readOnly={readOnly}
+      onBlur={onBlur}
+      onChange={(e) => onChange(e.currentTarget.value)}
+      visibilityLabels={{ show: t('shared.form.show_password'), hide: t('shared.form.hide_password') }}
+    />
+  )
+}
+
 // The editors take any text (or number) value; the kind's type parameter is what the model holds.
 const editor = <V,>(Editor: ComponentType<EditorProps<Text>> | ComponentType<EditorProps<Num>> | ComponentType<EditorProps<Text | Num | Flag>>) => Editor as unknown as ComponentType<EditorProps<V>>
 
@@ -168,6 +189,12 @@ export const kinds = {
     Editor: editor<V>(TextEditor),
     options: o,
     normalize: trimmed,
+  }),
+  // Not trimmed: every character of a password counts.
+  password: <V extends Text>(): FieldKind<V> => ({
+    display: () => '••••••••',
+    Editor: editor<V>(PasswordEditor),
+    options: {},
   }),
   textarea: <V extends Text>(o: { maxLength?: number } = {}): FieldKind<V> => ({
     display: (v) => v,
