@@ -60,7 +60,8 @@ Pick the type first; the template follows.
 | Many documents or master-data records | List | `ListPage` |
 | One document (number, status, lifecycle) | Document detail | `DocumentScreen` (a `DetailView` document) |
 | One master-data record | Record detail with tabs | `DetailView` |
-| A form that creates a record or document | Create page | `Page` + `Form` |
+| A new master-data record (an employee) | Record create | `NewRecordView` |
+| A form that creates a document, a customer or a supplier | Create page | `Page` + `Form` |
 | A short create/edit form (≤ 6 fields) | Create/edit modal | `FormModal` on its list |
 | Small configuration lists | Settings | `ListPage` + `FormModal` |
 | Counts and entry points | Dashboard | `Page` + `TileGrid` |
@@ -151,6 +152,28 @@ Lines (wide section: title on top, table full width)
 A short request of a few fields (new leave, new overtime) uses `FormSection compact`: title on top, four fields to a row.
 
 After a successful create: toast, then the new record's page.
+
+### Record create
+
+A new master-data record (an employee; customers and suppliers still use a create page) is created on the frame of its `DetailView`, from the same `FieldGroup`s: `NewRecordView` (`@/shared/detail`).
+
+```
+Employees › New employee
+← New employee
+┌ Main details ─────────────────────┐ ┌ Personal and contact ─────────────┐
+│ Name *            Code            │ │ Date of birth     Gender          │
+│ [              ]  [            ]  │ │ [dd/mm/yyyy]      [         ]     │
+│ Department *      Manager         │ │ Phone             Email           │
+│ [            ▾]   [          ▾]   │ │ [            ]    [            ]  │
+└───────────────────────────────────┘ └───────────────────────────────────┘
+▔ sticky footer from the start:                  [Cancel] [Create employee] ▔
+```
+
+- The header is the record page's without what needs a record: back button, breadcrumb, title. No status, facts, tabs, attachments or activity.
+- The cards stand where the record's page has them, each field it asks as its kind's input, two to a row (one below 768px), a wide one taking the row. A field is asked unless it says `create: false` (one kept by another endpoint, like the attendance fields) or is `derived`; a value given only at creation (the code) is `editable` there and `readonly` after. A card with nothing to ask is left out.
+- A group usually filled later (`later`, the button's label) shows only a `variant="light"` "Add …" button until asked for, then its fields, the first one focused.
+- One save for the whole record: required fields and each kind's check on submit, API errors at their field (`errorFields`, by field key) or as the form's banner, the footer counting what is left to fix. Leaving with something typed asks first.
+- Without `create` in the list's actions the page is `ForbiddenPage`. After a successful create: toast, then the new record's page (`replace`), where each value is edited on its own.
 
 ### Settings
 

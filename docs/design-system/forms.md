@@ -6,7 +6,7 @@ Forms use React Hook Form through `@/shared/ui/form`: `Form`, `FormSection`, `Fo
 
 | The form | Where |
 | --- | --- |
-| Is the record itself (a document, an employee, a customer) | A page: `Page` + `Form` to create; a record is then read and edited on its own `DetailView`, a document on its `DocumentScreen` |
+| Is the record itself (a document, an employee, a customer) | A page. An employee is created on `NewRecordView`, from the groups of its `DetailView`; a document, a customer or a supplier on `Page` + `Form`. A record is then read and edited on its own `DetailView`, a document on its `DocumentScreen` |
 | One group of a record's or document's values (an employee's personal details, a leave request), on its page | Each value in its own popover (`FieldGroups`), saved with the record's version; values that only make sense together (a leave's dates and half days) are one field. Never a `FormModal` |
 | Needs at most 6 fields, and the result is worked on its own page or lives in a list (timesheet period, payroll period, item, user, a setting) | `FormModal` on the list |
 | Configuration with more than 6 fields or tables of its own (approval rules, mail server) | A page |

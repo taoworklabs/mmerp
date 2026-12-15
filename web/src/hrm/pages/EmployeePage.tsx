@@ -11,7 +11,7 @@ import { MenuAction } from '@/shared/ui/MenuAction'
 import { BalancesTab } from '../components/BalancesTab'
 import { ContractsTab } from '../components/ContractsTab'
 import { DependentsTab } from '../components/DependentsTab'
-import { useEmployeeOverview } from '../components/EmployeeOverview'
+import { useEmployeeFields } from '../components/EmployeeOverview'
 import { EmployeeStatus } from '../components/EmployeeStatus'
 import { useEmployeeFacts } from '../components/EmployeeSummary'
 import { useEmployeeContracts } from '../hooks/useEmployeeRecords'
@@ -33,7 +33,7 @@ export function EmployeePage() {
 function EmployeeView({ employee: e }: { employee: Employee }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const overview = useEmployeeOverview(e)
+  const overview = useEmployeeFields(e)
   const facts = useEmployeeFacts(e)
   const contracts = useEmployeeContracts(e)
   const contractCount = contracts.data?.length

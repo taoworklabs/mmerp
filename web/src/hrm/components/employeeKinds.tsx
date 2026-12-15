@@ -3,14 +3,14 @@ import { EmployeeSelect } from './EmployeeField'
 
 type Id = number | null | undefined
 
-function EmployeeEditor({ id, label, value, onChange, error, required, options }: EditorProps<Id>) {
+function EmployeeEditor({ id, label, value, onChange, error, required, options, autoFocus }: EditorProps<Id>) {
   return (
     <EmployeeSelect
       id={id}
       label={label}
       required={required}
       error={error}
-      autoFocus
+      autoFocus={autoFocus}
       current={options.current as { id: number; code: string; name: string } | undefined}
       managerOf={options.managerOf as number | undefined}
       value={value ?? null}

@@ -19,6 +19,8 @@ export type EditorProps<V> = {
   // A line under the input on what to enter.
   description?: string
   options: KindOptions
+  // In a popover the input takes the focus at once; in a form of many fields none does.
+  autoFocus?: boolean
 }
 
 // FieldKind is how one type of value is read, edited and checked. The shared kinds are in kinds.tsx;
@@ -65,6 +67,8 @@ export type Field<M> = {
   start?: (model: M) => unknown
   // The pencil's name when it does not "edit" (a masked value is replaced, not edited).
   editLabel?: string
+  // Asked when the record is created (FieldForm); a value worked out or kept elsewhere is not.
+  create: boolean
 }
 
 export type FieldGroup<M> = {
@@ -76,6 +80,9 @@ export type FieldGroup<M> = {
   fields: Field<M>[]
   // On the title line: what else the card offers (show all its masked values).
   actions?: ReactNode
+  // Creating, a group usually filled later (sensitive details) shows only this "Add …" button
+  // until asked for.
+  later?: string
 }
 
 type Options<M, V> = {
@@ -85,6 +92,8 @@ type Options<M, V> = {
   wide?: boolean
   hint?: string
   display?: (value: NonNullable<V>, model: M) => ReactNode
+  // Not asked when creating: true by default.
+  create?: boolean
 }
 
 function NoEditor() {
@@ -112,6 +121,7 @@ export function defineFields<M>() {
       read: (m) => m[key],
       toPatch: (v) => ({ [key]: v }) as Partial<M>,
       display: opts.display && ((v, m) => opts.display!(v as NonNullable<M[K]>, m)),
+      create: opts.create ?? true,
     }
   }
   // A value worked out from others (a tenure, a code once issued): shown, never edited.
@@ -124,6 +134,7 @@ export function defineFields<M>() {
       kind: { display: () => opts.value, Editor: NoEditor },
       read: () => (isEmpty(opts.value) || opts.value === false ? null : opts.value),
       toPatch: () => ({}),
+      create: false,
     }
   }
   // A value held outside the model, like a masked one: the page says how it reads, how a new one
@@ -131,7 +142,7 @@ export function defineFields<M>() {
   function custom<V>(
     key: string,
     kind: FieldKind<V>,
-    opts: { label: string; access: Access; value: V; start?: V; toPatch: (value: V) => Partial<M>; extra?: ReactNode; editLabel?: string; hint?: string; wide?: boolean; required?: boolean },
+    opts: { label: string; access: Access; value: V; start?: V; toPatch: (value: V) => Partial<M>; extra?: ReactNode; editLabel?: string; hint?: string; wide?: boolean; required?: boolean; create?: boolean },
   ): Field<M> {
     return {
       key,
@@ -146,6 +157,7 @@ export function defineFields<M>() {
       toPatch: (v) => opts.toPatch(v as V),
       extra: opts.extra,
       editLabel: opts.editLabel,
+      create: opts.create ?? true,
     }
   }
   return { field, derived, custom }
