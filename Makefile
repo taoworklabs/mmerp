@@ -12,7 +12,7 @@ export ENCRYPTION_KEYS ?= 1:bW1lcnAgZGV2IGtleSAtIG5ldmVyIHByb2R1Y3Rpb24=
 # Dev-only first password of the root account, also used by e2e.
 export ROOT_PASSWORD ?= 1234@Abcd
 
-.PHONY: gen lint test e2e dev ui-dev storybook test-storybook image smoke db reset-db seed migration
+.PHONY: gen lint test e2e dev storybook test-storybook image smoke db reset-db seed migration
 
 # web links ../packages/ui, whose own dependencies must be installed first.
 web/node_modules: web/package.json web/pnpm-lock.yaml packages/ui/node_modules
@@ -68,10 +68,6 @@ seed: web/node_modules
 
 dev: db web/node_modules
 	trap 'kill 0' EXIT; DATABASE_URL='$(DATABASE_URL)' PRODUCTS=hrm,sales,accounting,purchase go run ./cmd/server & pnpm -C web dev
-
-# Only the Vite dev server, on the component catalogue (/dev/ui); no backend or Postgres.
-ui-dev: web/node_modules
-	pnpm -C web dev --open /dev/ui
 
 # Storybook of the app's components and the kit's, on :6006; no backend or Postgres.
 storybook: web/node_modules

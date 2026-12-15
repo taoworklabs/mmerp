@@ -1,6 +1,6 @@
 # Forms
 
-Forms use React Hook Form through `@/shared/ui/form`: `Form`, `FormSection`, `FormFields`, `FormRow`, `InputRow`, `FormActions` and the fields. A field is wired by `name`; the screen never renders a bare `@mmerp/ui` input inside a form.
+Forms use React Hook Form through `@/shared/ui/form`: `Form`, `FormSection`, `FormRow`, `InputRow`, `FormActions` and the fields. A field is wired by `name`; the screen never renders a bare `@mmerp/ui` input inside a form.
 
 ## Page or modal
 
@@ -33,7 +33,6 @@ There is no "Create another" option; series entry goes through Excel import.
 - Sections (`FormSection`) are unframed, separated by a rule; title 16px weight 650, description 12px `dimmed`. From 1280px the title column is on the left and the fields sit on six columns: half a row each by default, a third with `short` (dates, choices, phone numbers: values short whatever they hold), the whole row for long text (`wide` on `TextField`, `multiline`). A section is at most 1200px wide.
 - `FormSection wide` puts the title on top and gives its content the full width: for a lines table or any table inside a form.
 - `FormSection compact` puts the title on top with four fields to a row: a short request of a few fields (new leave, new overtime).
-- `FormFields` lays out fields with no section title, two to a row: the edit view of an `EditablePanel` card.
 - `FormRow` spans the field grid for something that is not a field (a table, totals). `InputRow` puts a checkbox or a remove button level with the inputs beside it.
 - Order fields by how people fill them: what identifies the record first, with its required fields together, then what it is about, then terms and notes. Group what is filled together; at most about eight fields per section.
 - A create form asks only what is known at creation: a field that only makes sense later (an employee's leaving date) shows on the record's page only, and a section usually filled later (sensitive details) keeps its title and description but shows, in place of its fields, a `variant="light"` "Add …" button in a `FormRow` that opens the fields there and focuses the first one.
@@ -43,7 +42,7 @@ There is no "Create another" option; series entry goes through Excel import.
 
 - Label above every field, always visible, 12px weight 600 `dimmed` (the theme does it); never a placeholder instead of a label.
 - A placeholder shows a format, never a label or a value: date fields show `dd/mm/yyyy` (month fields `mm/yyyy`) and a calendar icon by themselves; a `TextField` takes `placeholder` for a sample starting "VD:" when the label does not make the format plain (phone). Read-only fields show none.
-- A read-only field in a form is a grey fill without an edge, in the input's place, so rows keep their height and the layout does not move between viewing and editing: no `*`, no help text. Each shared field marks its wrapper `data-readonly` when `readOnly`, and `FormSection`/`FormFields` do the rest; a screen sets nothing. A custom field built on a kit input must pass `readOnly` through to it (as `OrgUnitField` does), or it counts as still editable.
+- A read-only field in a form is a grey fill without an edge, in the input's place, so rows keep their height and the layout does not move between viewing and editing: no `*`, no help text. Each shared field marks its wrapper `data-readonly` when `readOnly`, and `FormSection` does the rest; a screen sets nothing. A custom field built on a kit input must pass `readOnly` through to it (as `OrgUnitField` does), or it counts as still editable.
 - Values that are only read (a record, a document out of draft) are label–value pairs (`FieldGroups`), never a form of read-only inputs. Only `fullWidth` documents (payroll, timesheet, quotation, order) show their form read-only.
 - `required` adds `*` after the label; no legend, no "(required)".
 - `description` is one sentence under the input, only when the label is not enough.
@@ -64,7 +63,7 @@ Error text says what is wrong without repeating the label: "Chưa nhập." (Not 
 ## Footer and saving
 
 - **On a page**: `FormActions` without `onCancel`. It sticks to the bottom, right-aligned, under a neutral rule; while the form runs on under it, it casts a shadow upwards. Editing a record it is hidden while nothing changed; once dirty: "● Unsaved changes" (the error line takes its place after a failed submit), Discard (default button, asks first), Save. Creating one, pass `cancelTo` (the list): the footer shows from the start with Cancel and the create button, and no Discard. Ctrl/Cmd+S saves. Leaving the page with changes asks first.
-- **In a modal or an `EditablePanel` card**: `FormActions` with `onCancel` (the card's `close`): Cancel and the submit button, right-aligned, not sticky; the two keep together and the error line wraps above them.
+- **In a modal**: `FormActions` with `onCancel` (the modal's close): Cancel and the submit button, right-aligned, not sticky; the two keep together and the error line wraps above them.
 - The submit button names the outcome: "Lưu", "Tạo khách hàng", "Tạo bản nháp"; "Thêm" when a modal adds an entry to a record's list (a dependent), "Lưu" when it edits one.
 - While saving the button is busy (spinner only after 300ms); after a successful save: `notifySuccess`, then a create navigates to the new record's page.
 - `onSubmit` may return `false` when it has set field errors itself; the form then keeps its values and stays unsaved.

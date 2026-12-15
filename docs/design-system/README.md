@@ -5,7 +5,7 @@ The visual language and interaction rules of every screen in `web/src`. Values l
 Sources of truth in code:
 
 - `packages/ui` (`@mmerp/ui`): the tokens (`src/tokens/tokens.ts`, generating the `--mmerp-*` CSS variables: colour scales, type, spacing, radius, shadows, control heights, the 44px touch target below 1024px, `icon`, `filterWidth`) and the primitives, each in Storybook (`make storybook`, `:6006`). `web/src/shared/ui/theme.ts` re-exports `icon` for areas.
-- `web/src/shared/ui/` and `web/src/shared/document/`: the components; `/dev/ui` (dev build) shows, in six layers, the foundations (read live from the theme), the `@mmerp/ui` primitives and blocks areas import directly (`web/eslint.config.js` allowlist), the mmerp components, patterns and page templates, each component with a live example, its states, do and don't, and its import. A new component gets an entry in `web/src/app/devui/catalogue.ts`.
+- `web/src/shared/ui/` and `web/src/shared/document/`: the components; Storybook (`make storybook`) shows the kit's primitives and, under `App`, the mmerp components, page templates and patterns, each with its states, when to use it and its props. A new component gets a story beside it.
 - [`docs/ui.md`](../ui.md): the written rules of the app. This guide and `docs/ui.md` must agree; when you change a rule, change both.
 
 ## Principles

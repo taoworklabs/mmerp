@@ -1,6 +1,6 @@
 # Components
 
-What exists, how to use it, and how to build a new one. Imports are from `@/shared/ui/…` and `@/shared/document`. Storybook (`make storybook`) shows the kit primitives and, story by story, the components here; components not moved yet still have their `/dev/ui` entry (`app/devui/catalogue.ts`).
+What exists, how to use it, and how to build a new one. Imports are from `@/shared/ui/…` and `@/shared/document`. Storybook (`make storybook`) shows the kit primitives and, under `App`, the components here.
 
 Areas take from `@mmerp/ui` only the layout and text primitives `Anchor`, `Button`, `Divider`, `Group`, `List`, `Loader`, `Skeleton`, `Stack`, `Text`, `Tooltip` and the look-only blocks `Panel`, `FieldList`, `KeyFacts`, `RecordColumns`, `ActionBar` (ESLint allowlist); everything else comes from `shared/ui`. When a screen needs something more, add it to `shared/ui` (and to the allowlist only if it is a plain primitive). `shared/ui` itself builds on any `@mmerp/ui` component, with the variants below; Storybook (`make storybook`, `:6006`) shows every primitive's props and states. Only the kit imports Base UI.
 
@@ -119,7 +119,6 @@ Under the fields, every `@mmerp/ui` input takes `value`, `defaultValue` and `onC
 | `FileField` | One file |
 | `SensitiveField` | Masked value with a "Hiện" (Show) link that underlines on hover; once shown and not edited, an eye-off button inside the input masks it again; each reveal is audited |
 | `SensitiveValue` | The read-only face of a sensitive value in a `FieldList`: masked (with `tail`, the last four digits the API sends: `•••••• 4821`), "Hiện" shows it as text with "Ẩn" beside it; each reveal is audited; `revealAll` reveals it for a card's "Hiện tất cả" |
-| `EditablePanel` | Documents and pages not moved to `DetailView` yet (new record pages use `FieldGroups`). A group of a record's or document's values in a `Panel` card: title, optional `icon`, its read view (`children`: a `FieldList` showing every value the form edits, or a function given `open`, for a `MissingValue`); `actions` before "Sửa" ("Hiện tất cả"); with `editable`, "Sửa" on the title line turns the card into `edit(close)` (the group's `Form` → `FormFields` → `FormActions onCancel={close}`) in place, focus into the first field, back once saved or cancelled. Never a `FormModal` for a group |
 | `OrgUnitField` | An org unit within the user's scope; the chosen unit shows its kind icon, as in the list |
 | `LegalEntityField` | A legal entity where the user holds a permission; the only one is picked already |
 | `RemoteSelectField` | A record searched on the server (debounced, a page of 20), labelled `code · name`; keeps the label of its value when a search does not return it. Areas wrap it in their picker (`EmployeeField`, `CustomerField`, `ItemField`) |
@@ -131,9 +130,8 @@ Every field takes `bare` for a table cell: no visible label (kept as `aria-label
 | `Form` | The form: validation, focus on the first error, server errors at their field via `errorFields` (code → field, `lines.*.<field>` for a line), leave guard, Ctrl/Cmd+S; tells an enclosing `UnsavedProvider` whether it holds unsaved edits |
 | `UnsavedProvider`, `useUnsaved` | Whether a form of the page has unsaved edits; `DocumentPage` provides it, `DocumentActions` reads it. A page-level action that reloads the record reads `useUnsaved()` the same way |
 | `FormSection` | Titled group of fields: title 16/650, description 12px; fields on six columns from 1280px (half a row each, `short` a third, `wide` the whole row); `wide` on the section puts the title on top and the content full width (for a table); `compact` puts the title on top with four fields to a row (a short request: new leave, new overtime); at most 1200px wide; a read-only field is a grey fill without an edge |
-| `FormFields` | The fields of a form inside a card (`EditablePanel`'s edit view): two to a row from 768px |
 | `FormRow`, `InputRow` | Something that spans the field grid; a control level with the inputs beside it |
-| `FormActions` | The footer: sticky on a page (no `onCancel`), with a shadow while the form runs on under it; editing, it shows once dirty with "Unsaved changes" and Discard; creating (`cancelTo`: the list), it shows from the start with Cancel. In a modal or an `EditablePanel` card (`onCancel`): Cancel + submit, in a `ModalFooter` in a modal. Cancel is quiet grey everywhere |
+| `FormActions` | The footer: sticky on a page (no `onCancel`), with a shadow while the form runs on under it; editing, it shows once dirty with "Unsaved changes" and Discard; creating (`cancelTo`: the list), it shows from the start with Cancel. In a modal (`onCancel`): Cancel + submit, in a `ModalFooter`. Cancel is quiet grey everywhere |
 | `LinesTable` + `LineColumn` | A document's lines: one row per line, typed cells (`cell(index, bare, line)`), Enter to the next cell, add/remove (`minLines`), `footer`; cards below 1024px. `readOnly` with `lines` shows saved lines as text through each column's `value`, without a form |
 | `LinesTotals` | Totals under the lines, right-aligned, the last row bold, with a `note` on where the figures come from |
 
@@ -169,7 +167,7 @@ To switch between views of one feed (an activity feed's All · Comments · Chang
 
 ## Detail pages (`shared/detail`)
 
-Record and document pages are built from these, so a page configures its layout instead of assembling it. An area may not import `RecordPage`, `DocumentPage`, `DetailPage`, `EditablePanel`, `RecordColumns` or `KeyFacts` (ESLint `detail/detail-view`, by name, whatever the path); only a page that is no record's or document's page (the personal days dashboard) is exempt, listed in `web/eslint.config.js`. `FieldList` stays for previews and read-only places.
+Record and document pages are built from these, so a page configures its layout instead of assembling it. An area may not import `RecordPage`, `DocumentPage`, `DetailPage`, `RecordColumns` or `KeyFacts` (ESLint `detail/detail-view`, by name, whatever the path); only a page that is no record's or document's page (the personal days dashboard) is exempt, listed in `web/eslint.config.js`. `FieldList` stays for previews and read-only places.
 
 | Component | Use |
 |---|---|

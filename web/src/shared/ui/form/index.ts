@@ -1,5 +1,5 @@
 export type { ErrorFields } from './errorFields'
-export { Form, FormActions, FormFields, FormRow, FormSection, InputRow, UnsavedProvider, fieldId, useLeaveGuard, useUnsaved } from './Form'
+export { Form, FormActions, FormRow, FormSection, InputRow, UnsavedProvider, fieldId, useLeaveGuard, useUnsaved } from './Form'
 export { CheckboxField, CodeField, DateField, DecimalField, FileField, IntegerField, MoneyField, MonthField, MultiSelectField, PasswordField, SelectField, TextField, type Option } from './fields'
 export { LinesTable, LinesTotals, type LineColumn } from './LinesTable'
 export { YearFilter } from './YearFilter'
@@ -11,5 +11,4 @@ export { LegalEntityField, LegalEntityFilter, useLegalEntities } from './LegalEn
 export { RemoteFilter, RemoteSelect, RemoteSelectField, rowLabel, type RemoteRow } from './RemoteSelectField'
 export { SearchInput } from './SearchInput'
 export { SensitiveField, SensitiveValue } from './SensitiveField'
-export { EditablePanel } from './EditablePanel'
 export { passwordErrorText } from './passwordErrorText'

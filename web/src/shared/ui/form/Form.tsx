@@ -1,4 +1,4 @@
-import { Anchor, Badge, Button, FormBar, FormFields as KitFormFields, FormSection as KitFormSection, Group, Stack, Text } from '@mmerp/ui'
+import { Anchor, Badge, Button, FormBar, FormSection as KitFormSection, Group, Stack, Text } from '@mmerp/ui'
 import { IconAlertCircle, type Icon as TablerIcon } from '@tabler/icons-react'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { FormProvider, useFormContext, useFormState, type FieldErrors, type FieldValues, type UseFormReturn } from 'react-hook-form'
@@ -186,12 +186,6 @@ export function FormSection({ title, description, icon: Icon, wide, compact, chi
       {children}
     </KitFormSection>
   )
-}
-
-// FormFields lays out fields without a section's title: two to a row from 768px, for a group of a
-// record's values edited in place in its card.
-export function FormFields({ children }: { children: ReactNode }) {
-  return <KitFormFields>{children}</KitFormFields>
 }
 
 // FormRow spans the whole row of a FormSection, for what is not one field (a table, totals).

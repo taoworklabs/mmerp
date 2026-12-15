@@ -88,7 +88,7 @@ With rows selected, the filter bar row becomes `BulkBar`: `☑ 12 selected  [Act
 
 ### Record detail
 
-Every record without a lifecycle (an employee, a customer, a user) is a `DetailView` (`@/shared/detail`), its overview a `FieldGroups`. ESLint refuses a page that assembles `RecordPage`, `RecordColumns` or `EditablePanel` by hand.
+Every record without a lifecycle (an employee, a customer, a user) is a `DetailView` (`@/shared/detail`), its overview a `FieldGroups`. ESLint refuses a page that assembles `RecordPage` or `RecordColumns` by hand.
 
 ```
 Employees › Nguyễn Văn An
