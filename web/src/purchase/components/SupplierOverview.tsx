@@ -1,5 +1,5 @@
 import { Anchor } from '@mmerp/ui'
-import { IconAddressBook, IconId, IconShoppingCart } from '@tabler/icons-react'
+import { IconAddressBook, IconId, IconReceipt, IconShoppingCart } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -7,14 +7,10 @@ import { api as coreApi, type PartnerPatch } from '@/shared/api/core'
 import { api, unwrap, type Supplier, type SupplierPatch } from '@/shared/api/purchase'
 import { useInvalidateRecord } from '@/shared/area'
 import { useCan } from '@/shared/auth/me'
-import { defineFields, kinds, type Facts, type FieldGroup } from '@/shared/detail'
+import { defineFields, kinds, LatestList, type Facts, type FieldGroup, type RecordSection } from '@/shared/detail'
 import { formatNumber } from '@/shared/i18n'
 import { canEditPartner, useIdentityFields } from '@/shared/master'
-import { DataTable } from '@/shared/ui/DataTable'
 import { MissingValue } from '@/shared/ui/MissingValue'
-import { SeeAll, TabContent } from '@/shared/ui/page'
-import { QueryView } from '@/shared/ui/QueryView'
-import { EmptyState } from '@/shared/ui/states'
 import { useSupplierOrders } from '../hooks/usePurchase'
 import { partnerType, supplierDocType } from '../keys'
 import { useOrderColumns } from './docColumns'
@@ -126,17 +122,30 @@ export function useSupplierFacts(s: Supplier): Facts {
   return facts as Facts
 }
 
-// SupplierOrdersTab: the supplier's orders, newest first, each opening its page.
-export function SupplierOrdersTab({ supplier: s }: { supplier: Supplier }) {
+// useSupplierSections: the supplier's latest orders, newest first, each opening its page; none
+// when the user may not read orders.
+export function useSupplierSections(s: Supplier): RecordSection[] {
   const { t } = useTranslation()
   const list = useSupplierOrders(s.id)
   const columns = useOrderColumns({ supplier: false })
-  const cut = list.data && list.data.total > list.data.items.length
-  return (
-    <TabContent actions={cut && <SeeAll to={`/purchase/orders?supplier_id=${s.id}`} />}>
-      <QueryView query={list} select={(d) => d.items} empty={<EmptyState title={t('purchase.orders.empty')} />}>
-        {(rows) => <DataTable label={t('purchase.orders.title')} columns={columns} rows={rows} rowKey={(d) => d.id} href={(d) => `/purchase/orders/${d.id}`} />}
-      </QueryView>
-    </TabContent>
-  )
+  if (list.isError) return []
+  const count = list.data?.total
+  return [
+    {
+      key: 'orders',
+      title: count ? t('purchase.orders.title_count', { count }) : t('purchase.orders.title'),
+      icon: IconReceipt,
+      to: `/purchase/orders?supplier_id=${s.id}`,
+      content: (
+        <LatestList
+          query={list}
+          label={t('purchase.orders.title')}
+          columns={columns}
+          rowKey={(d) => d.id}
+          href={(d) => `/purchase/orders/${d.id}`}
+          empty={t('purchase.orders.empty')}
+        />
+      ),
+    },
+  ]
 }

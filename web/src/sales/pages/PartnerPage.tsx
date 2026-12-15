@@ -6,14 +6,11 @@ import { useParams } from 'react-router'
 import { api as coreApi, type Partner, type PartnerPatch } from '@/shared/api/core'
 import { api, unwrap, type CustomerListItem } from '@/shared/api/sales'
 import { useInvalidateRecord } from '@/shared/area'
-import { defineFields, DetailView, FieldEditProvider, FieldGroups, type FieldGroup } from '@/shared/detail'
+import { defineFields, DetailView, FieldEditProvider, FieldGroups, LatestList, type FieldGroup, type RecordSection } from '@/shared/detail'
 import { canEditPartner, useIdentityFields, usePartner } from '@/shared/master'
 import { PersonAvatar } from '@/shared/ui/avatar'
-import { DataTable, type Column } from '@/shared/ui/DataTable'
+import type { Column } from '@/shared/ui/DataTable'
 import { loaded } from '@/shared/ui/loaded'
-import { SeeAll, TabContent } from '@/shared/ui/page'
-import { QueryView } from '@/shared/ui/QueryView'
-import { EmptyState } from '@/shared/ui/states'
 import { CustomerStatus } from '../components/CustomerStatus'
 import { partnerType, salesKeys } from '../keys'
 
@@ -32,8 +29,7 @@ export function PartnerPage() {
 function PartnerView({ partner: p }: { partner: Partner }) {
   const { t } = useTranslation()
   const overview = usePartnerOverview(p)
-  const customers = usePartnerCustomers(p.id)
-  const count = customers.data?.total
+  const sections = useCustomersSection(p.id)
   return (
     <FieldEditProvider model={overview.model} save={overview.save} reload={overview.reload}>
       <DetailView
@@ -48,15 +44,10 @@ function PartnerView({ partner: p }: { partner: Partner }) {
           </Group>
         }
         overview={<FieldGroups groups={overview.groups} />}
-        // A list the user may not read has no tab.
-        tabs={
-          customers.isError
-            ? []
-            : [{ value: 'customers', label: count ? t('sales.partner.customers_count', { count }) : t('sales.partner.customers'), content: <CustomersTab partner={p.id} /> }]
-        }
+        arrangement="single"
+        sections={sections}
         attachments={{ docType: partnerType, id: p.id }}
         activity={{ docType: partnerType, id: p.id }}
-        activityDigest
       />
     </FieldEditProvider>
   )
@@ -96,24 +87,38 @@ function usePartnerOverview(p: Partner) {
 function usePartnerCustomers(partner: number) {
   return useQuery({
     queryKey: salesKeys.customers.partner(partner),
-    queryFn: () => unwrap(api.GET('/sales/customers', { params: { query: { partner_id: partner, page_size: 100 } } })),
+    queryFn: () => unwrap(api.GET('/sales/customers', { params: { query: { partner_id: partner, page_size: 20 } } })),
   })
 }
 
-function CustomersTab({ partner }: { partner: number }) {
+// useCustomersSection: the partner's customers in the units the user may see; none when the user
+// may not read customers.
+function useCustomersSection(partner: number): RecordSection[] {
   const { t } = useTranslation()
   const list = usePartnerCustomers(partner)
+  if (list.isError) return []
+  const count = list.data?.total
   const columns: Column<CustomerListItem>[] = [
     { key: 'code', header: t('sales.customer.code'), role: 'title', kind: 'code', render: (c) => c.code },
     { key: 'org_unit', header: t('sales.customer.org_unit'), role: 'meta', render: (c) => c.org_unit_name },
     { key: 'active', header: t('sales.customer.status'), role: 'status', kind: 'status', render: (c) => <CustomerStatus active={c.active} /> },
   ]
-  const cut = list.data && list.data.total > list.data.items.length
-  return (
-    <TabContent actions={cut && <SeeAll to={`/sales/customers?partner_id=${partner}`} />}>
-      <QueryView query={list} select={(d) => d.items} empty={<EmptyState title={t('sales.partner.no_customers')} />}>
-        {(rows) => <DataTable label={t('sales.partner.customers')} columns={columns} rows={rows} rowKey={(c) => c.id} href={(c) => `/sales/customers/${c.id}`} />}
-      </QueryView>
-    </TabContent>
-  )
+  return [
+    {
+      key: 'customers',
+      title: count ? t('sales.partner.customers_count', { count }) : t('sales.partner.customers'),
+      icon: IconAddressBook,
+      to: `/sales/customers?partner_id=${partner}`,
+      content: (
+        <LatestList
+          query={list}
+          label={t('sales.partner.customers')}
+          columns={columns}
+          rowKey={(c) => c.id}
+          href={(c) => `/sales/customers/${c.id}`}
+          empty={t('sales.partner.no_customers')}
+        />
+      ),
+    },
+  ]
 }

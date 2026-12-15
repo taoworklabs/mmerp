@@ -99,7 +99,7 @@ test("the partner's page edits the same identity", async ({ page }) => {
   await editor.getByRole('textbox', { name: 'Người liên hệ' }).fill('Chị Lan')
   await page.keyboard.press('Enter')
   await expect(contact.getByText('Chị Lan')).toBeVisible()
-  await page.getByRole('tab', { name: /^Khách hàng/ }).click()
-  await page.getByRole('table', { name: 'Khách hàng' }).getByRole('link', { name: `KHP${run}` }).click()
+  // One page: the partner's customers are a section under its values.
+  await page.getByRole('region', { name: /^Khách hàng/ }).getByRole('table', { name: 'Khách hàng' }).getByRole('link', { name: `KHP${run}` }).click()
   await expect(page.getByRole('region', { name: 'Liên hệ' }).getByText('Chị Lan')).toBeVisible()
 })

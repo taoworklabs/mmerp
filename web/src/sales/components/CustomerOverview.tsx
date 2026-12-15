@@ -1,5 +1,5 @@
 import { Anchor } from '@mmerp/ui'
-import { IconAddressBook, IconBuildingStore, IconId } from '@tabler/icons-react'
+import { IconAddressBook, IconBuildingStore, IconFileDollar, IconId, IconReceipt } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -7,14 +7,10 @@ import { api as coreApi, type PartnerPatch } from '@/shared/api/core'
 import { api, unwrap, type Customer, type CustomerPatch } from '@/shared/api/sales'
 import { useInvalidateRecord } from '@/shared/area'
 import { useCan } from '@/shared/auth/me'
-import { defineFields, kinds, type Facts, type FieldGroup } from '@/shared/detail'
+import { defineFields, kinds, LatestList, type Facts, type FieldGroup, type RecordSection } from '@/shared/detail'
 import { formatNumber } from '@/shared/i18n'
 import { canEditPartner, useIdentityFields } from '@/shared/master'
-import { DataTable } from '@/shared/ui/DataTable'
 import { MissingValue } from '@/shared/ui/MissingValue'
-import { SeeAll, TabContent } from '@/shared/ui/page'
-import { QueryView } from '@/shared/ui/QueryView'
-import { EmptyState } from '@/shared/ui/states'
 import { useCustomerDocs } from '../hooks/useSales'
 import { customerDocType, partnerType, pathOf, type Kind } from '../keys'
 import { useDocColumns } from './docColumns'
@@ -129,17 +125,35 @@ export function useCustomerFacts(c: Customer): Facts {
   return facts as Facts
 }
 
-// CustomerDocsTab: the customer's quotations or orders, newest first, each opening its page.
-export function CustomerDocsTab({ customer: c, kind }: { customer: Customer; kind: Kind }) {
+// useCustomerSections: the customer's latest quotations and orders, newest first, each opening its
+// page; a list the user may not read has no section.
+export function useCustomerSections(c: Customer): RecordSection[] {
+  const quotes = useDocsSection(c, 'quote', IconFileDollar)
+  const orders = useDocsSection(c, 'order', IconReceipt)
+  return [quotes, orders].filter((s): s is RecordSection => !!s)
+}
+
+function useDocsSection(c: Customer, kind: Kind, icon: RecordSection['icon']): RecordSection | null {
   const { t } = useTranslation()
   const list = useCustomerDocs(kind, c.id)
   const columns = useDocColumns(kind, { customer: false })
-  const cut = list.data && list.data.total > list.data.items.length
-  return (
-    <TabContent actions={cut && <SeeAll to={`/sales/${pathOf(kind)}?customer_id=${c.id}`} />}>
-      <QueryView query={list} select={(d) => d.items} empty={<EmptyState title={t(`sales.${pathOf(kind)}.empty`)} />}>
-        {(rows) => <DataTable label={t(`sales.${pathOf(kind)}.title`)} columns={columns} rows={rows} rowKey={(d) => d.id} href={(d) => `/sales/${pathOf(kind)}/${d.id}`} />}
-      </QueryView>
-    </TabContent>
-  )
+  if (list.isError) return null
+  const path = pathOf(kind)
+  const count = list.data?.total
+  return {
+    key: path,
+    title: count ? t(`sales.${path}.title_count`, { count }) : t(`sales.${path}.title`),
+    icon,
+    to: `/sales/${path}?customer_id=${c.id}`,
+    content: (
+      <LatestList
+        query={list}
+        label={t(`sales.${path}.title`)}
+        columns={columns}
+        rowKey={(d) => d.id}
+        href={(d) => `/sales/${path}/${d.id}`}
+        empty={t(`sales.${path}.empty`)}
+      />
+    ),
+  }
 }

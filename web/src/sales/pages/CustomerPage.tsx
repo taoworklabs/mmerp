@@ -5,10 +5,10 @@ import type { Customer } from '@/shared/api/sales'
 import { DetailView, FieldEditProvider, FieldGroups } from '@/shared/detail'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { loaded } from '@/shared/ui/loaded'
-import { CustomerDocsTab, useCustomerFacts, useCustomerOverview } from '../components/CustomerOverview'
+import { useCustomerFacts, useCustomerOverview, useCustomerSections } from '../components/CustomerOverview'
 import { CustomerStatus } from '../components/CustomerStatus'
-import { useCustomer, useCustomerDocs } from '../hooks/useSales'
-import { customerDocType, pathOf, type Kind } from '../keys'
+import { useCustomer } from '../hooks/useSales'
+import { customerDocType } from '../keys'
 
 export function CustomerPage() {
   const { t } = useTranslation()
@@ -24,14 +24,7 @@ function CustomerView({ customer: c }: { customer: Customer }) {
   const { t } = useTranslation()
   const overview = useCustomerOverview(c)
   const facts = useCustomerFacts(c)
-  const docs = { quote: useCustomerDocs('quote', c.id), order: useCustomerDocs('order', c.id) }
-  // A list the user may not read has no tab.
-  const docTab = (k: Kind) => {
-    const list = docs[k]
-    if (list.isError) return []
-    const count = list.data?.total
-    return [{ value: pathOf(k), label: count ? t(`sales.${pathOf(k)}.title_count`, { count }) : t(`sales.${pathOf(k)}.title`), content: <CustomerDocsTab customer={c} kind={k} /> }]
-  }
+  const sections = useCustomerSections(c)
   const p = c.partner
   return (
     <FieldEditProvider model={overview.model} save={overview.save} reload={overview.reload}>
@@ -49,12 +42,10 @@ function CustomerView({ customer: c }: { customer: Customer }) {
         }
         facts={facts}
         overview={<FieldGroups groups={overview.groups} />}
-        tabs={[...docTab('quote'), ...docTab('order')]}
+        arrangement="single"
+        sections={sections}
         attachments={{ docType: customerDocType, id: c.id }}
         activity={{ docType: customerDocType, id: c.id }}
-        activityDigest
-        // The activity was a card beside the profile; its old links land on its tab.
-        aliases={{ history: 'activity', discussion: 'activity' }}
       />
     </FieldEditProvider>
   )

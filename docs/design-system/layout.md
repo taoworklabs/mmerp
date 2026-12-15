@@ -59,7 +59,7 @@ Pick the type first; the template follows.
 | --- | --- | --- |
 | Many documents or master-data records | List | `ListPage` |
 | One document (number, status, lifecycle) | Document detail | `DocumentScreen` (a `DetailView` document) |
-| One master-data record | Record detail with tabs | `DetailView` |
+| One master-data record | Record detail, with tabs or on one page | `DetailView` |
 | A new master-data record (an employee) | Record create | `NewRecordView` |
 | A form that creates a document, a customer or a supplier | Create page | `Page` + `Form` |
 | A short create/edit form (≤ 6 fields) | Create/edit modal | `FormModal` on its list |
@@ -91,6 +91,28 @@ With rows selected, the filter bar row becomes `BulkBar`: `☑ 12 selected  [Act
 
 Every record without a lifecycle (an employee, a customer, a user) is a `DetailView` (`@/shared/detail`), its overview a `FieldGroups`. ESLint refuses a page that assembles `RecordPage` or `RecordColumns` by hand.
 
+A record's parts come in one of two arrangements, chosen by what people do with it, not by how many fields it has:
+
+- **Tabs** (the default; an employee, a user): people work through the record part by part, each part a full table they act on (contracts, leave, roles).
+- **One page** (`arrangement="single"`; a customer, a supplier, a partner): people read the record at a glance. No tab bar: the values stacked in the main column (about 62%), under them each part as a card (`sections`) with its count in the title, its latest five rows and "Xem tất cả" opening the module's list filtered to the record; in the side column, unframed as a document's, attachments then "Hoạt động", its latest five comments and changes with the comment box, "Xem tất cả" opening the whole feed with its filter in place. Below 1024px one column: values, parts, attachments, activity. An old `?tab=` link scrolls to its part; `?tab=activity` (or `history`, `discussion`) opens the whole feed.
+
+```
+Customers › Công ty ABC
+(CA) Công ty ABC [Đang giao dịch]                                        [⋯]
+     KH00001 · Công ty Thử · 0912 345 678
+Contact        Payment terms        Quotations        Orders
+┌ General ───────────────────────────────┐  Attachments
+│ Name ✎            Code                 │  ──────────────────────────────
+│ Partner           Tax code ✎           │  Hoạt động            Xem tất cả
+└────────────────────────────────────────┘  [Viết bình luận…]
+┌ Contact ───────────────────────────────┐  TODAY
+│ Contact ✎         Phone ✎              │  13:21 root edited the customer…
+└────────────────────────────────────────┘
+┌ Orders (12) ───────────── Xem tất cả ──┐
+│ DH-2026-00012   15/12/2026   12.000.000│
+└────────────────────────────────────────┘
+```
+
 ```
 Employees › Nguyễn Văn An
 (NA) Nguyễn Văn An [Active]                                              [⋯]
@@ -109,8 +131,8 @@ Overview | Contracts (2) | Leave | Dependants | Files (1) | Activity
 ```
 
 - Header, in this order: back button and breadcrumb ending with the page, title with the status beside it, a subtitle (code, unit, contacts as links), a warning if there is one, at most four key facts (`KeyFacts` tiles), actions on the right and the rarer and destructive ones in `more` (red, confirmed).
-- Tabs on the header's rule, the whole width, the open tab on `?tab=` (replaced; the first tab is the bare URL); counts in labels once known. Tables in tabs are full `DataTable`s, not cards; a tab showing only the latest rows has "Xem tất cả" opening the module's list filtered to the record. Attachments and "Hoạt động" (the `ActivityFeed` with its filter) come last, each only when the page declares it.
-- Overview: the groups as cards in two columns placed by the page, the last card of each column stretching so both end on one line; one column below 1024px in the order declared. Each value is label over value, two to a row (one below 768px), an address taking the row. A side column holds digests only where a record needs them: `related`, then the activity digest (`activityDigest`: the last five comments and changes under "Hoạt động", with the comment box and "Xem tất cả" opening the activity tab). With a side column the cards stack in the main column, in the order declared; below 1024px the side column follows them.
+- Tabs on the header's rule, the whole width, the open tab on `?tab=` (replaced; the first tab is the bare URL); counts in labels once known. Tables in tabs are full `DataTable`s, not cards. Attachments and "Hoạt động" (the `ActivityFeed` with its filter) come last, each only when the page declares it.
+- Overview: the groups as cards in two columns placed by the page, the last card of each column stretching so both end on one line; one column below 1024px in the order declared. Each value is label over value, two to a row (one below 768px), an address taking the row. A `related` side column holds digests only where a record needs them. With a side column (and on one page) the cards stack in the main column, in the order declared; below 1024px the side column follows them.
 - Editing: each value the user may change has a pencil; the value or the pencil opens a popover anchored under it (a sheet at the bottom below 768px) with that value's input, Hủy and Lưu. Enter saves, Esc cancels and returns focus to the pencil, a click outside closes it and keeps the draft ("Có thay đổi chưa lưu" by the label, and leaving the page asks), one popover open at a time. The error shows under the input, "Đã lưu" by the label after the save. Nothing on the page moves. A value the user may not change is plain text; one they may not see is left out. Two values that depend on each other in meaning (a department and its manager) are two fields, each saved on its own.
 - Each save sends that one value with the record's version (`PATCH`); if the record changed since (another field, tab or user), the popover says so and offers "Xem bản mới" (the new values load, the draft stays to be saved on them) or "Bỏ thay đổi của tôi". Two saves of different fields never write over each other.
 - Below 1024px the actions stay in the header (wrapping under the title below 768px); `KeyFacts` go two to a row below 768px; the tab line scrolls sideways.

@@ -140,13 +140,15 @@ test('customer and item, a quotation approved by the manager, printed, then orde
   await expect(staff.getByText('Đã lên đơn')).toBeVisible()
   await expect(staff.getByRole('button', { name: 'Tạo đơn bán hàng' })).toHaveCount(0)
 
-  // The customer's page counts both and lists each in its tab.
+  // The customer's page counts both and lists the latest of each, leading to the filtered lists.
   await staff.goto(customerUrl)
-  await expect(staff.getByRole('tab', { name: 'Báo giá (1)' })).toBeVisible()
-  await expect(staff.getByRole('tab', { name: 'Đơn bán hàng (1)' })).toBeVisible()
-  await staff.getByRole('tab', { name: 'Báo giá (1)' }).click()
-  await expect(staff).toHaveURL(/tab=quotes/)
-  await staff.getByRole('table', { name: 'Báo giá' }).getByRole('link', { name: /^BG-\d{4}-/ }).click()
+  const quotes = staff.getByRole('region', { name: 'Báo giá (1)' })
+  await expect(staff.getByRole('region', { name: 'Đơn bán hàng (1)' })).toBeVisible()
+  await quotes.getByRole('link', { name: 'Xem tất cả' }).click()
+  await expect(staff).toHaveURL(/\/sales\/quotes\?customer_id=\d+/)
+  await expect(staff.getByRole('button', { name: 'Xóa lọc Khách hàng' })).toBeVisible()
+  await staff.goBack()
+  await quotes.getByRole('table', { name: 'Báo giá' }).getByRole('link', { name: /^BG-\d{4}-/ }).click()
   await expect(staff).toHaveURL(quoteUrl)
 
   // Team B sells to the same company: its tax code finds the partner instead of a second company.
