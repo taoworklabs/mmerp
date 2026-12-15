@@ -51,6 +51,7 @@ function SupplierView({ supplier: s }: { supplier: Supplier }) {
         }
         attachments={{ docType: supplierDocType, id: s.id }}
         activity={{ docType: supplierDocType, id: s.id }}
+        activityDigest
         // The activity was a card beside the profile; its old links land on its tab.
         aliases={{ history: 'activity', discussion: 'activity' }}
       />

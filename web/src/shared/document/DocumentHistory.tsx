@@ -60,6 +60,8 @@ export function runs(all: HistoryEntry[]): Run[] {
       !last.entry.data?.changes &&
       last.entry.action === e.action &&
       last.entry.actor_name === e.actor_name &&
+      // Entries of another record (a customer's partner) fold only among themselves.
+      last.entry.doc_type === e.doc_type &&
       // Reads fold whatever they read; other repeats only when they did the very same thing.
       (isView(e) || JSON.stringify(last.entry.data) === JSON.stringify(e.data)) &&
       Math.abs(new Date(prev.at).getTime() - new Date(e.at).getTime()) <= foldWithin
@@ -79,6 +81,8 @@ function createdTwin(e: HistoryEntry, other: HistoryEntry | undefined) {
     !!other &&
     other.action !== 'record.created' &&
     isCreated(other) &&
+    // The partner created with a customer is another record: both lines stay.
+    other.doc_type === e.doc_type &&
     other.actor_name === e.actor_name &&
     Math.abs(new Date(other.at).getTime() - new Date(e.at).getTime()) <= 60_000
   )
@@ -248,9 +252,13 @@ const midSentence = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1)
 // plain doings carry their avatar; a status reached, a decision, a creation or a sensitive read
 // keeps its coloured icon, since the colour says what happened. One changed field reads in the
 // sentence; more go in a list under it. Sensitive values stay masked.
-export function HistoryRow({ docType, run }: { docType: string; run: Run }) {
+export function HistoryRow({ docType: own, run }: { docType: string; run: Run }) {
   const { t } = useTranslation()
+  // An entry of another record (a customer's partner) reads in that record's terms.
+  const docType = run.entry.doc_type ?? own
   const p = describeRun(t, docType, run)
+  // Its own actions name it ("Sửa đối tác"); a generic one (a file added) says whose it is.
+  const other = docType !== own && !run.entry.action.startsWith(`${docType.split('.')[0]}.`)
   const name = run.entry.actor_name
   const [one] = p.changes
   return (
@@ -276,6 +284,7 @@ export function HistoryRow({ docType, run }: { docType: string; run: Run }) {
       )}
       {/* Named reads count themselves. */}
       {p.count > 1 && p.read.length === 0 && <Did>{` · ${t('shared.history.times', { count: p.count })}`}</Did>}
+      {other && <Did>{` · ${t(`${docType}.name`)}`}</Did>}
     </FeedRow>
   )
 }

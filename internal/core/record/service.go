@@ -3,6 +3,7 @@
 package record
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -1075,6 +1076,55 @@ func (s *Service) History(ctx context.Context, ref Ref) ([]HistoryEntry, error) 
 	if ok, err := s.Can(ctx, ref.Type, ref.ID, View); err != nil || !ok {
 		return nil, platform.OrErr(err, platform.ErrNotFound)
 	}
+	all, err := s.entries(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if t := s.types[ref.Type]; t.HistoryFrom != nil {
+		others, err := t.HistoryFrom(ctx, ref.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, o := range others {
+			// Someone who may not view the other record does not learn what happened to it.
+			if ok, err := s.Can(ctx, o.Type, o.ID, View); err != nil {
+				return nil, err
+			} else if !ok {
+				continue
+			}
+			more, err := s.entries(ctx, o)
+			if err != nil {
+				return nil, err
+			}
+			for i := range more {
+				more[i].e.DocType, more[i].e.DocID = o.Type, o.ID
+			}
+			all = append(all, more...)
+		}
+		// One timeline in the order each record's own is in: by time, then as logged.
+		slices.SortFunc(all, func(a, b timedEntry) int {
+			if c := a.at.Compare(b.at); c != 0 {
+				return c
+			}
+			return cmp.Compare(a.e.ID, b.e.ID)
+		})
+	}
+	out := make([]HistoryEntry, len(all))
+	for i, x := range all {
+		out[i] = x.e
+	}
+	return out, nil
+}
+
+// timedEntry keeps an entry's exact time, which its text drops below the second.
+type timedEntry struct {
+	e  HistoryEntry
+	at time.Time
+}
+
+// entries is one record's audit log as its history shows it: each entry only to who may do what
+// it needs, sensitive values left out.
+func (s *Service) entries(ctx context.Context, ref Ref) ([]timedEntry, error) {
 	rows, err := store.History.Run(ctx, store.HistoryParams{
 		DocType: pgtype.Text{String: ref.Type, Valid: true}, DocID: pgtype.Int8{Int64: ref.ID, Valid: true},
 	})
@@ -1082,7 +1132,7 @@ func (s *Service) History(ctx context.Context, ref Ref) ([]HistoryEntry, error) 
 		return nil, err
 	}
 	allowed := map[Action]bool{}
-	out := make([]HistoryEntry, 0, len(rows))
+	out := make([]timedEntry, 0, len(rows))
 	for _, r := range rows {
 		if needs, ok := s.history[r.Action]; ok {
 			if _, asked := allowed[needs]; !asked && needs != "" {
@@ -1107,7 +1157,7 @@ func (s *Service) History(ctx context.Context, ref Ref) ([]HistoryEntry, error) 
 				}
 			}
 		}
-		out = append(out, e)
+		out = append(out, timedEntry{e, r.At.Time})
 	}
 	return out, nil
 }
