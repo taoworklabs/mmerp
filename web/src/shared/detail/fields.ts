@@ -84,11 +84,8 @@ export type FieldGroup<M> = {
   icon?: TablerIcon
   // Under the title: what the section holds, or how it is guarded (each view of it is recorded).
   description?: string
-  // On a page of cards (not yet on the record layout), the column from 64em; below it the groups
-  // follow in the order given. The record layout stacks its sections and ignores it.
-  column?: 'start' | 'end'
   fields: Field<M>[]
-  // On the title line: what else the card offers (show all its masked values).
+  // On the title line: what else the group offers (show all its masked values).
   actions?: ReactNode
   // Creating, a group usually filled later (sensitive details) shows only this "Add …" button
   // until asked for.
@@ -100,8 +97,6 @@ type Options<M, V> = {
   access: Access
   required?: boolean
   span?: FieldSpan
-  // The whole row: span 'full' by its older name.
-  wide?: boolean
   hint?: string
   display?: (value: NonNullable<V>, model: M) => ReactNode
   // Not asked when creating: true by default.
@@ -118,8 +113,8 @@ export function emptyValue(v: unknown): boolean {
   return isEmpty(v)
 }
 
-// spanOf is the columns a field asks for: its own, 'full' for the older wide, or its kind's.
-const spanOf = (opts: { span?: FieldSpan; wide?: boolean }, kind?: { span?: FieldSpan }) => opts.span ?? (opts.wide ? 'full' : kind?.span)
+// spanOf is the columns a field asks for: its own, or its kind's.
+const spanOf = (opts: { span?: FieldSpan }, kind?: { span?: FieldSpan }) => opts.span ?? kind?.span
 
 // defineFields gives the field builders for a model: field('phone', kinds.phone(), …) only
 // compiles when the model's phone holds what the phone kind edits.
@@ -140,7 +135,7 @@ export function defineFields<M>() {
     }
   }
   // A value worked out from others (a tenure, a code once issued): shown, never edited.
-  function derived(key: string, opts: { label: string; value: ReactNode; access?: Exclude<Access, 'editable'>; span?: FieldSpan; wide?: boolean }): Field<M> {
+  function derived(key: string, opts: { label: string; value: ReactNode; access?: Exclude<Access, 'editable'>; span?: FieldSpan }): Field<M> {
     return {
       key,
       label: opts.label,
@@ -167,7 +162,6 @@ export function defineFields<M>() {
       editLabel?: string
       hint?: string
       span?: FieldSpan
-      wide?: boolean
       required?: boolean
       create?: boolean
     },

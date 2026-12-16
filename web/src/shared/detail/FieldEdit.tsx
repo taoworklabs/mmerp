@@ -1,4 +1,4 @@
-import { Button, CardColumns, FieldGrid, FieldPopover, FieldValue, Group, Panel, SectionStack, Stack, Text } from '@mmerp/ui'
+import { Button, FieldGrid, FieldPopover, FieldValue, Group, Panel, SectionStack, Stack, Text } from '@mmerp/ui'
 import { createContext, use, useEffect, useId, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { errorText } from '@/shared/i18n'
@@ -24,14 +24,10 @@ type Ctx = {
 
 const EditContext = createContext<Ctx | null>(null)
 
-// How FieldGroups lays its groups out: cards in two columns; cards in one beside a side column
-// (stacked); or the record layout's sections, unframed and parted by rules, in one column.
-type Arrange = 'columns' | 'stacked' | 'sections'
-const ArrangeContext = createContext<Arrange>('columns')
-
-export function StackedFields({ children }: { children: ReactNode }) {
-  return <ArrangeContext value="stacked">{children}</ArrangeContext>
-}
+// How FieldGroups lays its groups out: a document's cards, one under the other; or a record's
+// sections, unframed and parted by rules.
+type Arrange = 'cards' | 'sections'
+const ArrangeContext = createContext<Arrange>('cards')
 
 export function SectionFields({ children }: { children: ReactNode }) {
   return <ArrangeContext value="sections">{children}</ArrangeContext>
@@ -104,8 +100,8 @@ function useEdit<M>() {
   return ctx as Omit<Ctx, 'model'> & { model: M }
 }
 
-// FieldGroups is a record's values: its groups as sections (the record layout: unframed, parted by
-// rules, in one column) or as cards (two columns, or one beside a side column), each field read as
+// FieldGroups is a record's or document's values: its groups as sections on a record (unframed,
+// parted by rules) or as cards on a document, one under the other, each field read as
 // label over value and, where its access says so, edited in a popover anchored to it. A page puts
 // some groups beside the values (who manages the employee) by naming the keys each place shows.
 // A group whose fields are all hidden is left out.
@@ -128,8 +124,8 @@ export function FieldGroups<M>({ groups, keys }: { groups: FieldGroup<M>[]; keys
       </Panel>
     )
   }
-  if (arrange === 'sections') return shown.length > 0 && <SectionStack>{shown.map(panel)}</SectionStack>
-  return <CardColumns cards={shown.map((s) => ({ key: s.group.key, column: arrange === 'stacked' ? 'start' : (s.group.column ?? 'start'), content: panel(s) }))} />
+  if (!shown.length) return null
+  return arrange === 'sections' ? <SectionStack>{shown.map(panel)}</SectionStack> : <Stack gap="lg">{shown.map(panel)}</Stack>
 }
 
 function EditableField<M>({ field }: { field: Field<M> }) {

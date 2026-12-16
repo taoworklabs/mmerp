@@ -18,7 +18,7 @@ export function useIdentityFields(access: Access, nameLabel?: string) {
       f.field('contact_name', kinds.text({ maxLength: 200 }), { label: t('shared.partner.contact_name'), access }),
       f.field('phone', kinds.phone(), { label: t('shared.partner.phone'), access }),
       f.field('email', kinds.email(), { label: t('shared.partner.email'), access }),
-      f.field('address', kinds.textarea({ maxLength: 500 }), { label: t('shared.partner.address'), access, wide: true }),
+      f.field('address', kinds.textarea({ maxLength: 500 }), { label: t('shared.partner.address'), access }),
     ],
   }
 }

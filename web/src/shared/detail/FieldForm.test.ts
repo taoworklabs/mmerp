@@ -12,7 +12,6 @@ const secret = (name: 'national_id' | 'tax_code') =>
 const group: FieldGroup<Model> = {
   key: 'main',
   title: 'Main',
-  column: 'start',
   fields: [
     f.field('full_name', kinds.text(), { label: 'Name', access: 'editable', required: true }),
     f.field('code', kinds.text(), { label: 'Code', access: 'editable' }),

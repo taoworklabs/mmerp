@@ -1,4 +1,4 @@
-import { IconMail, IconUserCircle } from '@tabler/icons-react'
+import { IconUserCircle } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,23 +23,16 @@ export function useUserGroups(u: User | undefined): FieldGroup<UserEdit>[] {
       key: 'account',
       title: t('core.user.account'),
       icon: IconUserCircle,
-      column: 'start',
       fields: [
         u
           ? f.derived('login', { label: t('core.user.login'), value: u.login })
           : f.field('login', kinds.text({ maxLength: 200 }), { label: t('core.user.login'), access: 'editable', required: true }),
         f.field('name', kinds.text({ maxLength: 200 }), { label: t('core.user.name'), access: 'editable', required: true }),
+        // Set on the user's page: creating a user takes no email.
+        f.field('email', kinds.email(), { label: t('core.user.email'), access: 'editable', hint: t('core.user.email_hint'), create: false }),
         // Later passwords are the user's own, or reset from the page's menu.
         ...(u ? [] : [f.field('password', kinds.password(), { label: t('core.user.password'), access: 'editable', required: true, hint: t('core.user.password_hint') })]),
       ],
-    },
-    {
-      key: 'contact',
-      title: t('core.user.contact'),
-      icon: IconMail,
-      column: 'start',
-      // Set on the user's page: creating a user takes no email.
-      fields: [f.field('email', kinds.email(), { label: t('core.user.email'), access: 'editable', hint: t('core.user.email_hint'), create: false })],
     },
   ]
 }

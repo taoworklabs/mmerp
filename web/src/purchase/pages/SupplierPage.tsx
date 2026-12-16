@@ -40,7 +40,6 @@ function SupplierView({ supplier: s }: { supplier: Supplier }) {
         warning={status.error && <ErrorState message={status.error} />}
         facts={facts}
         more={status.item}
-        layout="context"
         overview={<FieldGroups groups={overview.groups} keys={['general', 'contact', 'purchase']} />}
         aside={
           <>

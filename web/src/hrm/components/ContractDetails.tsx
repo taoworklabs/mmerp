@@ -100,7 +100,6 @@ export function ContractDetails({ contract: c }: { contract: Contract }) {
       key: 'main',
       title: t(appendix ? 'hrm.contract.section_appendix' : 'hrm.contract.section'),
       icon: IconFileText,
-      column: 'start',
       fields: [
         // An appendix keeps its contract's kind.
         f.field('contract_type_id', kinds.selectId(choices), {
@@ -123,13 +122,12 @@ export function ContractDetails({ contract: c }: { contract: Contract }) {
       key: 'terms',
       title: t('hrm.contract.section_terms'),
       icon: IconCash,
-      column: 'start',
       fields: terms
         ? [
             f.field('salary', kinds.money(), { label: t('hrm.contract.salary'), access, required: true }),
-            f.field('lines', linesKind, { label: t('hrm.contract.section_lines'), access, wide: true }),
+            f.field('lines', linesKind, { label: t('hrm.contract.section_lines'), access, span: 'full' }),
           ]
-        : [f.derived('terms', { label: t('hrm.contract.salary'), value: t('hrm.contract.terms_hidden'), wide: true })],
+        : [f.derived('terms', { label: t('hrm.contract.salary'), value: t('hrm.contract.terms_hidden'), span: 'full' })],
     },
   ]
   return (

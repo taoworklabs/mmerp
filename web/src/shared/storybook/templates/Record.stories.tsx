@@ -102,7 +102,6 @@ function ProfilePage() {
             ['Phép còn lại', <MissingValue key="l" label="Phép còn lại" onAdd={() => {}} />],
           ]}
           actions={<Button variant="default">Tạo hợp đồng</Button>}
-          layout="context"
           overview={<FieldGroups groups={groups} keys={['work', 'personal', 'papers']} />}
           aside={<FieldGroups groups={groups} keys={['relations']} />}
           tabs={[
@@ -141,7 +140,7 @@ const meta = {
     docs: {
       description: {
         component: [
-          'A record page without a lifecycle on the record layout: who it is in the header, what to know at once in the key facts, its own values as sections in the main column, who and what it relates to in the aside with its files and recent activity, its large related sets as tabs. It is DetailView with layout="context"; App/Detail/DetailView shows editing its values.',
+          'A record page without a lifecycle on the record layout: who it is in the header, what to know at once in the key facts, its own values as sections in the main column, who and what it relates to in the aside with its files and recent activity, its large related sets as tabs. It is DetailView; App/Detail/DetailView shows editing its values.',
           '**Use when** one record without a lifecycle: an employee, a customer, a user.',
           '**Avoid** when the record has a number, a date and a draft, pending, posted lifecycle: use DocumentScreen.',
           '**Built from** DetailView, FieldGroups, KeyFacts, ContactActions, RecordLink, SectionStack, RecordColumns, ActivityFeed.',

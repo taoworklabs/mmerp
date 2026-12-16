@@ -1,4 +1,4 @@
-import { IconCircleCheck, IconCircleOff } from '@tabler/icons-react'
+import { IconCircleCheck, IconCircleOff, type Icon } from '@tabler/icons-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConfirmOptions } from '@/shared/ui/confirm'
@@ -14,9 +14,9 @@ type Options = {
   change: (active: boolean) => Promise<unknown>
   // Stopping affects other documents, so it asks first, naming what follows; `ask` may look up
   // how many documents are concerned (and must not fail: without the count, say it in general).
-  deactivate: { label: string; ask: () => ConfirmOptions | Promise<ConfirmOptions>; done: string }
+  deactivate: { label: string; icon?: Icon; ask: () => ConfirmOptions | Promise<ConfirmOptions>; done: string }
   // Starting again is reversible and low-impact: it applies at once and offers Undo.
-  reactivate: { label: string; done: string }
+  reactivate: { label: string; icon?: Icon; done: string }
 }
 
 // useStatusChange is a master record's status as the "…" menu changes it. Undo is a new write:
@@ -40,11 +40,11 @@ export function useStatusChange({ active, allowed, change, deactivate, reactivat
   const item =
     allowed &&
     (active ? (
-      <MenuAction icon={IconCircleOff} danger onClick={() => void stop()}>
+      <MenuAction icon={deactivate.icon ?? IconCircleOff} danger onClick={() => void stop()}>
         {deactivate.label}
       </MenuAction>
     ) : (
-      <MenuAction icon={IconCircleCheck} onClick={() => void start()}>
+      <MenuAction icon={reactivate.icon ?? IconCircleCheck} onClick={() => void start()}>
         {reactivate.label}
       </MenuAction>
     ))

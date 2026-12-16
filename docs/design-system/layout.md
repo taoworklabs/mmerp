@@ -45,7 +45,7 @@ One-line description: what the list holds, or the record's key facts
 | Lists, wide documents (`fullWidth`), reports, the approval rule editor (diagram and side panel; below 1280px the panel is a drawer, its own small-screen layout) | Full width of the content area |
 | Form pages (`FormSection`, `Page centered`) | At most 1200px (`--mmerp-content-width`), the header centred with the content so both share a left edge |
 | A record's or document's page (`RecordPage`, `DocumentPage`) | At most 1440px (`--mmerp-detail-width`), header included; main and side column about 62/38, one column below 1024px |
-| A record's context column (`layout="context"`) | 340px (`--mmerp-context-width`), 380px once the page body is 1360px wide (`--mmerp-context-width-wide`); the main column takes the rest; one column below 1024px |
+| A record's context column | 340px (`--mmerp-context-width`), 380px once the page body is 1360px wide (`--mmerp-context-width-wide`); the main column takes the rest; one column below 1024px |
 | Inbox list | 360px (`--mmerp-side-width`) |
 | Side panel (`SidePanel`), side-column content shown as a tab | 480px (`--mmerp-aside-width`, `readingWidth`) |
 | Modal (`FormModal`) | 440px (`md`), 620px with `wide` (`lg`), fullscreen below 1024px |
@@ -92,7 +92,7 @@ With rows selected, the filter bar row becomes `BulkBar`: `☑ 12 selected  [Act
 
 Every record without a lifecycle (an employee, a customer, a user) is a `DetailView` (`@/shared/detail`), its overview a `FieldGroups`. ESLint refuses a page that assembles `RecordPage` or `RecordColumns` by hand.
 
-A record moved to the context layout (`layout="context"`; an employee, a customer, a supplier, a partner; a user keeps the older cards until moved) divides its page by what each part is for:
+A record divides its page by what each part is for:
 
 | Region | Holds |
 | --- | --- |
@@ -105,7 +105,7 @@ A record moved to the context layout (`layout="context"`; an employee, a custome
 
 Its tabs come from what it has, not from a setting:
 
-- **With tabs of its own** (an employee, a customer, a supplier): the tab bar reads Overview, its tabs, then Attachments and Activity. The context column shows how many files it has (left out at none) and the latest five activity lines, each with "Xem tất cả" opening its tab.
+- **With tabs of its own** (an employee, a customer, a supplier, a user): the tab bar reads Overview, its tabs, then Attachments and Activity. The context column shows how many files it has (left out at none) and the latest five activity lines, each with "Xem tất cả" opening its tab.
 - **Without** (a partner): no tab bar. The context column lists the files in full (drop to attach) and shows the activity, "Xem tất cả" opening the whole feed with its filter in place. An old `?tab=` link scrolls to its part; `?tab=activity` (or `history`, `discussion`) opens the whole feed.
 
 ```
@@ -155,10 +155,9 @@ Org unit ✎        Payment terms ✎ ……………………………………
 
 A partner has no tabs: its identity and contact in the main column; beside them its roles (the customers and suppliers made over it that the user may see), its files and its activity.
 
-- Header, in this order: back button and breadcrumb ending with the page, title with the status beside it, a subtitle (code, unit; on the context layout the phone and email as icon buttons after it, otherwise as links), a warning if there is one, at most four key facts (`KeyFacts`, a strip of label over value, two to a row below 768px), actions on the right and the rarer and destructive ones in `more` (red, confirmed).
+- Header, in this order: back button and breadcrumb ending with the page, title with the status beside it, a subtitle (code, unit; the phone and email as icon buttons after it), a warning if there is one, at most four key facts (`KeyFacts`, a strip of label over value, two to a row below 768px), actions on the right and the rarer and destructive ones in `more` (red, confirmed).
 - Tabs on the header's rule, the whole width, the open tab on `?tab=` (replaced; the first tab is the bare URL); counts in labels once known. Tables in tabs are full `DataTable`s, not cards. Attachments and "Hoạt động" (the `ActivityFeed` with its filter) come last, each only when the page declares it.
-- Overview on the context layout: the main column's groups as flat sections parted by rules (title, optional description, actions on the title's line), in the order declared; the context column beside them from 1024px, under them below. Values sit in a grid measured on the section's own width: one column below 520px, two from 520px, three from 900px; a field may span two columns or the row (`span`, an address the row).
-- Overview on the older layout (a user): the groups as cards in two columns placed by the page, the last card of each column stretching so both end on one line; one column below 1024px in the order declared. A `related` side column holds digests only where a record needs them; with it the cards stack in the main column, and below 1024px the side column follows them.
+- Overview: the main column's groups as flat sections parted by rules (title, optional description, actions on the title's line), in the order declared; the context column beside them from 1024px, under them below. Values sit in a grid measured on the section's own width: one column below 520px, two from 520px, three from 900px; a field may span two columns or the row (`span`, an address the row).
 - A customer's or supplier's status changes from `more` ("Ngừng giao dịch" confirms, naming how many documents it holds back; "Kích hoạt lại" applies at once with Undo), never as a field; a new one trades from the start.
 - Editing: each value the user may change has a pencil; the value or the pencil opens a popover anchored under it (a sheet at the bottom below 768px) with that value's input, Hủy and Lưu. Enter saves, Esc cancels and returns focus to the pencil, a click outside closes it and keeps the draft ("Có thay đổi chưa lưu" by the label, and leaving the page asks), one popover open at a time. The error shows under the input, "Đã lưu" by the label after the save. Nothing on the page moves. A value the user may not change is plain text; one they may not see is left out. Two values that depend on each other in meaning (a department and its manager) are two fields, each saved on its own.
 - Each save sends that one value with the record's version (`PATCH`); if the record changed since (another field, tab or user), the popover says so and offers "Xem bản mới" (the new values load, the draft stays to be saved on them) or "Bỏ thay đổi của tôi". Two saves of different fields never write over each other.

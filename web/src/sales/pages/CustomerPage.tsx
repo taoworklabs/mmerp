@@ -40,7 +40,6 @@ function CustomerView({ customer: c }: { customer: Customer }) {
         warning={status.error && <ErrorState message={status.error} />}
         facts={facts}
         more={status.item}
-        layout="context"
         overview={<FieldGroups groups={overview.groups} keys={['general', 'contact', 'sales']} />}
         aside={
           <>

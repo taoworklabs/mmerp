@@ -22,7 +22,6 @@ const groups: FieldGroup<Person>[] = [
     key: 'person',
     title: 'Thông tin chính',
     icon: IconUser,
-    column: 'start',
     fields: [
       f.field('name', kinds.text({ maxLength: 200 }), { label: 'Họ tên', access: 'editable', required: true }),
       f.field('code', kinds.text({ maxLength: 50 }), { label: 'Mã', access: 'editable', hint: 'Để trống để hệ thống tự cấp mã.' }),
@@ -43,18 +42,16 @@ const groups: FieldGroup<Person>[] = [
     key: 'contact',
     title: 'Liên hệ',
     icon: IconAddressBook,
-    column: 'end',
     fields: [
       f.field('phone', kinds.phone(), { label: 'Điện thoại', access: 'editable' }),
       f.field('email', kinds.email(), { label: 'Email', access: 'editable' }),
-      f.field('note', kinds.textarea({ maxLength: 1000 }), { label: 'Ghi chú', access: 'editable', wide: true }),
+      f.field('note', kinds.textarea({ maxLength: 1000 }), { label: 'Ghi chú', access: 'editable' }),
     ],
   },
   {
     key: 'papers',
     title: 'Giấy tờ',
     icon: IconLock,
-    column: 'end',
     later: 'Thêm giấy tờ',
     fields: [f.field('id_number', kinds.text({ maxLength: 20 }), { label: 'Số CCCD', access: 'editable' })],
   },

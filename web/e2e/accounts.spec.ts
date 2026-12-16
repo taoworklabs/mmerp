@@ -82,7 +82,9 @@ test('a locked user is signed out and cannot sign in until unlocked', async ({ p
 
   await page.getByRole('button', { name: 'Thao tác khác' }).click()
   await page.getByRole('menuitem', { name: 'Mở khoá' }).click()
+  // Unlocking applies at once and offers Undo.
   await expect(page.getByText('Đã mở khoá tài khoản.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hoàn tác' })).toBeVisible()
   await expect(page.getByText('Đã khoá', { exact: true })).toHaveCount(0)
 
   await signInAs(user, login, password)

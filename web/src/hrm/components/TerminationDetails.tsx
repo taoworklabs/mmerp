@@ -48,7 +48,6 @@ export function TerminationDetails({ termination: x }: { termination: Terminatio
       key: 'main',
       title: t('hrm.termination.section'),
       icon: IconUserOff,
-      column: 'start',
       fields: [
         f.field('termination_date', kinds.date(), { label: t('hrm.termination.date'), access, required: true, hint: t('hrm.termination.date_hint') }),
         f.field('reason', kinds.select(terminationReasons.map((r) => ({ value: r, label: t(`hrm.termination.reason.${r}`) }))), {
@@ -63,7 +62,6 @@ export function TerminationDetails({ termination: x }: { termination: Terminatio
       key: 'allowance',
       title: t('hrm.termination.section_allowance'),
       icon: IconCash,
-      column: 'start',
       fields: [
         f.derived('allowance_kind', { label: t('hrm.termination.allowance_kind'), value: t(`hrm.termination.allowance.${a.kind}`) }),
         f.derived('months_worked', { label: t('hrm.termination.months_worked'), value: formatNumber(a.months_worked) }),
@@ -81,17 +79,16 @@ export function TerminationDetails({ termination: x }: { termination: Terminatio
               f.derived('average', { label: t('hrm.termination.average'), value: formatMoney(a.average) }),
               f.derived('amount', { label: t('hrm.termination.amount'), value: formatMoney(a.amount) }),
             ]
-          : [f.derived('amount', { label: t('hrm.termination.amount'), value: t('hrm.termination.amount_hidden'), wide: true })]),
+          : [f.derived('amount', { label: t('hrm.termination.amount'), value: t('hrm.termination.amount_hidden'), span: 'full' })]),
       ],
     },
     {
       key: 'handover',
       title: t('hrm.termination.section_handover'),
       icon: IconClipboardList,
-      column: 'start',
       fields: [
-        f.field('handover', kinds.textarea({ maxLength: 4000 }), { label: t('hrm.termination.handover'), access, hint: t('hrm.termination.handover_hint'), wide: true }),
-        f.field('note', kinds.textarea({ maxLength: 1000 }), { label: t('hrm.termination.note'), access, wide: true }),
+        f.field('handover', kinds.textarea({ maxLength: 4000 }), { label: t('hrm.termination.handover'), access, hint: t('hrm.termination.handover_hint') }),
+        f.field('note', kinds.textarea({ maxLength: 1000 }), { label: t('hrm.termination.note'), access }),
       ],
     },
   ]
