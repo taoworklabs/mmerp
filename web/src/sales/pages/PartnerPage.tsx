@@ -33,7 +33,6 @@ function PartnerView({ partner: p }: { partner: Partner }) {
         leading={<PersonAvatar name={p.name} size="lg" />}
         subtitle={[p.code, p.tax_code].filter(Boolean).join(' · ')}
         contact={{ phone: p.phone, email: p.email }}
-        layout="context"
         overview={<FieldGroups groups={overview.groups} />}
         aside={<PartnerRoles partner={p.id} title={t('shared.partner.roles')} />}
         attachments={{ docType: partnerType, id: p.id }}

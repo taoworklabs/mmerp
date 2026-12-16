@@ -62,13 +62,12 @@ export function LeaveDetails({ leave: l, deducts }: { leave: Leave; deducts: boo
       key: 'leave',
       title: t('hrm.leave.section'),
       icon: IconCalendarEvent,
-      column: 'start',
       fields: [
         f.field('leave_type_id', kinds.selectId(choices), { label: t('hrm.leave.type'), access, required: true, display: () => l.leave_type_name }),
         f.field('period', leavePeriodKind({ employee: l.employee_id }), { label: t('hrm.leave.period'), access, required: true }),
         f.derived('days', { label: t('hrm.leave.days'), value: t('hrm.leave.days_value', { days: formatDecimal(l.days) }) }),
         ...(balance ? [f.derived('balance', { label: t('hrm.leave.balance'), value: balance })] : []),
-        f.field('reason', kinds.textarea({ maxLength: 1000 }), { label: t('hrm.leave.reason'), access, hint: t('hrm.leave.reason_hint'), wide: true }),
+        f.field('reason', kinds.textarea({ maxLength: 1000 }), { label: t('hrm.leave.reason'), access, hint: t('hrm.leave.reason_hint') }),
       ],
     },
   ]

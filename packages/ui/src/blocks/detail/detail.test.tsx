@@ -7,51 +7,10 @@ import { Select } from '../../primitives/input/Select.tsx'
 import { DateInput } from '../../primitives/dates/DateInput.tsx'
 import { viLocale } from '../../primitives/dates/storySamples.ts'
 import { TextInput } from '../../primitives/input/TextInput.tsx'
-import { CardColumns } from './CardColumns.tsx'
 import { FieldCell, FieldGrid } from './FieldGrid.tsx'
 import { FieldPopover, type FieldPopoverCloseReason } from './FieldPopover.tsx'
 import { FieldValue } from './FieldValue.tsx'
 import '../../styles/index.css'
-
-const card = (id: string, height: number) => (
-  <div data-testid={id} style={{ minHeight: height, border: '1px solid' }}>
-    {id}
-  </div>
-)
-
-describe('CardColumns', () => {
-  it('ends both columns on one line from 64em and keeps the given order in one column below it', async () => {
-    const cards = [
-      { key: 'a', column: 'start' as const, content: card('a', 300) },
-      { key: 'b', column: 'end' as const, content: card('b', 100) },
-      { key: 'c', column: 'start' as const, content: card('c', 100) },
-      { key: 'd', column: 'end' as const, content: card('d', 80) },
-    ]
-    await page.viewport(1300, 900)
-    const { container } = await render(<CardColumns cards={cards} />)
-    const box = (id: string) => (container.querySelector(`[data-testid="${id}"]`) as HTMLElement).getBoundingClientRect()
-    expect(box('b').left).toBeGreaterThan(box('a').right)
-    expect(box('c').top).toBeGreaterThan(box('a').bottom)
-    expect(Math.abs(box('d').bottom - box('c').bottom)).toBeLessThanOrEqual(1)
-
-    await page.viewport(800, 900)
-    await expect.poll(() => box('b').top).toBeGreaterThan(box('a').bottom)
-    expect(box('c').top).toBeGreaterThan(box('b').bottom)
-    expect(box('d').top).toBeGreaterThan(box('c').bottom)
-  })
-
-  it('gives cards all in one column the whole width', async () => {
-    await page.viewport(1300, 900)
-    const cards = [
-      { key: 'a', column: 'start' as const, content: card('a', 100) },
-      { key: 'b', column: 'start' as const, content: card('b', 100) },
-    ]
-    const { container } = await render(<CardColumns cards={cards} />)
-    const root = (container.firstElementChild as HTMLElement).getBoundingClientRect()
-    const a = (container.querySelector('[data-testid="a"]') as HTMLElement).getBoundingClientRect()
-    expect(Math.abs(a.width - root.width)).toBeLessThanOrEqual(1)
-  })
-})
 
 describe('FieldGrid', () => {
   // Columns by the grid's own width, not the window's: 1 below 520px, 2 to 900px, then 3.

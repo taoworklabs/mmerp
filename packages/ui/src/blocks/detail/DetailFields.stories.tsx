@@ -6,14 +6,14 @@ import { TextInput } from '../../primitives/input/TextInput.tsx'
 import { Page } from '../page/Page.tsx'
 import { PageHeader } from '../page/PageHeader.tsx'
 import { Panel } from '../page/Panel.tsx'
-import { CardColumns } from './CardColumns.tsx'
+import { SectionStack } from '../page/SectionStack.tsx'
 import { FieldGrid, type FieldSpan } from './FieldGrid.tsx'
 import { FieldPopover } from './FieldPopover.tsx'
 import { FieldValue } from './FieldValue.tsx'
 
-const meta: Meta<typeof CardColumns> = {
+const meta: Meta<typeof FieldGrid> = {
   title: 'Blocks/DetailFields',
-  component: CardColumns,
+  component: FieldGrid,
   decorators: [
     (Story) => (
       <Page variant="detail" header={<PageHeader title="Nguyễn Văn An" />}>
@@ -26,7 +26,7 @@ const meta: Meta<typeof CardColumns> = {
 
 export default meta
 
-type Story = StoryObj<typeof CardColumns>
+type Story = StoryObj<typeof FieldGrid>
 
 // One editable value with its editor, as the app's field provider wires them.
 function Editable({ label, initial, span }: { label: string; initial: string; span?: FieldSpan }) {
@@ -89,7 +89,7 @@ function Editable({ label, initial, span }: { label: string; initial: string; sp
 }
 
 const main = (
-  <Panel title="Thông tin chính">
+  <Panel plain title="Thông tin chính">
     <FieldGrid>
       <Editable label="Họ tên" initial="Nguyễn Văn An" />
       <FieldValue label="Mã nhân viên">NV00012</FieldValue>
@@ -101,7 +101,7 @@ const main = (
 )
 
 const contact = (
-  <Panel title="Liên hệ">
+  <Panel plain title="Liên hệ">
     <FieldGrid>
       <Editable label="Điện thoại" initial="0912 345 678" />
       <Editable label="Email" initial="an@example.com" />
@@ -111,7 +111,7 @@ const contact = (
 )
 
 const attendance = (
-  <Panel title="Chấm công">
+  <Panel plain title="Chấm công">
     <FieldGrid>
       <Editable label="Ca làm việc" initial="Hành chính" />
       <Editable label="Mã chấm công" initial="77" />
@@ -120,7 +120,7 @@ const attendance = (
 )
 
 const sensitive = (
-  <Panel title="Thông tin nhạy cảm">
+  <Panel plain title="Thông tin nhạy cảm">
     <FieldGrid>
       <FieldValue label="Số CCCD" extra={<Button variant="subtle" size="xs">Hiện</Button>}>
         ••••••••6789
@@ -132,15 +132,16 @@ const sensitive = (
   </Panel>
 )
 
+// A record's values as its page shows them: sections parted by rules, each a grid of label over value.
 export const Overview: Story = {
-  args: {
-    cards: [
-      { key: 'main', column: 'start', content: main },
-      { key: 'contact', column: 'end', content: contact },
-      { key: 'attendance', column: 'start', content: attendance },
-      { key: 'sensitive', column: 'end', content: sensitive },
-    ],
-  },
+  render: () => (
+    <SectionStack>
+      {main}
+      {contact}
+      {attendance}
+      {sensitive}
+    </SectionStack>
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const field = canvas.getByText('0912 345 678').getBoundingClientRect()

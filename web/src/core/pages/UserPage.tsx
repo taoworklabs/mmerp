@@ -1,4 +1,4 @@
-import { Button, Panel, Stack, Text } from '@mmerp/ui'
+import { Button, Panel, RecordLink, Stack } from '@mmerp/ui'
 import { IconKey, IconLock, IconLockOpen, IconPlus, IconTrash } from '@tabler/icons-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -7,17 +7,16 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { api, ApiError, unwrap, type Grant, type User } from '@/shared/api/core'
-import { DetailView, FieldEditProvider, FieldGroups } from '@/shared/detail'
+import { DetailView, FieldEditProvider, FieldGroups, useStatusChange } from '@/shared/detail'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { Form, FormActions, OrgUnitField, PasswordField, SelectField, passwordErrorText } from '@/shared/ui/form'
 import { MenuAction } from '@/shared/ui/MenuAction'
-import { MissingValue } from '@/shared/ui/MissingValue'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, SeeAll, TabContent } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { loaded } from '@/shared/ui/loaded'
-import { ContentSkeleton, EmptyState, ErrorState } from '@/shared/ui/states'
+import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { icon } from '@/shared/ui/theme'
 import { useAction } from '@/shared/ui/useAction'
 import { coreKeys } from '../keys'
@@ -41,7 +40,6 @@ function UserView({ user: u }: { user: User }) {
   const [granting, setGranting] = useState(false)
   const [resetting, setResetting] = useState(false)
   const qc = useQueryClient()
-  const action = useAction()
   const grants = useGrants(id)
   const count = grants.data?.length
   const reload = () => qc.invalidateQueries({ queryKey: coreKeys.users.all() })
@@ -52,19 +50,22 @@ function UserView({ user: u }: { user: User }) {
     await reload()
   }
   const groups = useUserGroups(u)
-  const toggleLock = () =>
-    action.run(
-      async () => {
-        await unwrap(api.POST(u.locked ? '/users/{id}/unlock' : '/users/{id}/lock', { params: { path: { id } } }))
-        await reload()
-      },
-      {
-        confirm: u.locked
-          ? undefined
-          : { title: t('core.user.lock_title'), message: t('core.user.lock_confirm', { name: u.name }), confirmLabel: t('core.user.lock'), danger: true },
-        success: u.locked ? t('core.user.unlocked') : t('core.user.locked_done'),
-      },
-    )
+  // Locking signs the user out everywhere, so it asks first; unlocking offers Undo.
+  const status = useStatusChange({
+    active: !u.locked,
+    allowed: !u.root,
+    change: async (active) => {
+      await unwrap(api.POST(active ? '/users/{id}/unlock' : '/users/{id}/lock', { params: { path: { id } } }))
+      await reload()
+    },
+    deactivate: {
+      label: t('core.user.lock'),
+      icon: IconLock,
+      ask: () => ({ title: t('core.user.lock_title'), message: t('core.user.lock_confirm', { name: u.name }), confirmLabel: t('core.user.lock'), danger: true }),
+      done: t('core.user.locked_done'),
+    },
+    reactivate: { label: t('core.user.unlock'), icon: IconLockOpen, done: t('core.user.unlocked') },
+  })
   return (
     <FieldEditProvider model={{ name: u.name, email: u.email ?? null }} save={save} reload={reload}>
       <DetailView
@@ -73,11 +74,7 @@ function UserView({ user: u }: { user: User }) {
         leading={<PersonAvatar name={u.name} size="lg" />}
         status={<UserBadges user={u} />}
         breadcrumbs={[{ label: t('core.user.title'), to: '/admin/users' }]}
-        warning={action.error && <ErrorState message={action.error} />}
-        facts={[
-          [t('core.user.email'), u.email || <MissingValue label={t('core.user.email')} />],
-          [t('core.user.roles'), count === undefined ? '…' : count],
-        ]}
+        warning={status.error && <ErrorState message={status.error} />}
         actions={
           <Button variant="default" leftSection={<IconPlus {...icon.button} />} onClick={() => setGranting(true)}>
             {t('core.user.grant')}
@@ -89,19 +86,17 @@ function UserView({ user: u }: { user: User }) {
               <MenuAction icon={IconKey} onClick={() => setResetting(true)}>
                 {t('core.user.reset_password')}
               </MenuAction>
-              <MenuAction icon={u.locked ? IconLockOpen : IconLock} danger={!u.locked} onClick={() => void toggleLock()}>
-                {u.locked ? t('core.user.unlock') : t('core.user.lock')}
-              </MenuAction>
+              {status.item}
             </>
           )
         }
         overview={<FieldGroups groups={groups} />}
-        related={<RolesDigest userId={id} />}
+        aside={<RolesDigest userId={id} />}
         tabs={[{ value: 'roles', label: count ? t('core.user.roles_count', { count }) : t('core.user.roles'), content: <RolesTab userId={id} root={u.root} /> }]}
       >
         {granting && <GrantModal userId={id} onClose={() => setGranting(false)} />}
         {resetting && <ResetPasswordModal userId={id} onClose={() => setResetting(false)} />}
-        {action.dialog}
+        {status.dialog}
       </DetailView>
     </FieldEditProvider>
   )
@@ -114,35 +109,26 @@ function useGrants(userId: number) {
   })
 }
 
-// RolesDigest is the overview's right column: the user's first roles, leading to the tab of them all.
+// RolesDigest lists the user's first roles in the aside, leading to the tab of them all. With
+// none it leaves no trace: the tab says so.
 function RolesDigest({ userId }: { userId: number }) {
   const { t } = useTranslation()
   const grants = useGrants(userId)
+  if (!grants.data?.length) return null
   return (
     <Panel plain title={t('core.user.roles')} actions={<SeeAll tab="roles" />}>
-      {grants.isPending ? (
-        <ContentSkeleton />
-      ) : grants.isError ? (
-        <ErrorState queries={[grants]} />
-      ) : grants.data.length === 0 ? (
-        <Text size="sm" tone="dimmed">
-          {t('core.user.no_roles')}
-        </Text>
-      ) : (
-        <Stack gap="sm">
-          {grants.data.slice(0, 5).map((g) => (
-            <Stack key={g.id} gap={0}>
-              <Text weight={600}>{roleLabel(t, g.product, g.role)}</Text>
-              <Text size="sm" tone="dimmed">
-                {g.org_unit_name ?? t('core.user.tenant_wide')}
-              </Text>
-            </Stack>
-          ))}
-        </Stack>
-      )}
+      <Stack gap="md" role="list" aria-label={t('core.user.roles')}>
+        {grants.data.slice(0, digestSize).map((g) => (
+          <div key={g.id} role="listitem">
+            <RecordLink title={roleLabel(t, g.product, g.role)} meta={g.org_unit_name ?? t('core.user.tenant_wide')} />
+          </div>
+        ))}
+      </Stack>
     </Panel>
   )
 }
+
+const digestSize = 3
 
 // roleLabel names a role by its product's translation, e.g. hrm.role.hr.
 const roleLabel = (t: TFunction, product: string, role: string) => t(`${product}.role.${role}`, { defaultValue: `${product}.${role}` })

@@ -17,13 +17,12 @@ const groups: FieldGroup<Leave>[] = [
     key: 'leave',
     title: 'Thông tin nghỉ',
     icon: IconCalendarEvent,
-    column: 'start',
     fields: [
       f.field('leave_type', kinds.text(), { label: 'Loại nghỉ phép', access: 'readonly', required: true }),
       f.field('start_date', kinds.date(), { label: 'Từ ngày', access: 'readonly', required: true }),
       f.field('end_date', kinds.date(), { label: 'Đến ngày', access: 'readonly', required: true }),
       f.derived('days', { label: 'Số ngày', value: `${leave.days} ngày` }),
-      f.field('reason', kinds.textarea({ maxLength: 1000 }), { label: 'Lý do', access: 'readonly', wide: true }),
+      f.field('reason', kinds.textarea({ maxLength: 1000 }), { label: 'Lý do', access: 'readonly' }),
     ],
   },
 ]

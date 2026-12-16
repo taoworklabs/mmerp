@@ -40,7 +40,6 @@ export function OvertimeDetails({ overtime: o }: { overtime: Overtime }) {
       key: 'overtime',
       title: t('hrm.overtime.section'),
       icon: IconClockHour4,
-      column: 'start',
       fields: [
         f.field('date', kinds.date(), { label: t('hrm.overtime.date'), access, required: true }),
         f.field(
@@ -50,7 +49,7 @@ export function OvertimeDetails({ overtime: o }: { overtime: Overtime }) {
         ),
         f.field('day_hours', hours, { label: t('hrm.overtime.day_hours'), access, required: true, hint: t('hrm.overtime.hours_hint') }),
         f.field('night_hours', hours, { label: t('hrm.overtime.night_hours'), access, required: true, hint: t('hrm.overtime.night_hint') }),
-        f.field('reason', kinds.textarea({ maxLength: 1000 }), { label: t('hrm.overtime.reason'), access, wide: true }),
+        f.field('reason', kinds.textarea({ maxLength: 1000 }), { label: t('hrm.overtime.reason'), access }),
       ],
     },
   ]

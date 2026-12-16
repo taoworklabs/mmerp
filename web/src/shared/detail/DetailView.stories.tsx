@@ -1,7 +1,7 @@
 import { Anchor, Group, Panel, Text } from '@mmerp/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { IconAddressBook, IconBriefcase, IconUser } from '@tabler/icons-react'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { expect, userEvent, within } from 'storybook/test'
 import { ApiError } from '@/shared/api/error'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
@@ -31,25 +31,22 @@ const groups = (access: Access): FieldGroup<Person>[] => [
     key: 'person',
     title: 'Thông tin cá nhân',
     icon: IconUser,
-    column: 'start',
     fields: [
       f.field('name', kinds.text({ maxLength: 200 }), { label: 'Họ tên', access, required: true }),
       f.field('birth_date', kinds.date(), { label: 'Ngày sinh', access }),
-      f.field('note', kinds.textarea({ maxLength: 1000 }), { label: 'Ghi chú', access, wide: true, hint: 'Chỉ người quản lý hồ sơ thấy.' }),
+      f.field('note', kinds.textarea({ maxLength: 1000 }), { label: 'Ghi chú', access, hint: 'Chỉ người quản lý hồ sơ thấy.' }),
     ],
   },
   {
     key: 'contact',
     title: 'Liên hệ',
     icon: IconAddressBook,
-    column: 'end',
     fields: [f.field('phone', kinds.phone(), { label: 'Điện thoại', access }), f.field('email', kinds.email(), { label: 'Email', access })],
   },
   {
     key: 'work',
     title: 'Công việc',
     icon: IconBriefcase,
-    column: 'start',
     fields: [
       f.field('title', kinds.text({ maxLength: 200 }), { label: 'Chức danh', access }),
       f.field(
@@ -83,9 +80,7 @@ function PersonPage({ access = 'editable', conflict = false, untabbed = false }:
       <Text size="sm">HĐ-2024-015 · Không xác định thời hạn</Text>
     </Panel>
   )
-  const parts: { layout: 'context'; aside: ReactNode } | { tabs: RecordTab[]; related: ReactNode } = untabbed
-    ? { layout: 'context', aside: contract }
-    : { tabs: [{ value: 'leaves', label: 'Nghỉ phép', content: <Text size="sm">Danh sách đơn nghỉ.</Text> }], related: contract }
+  const tabs: RecordTab[] = untabbed ? [] : [{ value: 'leaves', label: 'Nghỉ phép', content: <Text size="sm">Danh sách đơn nghỉ.</Text> }]
   return (
     <FieldEditProvider model={p} save={save} reload={async () => {}}>
       <DetailView
@@ -104,7 +99,8 @@ function PersonPage({ access = 'editable', conflict = false, untabbed = false }:
           ['Phép còn lại', '8,5 ngày'],
         ]}
         overview={<FieldGroups groups={groups(access)} />}
-        {...parts}
+        aside={contract}
+        tabs={tabs}
       />
     </FieldEditProvider>
   )

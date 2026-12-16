@@ -37,7 +37,6 @@ const render = (props: { aside?: ReactNode; attachments?: boolean; activity?: bo
         breadcrumbs={[{ label: 'Nhân viên', to: '/hrm/employees' }]}
         subtitle="NV0001 · Phòng Kế toán"
         contact={{ phone: '0912 345 678', email: null }}
-        layout="context"
         overview={<p>{'values'}</p>}
         aside={props.aside}
         tabs={props.untabbed ? undefined : [{ value: 'contracts', label: 'Hợp đồng', content: null }]}

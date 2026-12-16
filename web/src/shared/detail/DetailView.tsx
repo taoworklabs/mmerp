@@ -8,7 +8,7 @@ import { useAttachmentSection } from '@/shared/document/AttachmentPanel'
 import { DocumentPage, RecordPage, SeeAll, type Crumb, type RecordTab } from '@/shared/ui/page'
 import type { DocumentSection } from '@/shared/ui/page'
 import { ContactActions } from '@/shared/ui/ContactActions'
-import { SectionFields, StackedFields } from './FieldEdit'
+import { SectionFields } from './FieldEdit'
 
 // How many comments and changes the activity shows until it is opened in full.
 const digestSize = 5
@@ -34,16 +34,13 @@ type Header = {
   children?: ReactNode
 }
 
-// The record layout (layout="context"): the values as sections in the main column, and beside them
-// an aside of fixed width: the page's own sections (who or what the record relates to, usually its
-// FieldGroups of relations, then digests of related records), then a count of the files and the
-// recent activity, each opening its tab. Without tabs of its own the record has no tab bar: the
-// files are listed in the aside and the activity opens in place. Pages not moved to it yet keep
-// their cards.
-type Context = { layout?: 'context'; aside?: ReactNode }
-
-export type RecordViewProps = Header &
-  Context & {
+// A record's values go as sections in the main column, and beside them an aside of fixed width:
+// the page's own sections (who or what the record relates to, usually its FieldGroups of
+// relations, then digests of related records), then a count of the files and the recent activity,
+// each opening its tab. Without tabs of its own the record has no tab bar: the files are listed in
+// the aside and the activity opens in place.
+export type RecordViewProps = Header & {
+  aside?: ReactNode
   variant?: 'record'
   // The record's own parts, each a tab holding a whole table (contracts, orders).
   tabs?: RecordTab[]
@@ -57,8 +54,6 @@ export type RecordViewProps = Header &
   overview: ReactNode
   // Under the values, blocks that are not plain fields (a contract's terms).
   content?: ReactNode
-  // Beside the overview: digests of related records.
-  related?: ReactNode
   // Declared only where the record has them (a user has no activity).
   attachments?: DocRef
   activity?: DocRef
@@ -151,7 +146,7 @@ function Frame(props: DetailViewProps & { files: Files }) {
     )
   }
 
-  if (props.layout === 'context' && !props.tabs?.length) return <UntabbedPage {...props} files={files} header={header} />
+  if (!props.tabs?.length) return <UntabbedPage {...props} files={files} header={header} />
 
   const body = (
     <Stack gap="lg">
@@ -163,16 +158,7 @@ function Frame(props: DetailViewProps & { files: Files }) {
     {
       value: 'overview',
       label: t('shared.record.overview'),
-      content:
-        props.layout === 'context' ? (
-          <ContextOverview body={body} own={props.aside} files={files} activity={props.activity} tabbed />
-        ) : props.related ? (
-          <StackedFields>
-            <RecordColumns main={body} side={props.related} />
-          </StackedFields>
-        ) : (
-          body
-        ),
+      content: <ContextOverview body={body} own={props.aside} files={files} activity={props.activity} tabbed />,
     },
     ...(props.tabs ?? []),
     ...(files ? [{ value: files.key, label: files.title, content: files.content }] : []),

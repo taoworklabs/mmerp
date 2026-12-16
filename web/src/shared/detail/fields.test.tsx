@@ -42,7 +42,6 @@ test('renders each field by its access: hidden left out, read-only without a pen
           {
             key: 'main',
             title: 'Main',
-            column: 'start',
             fields: [
               f.field('full_name', kinds.text(), { label: 'Name', access: 'editable', required: true }),
               f.field('hire_date', kinds.date(), { label: 'Hired', access: 'readonly' }),
@@ -50,7 +49,7 @@ test('renders each field by its access: hidden left out, read-only without a pen
               f.field('phone', kinds.phone(), { label: 'Phone', access: 'editable' }),
             ],
           },
-          { key: 'hidden', title: 'Nothing to see', column: 'end', fields: [f.field('note', kinds.text(), { label: 'Note', access: 'hidden' })] },
+          { key: 'hidden', title: 'Nothing to see', fields: [f.field('note', kinds.text(), { label: 'Note', access: 'hidden' })] },
         ]}
       />
     </FieldEditProvider>,
@@ -71,7 +70,7 @@ test('a flag reads its named state, false included, and only compiles over a boo
   g.field('note', kinds.flag({ on: 'Yes', off: 'No' }), { label: 'Note', access: 'editable' })
   const html = renderToStaticMarkup(
     <FieldEditProvider model={{ active: false, note: null }} save={async () => {}} reload={async () => {}}>
-      <FieldGroups groups={[{ key: 'main', title: 'Main', column: 'start', fields: [g.field('active', flag, { label: 'Status', access: 'editable', required: true })] }]} />
+      <FieldGroups groups={[{ key: 'main', title: 'Main', fields: [g.field('active', flag, { label: 'Status', access: 'editable', required: true })] }]} />
     </FieldEditProvider>,
   )
   expect(html).toContain('Stopped')
@@ -81,12 +80,12 @@ test('a flag reads its named state, false included, and only compiles over a boo
   ])
 })
 
-test('a field takes the columns it asks for, its older wide the whole row, or else its kind\'s', () => {
+test('a field takes the columns it asks for, or else its kind\'s', () => {
   expect(f.field('note', kinds.textarea(), { label: 'Note', access: 'editable' }).span).toBe('full')
   expect(f.field('phone', kinds.phone(), { label: 'Phone', access: 'editable' }).span).toBeUndefined()
-  expect(f.field('phone', kinds.phone(), { label: 'Phone', access: 'editable', wide: true }).span).toBe('full')
+  expect(f.field('phone', kinds.phone(), { label: 'Phone', access: 'editable', span: 'full' }).span).toBe('full')
   expect(f.field('note', kinds.textarea(), { label: 'Note', access: 'editable', span: 2 }).span).toBe(2)
-  expect(f.derived('tenure', { label: 'Tenure', value: '4 years', wide: true }).span).toBe('full')
+  expect(f.derived('tenure', { label: 'Tenure', value: '4 years', span: 'full' }).span).toBe('full')
 })
 
 test('in the record layout the groups named are sections, unframed, in the order the groups are given', async () => {

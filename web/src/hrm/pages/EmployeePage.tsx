@@ -55,7 +55,6 @@ function EmployeeView({ employee: e }: { employee: Employee }) {
             </MenuAction>
           )
         }
-        layout="context"
         overview={<FieldGroups groups={overview.groups} keys={['work', 'personal', 'attendance', 'papers']} />}
         aside={<FieldGroups groups={overview.groups} keys={['relations']} />}
         tabs={[

@@ -27,9 +27,9 @@ test('an administrator builds the tree and grants a role from the admin screens'
   await page.getByRole('dialog').getByRole('combobox', { name: 'Vai trò' }).click()
   await page.getByRole('option', { name: 'Xem hồ sơ nhân viên' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Cấp vai trò' }).click()
-  // Granted from the header, the role shows in the overview's digest and in its tab.
-  await expect(page.getByRole('region', { name: 'Vai trò' }).getByText('Xem hồ sơ nhân viên')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Vai trò' }).getByText('Toàn công ty')).toBeVisible()
+  // Granted from the header, the role shows in the aside's digest and in its tab.
+  const digest = page.getByRole('list', { name: 'Vai trò' })
+  await expect(digest.getByRole('listitem').filter({ hasText: 'Xem hồ sơ nhân viên' })).toContainText('Toàn công ty')
   await page.getByRole('tab', { name: 'Vai trò (1)' }).click()
   await expect(page.getByRole('table', { name: 'Vai trò' }).getByText('Xem hồ sơ nhân viên')).toBeVisible()
 })
@@ -61,7 +61,7 @@ test('an administrator renames a user and sets their email, each in its own popo
   await expect(name).toHaveCount(0)
   await expect(page.getByRole('heading', { name: `UE đổi ${run}` })).toBeVisible()
 
-  await page.getByRole('region', { name: 'Liên hệ' }).getByRole('button', { name: 'Sửa Email' }).click()
+  await account.getByRole('button', { name: 'Sửa Email' }).click()
   const email = page.getByRole('dialog', { name: 'Sửa email' })
   await email.getByRole('textbox', { name: /^Email/ }).fill('khong-hop-le')
   await email.getByRole('button', { name: 'Lưu' }).click()
@@ -69,5 +69,5 @@ test('an administrator renames a user and sets their email, each in its own popo
   await email.getByRole('textbox', { name: /^Email/ }).fill(`ue_${run}@example.com`)
   await email.getByRole('button', { name: 'Lưu' }).click()
   await expect(email).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Liên hệ' }).getByRole('link', { name: `ue_${run}@example.com` })).toBeVisible()
+  await expect(account.getByRole('link', { name: `ue_${run}@example.com` })).toBeVisible()
 })

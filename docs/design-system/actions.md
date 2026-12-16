@@ -85,7 +85,7 @@ const remove = (d: Dependent) =>
 
 An undo needs an inverse the server already offers (reactivate is an edit with `active: true`); when there is none, the action confirms instead. Undo is a new write: the server checks the permission and the version again and audits it, so it is sent at the version the page shows after the first change.
 
-A master record's status (a customer or supplier trading or not) is changed from the page's "…" menu, never as a field, through `useStatusChange` (`@/shared/detail`): stopping confirms with the consequence, starting again acts at once with Undo, a failure shows as the page's warning.
+A master record's status (a customer or supplier trading or not, a user locked or not) is changed from the page's "…" menu, never as a field, through `useStatusChange` (`@/shared/detail`): stopping confirms with the consequence, starting again acts at once with Undo, a failure shows as the page's warning. Each side takes an `icon` where the default circle does not fit (a lock).
 
 ```tsx
 const status = useStatusChange({
