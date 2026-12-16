@@ -215,7 +215,7 @@ export function RecentOrders({ supplier }: { supplier: number }) {
   return (
     <RecentRecords
       title={t('purchase.supplier.recent_orders')}
-      to={`/purchase/orders?supplier_id=${supplier}`}
+      seeAll={{ to: `/purchase/orders?supplier_id=${supplier}` }}
       query={useSupplierOrders(supplier)}
       row={(d) => ({
         key: d.id,

@@ -11,7 +11,7 @@ const query = (q: Partial<UseQueryResult<{ items: Order[] }>>) => q as UseQueryR
 const render = (q: Partial<UseQueryResult<{ items: Order[] }>>) =>
   renderToStaticMarkup(
     <MemoryRouter>
-      <RecentRecords title="Đơn hàng gần đây" to="/sales/orders?customer_id=7" query={query(q)} row={(o) => ({ key: o.id, href: `/sales/orders/${o.id}`, title: o.number })} />
+      <RecentRecords title="Đơn hàng gần đây" seeAll={{ to: "/sales/orders?customer_id=7" }} query={query(q)} row={(o) => ({ key: o.id, href: `/sales/orders/${o.id}`, title: o.number })} />
     </MemoryRouter>,
   )
 

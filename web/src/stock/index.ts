@@ -1,6 +1,6 @@
 import { IconAdjustmentsHorizontal, IconArrowsExchange, IconBuildingWarehouse, IconClipboardCheck, IconListDetails, IconPackage, IconPackages, IconPercentage } from '@tabler/icons-react'
 import type { AreaManifest } from '@/shared/area'
-import { adjustmentDocType, stockKeys, stocktakeDocType, transferDocType } from './keys'
+import { adjustmentDocType, itemDocType, stockKeys, stocktakeDocType, transferDocType } from './keys'
 
 // Stock is shared, not a product: the area opens to any stock or item permission, whatever
 // products are enabled.
@@ -27,6 +27,10 @@ export const stock: AreaManifest = {
     main: { vi: () => import('./i18n/vi/main.json'), en: () => import('./i18n/en/main.json') },
   },
   recordTypes: {
+    [itemDocType]: {
+      path: (id) => `items/${id}`,
+      invalidate: () => [stockKeys.items.all()],
+    },
     [adjustmentDocType]: {
       path: (id) => `adjustments/${id}`,
       preview: () => import('./components/AdjustmentPreview'),

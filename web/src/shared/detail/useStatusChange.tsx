@@ -12,9 +12,10 @@ type Options = {
   allowed: boolean
   // Saves the status at the version the page shows, then refreshes the record.
   change: (active: boolean) => Promise<unknown>
-  // Stopping affects other documents, so it asks first, naming what follows; `ask` may look up
+  // Stopping that affects other documents asks first, naming what follows; `ask` may look up
   // how many documents are concerned (and must not fail: without the count, say it in general).
-  deactivate: { label: string; icon?: Icon; ask: () => ConfirmOptions | Promise<ConfirmOptions>; done: string }
+  // Without `ask` stopping touches nothing else: it applies at once and offers Undo.
+  deactivate: { label: string; icon?: Icon; ask?: () => ConfirmOptions | Promise<ConfirmOptions>; done: string }
   // Starting again is reversible and low-impact: it applies at once and offers Undo.
   reactivate: { label: string; icon?: Icon; done: string }
 }
@@ -30,13 +31,15 @@ export function useStatusChange({ active, allowed, change, deactivate, reactivat
   useEffect(() => {
     latest.current = change
   })
+  // Each way back is the opposite write, made at the version shown by then.
+  async function undoable(active: boolean, done: string) {
+    if (await action.run(() => latest.current(active))) notifyUndo(done, t('shared.undo'), () => void action.run(() => latest.current(!active)))
+  }
   async function stop() {
+    if (!deactivate.ask) return undoable(false, deactivate.done)
     await action.run(() => latest.current(false), { confirm: await deactivate.ask(), success: deactivate.done })
   }
-  async function start() {
-    if (await action.run(() => latest.current(true)))
-      notifyUndo(reactivate.done, t('shared.undo'), () => void action.run(() => latest.current(false)))
-  }
+  const start = () => undoable(true, reactivate.done)
   const item =
     allowed &&
     (active ? (

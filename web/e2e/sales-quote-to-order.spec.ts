@@ -38,16 +38,16 @@ const today = () => {
 test('customer and item, a quotation approved by the manager, printed, then ordered once', async ({ browser }) => {
   // The catalogue admin adds an item.
   const cat = await as(browser, login.catalog, '/stock/items')
-  await cat.getByRole('button', { name: 'Thêm mặt hàng' }).click()
-  const dialog = cat.getByRole('dialog')
-  await dialog.getByRole('textbox', { name: 'Mã hàng' }).fill(`BUT${run}`)
-  await dialog.getByRole('textbox', { name: 'Tên hàng' }).fill(`Bút bi ${run}`)
-  await dialog.getByRole('textbox', { name: 'Đơn vị tính' }).fill('hộp')
-  await dialog.getByRole('textbox', { name: /^Đơn giá mặc định/ }).fill('10005')
-  await dialog.getByRole('combobox', { name: /^Thuế suất GTGT/ }).click()
+  await cat.getByRole('link', { name: 'Thêm mặt hàng' }).click()
+  await cat.getByRole('textbox', { name: 'Mã hàng' }).fill(`BUT${run}`)
+  await cat.getByRole('textbox', { name: 'Tên hàng' }).fill(`Bút bi ${run}`)
+  await cat.getByRole('textbox', { name: 'Đơn vị tính' }).fill('hộp')
+  await cat.getByRole('textbox', { name: /^Đơn giá mặc định/ }).fill('10005')
+  await cat.getByRole('combobox', { name: /^Thuế suất GTGT/ }).click()
   await cat.getByRole('option', { name: '8%' }).click()
-  await dialog.getByRole('button', { name: 'Lưu' }).click()
-  await expect(cat.getByText('Đã lưu mặt hàng.')).toBeVisible()
+  await cat.getByRole('button', { name: 'Thêm mặt hàng' }).click()
+  await expect(cat.getByRole('heading', { name: `Bút bi ${run}` })).toBeVisible()
+  await expect(cat.getByText('Đã thêm mặt hàng.')).toBeVisible()
 
   // Staff of A adds a customer of A.
   const staff = await as(browser, login.staff, '/sales/customers')

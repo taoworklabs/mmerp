@@ -29,15 +29,15 @@ async function open(page: Page, url: string) {
 }
 
 test('undo restores a retired item', async ({ page }) => {
-  await open(page, '/stock/items')
-  const row = page.getByRole('row', { name: new RegExp(`Bút toast ${run}`) })
-  await expect(row.getByText('Đang bán', { exact: true })).toBeVisible()
-  await row.getByRole('button', { name: 'Thao tác khác' }).click()
+  await open(page, `/stock/items/${item}`)
+  await expect(page.getByText('Đang bán', { exact: true })).toBeVisible()
+  // Retiring touches no document: it applies at once, with a way back.
+  await page.getByRole('button', { name: 'Thao tác khác' }).click()
   await page.getByRole('menuitem', { name: 'Ngừng bán' }).click()
   await expect(page.getByText(`Đã ngừng bán Bút toast ${run}.`)).toBeVisible()
-  await expect(row.getByText('Ngừng bán', { exact: true })).toBeVisible()
+  await expect(page.getByText('Ngừng bán', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Hoàn tác' }).click()
-  await expect(row.getByText('Đang bán', { exact: true })).toBeVisible()
+  await expect(page.getByText('Đang bán', { exact: true })).toBeVisible()
   await expect(page.getByText(`Đã ngừng bán Bút toast ${run}.`)).toBeHidden()
 })
 

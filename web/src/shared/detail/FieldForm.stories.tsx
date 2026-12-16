@@ -146,7 +146,8 @@ export const CodeTaken: Story = {
     await userEvent.click(page.getByRole('combobox', { name: /^Cấp bậc/ }))
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'Chuyên viên' }))
     await userEvent.click(page.getByRole('button', { name: 'Thêm giấy tờ' }))
-    await expect(page.getByRole('textbox', { name: /^Số CCCD/ })).toHaveFocus()
+    // The group focuses its first field on the next frame.
+    await waitFor(() => expect(page.getByRole('textbox', { name: /^Số CCCD/ })).toHaveFocus())
     await userEvent.click(page.getByRole('button', { name: 'Tạo nhân viên' }))
     await waitFor(() => expect(page.getByRole('textbox', { name: /^Mã/ })).toHaveAttribute('aria-invalid', 'true'))
     await expect(page.getByRole('textbox', { name: /^Họ tên/ })).toHaveValue('Nguyễn Văn An')

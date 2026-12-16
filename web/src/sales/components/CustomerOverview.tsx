@@ -233,7 +233,7 @@ export function RecentOrders({ customer }: { customer: number }) {
   return (
     <RecentRecords
       title={t('sales.customer.recent_orders')}
-      to={`/sales/orders?customer_id=${customer}`}
+      seeAll={{ to: `/sales/orders?customer_id=${customer}` }}
       query={useCustomerDocs('order', customer)}
       row={(d) => ({
         key: d.id,
