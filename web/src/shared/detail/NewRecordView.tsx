@@ -26,12 +26,12 @@ type Props<M> = {
   create: (record: M) => Promise<number | undefined>
   errorFields?: Record<string, string>
   submitLabel: string
-  // Above the cards, e.g. the partner a tax code already belongs to.
+  // Above the sections, e.g. the partner a tax code already belongs to.
   children?: ReactNode
 }
 
 // NewRecordView is the page of a new master record, the counterpart of its DetailView: the same
-// header and cards, the fields asked as inputs and saved at once; then the record's own page opens.
+// header and sections, the fields asked as inputs and saved at once; then the record's own page opens.
 export function NewRecordView<M>({ docType, actions, title, breadcrumbs, created, openAt, groups, initial, form, create, errorFields, submitLabel, children }: Props<M>) {
   const onCreated = useOpenCreated(docType, created, openAt)
   const gate = createGate(actions, 'create')

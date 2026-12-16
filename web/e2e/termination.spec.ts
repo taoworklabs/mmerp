@@ -47,8 +47,9 @@ test('HR terminates an employee through a termination, and the profile then show
   expect(await employeeDate()).toBe('2026-12-31')
 
   await page.goto(`/hrm/employees/${emp}`)
-  await expect(page.getByRole('region', { name: 'Thông tin chính' }).getByText('31/12/2026')).toBeVisible()
-  await expect(page.getByRole('link', { name: number })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Công việc' }).getByText('31/12/2026')).toBeVisible()
+  // The termination is one of the employee's relations, beside the profile.
+  await expect(page.getByRole('region', { name: 'Quan hệ' }).getByRole('link', { name: number })).toBeVisible()
   // The "more" menu is not rendered once it has nothing to offer.
   const main = page.getByRole('main')
   const more = main.getByRole('button', { name: 'Thao tác khác' })

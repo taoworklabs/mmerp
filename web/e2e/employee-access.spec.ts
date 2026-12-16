@@ -70,7 +70,9 @@ test('a sensitive field is masked, shown on request, and cleared when the permis
   await page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: 'Nhân viên' }).click()
   await reloaded
   await page.goto(`/hrm/employees/${ids.ea}`)
-  await expect(page.getByText('Không có quyền xem').first()).toBeVisible()
+  // Without the right to see them the papers are left out, not shown as forbidden.
+  await expect(page.getByRole('region', { name: 'Công việc' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Giấy tờ và ngân hàng' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: `Hiện ${field}` })).toHaveCount(0)
   await expect(page.locator(`input[value="${nationalId}"]`)).toHaveCount(0)
 
@@ -80,7 +82,7 @@ test('a sensitive field is masked, shown on request, and cleared when the permis
 
 test('show all reveals every sensitive value, each an audited read, and hide all masks them again', async ({ page }) => {
   await signInAs(page, hrA, `/hrm/employees/${ids.ea}`)
-  const card = page.getByRole('region', { name: 'Thông tin nhạy cảm' })
+  const card = page.getByRole('region', { name: 'Giấy tờ và ngân hàng' })
   const reads: string[] = []
   page.on('request', (r) => r.url().includes('/sensitive/') && reads.push(r.url()))
   await card.getByRole('button', { name: 'Hiện tất cả' }).click()

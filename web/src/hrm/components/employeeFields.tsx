@@ -1,11 +1,12 @@
-import { Anchor, Button } from '@mmerp/ui'
-import { IconAddressBook, IconClockHour4, IconEye, IconEyeOff, IconLock, IconUser } from '@tabler/icons-react'
+import { Anchor, Button, RecordLink } from '@mmerp/ui'
+import { IconAddressBook, IconBriefcase, IconClockHour4, IconEye, IconEyeOff, IconFileX, IconLock, IconUserCircle, IconUsers } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type Employee, type EmployeePatch } from '@/shared/api/hrm'
 import { useMe } from '@/shared/auth/me'
 import { defineFields, kinds, type Access, type FieldGroup } from '@/shared/detail'
 import { formatDate, today } from '@/shared/i18n'
+import { PersonAvatar } from '@/shared/ui/avatar'
 import { icon } from '@/shared/ui/theme'
 import { useShiftTypes } from '../hooks/useShifts'
 import { tenure } from '../tenure'
@@ -125,12 +126,13 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
     )
   })
 
+  // The groups in the order a new employee asks them; the employee's page shows relations in its
+  // aside and the others as its sections.
   return [
     {
-      key: 'main',
-      title: t('hrm.employee.section.main'),
-      icon: IconUser,
-      column: 'start',
+      key: 'work',
+      title: t('hrm.employee.section.work'),
+      icon: IconBriefcase,
       fields: [
         f.field('full_name', kinds.text({ maxLength: 200 }), { label: t('hrm.employee.full_name'), access: edit, required: true }),
         // Given when the employee is created (or taken from the series), never changed after.
@@ -141,20 +143,38 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
           required: true,
           display: () => e?.org_unit_name,
         }),
+        f.field('hire_date', kinds.date(), { label: t('hrm.employee.hire_date'), access: edit, required: true }),
+        // Leaving is recorded by a termination; the date shows once there is one.
+        ...(e?.termination_date ? [f.derived('termination_date', { label: t('hrm.employee.termination_date'), value: formatDate(e.termination_date) })] : []),
+      ],
+    },
+    {
+      key: 'relations',
+      title: t('hrm.employee.section.relations'),
+      icon: IconUsers,
+      fields: [
         f.field('manager_id', employeeKind({ current: manager, managerOf: e?.id }), {
           label: t('hrm.employee.manager'),
           access: edit,
-          display: () => manager && <EmployeeLink id={manager.id}>{`${manager.code} · ${manager.name}`}</EmployeeLink>,
+          display: () =>
+            manager && <RecordLink leading={<PersonAvatar name={manager.name} />} title={<EmployeeLink id={manager.id}>{manager.name}</EmployeeLink>} meta={manager.code} />,
         }),
-        f.field('hire_date', kinds.date(), { label: t('hrm.employee.hire_date'), access: edit, required: true }),
-        f.field('user_login', kinds.text({ maxLength: 200 }), { label: t('hrm.employee.user_login'), access: edit, hint: t('hrm.employee.user_login_hint') }),
-        // Leaving is recorded by a termination; the date shows once there is one, with the termination.
-        ...(e?.termination_date ? [f.derived('termination_date', { label: t('hrm.employee.termination_date'), value: formatDate(e.termination_date) })] : []),
+        f.field('user_login', kinds.text({ maxLength: 200 }), {
+          label: t('hrm.employee.user_login'),
+          access: edit,
+          hint: t('hrm.employee.user_login_hint'),
+          display: (v) => <RecordLink leading={<IconUserCircle {...icon.text} aria-hidden />} title={v} />,
+        }),
         ...(e?.termination
           ? [
               f.derived('termination', {
                 label: t('hrm.employee.termination'),
-                value: <Anchor render={<Link to={`/hrm/terminations/${e.termination.id}`} />}>{e.termination.number}</Anchor>,
+                value: (
+                  <RecordLink
+                    leading={<IconFileX {...icon.text} aria-hidden />}
+                    title={<Anchor render={<Link to={`/hrm/terminations/${e.termination.id}`} />}>{e.termination.number}</Anchor>}
+                  />
+                ),
               }),
             ]
           : []),
@@ -164,7 +184,6 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
       key: 'personal',
       title: t('hrm.employee.section.personal'),
       icon: IconAddressBook,
-      column: 'end',
       fields: [
         f.field('date_of_birth', kinds.date(), {
           label: t('hrm.employee.date_of_birth'),
@@ -177,14 +196,13 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
         }),
         f.field('phone', kinds.phone(), { label: t('hrm.employee.phone'), access: edit }),
         f.field('email', kinds.email(), { label: t('hrm.employee.email'), access: edit }),
-        f.field('address', kinds.textarea({ maxLength: 500 }), { label: t('hrm.employee.address'), access: edit, wide: true }),
+        f.field('address', kinds.textarea({ maxLength: 500 }), { label: t('hrm.employee.address'), access: edit }),
       ],
     },
     {
       key: 'attendance',
       title: t('hrm.employee.section.attendance'),
       icon: IconClockHour4,
-      column: 'start',
       fields: [
         f.field(
           'shift_type_id',
@@ -195,10 +213,11 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
       ],
     },
     {
-      key: 'sensitive',
-      title: t('hrm.employee.section.sensitive'),
+      key: 'papers',
+      title: t('hrm.employee.section.papers'),
+      // Each value shown is a read recorded in the activity.
+      description: e && canSensitive ? t('hrm.employee.section.papers_audited') : undefined,
       icon: IconLock,
-      column: 'end',
       fields: sensitive,
       // They usually come later, with the papers.
       later: t('hrm.employee.add_sensitive'),

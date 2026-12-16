@@ -1,0 +1,13 @@
+/* Each plain Panel keeps its own padding above and below; a rule between two of them is all the frame. */
+.root {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The [data-plain] arm outranks the plain Panel's own `border: none`, whatever order the CSS loads in. */
+.root > * + *,
+.root > [data-plain]:not(:first-child) {
+  border-top: 1px solid var(--mmerp-color-border);
+  border-radius: 0;
+}

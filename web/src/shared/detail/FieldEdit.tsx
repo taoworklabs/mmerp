@@ -1,4 +1,4 @@
-import { Button, CardColumns, FieldGrid, FieldPopover, FieldValue, Group, Panel, Stack, Text } from '@mmerp/ui'
+import { Button, CardColumns, FieldGrid, FieldPopover, FieldValue, Group, Panel, SectionStack, Stack, Text } from '@mmerp/ui'
 import { createContext, use, useEffect, useId, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { errorText } from '@/shared/i18n'
@@ -24,11 +24,17 @@ type Ctx = {
 
 const EditContext = createContext<Ctx | null>(null)
 
-// Stacked: the overview shares its width with a side column, so its cards go in one column.
-const StackContext = createContext(false)
+// How FieldGroups lays its groups out: cards in two columns; cards in one beside a side column
+// (stacked); or the record layout's sections, unframed and parted by rules, in one column.
+type Arrange = 'columns' | 'stacked' | 'sections'
+const ArrangeContext = createContext<Arrange>('columns')
 
 export function StackedFields({ children }: { children: ReactNode }) {
-  return <StackContext value={true}>{children}</StackContext>
+  return <ArrangeContext value="stacked">{children}</ArrangeContext>
+}
+
+export function SectionFields({ children }: { children: ReactNode }) {
+  return <ArrangeContext value="sections">{children}</ArrangeContext>
 }
 
 type ProviderProps<M> = {
@@ -98,33 +104,32 @@ function useEdit<M>() {
   return ctx as Omit<Ctx, 'model'> & { model: M }
 }
 
-// FieldGroups is a record's overview: its groups as cards in two columns (CardColumns; one beside a
-// side column, StackedFields), each field
-// read as label over value and, where its access says so, edited in a popover anchored to it.
+// FieldGroups is a record's values: its groups as sections (the record layout: unframed, parted by
+// rules, in one column) or as cards (two columns, or one beside a side column), each field read as
+// label over value and, where its access says so, edited in a popover anchored to it. A page puts
+// some groups beside the values (who manages the employee) by naming the keys each place shows.
 // A group whose fields are all hidden is left out.
-export function FieldGroups<M>({ groups }: { groups: FieldGroup<M>[] }) {
-  const stacked = use(StackContext)
-  const cards = groups.flatMap((g) => {
-    const shown = g.fields.filter((f) => f.access !== 'hidden')
-    if (!shown.length) return []
-    const Icon = g.icon
-    return [
-      {
-        key: g.key,
-        column: stacked ? 'start' : g.column,
-        content: (
-          <Panel title={g.title} icon={Icon && <Icon {...icon.text} aria-hidden />} actions={g.actions}>
-            <FieldGrid>
-              {shown.map((f) => (
-                <EditableField key={f.key} field={f} />
-              ))}
-            </FieldGrid>
-          </Panel>
-        ),
-      },
-    ]
+export function FieldGroups<M>({ groups, keys }: { groups: FieldGroup<M>[]; keys?: string[] }) {
+  const arrange = use(ArrangeContext)
+  const shown = groups.flatMap((g) => {
+    if (keys && !keys.includes(g.key)) return []
+    const fields = g.fields.filter((f) => f.access !== 'hidden')
+    return fields.length ? [{ group: g, fields }] : []
   })
-  return <CardColumns cards={cards} />
+  const panel = ({ group: g, fields }: (typeof shown)[number]) => {
+    const Icon = g.icon
+    return (
+      <Panel key={g.key} plain={arrange === 'sections'} title={g.title} description={g.description} icon={Icon && <Icon {...icon.text} aria-hidden />} actions={g.actions}>
+        <FieldGrid>
+          {fields.map((f) => (
+            <EditableField key={f.key} field={f} />
+          ))}
+        </FieldGrid>
+      </Panel>
+    )
+  }
+  if (arrange === 'sections') return shown.length > 0 && <SectionStack>{shown.map(panel)}</SectionStack>
+  return <CardColumns cards={shown.map((s) => ({ key: s.group.key, column: arrange === 'stacked' ? 'start' : (s.group.column ?? 'start'), content: panel(s) }))} />
 }
 
 function EditableField<M>({ field }: { field: Field<M> }) {
@@ -154,7 +159,7 @@ function EditableField<M>({ field }: { field: Field<M> }) {
       <FieldValue
         ref={anchor}
         label={field.label}
-        wide={field.wide}
+        span={field.span}
         empty={empty}
         active={open}
         extra={field.extra}

@@ -28,7 +28,7 @@ test('HR creates an employee with a sensitive field, edits it and adds a depende
   await page.getByRole('combobox', { name: 'Phòng ban' }).click()
   await page.getByRole('option', { name: `Phòng A ${run}` }).click()
   await page.getByRole('textbox', { name: 'Ngày vào làm' }).fill('05/01/2026')
-  await page.getByRole('button', { name: 'Thêm thông tin nhạy cảm' }).click()
+  await page.getByRole('button', { name: 'Thêm giấy tờ' }).click()
   await expect(page.getByRole('textbox', { name: 'Số CCCD hoặc hộ chiếu' })).toBeFocused()
   await page.getByRole('textbox', { name: 'Số CCCD hoặc hộ chiếu' }).fill('001099000111')
   await page.getByRole('button', { name: 'Tạo nhân viên' }).click()
@@ -38,7 +38,7 @@ test('HR creates an employee with a sensitive field, edits it and adds a depende
   await expect(page.getByText('Đã tạo nhân viên.')).toBeVisible()
   await page.mouse.move(0, 0)
   await expect(page.getByText('Đã tạo nhân viên.')).toBeHidden()
-  const main = page.getByRole('region', { name: 'Thông tin chính' })
+  const main = page.getByRole('region', { name: 'Công việc' })
   await expect(main.getByText('05/01/2026')).toBeVisible()
   await expect(page.getByText('••••••').first()).toBeVisible()
 
@@ -133,7 +133,7 @@ test('leaving a record asks only when something was edited', async ({ page }) =>
 
 test('an edit made on an older version is refused in its editor, then saved on the newer one', async ({ page, baseURL }) => {
   await signInAs(page, hrA, `/hrm/employees/${ids.ea}`)
-  const main = page.getByRole('region', { name: 'Thông tin chính' })
+  const main = page.getByRole('region', { name: 'Công việc' })
   const personal = page.getByRole('region', { name: 'Cá nhân và liên hệ' })
   await main.getByRole('button', { name: 'Sửa Họ tên' }).click()
   const editor = page.getByRole('dialog', { name: 'Sửa họ tên' })

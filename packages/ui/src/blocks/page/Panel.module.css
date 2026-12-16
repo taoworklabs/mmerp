@@ -28,3 +28,8 @@
   align-items: center;
   gap: var(--mmerp-space-xs);
 }
+
+/* Tied to the title above it rather than spaced like the content. */
+.description {
+  margin-top: calc(-1 * var(--mmerp-space-xs));
+}

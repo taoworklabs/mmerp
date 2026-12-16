@@ -129,13 +129,14 @@ Working example: `web/src/hrm/pages/EmployeePage.tsx` with `hrm/components/Emplo
 const f = defineFields<EmployeeEdit>()                      // the model the page edits, not the read DTO
 const groups: FieldGroup<EmployeeEdit>[] = [
   {
-    key: 'main', title: t('hrm.employee.section.main'), icon: IconUser, column: 'start',
+    key: 'work', title: t('hrm.employee.section.work'), icon: IconBriefcase,
     fields: [
       f.field('full_name', kinds.text({ maxLength: 200 }), { label: …, access: canEdit ? 'editable' : 'readonly', required: true }),
       f.derived('code', { label: …, value: e.code }),                       // shown, never edited
       f.field('org_unit_id', kinds.orgUnit({ … }), { label: …, access, display: () => e.org_unit_name }),
     ],
   },
+  { key: 'relations', title: t('hrm.employee.section.relations'), icon: IconUsers, fields: [/* manager, login, termination as RecordLink */] },
   …
 ]
 
@@ -145,10 +146,13 @@ const groups: FieldGroup<EmployeeEdit>[] = [
     breadcrumbs={[{ label: t('hrm.employees.title'), to: '/hrm/employees' }]}
     leading={<PersonAvatar name={e.full_name} size="lg" />}
     status={<EmployeeStatus status={e.status} />}
-    subtitle={/* code · unit · phone · email */}
-    facts={useEmployeeFacts(e)}                             // at most four
+    subtitle={[e.code, e.org_unit_name].join(' · ')}         // code and identifiers only
+    contact={{ phone: e.phone, email: e.email }}            // icon buttons after the subtitle
+    facts={useEmployeeFacts(e)}                             // 0–4, derived or from other records
     more={/* MenuAction children; the destructive one `danger`, confirmed */}
-    overview={<FieldGroups groups={groups} />}
+    layout="context"
+    overview={<FieldGroups groups={groups} keys={['work', 'personal', 'attendance', 'papers']} />}
+    aside={<FieldGroups groups={groups} keys={['relations']} />}   // then attachments count and recent activity
     tabs={[{ value: 'contracts', label: …, content: <ContractsTab … /> }, …]}   // full-width DataTables
     attachments={{ docType: employeeDocType, id: e.id }}
     activity={{ docType: employeeDocType, id: e.id }}
@@ -157,7 +161,7 @@ const groups: FieldGroup<EmployeeEdit>[] = [
 </FieldEditProvider>
 ```
 
-The adapter owns everything the frame does not: the data, each field's `access` from `allowed_actions`, the mutation (a field with its own endpoint, like the attendance fields, is routed there by the patch's keys), what to refresh after a save. A lookup of the module's own records (an employee) is a kind it defines with `defineKind`. A sensitive value is a `custom` field with `kinds.sensitive`: its presence and tail, "Hiện" an audited read, a new value typed into an empty input.
+Only a record moved to the context layout passes `layout="context"`; the others keep `column` on their groups and the cards until moved. The adapter owns everything the frame does not: the data, each field's `access` from `allowed_actions`, the mutation (a field with its own endpoint, like the attendance fields, is routed there by the patch's keys), what to refresh after a save. A lookup of the module's own records (an employee) is a kind it defines with `defineKind`. A sensitive value is a `custom` field with `kinds.sensitive`: its presence and tail, "Hiện" an audited read, a new value typed into an empty input.
 
 ## Settings list
 

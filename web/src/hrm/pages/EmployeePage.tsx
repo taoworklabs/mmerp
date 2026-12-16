@@ -1,4 +1,3 @@
-import { Anchor, Group } from '@mmerp/ui'
 import { IconUserOff } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -44,13 +43,9 @@ function EmployeeView({ employee: e }: { employee: Employee }) {
         breadcrumbs={[{ label: t('hrm.employees.title'), to: '/hrm/employees' }]}
         leading={<PersonAvatar name={e.full_name} size="lg" />}
         status={<EmployeeStatus status={e.status} />}
-        subtitle={
-          <Group gap="xs" render={<span />}>
-            {[e.code, e.org_unit_name, e.user_login].filter(Boolean).join(' · ')}
-            {e.phone && <Anchor href={`tel:${e.phone.replace(/\s/g, '')}`}>{e.phone}</Anchor>}
-            {e.email && <Anchor href={`mailto:${e.email}`}>{e.email}</Anchor>}
-          </Group>
-        }
+        // Who the employee is; their contacts are in the profile, called or written to from here.
+        subtitle={[e.code, e.org_unit_name].join(' · ')}
+        contact={{ phone: e.phone, email: e.email }}
         facts={facts}
         more={
           // Leaving is a termination document; the profile only links to it.
@@ -60,7 +55,9 @@ function EmployeeView({ employee: e }: { employee: Employee }) {
             </MenuAction>
           )
         }
-        overview={<FieldGroups groups={overview.groups} />}
+        layout="context"
+        overview={<FieldGroups groups={overview.groups} keys={['work', 'personal', 'attendance', 'papers']} />}
+        aside={<FieldGroups groups={overview.groups} keys={['relations']} />}
         tabs={[
           ...(e.allowed_actions.includes('view_contracts')
             ? [{ value: 'contracts', label: contractCount ? t('hrm.employee.tab.contracts_count', { count: contractCount }) : t('hrm.employee.tab.contracts'), content: <ContractsTab employee={e} /> }]

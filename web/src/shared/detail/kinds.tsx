@@ -202,6 +202,8 @@ export const kinds = {
     options: o,
     normalize: trimmed,
     width: 440,
+    // Long text reads across the section.
+    span: 'full',
   }),
   phone: <V extends Text>(): FieldKind<V> => ({
     display: (v) => <Anchor href={`tel:${String(v).replace(/\s/g, '')}`}>{v}</Anchor>,
