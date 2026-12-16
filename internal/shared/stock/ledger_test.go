@@ -27,7 +27,7 @@ type ledger struct {
 func newLedger(t *testing.T) *ledger {
 	t.Helper()
 	l := &ledger{fixture: newFixture(t)}
-	l.items = item.NewService(item.Deps{IAM: l.core.IAM, Audit: l.core.Audit, Numbering: l.core.Numbering})
+	l.items = item.NewService(item.Deps{IAM: l.core.IAM, Audit: l.core.Audit, Numbering: l.core.Numbering, Record: l.core.Record})
 	l.admin = l.user(t, "ledger", "admin")
 	id, _ := platform.ActorFrom(l.admin)
 	if _, err := l.core.IAM.GrantRole(l.core.Admin, id, "item", "admin", nil); err != nil {

@@ -72,7 +72,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	f.staff = f.ctxFor("staff", "staff@A", "partner.editor@A")
 	f.manager = f.ctxFor("manager", "manager@A", "partner.editor@A")
-	f.items = item.NewService(item.Deps{IAM: ids, Audit: core.Audit, Numbering: num})
+	f.items = item.NewService(item.Deps{IAM: ids, Audit: core.Audit, Numbering: num, Record: rec})
 	tr := func(v string) *string { return &v }
 	f.lot = must(t)(f.items.CreateItem(admin, item.NewItem{Code: "SUA", ItemFields: item.ItemFields{Name: "Sữa hộp", Unit: "thùng", Price: 50_000, VatRate: "8", Active: true, Tracking: tr("lot")}}))
 	f.serial = must(t)(f.items.CreateItem(admin, item.NewItem{Code: "MAY", ItemFields: item.ItemFields{Name: "Máy lọc nước", Unit: "cái", Price: 3_000_000, VatRate: "10", Active: true, Tracking: tr("serial")}}))

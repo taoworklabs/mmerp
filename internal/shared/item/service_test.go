@@ -8,6 +8,7 @@ import (
 
 	"github.com/taoworklabs/mmerp/internal/core/coretest"
 	"github.com/taoworklabs/mmerp/internal/core/iam"
+	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/platform"
 	"github.com/taoworklabs/mmerp/internal/shared/item"
 )
@@ -21,7 +22,7 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	core := coretest.New(t)
-	f := &fixture{core: core, items: item.NewService(item.Deps{IAM: core.IAM, Audit: core.Audit, Numbering: core.Numbering})}
+	f := &fixture{core: core, items: item.NewService(item.Deps{IAM: core.IAM, Audit: core.Audit, Numbering: core.Numbering, Record: core.Record})}
 	f.unit = must(t)(core.IAM.CreateOrgUnit(core.Admin, iam.OrgUnitInput{Kind: "company", Name: "C"}))
 	return f
 }
@@ -214,5 +215,73 @@ func TestItemVatRateFromCatalogue(t *testing.T) {
 	in.VatRate = "7"
 	if _, err := f.items.CreateItem(admin, item.NewItem{ItemFields: in}); !errors.Is(err, item.ErrInvalidVatRate) {
 		t.Fatalf("rate outside the catalogue: %v", err)
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// An item is a catalog record: read on its own with what the actor may do, each field edited on
+// its own at the version read, its files and history following the item's permissions.
+func TestItemRecord(t *testing.T) {
+	f := newFixture(t)
+	admin := f.user(t, "cat", "admin")
+	viewer := f.user(t, "viewer", "viewer")
+	id := must(t)(f.items.CreateItem(admin, item.NewItem{ItemFields: fields("Giấy", true)}))
+
+	it, err := f.items.Item(viewer, id)
+	if err != nil || it.Name != "Giấy" || it.Version != 1 || it.Tracking != "none" || slices.Contains(it.AllowedActions, "edit") {
+		t.Fatalf("viewer reads %+v %v", it, err)
+	}
+	if it, err := f.items.Item(admin, id); err != nil || !slices.Contains(it.AllowedActions, "edit") {
+		t.Fatalf("admin reads %+v %v", it, err)
+	}
+	if _, err := f.items.Item(f.user(t, "nobody"), id); !errors.Is(err, platform.ErrNotFound) {
+		t.Fatalf("nobody reads: %v", err)
+	}
+	if _, err := f.items.Item(admin, id+100); !errors.Is(err, platform.ErrNotFound) {
+		t.Fatalf("missing: %v", err)
+	}
+
+	// A field sent alone changes alone and moves the version on.
+	it, err = f.items.PatchItem(admin, id, item.ItemPatch{Version: 1, Name: ptr(" Giấy A4 ")})
+	if err != nil || it.Name != "Giấy A4" || it.Unit != "cái" || it.Price != 1000 || !it.Active || it.Version != 2 {
+		t.Fatalf("patch name %+v %v", it, err)
+	}
+	// An edit made on the older version is refused, even of another field.
+	if _, err := f.items.PatchItem(admin, id, item.ItemPatch{Version: 1, Price: ptr(int64(2000))}); !errors.Is(err, record.ErrVersionConflict) {
+		t.Fatalf("stale version: %v", err)
+	}
+	if it, err = f.items.PatchItem(admin, id, item.ItemPatch{Version: 2, Price: ptr(int64(0)), Active: ptr(false)}); err != nil || it.Price != 0 || it.Active || it.Name != "Giấy A4" || it.Version != 3 {
+		t.Fatalf("patch price and active %+v %v", it, err)
+	}
+	// Nothing changed: nothing written, the version stays.
+	if it, err = f.items.PatchItem(admin, id, item.ItemPatch{Version: 3, Active: ptr(false)}); err != nil || it.Version != 3 {
+		t.Fatalf("unchanged %+v %v", it, err)
+	}
+	// The list's full update moves the version on too, so a page open meanwhile hears of it.
+	if err := f.items.UpdateItem(admin, id, fields("Giấy A5", true)); err != nil {
+		t.Fatal(err)
+	}
+	if it, err = f.items.Item(admin, id); err != nil || it.Version != 4 || it.Tracking != "none" {
+		t.Fatalf("after update %+v %v", it, err)
+	}
+	if _, err := f.items.PatchItem(viewer, id, item.ItemPatch{Version: 4, Name: ptr("X")}); !errors.Is(err, platform.ErrForbidden) {
+		t.Fatalf("viewer patches: %v", err)
+	}
+	if _, err := f.items.PatchItem(admin, id+100, item.ItemPatch{Version: 1, Name: ptr("X")}); !errors.Is(err, platform.ErrNotFound) {
+		t.Fatalf("patch missing: %v", err)
+	}
+
+	ref := record.Ref{Type: item.Type, ID: id}
+	if ok, err := f.core.Record.Can(viewer, ref.Type, id, record.Attach); err != nil || ok {
+		t.Fatalf("viewer attaches: %v %v", ok, err)
+	}
+	if ok, err := f.core.Record.Can(admin, ref.Type, id, record.Attach); err != nil || !ok {
+		t.Fatalf("admin attaches: %v %v", ok, err)
+	}
+	// Created, then three edits; the unchanged patch left no trace.
+	h, err := f.core.Record.History(viewer, ref)
+	if err != nil || len(h) != 4 {
+		t.Fatalf("history %+v %v", h, err)
 	}
 }

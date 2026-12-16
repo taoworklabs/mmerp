@@ -3,6 +3,7 @@ package sales
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/shopspring/decimal"
 
 	"github.com/taoworklabs/mmerp/internal/modules/sales/internal/store"
@@ -67,8 +68,19 @@ func (s *Service) Availability(ctx context.Context, orgUnit int64, items []int64
 	return s.availability(ctx, le, items)
 }
 
+// Committed is what the company's posted orders still have to deliver of a stock item, for the
+// stock module, which has already checked the caller may view stock. It is one total: no order
+// shows through it.
+func (s *Service) Committed(ctx context.Context, item int64) (decimal.Decimal, error) {
+	rows, err := store.Availability.Run(ctx, store.AvailabilityParams{ItemIds: []int64{item}})
+	if err != nil || len(rows) == 0 {
+		return decimal.Zero, err
+	}
+	return decimal.NewFromString(rows[0].Committed)
+}
+
 func (s *Service) availability(ctx context.Context, legalEntity int64, items []int64) ([]ItemAvailability, error) {
-	rows, err := store.Availability.Run(ctx, store.AvailabilityParams{LegalEntityID: legalEntity, ItemIds: items})
+	rows, err := store.Availability.Run(ctx, store.AvailabilityParams{LegalEntityID: pgtype.Int8{Int64: legalEntity, Valid: true}, ItemIds: items})
 	if err != nil {
 		return nil, err
 	}

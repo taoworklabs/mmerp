@@ -1,8 +1,11 @@
 package stock_test
 
 import (
+	"context"
 	"errors"
 	"testing"
+
+	"github.com/shopspring/decimal"
 
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/platform"
@@ -106,5 +109,52 @@ func TestStockItemsPicker(t *testing.T) {
 	}
 	if len(got.Items) != 1 || got.Items[0].ID != stocked || got.Items[0].Tracking != item.TrackLot || got.Items[0].ID == inactive {
 		t.Fatalf("items %+v", got.Items)
+	}
+}
+
+// An item's stock sums lots per warehouse, leaves out warehouses holding none, and takes off
+// what the products have promised.
+func TestItemLevels(t *testing.T) {
+	l := newLedger(t)
+	it := l.item(t, item.TrackLot, false)
+	other, err := l.stock.CreateWarehouse(l.admin, stock.NewWarehouse{Code: "A2", WarehouseFields: stock.WarehouseFields{Name: "Kho 2", LegalEntityID: l.unit, Active: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, err := l.stock.CreateWarehouse(l.admin, stock.NewWarehouse{Code: "A3", WarehouseFields: stock.WarehouseFields{Name: "Kho 3", LegalEntityID: l.unit, Active: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.move(t, stock.Move{LineNo: 1, WarehouseID: l.wh, ItemID: it, Lot: lot("L1", nil), Quantity: qty(4)},
+		stock.Move{LineNo: 2, WarehouseID: l.wh, ItemID: it, Lot: lot("L2", nil), Quantity: qty(6)},
+		stock.Move{LineNo: 3, WarehouseID: other, ItemID: it, Lot: lot("L1", nil), Quantity: decimal.RequireFromString("2.5")},
+		stock.Move{LineNo: 4, WarehouseID: empty, ItemID: it, Lot: lot("L3", nil), Quantity: qty(1)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.move(t, stock.Move{LineNo: 1, WarehouseID: empty, ItemID: it, Lot: lot("L3", nil), Quantity: qty(-1)}); err != nil {
+		t.Fatal(err)
+	}
+	var asked []int64
+	l.stock.SetCommitmentSources(
+		func(_ context.Context, item int64) (decimal.Decimal, error) {
+			asked = append(asked, item)
+			return decimal.RequireFromString("3"), nil
+		},
+		func(context.Context, int64) (decimal.Decimal, error) { return decimal.RequireFromString("12.5"), nil },
+	)
+	viewer := l.user(t, "viewer", "viewer")
+	got, err := l.stock.ItemLevels(viewer, it)
+	if err != nil || got.OnHand != "12.500" || got.Committed != "15.500" || got.Available != "-3.000" || len(got.Warehouses) != 2 ||
+		got.Warehouses[0].WarehouseID != other || got.Warehouses[0].OnHand != "2.500" || got.Warehouses[1].WarehouseID != l.wh || got.Warehouses[1].OnHand != "10.000" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if len(asked) != 1 || asked[0] != it {
+		t.Fatalf("asked %v", asked)
+	}
+	if _, err := l.stock.ItemLevels(viewer, it+100); !errors.Is(err, platform.ErrNotFound) {
+		t.Fatalf("missing item: %v", err)
+	}
+	if _, err := l.stock.ItemLevels(l.user(t, "nobody"), it); !errors.Is(err, platform.ErrForbidden) {
+		t.Fatalf("nobody reads: %v", err)
 	}
 }

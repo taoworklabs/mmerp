@@ -172,7 +172,8 @@ Product description: [products/sales.md](./products/sales.md).
 
 - **Customer** (`sales.customer`, vi: "Khách hàng"): Sales' **partner role**: a partner the organisation sells to. One per partner per org unit at most. Owns the **owning org unit** that decides who sees it, payment terms, the active flag and its `code`; identity (name, tax code, address, contact) lives on the partner. Not synonymous with User.
 - **Customer code** (`code`, vi: "Mã khách hàng"): typed by the user or issued from the `sales.customer` code series, unique within the tenant, case-insensitive. Never changes after creation.
-- **Item** (`item.items`, vi: "Hàng hóa, dịch vụ"): one entry of the shared catalogue, goods or a service alike: code, name, unit, default unit price, default VAT rate. Tenant-wide.
+- **Item** (`item.items`, vi: "Hàng hóa, dịch vụ"): one entry of the shared catalogue, goods or a service alike: code, name, unit, default unit price, default VAT rate. Tenant-wide; a catalog record (`item.item`) with its own files and history.
+- **Retired item** (`active` false, vi: "Ngừng kinh doanh"): an item no new line may take. A line already holding it keeps it: the draft still saves and posts, and an order made from a quotation keeps the quotation's items. Retiring touches no document, so it is undone at once.
 - **Quotation** (`sales.quote`, vi: "Báo giá"): a document offering items to a customer at stated prices until its validity date (`valid_until`). `posted` means approved.
 - **Sales order** (`sales.order`, vi: "Đơn bán hàng"): a document recording what a customer ordered. `posted` means confirmed. Created from a quotation or directly.
 - **Line** (vi: "Dòng hàng"): one item on a quotation or order: description, quantity, unit price, discount, VAT rate, and the amounts computed from them.
@@ -182,7 +183,7 @@ Product description: [products/sales.md](./products/sales.md).
 - **Ordered** (vi: "Đã lên đơn"): a quotation that a non-cancelled sales order comes from. Derived, not stored.
 - **Expired** (vi: "Hết hiệu lực"): a quotation whose validity date is before today in the tenant time zone. Derived, not stored. An expired quotation cannot become an order.
 - **Delivery** (`sales.delivery`, vi: "Phiếu giao hàng"): a document taking goods of a confirmed sales order out of one warehouse. `posted` means the goods left. An order may have several (partial delivery).
-- **Delivered, committed, available** (vi: "Đã giao, Đã đặt, Khả dụng"): delivered sums an order line's posted deliveries; committed is what confirmed orders still owe; available is on hand less committed. Derived, not stored.
+- **Delivered, committed, available** (vi: "Đã giao, Đã đặt, Khả dụng"): delivered sums an order line's posted deliveries; committed is what confirmed orders still owe; available is on hand less committed. Derived, not stored. On an item's page the three are the whole company's, open to who may view stock.
 - **Delivery state** (vi: "Tình trạng giao hàng"): of an order, `none`, `partial` or `full` by delivered against ordered on its stock lines, or `not_applicable` when it has none. Derived, not stored.
 - **Sales invoice** (`sales.invoice`, vi: "Hoá đơn bán hàng"): a document billing quantities of a confirmed sales order's lines, at the order line's prices, discounts and VAT rates. `posted` means billed; its date is the revenue date. An order may have several. Not an e-invoice.
 - **Invoice state** (vi: "Tình trạng xuất hoá đơn"): of an order, `none`, `partial` or `full` by quantities on posted invoices against ordered, over all lines. Derived, not stored.

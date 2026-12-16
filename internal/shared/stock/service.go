@@ -29,7 +29,10 @@ var loadTranslations = sync.OnceValue(func() error {
 
 const warehouseSeries = "stock.warehouse"
 
-type Service struct{ d Deps }
+type Service struct {
+	d           Deps
+	commitments []CommitmentSource
+}
 
 // NewService registers the stock roles, the warehouse code series and the adjustment
 // document type; no product gates them.

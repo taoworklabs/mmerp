@@ -17,6 +17,8 @@ type cardOutput struct{ Body StockCard }
 
 type stockItemsOutput struct{ Body StockItemList }
 
+type itemStockOutput struct{ Body ItemStock }
+
 type warehouseInput struct{ Body NewWarehouse }
 
 type updateWarehouseInput struct {
@@ -32,6 +34,13 @@ func registerHandlers(api huma.API, s *Service) {
 		func(ctx context.Context, in *OnHandFilter) (*onHandOutput, error) {
 			l, err := s.OnHand(ctx, *in)
 			return &onHandOutput{Body: l}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "get-item-stock", Method: http.MethodGet, Path: "/stock/items/{id}",
+		Summary:     "Get an item's stock",
+		Description: "Across the company: on hand in each warehouse holding some, what posted orders still have to deliver, and what is left."},
+		func(ctx context.Context, in *platform.IDInput) (*itemStockOutput, error) {
+			l, err := s.ItemLevels(ctx, in.ID)
+			return &itemStockOutput{Body: l}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "list-stock-items", Method: http.MethodGet, Path: "/stock/items"},
 		func(ctx context.Context, in *StockItemFilter) (*stockItemsOutput, error) {

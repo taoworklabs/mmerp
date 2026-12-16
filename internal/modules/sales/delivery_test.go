@@ -680,3 +680,19 @@ func TestDeliveryRefusesExpiredLotAnyCase(t *testing.T) {
 		t.Fatalf("mixed-case expired lot: %v", err)
 	}
 }
+
+// Committed is what posted orders still have to deliver, for the stock module, which has checked
+// the caller already: it asks for no permission of its own.
+func TestCommittedForStock(t *testing.T) {
+	d := newDeliveries(t)
+	d.adjust(stock.AdjustmentLine{ItemID: d.goods, Quantity: "15", UnitCost: new(int64(100))})
+	d.posted(d.order, dl(1, "4"))
+	nobody := d.ctxFor("nobody")
+	got, err := d.sales.Committed(nobody, d.goods)
+	if err != nil || got.StringFixed(3) != "6.000" {
+		t.Fatalf("committed %v %v", got, err)
+	}
+	if got, err := d.sales.Committed(nobody, d.goods+1000); err != nil || !got.IsZero() {
+		t.Fatalf("unknown item %v %v", got, err)
+	}
+}

@@ -22,8 +22,10 @@ import (
 type salesFixture struct {
 	*jobsFixture
 	staffA, staffB  *client
+	catalog         *client
 	company, a      int64
 	customer, quote int64
+	item            int64
 }
 
 func newSalesFixture(t *testing.T, products []string) *salesFixture {
@@ -51,7 +53,9 @@ func newSalesFixture(t *testing.T, products []string) *salesFixture {
 }
 
 func (f *salesFixture) withData(catalog *client) *salesFixture {
+	f.catalog = catalog
 	item := f.id(catalog, "/api/items", `{"code":"BUT","name":"Bút bi","unit":"hộp","price":10005,"vat_rate":"8","active":true}`)
+	f.item = item
 	f.customer = f.id(f.staffA, "/api/sales/customers", fmt.Sprintf(`{"code":"KH1","partner":{"name":"Công ty Ánh Dương","tax_code":"0312345678",
 		"address":"5 Nguyễn Huệ","phone":null,"email":null,"contact_name":"Chị Hương"},"payment_terms":"30 ngày","org_unit_id":%d,"active":true}`, f.a))
 	f.quote = f.id(f.staffA, "/api/sales/quotes", fmt.Sprintf(`{"request_id":"7d7c1a52-6c8e-4f7a-9d0e-1f2a3b4c5d6e","date":"2026-03-10",
@@ -470,4 +474,40 @@ func TestPartnerRoles(t *testing.T) {
 		t.Errorf("staff B: got %+v, want none", got)
 	}
 	wantCode(t, f.staffA.do("GET", "/api/partners/999999/roles", ""), 404, "not_found")
+}
+
+// An item's page: read and patched at its version through the API, and its stock with what the
+// posted orders hold, handed in by Sales.
+func TestItemPageAPI(t *testing.T) {
+	f := newSalesFixture(t, []string{"sales"})
+	path := fmt.Sprintf("/api/items/%d", f.item)
+	var it struct {
+		Version        int32
+		Tracking       string
+		AllowedActions []string `json:"allowed_actions"`
+	}
+	if err := json.Unmarshal(f.ok(f.catalog, "GET", path, "", 200), &it); err != nil || it.Version != 1 || !slices.Contains(it.AllowedActions, "edit") {
+		t.Fatalf("read %+v %v", it, err)
+	}
+	// The quotation's pens are counted once the item is kept in stock.
+	if err := json.Unmarshal(f.ok(f.catalog, "PATCH", path, `{"version":1,"tracking":"quantity"}`, 200), &it); err != nil || it.Version != 2 || it.Tracking != "quantity" {
+		t.Fatalf("patch %+v %v", it, err)
+	}
+	wantCode(t, f.catalog.do("PATCH", path, `{"version":1,"name":"X"}`), 409, "version_conflict")
+	wantCode(t, f.catalog.do("PATCH", path, `{"version":2,"name":null}`), 422, "invalid_request")
+
+	f.moveQuote("posted")
+	var o struct{ ID int64 }
+	_ = json.Unmarshal(f.ok(f.staffA, "POST", fmt.Sprintf("/api/sales/quotes/%d/order", f.quote), "", 200), &o)
+	f.move("sales.order", "orders", o.ID, "posted")
+	var s struct {
+		OnHand    string `json:"on_hand"`
+		Committed string
+		Available string
+	}
+	if err := json.Unmarshal(f.ok(f.admin, "GET", fmt.Sprintf("/api/stock/items/%d", f.item), "", 200), &s); err != nil ||
+		s.OnHand != "0.000" || s.Committed != "12.000" || s.Available != "-12.000" {
+		t.Fatalf("stock %+v %v", s, err)
+	}
+	wantCode(t, f.staffA.do("GET", fmt.Sprintf("/api/stock/items/%d", f.item), ""), 403, "forbidden")
 }

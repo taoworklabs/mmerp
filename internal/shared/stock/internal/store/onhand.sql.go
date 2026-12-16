@@ -11,6 +11,59 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const itemExists = `-- name: ItemExists :one
+SELECT EXISTS (SELECT 1 FROM item.items WHERE id = $1)
+`
+
+func (q *Queries) ItemExists(ctx context.Context, itemID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, itemExists, itemID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const itemLevels = `-- name: ItemLevels :many
+SELECT w.id, w.code, w.name, sum(b.quantity)::numeric(15, 3)::text AS on_hand
+FROM stock.balances b JOIN stock.warehouses w ON w.id = b.warehouse_id
+WHERE b.item_id = $1
+GROUP BY w.id
+HAVING sum(b.quantity) <> 0
+ORDER BY lower(w.code), w.id
+`
+
+type ItemLevelsRow struct {
+	ID     int64
+	Code   string
+	Name   string
+	OnHand string
+}
+
+// What each warehouse holds of an item, lots and serials summed; warehouses holding none are left out.
+func (q *Queries) ItemLevels(ctx context.Context, itemID int64) ([]ItemLevelsRow, error) {
+	rows, err := q.db.Query(ctx, itemLevels, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ItemLevelsRow
+	for rows.Next() {
+		var i ItemLevelsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.OnHand,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const onHandListBase = `-- name: OnHandListBase :many
 SELECT b.warehouse_id || ':' || b.item_id || ':' || coalesce(b.lot_id, 0) || ':' || coalesce(b.serial_id, 0) AS key,
        b.warehouse_id, w.code AS warehouse_code, b.item_id, i.code AS item_code, i.name AS item_name, i.unit,

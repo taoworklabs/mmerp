@@ -3,6 +3,7 @@ package purchase
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/taoworklabs/mmerp/internal/platform/data"
@@ -194,7 +195,7 @@ func (s *Service) CreateOrder(ctx context.Context, in NewOrder) (id int64, err e
 		if err := s.d.Record.MayCreate(ctx, orderType, record.Header{OrgUnitID: in.OrgUnitID}); err != nil {
 			return err
 		}
-		p, err := s.prepareOrder(ctx, in.OrderFields)
+		p, err := s.prepareOrder(ctx, in.OrderFields, nil)
 		if err != nil {
 			return err
 		}
@@ -224,7 +225,11 @@ func (s *Service) UpdateOrder(ctx context.Context, id int64, in OrderUpdate) err
 		if _, err := s.d.Record.Read(ctx, record.Ref{Type: orderType, ID: id}); err != nil {
 			return err
 		}
-		p, err := s.prepareOrder(ctx, in.OrderFields)
+		held, err := store.OrderItemIDs.Run(ctx, id)
+		if err != nil {
+			return err
+		}
+		p, err := s.prepareOrder(ctx, in.OrderFields, held)
 		if err != nil {
 			return err
 		}
@@ -257,8 +262,9 @@ type preparedOrder struct {
 }
 
 // prepareOrder checks the fields, copies the supplier and items as they are now, and computes
-// every amount with the rounding mode of the org unit's legal entity.
-func (s *Service) prepareOrder(ctx context.Context, f OrderFields) (preparedOrder, error) {
+// every amount with the rounding mode of the org unit's legal entity. A retired item may stay on
+// the lines that already held it (held), so retiring one never stops a draft from being saved.
+func (s *Service) prepareOrder(ctx context.Context, f OrderFields, held []int64) (preparedOrder, error) {
 	var p preparedOrder
 	if f.ExpectedDate != nil && *f.ExpectedDate < f.Date {
 		return p, ErrExpectedDate
@@ -288,7 +294,7 @@ func (s *Service) prepareOrder(ctx context.Context, f OrderFields) (preparedOrde
 		items[r.ID] = r
 	}
 	for i, l := range f.Lines {
-		if it, ok := items[l.ItemID]; !ok || !it.Active {
+		if it, ok := items[l.ItemID]; !ok || !it.Active && !slices.Contains(held, l.ItemID) {
 			return p, errLine("item_inactive", i+1)
 		}
 	}

@@ -14,4 +14,5 @@ type ItemItem struct {
 	Active        bool
 	Tracking      string
 	AllowNegative bool
+	Version       int32
 }
