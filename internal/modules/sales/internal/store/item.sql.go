@@ -9,6 +9,31 @@ import (
 	"context"
 )
 
+const docItemIDs = `-- name: DocItemIDs :many
+SELECT DISTINCT item_id FROM sales.lines WHERE doc_id = $1
+`
+
+// The items a document's stored lines hold.
+func (q *Queries) DocItemIDs(ctx context.Context, docID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, docItemIDs, docID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var item_id int64
+		if err := rows.Scan(&item_id); err != nil {
+			return nil, err
+		}
+		items = append(items, item_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const itemOptionsBase = `-- name: ItemOptionsBase :many
 SELECT id, code, name FROM item.items
 `
@@ -41,7 +66,7 @@ func (q *Queries) ItemOptionsBase(ctx context.Context) ([]ItemOptionsBaseRow, er
 }
 
 const itemsByID = `-- name: ItemsByID :many
-SELECT id, code, name, unit, price, vat_rate, active, tracking, allow_negative FROM item.items WHERE id = ANY($1::bigint[])
+SELECT id, code, name, unit, price, vat_rate, active, tracking, allow_negative, version FROM item.items WHERE id = ANY($1::bigint[])
 `
 
 func (q *Queries) ItemsByID(ctx context.Context, ids []int64) ([]ItemItem, error) {
@@ -63,6 +88,7 @@ func (q *Queries) ItemsByID(ctx context.Context, ids []int64) ([]ItemItem, error
 			&i.Active,
 			&i.Tracking,
 			&i.AllowNegative,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -75,7 +101,7 @@ func (q *Queries) ItemsByID(ctx context.Context, ids []int64) ([]ItemItem, error
 }
 
 const lineItemsBase = `-- name: LineItemsBase :many
-SELECT id, code, name, unit, price, vat_rate, active, tracking, allow_negative FROM item.items
+SELECT id, code, name, unit, price, vat_rate, active, tracking, allow_negative, version FROM item.items
 `
 
 // data:base
@@ -98,6 +124,7 @@ func (q *Queries) LineItemsBase(ctx context.Context) ([]ItemItem, error) {
 			&i.Active,
 			&i.Tracking,
 			&i.AllowNegative,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}

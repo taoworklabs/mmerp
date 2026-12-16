@@ -7,6 +7,8 @@ package store
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const availability = `-- name: Availability :many
@@ -14,7 +16,7 @@ SELECT i.id AS item_id,
        coalesce((
            SELECT sum(b.quantity)
            FROM stock.balances b JOIN stock.warehouses w ON w.id = b.warehouse_id
-           WHERE w.legal_entity_id = $1 AND b.item_id = i.id
+           WHERE ($1::bigint IS NULL OR w.legal_entity_id = $1) AND b.item_id = i.id
        ), 0)::numeric(15, 3)::text AS on_hand,
        coalesce((
            SELECT sum(greatest(l.quantity - coalesce((
@@ -27,7 +29,7 @@ SELECT i.id AS item_id,
            FROM sales.lines l
            JOIN sales.headers h ON h.id = l.doc_id
            JOIN record.documents d ON d.id = l.doc_id
-           WHERE h.kind = 'order' AND d.status = 'posted' AND d.legal_entity_id = $1 AND l.item_id = i.id
+           WHERE h.kind = 'order' AND d.status = 'posted' AND ($1::bigint IS NULL OR d.legal_entity_id = $1) AND l.item_id = i.id
        ), 0)::numeric(15, 3)::text AS committed
 FROM item.items i
 WHERE i.id = ANY($2::bigint[]) AND i.tracking <> 'none'
@@ -35,7 +37,7 @@ ORDER BY i.id
 `
 
 type AvailabilityParams struct {
-	LegalEntityID int64
+	LegalEntityID pgtype.Int8
 	ItemIds       []int64
 }
 
@@ -46,7 +48,8 @@ type AvailabilityRow struct {
 }
 
 // Per stock item: on hand in the legal entity's warehouses, and what its posted orders
-// still have to deliver (posted deliveries only, never below 0 per line).
+// still have to deliver (posted deliveries only, never below 0 per line); with no legal
+// entity, across the whole company.
 func (q *Queries) Availability(ctx context.Context, arg AvailabilityParams) ([]AvailabilityRow, error) {
 	rows, err := q.db.Query(ctx, availability, arg.LegalEntityID, arg.ItemIds)
 	if err != nil {

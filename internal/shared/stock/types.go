@@ -120,6 +120,23 @@ type StockItem struct {
 	Tracking string `json:"tracking" enum:"quantity,lot,serial"`
 }
 
+// ItemStock is one item's stock across the company. Quantities are decimals as text.
+type ItemStock struct {
+	OnHand string `json:"on_hand"`
+	// What posted orders still have to deliver.
+	Committed string `json:"committed"`
+	// On hand less committed; below zero when more is promised than held.
+	Available  string           `json:"available"`
+	Warehouses []WarehouseLevel `json:"warehouses" nullable:"false" doc:"Those holding some, by code"`
+}
+
+type WarehouseLevel struct {
+	WarehouseID   int64  `json:"warehouse_id"`
+	WarehouseCode string `json:"warehouse_code"`
+	WarehouseName string `json:"warehouse_name"`
+	OnHand        string `json:"on_hand"`
+}
+
 type StockItemList struct {
 	Items []StockItem `json:"items" nullable:"false"`
 }

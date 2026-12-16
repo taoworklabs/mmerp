@@ -9,6 +9,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/record/recordtest"
 	"github.com/taoworklabs/mmerp/internal/modules/purchase"
 	"github.com/taoworklabs/mmerp/internal/platform"
+	"github.com/taoworklabs/mmerp/internal/shared/item"
 	"github.com/taoworklabs/mmerp/internal/shared/partner"
 )
 
@@ -140,4 +141,15 @@ func TestOrderList(t *testing.T) {
 	if _, err := f.purchase.LineItems(f.ctxFor("viewer", "viewer@A"), ""); !errors.Is(err, platform.ErrForbidden) {
 		t.Fatalf("viewer line items: %v", err)
 	}
+}
+
+// Retiring an item stops it from new lines only: an order that holds it still saves.
+func TestRetiredItemStaysOnOrders(t *testing.T) {
+	f := newFixture(t)
+	id := must(t)(f.purchase.CreateOrder(f.staff, purchase.NewOrder{RequestID: newRequest(), OrderFields: f.orderFields("2026-03-10")}))
+	f.check(f.items.UpdateItem(f.admin, f.transport, item.ItemFields{Name: "Vận chuyển", Unit: "chuyến", Price: 500_000, VatRate: "10", Active: false}))
+	o, err := f.purchase.Order(f.staff, id)
+	f.check(err)
+	f.check(f.purchase.UpdateOrder(f.staff, id, purchase.OrderUpdate{Version: o.Version, OrderFields: f.orderFields("2026-03-11")}))
+	wantCode(t, must2(f.purchase.CreateOrder(f.staff, purchase.NewOrder{RequestID: newRequest(), OrderFields: f.orderFields("2026-03-10")})), "item_inactive")
 }

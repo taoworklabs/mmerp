@@ -1752,13 +1752,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["get-item"];
         put: operations["update-item"];
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change some of an item's fields
+         * @description Changes the fields sent and returns the item as saved; a field left out is unchanged and none may be null. A version other than the stored one is version_conflict.
+         */
+        patch: operations["patch-item"];
         trace?: never;
     };
     "/jobs": {
@@ -2976,6 +2980,26 @@ export interface paths {
             cookie?: never;
         };
         get: operations["list-stock-items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an item's stock
+         * @description Across the company: on hand in each warehouse holding some, what posted orders still have to deliver, and what is left.
+         */
+        get: operations["get-item-stock"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4925,6 +4949,33 @@ export interface components {
             item_id: number;
             on_hand: string;
         };
+        ItemDetail: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/ItemDetail.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            allow_negative: boolean;
+            allowed_actions: string[];
+            code: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /**
+             * Format: int64
+             * @description Default unit price in đồng
+             */
+            price: number;
+            /** @enum {string} */
+            tracking: "none" | "quantity" | "lot" | "serial";
+            unit: string;
+            /** @description A VAT rate code: see list-vat-rates */
+            vat_rate: string;
+            /** Format: int32 */
+            version: number;
+        };
         ItemFields: {
             /**
              * Format: uri
@@ -4956,6 +5007,41 @@ export interface components {
             items: components["schemas"]["Item"][];
             /** Format: int64 */
             total: number;
+        };
+        ItemPatch: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/ItemPatch.json
+             */
+            readonly $schema?: string;
+            active?: boolean;
+            allow_negative?: boolean;
+            name?: string;
+            /** Format: int64 */
+            price?: number;
+            /** @enum {string} */
+            tracking?: "none" | "quantity" | "lot" | "serial";
+            unit?: string;
+            vat_rate?: string;
+            /**
+             * Format: int32
+             * @description The item's version the edit was made on; another is version_conflict
+             */
+            version: number;
+        };
+        ItemStock: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/ItemStock.json
+             */
+            readonly $schema?: string;
+            available: string;
+            committed: string;
+            on_hand: string;
+            /** @description Those holding some, by code */
+            warehouses: components["schemas"]["WarehouseLevel"][];
         };
         Job: {
             /**
@@ -8821,6 +8907,13 @@ export interface components {
              */
             legal_entity_id: number;
             name: string;
+        };
+        WarehouseLevel: {
+            on_hand: string;
+            warehouse_code: string;
+            /** Format: int64 */
+            warehouse_id: number;
+            warehouse_name: string;
         };
         WarehouseList: {
             /**
@@ -13523,6 +13616,37 @@ export interface operations {
             };
         };
     };
+    "get-item": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "update-item": {
         parameters: {
             query?: never;
@@ -13544,6 +13668,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "patch-item": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemPatch"];
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
             };
             /** @description Error */
             default: {
@@ -17208,6 +17368,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockItemList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-item-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemStock"];
                 };
             };
             /** @description Error */

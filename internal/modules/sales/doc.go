@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -249,7 +250,15 @@ func (s *Service) create(ctx context.Context, k kind, requestID string, f DocFie
 	if err := s.d.Record.MayCreate(ctx, k.docType, record.Header{OrgUnitID: f.OrgUnitID}); err != nil {
 		return 0, err
 	}
-	p, err := s.prepare(ctx, k, f)
+	// An order made from a quotation keeps the items the quotation holds.
+	var held []int64
+	if quoteID != nil {
+		var err error
+		if held, err = store.DocItemIDs.Run(ctx, *quoteID); err != nil {
+			return 0, err
+		}
+	}
+	p, err := s.prepare(ctx, k, f, held)
 	if err != nil {
 		return 0, err
 	}
@@ -277,7 +286,11 @@ func (s *Service) update(ctx context.Context, k kind, id int64, in DocUpdate) er
 		if _, err := s.d.Record.Read(ctx, record.Ref{Type: k.docType, ID: id}); err != nil {
 			return err
 		}
-		p, err := s.prepare(ctx, k, in.DocFields)
+		held, err := store.DocItemIDs.Run(ctx, id)
+		if err != nil {
+			return err
+		}
+		p, err := s.prepare(ctx, k, in.DocFields, held)
 		if err != nil {
 			return err
 		}
@@ -316,8 +329,9 @@ type prepared struct {
 }
 
 // prepare checks the fields, copies the customer and items as they are now, and computes
-// every amount with the rounding mode of the org unit's legal entity.
-func (s *Service) prepare(ctx context.Context, k kind, f DocFields) (prepared, error) {
+// every amount with the rounding mode of the org unit's legal entity. A retired item may stay on
+// the lines that already held it (held), so retiring one never stops a draft from being saved.
+func (s *Service) prepare(ctx context.Context, k kind, f DocFields, held []int64) (prepared, error) {
 	var p prepared
 	switch {
 	case k == quoteKind && (f.ValidUntil == nil || *f.ValidUntil < f.Date):
@@ -361,7 +375,7 @@ func (s *Service) prepare(ctx context.Context, k kind, f DocFields) (prepared, e
 	list := make([]int64, len(f.Lines))
 	for i, l := range f.Lines {
 		it, ok := items[l.ItemID]
-		if !ok || !it.Active {
+		if !ok || !it.Active && !slices.Contains(held, l.ItemID) {
 			return p, errLine("item_inactive", i+1)
 		}
 		list[i] = it.Price

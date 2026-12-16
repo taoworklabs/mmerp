@@ -42,6 +42,28 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (int64, 
 	return id, err
 }
 
+const getItem = `-- name: GetItem :one
+SELECT id, code, name, unit, price, vat_rate, active, tracking, allow_negative, version FROM item.items WHERE id = $1
+`
+
+func (q *Queries) GetItem(ctx context.Context, id int64) (ItemItem, error) {
+	row := q.db.QueryRow(ctx, getItem, id)
+	var i ItemItem
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Unit,
+		&i.Price,
+		&i.VatRate,
+		&i.Active,
+		&i.Tracking,
+		&i.AllowNegative,
+		&i.Version,
+	)
+	return i, err
+}
+
 const itemCodeTaken = `-- name: ItemCodeTaken :one
 SELECT EXISTS (SELECT 1 FROM item.items WHERE lower(code) = lower($1))
 `
@@ -54,7 +76,7 @@ func (q *Queries) ItemCodeTaken(ctx context.Context, lower string) (bool, error)
 }
 
 const itemListBase = `-- name: ItemListBase :many
-SELECT id, code, name, unit, price, vat_rate, active, tracking, allow_negative FROM item.items
+SELECT id, code, name, unit, price, vat_rate, active, tracking, allow_negative, version FROM item.items
 `
 
 // data:base
@@ -77,6 +99,7 @@ func (q *Queries) ItemListBase(ctx context.Context) ([]ItemItem, error) {
 			&i.Active,
 			&i.Tracking,
 			&i.AllowNegative,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -89,19 +112,32 @@ func (q *Queries) ItemListBase(ctx context.Context) ([]ItemItem, error) {
 }
 
 const lockItem = `-- name: LockItem :one
-SELECT id FROM item.items WHERE id = $1 FOR UPDATE
+SELECT id, code, name, unit, price, vat_rate, active, tracking, allow_negative, version FROM item.items WHERE id = $1 FOR UPDATE
 `
 
 // Waits for stock moves holding the row, so the update below sees them committed.
-func (q *Queries) LockItem(ctx context.Context, id int64) (int64, error) {
+func (q *Queries) LockItem(ctx context.Context, id int64) (ItemItem, error) {
 	row := q.db.QueryRow(ctx, lockItem, id)
-	err := row.Scan(&id)
-	return id, err
+	var i ItemItem
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Unit,
+		&i.Price,
+		&i.VatRate,
+		&i.Active,
+		&i.Tracking,
+		&i.AllowNegative,
+		&i.Version,
+	)
+	return i, err
 }
 
 const updateItem = `-- name: UpdateItem :one
 UPDATE item.items AS i SET name = $2, unit = $3, price = $4, vat_rate = $5, active = $6,
-    tracking = coalesce($7, tracking), allow_negative = coalesce($8, allow_negative)
+    tracking = coalesce($7, tracking), allow_negative = coalesce($8, allow_negative),
+    version = version + 1
 WHERE i.id = $1 AND ($7::text IS NULL OR $7 = i.tracking
     OR NOT EXISTS (SELECT 1 FROM stock.moves m WHERE m.item_id = i.id)) RETURNING code
 `

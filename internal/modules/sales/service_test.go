@@ -79,7 +79,7 @@ func newFixture(t *testing.T) *fixture {
 		return platform.WithActor(ctx, id)
 	}
 	f.staff, f.manager = f.ctxFor("staff", "staff@A", "partner.editor@A"), f.ctxFor("manager", "manager@A", "partner.editor@A")
-	f.items = item.NewService(item.Deps{IAM: ids, Audit: core.Audit, Numbering: num})
+	f.items = item.NewService(item.Deps{IAM: ids, Audit: core.Audit, Numbering: num, Record: rec})
 	f.pen = must(t)(f.items.CreateItem(admin, item.NewItem{Code: "BUT", ItemFields: item.ItemFields{Name: "Bút bi", Unit: "hộp", Price: 10_005, VatRate: "8", Active: true}}))
 	f.fix = must(t)(f.items.CreateItem(admin, item.NewItem{Code: "SUA", ItemFields: item.ItemFields{Name: "Sửa chữa", Unit: "giờ", Price: 250_000, VatRate: "10", Active: true}}))
 	f.customer = must(t)(s.CreateCustomer(f.staff, customer("KH1", f.a)))
@@ -896,5 +896,40 @@ func TestCustomerHistoryHoldsPartner(t *testing.T) {
 	f.check(err)
 	if len(h) == 0 || len(fromPartner(h)) > 0 {
 		t.Fatalf("without partner view %+v", h)
+	}
+}
+
+// Retiring an item stops it from new lines only: a draft that holds it still saves, and an order
+// made from a quotation keeps the quotation's items.
+func TestRetiredItemStaysOnDrafts(t *testing.T) {
+	f := newFixture(t)
+	retire := func(id int64, name string) {
+		f.check(f.items.UpdateItem(f.admin, id, item.ItemFields{Name: name, Unit: "hộp", Price: 10_005, VatRate: "8", Active: false}))
+	}
+	today := todayOf(t, f)
+	draft := must(t)(f.sales.CreateQuote(f.staff, sales.NewDoc{RequestID: newRequest(), DocFields: f.fields(today)}))
+	quote := must(t)(f.sales.CreateQuote(f.staff, sales.NewDoc{RequestID: newRequest(), DocFields: f.fields(today)}))
+	f.check(f.move(f.staff, "sales.quote", quote, record.Posted))
+	paper := must(t)(f.items.CreateItem(f.admin, item.NewItem{Code: "GIAY", ItemFields: item.ItemFields{Name: "Giấy", Unit: "ram", Price: 60_000, VatRate: "8", Active: true}}))
+	retire(f.pen, "Bút bi")
+	retire(paper, "Giấy")
+
+	// The draft held the pen: saved again, even with one more line of it.
+	q, err := f.sales.Quote(f.staff, draft)
+	f.check(err)
+	fl := f.fields(today)
+	fl.Lines = append(fl.Lines, fl.Lines[0])
+	f.check(f.sales.UpdateQuote(f.staff, draft, sales.DocUpdate{Version: q.Version, DocFields: fl}))
+	// It never held the paper.
+	q, err = f.sales.Quote(f.staff, draft)
+	f.check(err)
+	fl.Lines = append(fl.Lines, sales.LineInput{ItemID: paper, Description: "Giấy", Quantity: "1", UnitPrice: 60_000, DiscountPercent: "0", VatRate: "8"})
+	wantCode(t, f.sales.UpdateQuote(f.staff, draft, sales.DocUpdate{Version: q.Version, DocFields: fl}), "item_inactive")
+	// Nor does a new draft.
+	wantCode(t, must2(f.sales.CreateQuote(f.staff, sales.NewDoc{RequestID: newRequest(), DocFields: f.fields(today)})), "item_inactive")
+
+	order := must(t)(f.order(f.staff, quote))
+	if o, err := f.sales.Order(f.staff, order); err != nil || len(o.Lines) != 3 || o.Lines[0].ItemID != f.pen {
+		t.Fatalf("order from quote %+v %v", o, err)
 	}
 }

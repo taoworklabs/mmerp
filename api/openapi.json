@@ -4969,6 +4969,87 @@
         ],
         "type": "object"
       },
+      "ItemDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/ItemDetail.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "allow_negative": {
+            "type": "boolean"
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "price": {
+            "description": "Default unit price in đồng",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tracking": {
+            "enum": [
+              "none",
+              "quantity",
+              "lot",
+              "serial"
+            ],
+            "type": "string"
+          },
+          "unit": {
+            "maxLength": 30,
+            "minLength": 1,
+            "type": "string"
+          },
+          "vat_rate": {
+            "description": "A VAT rate code: see list-vat-rates",
+            "maxLength": 5,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "allowed_actions",
+          "id",
+          "code",
+          "name",
+          "unit",
+          "price",
+          "vat_rate",
+          "active",
+          "tracking",
+          "allow_negative"
+        ],
+        "type": "object"
+      },
       "ItemFields": {
         "additionalProperties": false,
         "properties": {
@@ -5053,6 +5134,100 @@
         "required": [
           "items",
           "total"
+        ],
+        "type": "object"
+      },
+      "ItemPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/ItemPatch.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "allow_negative": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "price": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tracking": {
+            "enum": [
+              "none",
+              "quantity",
+              "lot",
+              "serial"
+            ],
+            "type": "string"
+          },
+          "unit": {
+            "maxLength": 30,
+            "minLength": 1,
+            "type": "string"
+          },
+          "vat_rate": {
+            "maxLength": 5,
+            "type": "string"
+          },
+          "version": {
+            "description": "The item's version the edit was made on; another is version_conflict",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
+      "ItemStock": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/ItemStock.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "available": {
+            "type": "string"
+          },
+          "committed": {
+            "type": "string"
+          },
+          "on_hand": {
+            "type": "string"
+          },
+          "warehouses": {
+            "description": "Those holding some, by code",
+            "items": {
+              "$ref": "#/components/schemas/WarehouseLevel"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "on_hand",
+          "committed",
+          "available",
+          "warehouses"
         ],
         "type": "object"
       },
@@ -16446,6 +16621,31 @@
         ],
         "type": "object"
       },
+      "WarehouseLevel": {
+        "additionalProperties": false,
+        "properties": {
+          "on_hand": {
+            "type": "string"
+          },
+          "warehouse_code": {
+            "type": "string"
+          },
+          "warehouse_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "warehouse_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "warehouse_id",
+          "warehouse_code",
+          "warehouse_name",
+          "on_hand"
+        ],
+        "type": "object"
+      },
       "WarehouseList": {
         "additionalProperties": false,
         "properties": {
@@ -23779,6 +23979,105 @@
       }
     },
     "/items/{id}": {
+      "get": {
+        "operationId": "get-item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "core",
+          "core"
+        ]
+      },
+      "patch": {
+        "description": "Changes the fields sent and returns the item as saved; a field left out is unchanged and none may be null. A version other than the stored one is version_conflict.",
+        "operationId": "patch-item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemPatch"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Change some of an item's fields",
+        "tags": [
+          "core",
+          "core"
+        ]
+      },
       "put": {
         "operationId": "update-item",
         "parameters": [
@@ -29658,6 +29957,50 @@
             "description": "Error"
           }
         },
+        "tags": [
+          "core",
+          "core"
+        ]
+      }
+    },
+    "/stock/items/{id}": {
+      "get": {
+        "description": "Across the company: on hand in each warehouse holding some, what posted orders still have to deliver, and what is left.",
+        "operationId": "get-item-stock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemStock"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get an item's stock",
         "tags": [
           "core",
           "core"

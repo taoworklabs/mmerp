@@ -26,6 +26,18 @@ LEFT JOIN stock.serials s ON s.id = m.serial_id
 WHERE m.warehouse_id = @warehouse_id::bigint AND m.item_id = @item_id AND m.date BETWEEN @from_date::date AND @to_date::date
 ORDER BY m.date, m.id;
 
+-- name: ItemLevels :many
+-- What each warehouse holds of an item, lots and serials summed; warehouses holding none are left out.
+SELECT w.id, w.code, w.name, sum(b.quantity)::numeric(15, 3)::text AS on_hand
+FROM stock.balances b JOIN stock.warehouses w ON w.id = b.warehouse_id
+WHERE b.item_id = @item_id
+GROUP BY w.id
+HAVING sum(b.quantity) <> 0
+ORDER BY lower(w.code), w.id;
+
+-- name: ItemExists :one
+SELECT EXISTS (SELECT 1 FROM item.items WHERE id = @item_id);
+
 -- name: StockItems :many
 -- Active items with stock matching q in code or name, for stock document lines.
 SELECT id, code, name, unit, tracking FROM item.items
