@@ -44,8 +44,8 @@ One-line description: what the list holds, or the record's key facts
 | --- | --- |
 | Lists, wide documents (`fullWidth`), reports, the approval rule editor (diagram and side panel; below 1280px the panel is a drawer, its own small-screen layout) | Full width of the content area |
 | Form pages (`FormSection`, `Page centered`) | At most 1200px (`--mmerp-content-width`), the header centred with the content so both share a left edge |
-| A record's or document's page (`RecordPage`, `DocumentPage`) | At most 1440px (`--mmerp-detail-width`), header included; main and side column about 62/38, one column below 1024px |
-| A record's context column | 340px (`--mmerp-context-width`), 380px once the page body is 1360px wide (`--mmerp-context-width-wide`); the main column takes the rest; one column below 1024px |
+| A record's or document's page (`RecordPage`, `DocumentPage`) | At most 1440px (`--mmerp-detail-width`), header included; the main column beside the context column, one column below 1024px |
+| A record's or document's context column | 340px (`--mmerp-context-width`), 380px once the page body is 1360px wide (`--mmerp-context-width-wide`); the main column takes the rest; one column below 1024px |
 | Inbox list | 360px (`--mmerp-side-width`) |
 | Side panel (`SidePanel`), side-column content shown as a tab | 480px (`--mmerp-aside-width`, `readingWidth`) |
 | Modal (`FormModal`) | 440px (`md`), 620px with `wide` (`lg`), fullscreen below 1024px |
@@ -170,20 +170,25 @@ A partner has no tabs: its identity and contact in the main column; beside them 
 
 ```
 Leave › NP-0012
-← NP-0012                         [Từ chối] [Duyệt]  [Rút lại] [⋯]
-  Nguyễn Văn An · 3 days · [Pending approval]
-┌ main column ~62% ──────────────────────┐ ┌ side column ~38% ──────────────┐
-│ [banner: document error / period lock] │ │ Approval (every step)          │
-│ ▣ Request                       ✎ Sửa │ │ Attachments (2)                │
-│ Label        value                     │ │ Activity (comment, timeline)   │
-└────────────────────────────────────────┘ └────────────────────────────────┘
+← NP-0012 [Pending approval]                [Từ chối] [Duyệt]  [Rút lại] [⋯]
+  Nguyễn Văn An · Phòng Kế toán · Annual leave
+  Đang chờ
+  Trần Văn B
+ main column (the rest)                       context column 340px
+ ▣ Request                                    Approval (every step)
+ Label          Label          Label          ───────────────────────────
+ value ✎        value ✎        value ✎        Impact (who else is away)
+ ─────────────────────────────────────────    ───────────────────────────
+ ▣ Reason                                     Attachments (2)
+ value ✎                                      ───────────────────────────
+                                              Activity (comment, timeline)
 ```
 
-- `DocumentPage` builds on `DetailPage`. Header: number with `DocumentStatus` beside it (`status`), the person it is for (a link to their profile) and key facts under it; the actor's "Từ chối" and "Duyệt" (`ApprovalDecision`) when they decide the current step, then `DocumentActions` ("Rút lại" asks first).
-- Main column: the document's values as `FieldGroups` cards (leave, overtime, contract, termination), each value label over value; its pencil shows while `allowed_actions` has `edit` (a draft) and edits that value in a popover. An empty value is "+ Bổ sung" only while the draft may be edited, "—" once decided.
-- Side column, unframed (`Panel plain`, parted by rules): `ApprovalPanel` with `decideElsewhere` (the buttons are in the header) and `subject` ("gửi thay cho …" when sent for someone else); it lists every step ("Đã duyệt", "Đang chờ", "Chưa tới", "Từ chối"). Then `sections` (attachments), then the activity. The inbox keeps its own sticky Approve / Reject bar.
-- A document with a wide table (payroll, timesheet, quotation, order) sets `fullWidth`: no side column at any size, it shows its form (editable with `edit`, read-only otherwise) and actions stay in the header; from 1024px approval, sections and activity gather in one "Activity" tab next to "Details", two columns at the content width (approval and sections on the left, the activity feed on the right); below 1024px one tab per part.
-- Below 1024px (not `fullWidth`): one column, the side cards under the main ones, actions in a bar fixed to the bottom.
+- `DocumentPage` builds on `DetailPage`. Header: number with `DocumentStatus` beside it (`status`), the person it is for (a link to their profile) and key facts under it: first, while an approval is open, whom it waits on ("Đang chờ", two names then "và n người khác", "Quá hạn" when a step is overdue), then the page's own (an order's or invoice's "Đã thu" and "Còn phải thu" once it is invoiced or posted); the actor's "Từ chối" and "Duyệt" (`ApprovalDecision`) when they decide the current step, then `DocumentActions` ("Rút lại" asks first).
+- Main column: the document's values as `FieldGroups` sections, unframed and parted by rules as on a record (leave, overtime, contract, termination), each value label over value; its pencil shows while `allowed_actions` has `edit` (a draft) and edits that value in a popover. An empty value is "+ Bổ sung" only while the draft may be edited, "—" once decided.
+- Context column, the same as a record's (340px, 380px on a wide page), unframed (`Panel plain`, parted by rules): `ApprovalPanel` with `decideElsewhere` (the buttons are in the header) and `subject` ("gửi thay cho …" when sent for someone else); it lists every step ("Đã duyệt", "Đang chờ", "Chưa tới", "Từ chối"). Then the page's own sections (`aside`: a leave's impact, who else in the department is away over its days), the attachments, then the activity. The inbox keeps its own sticky Approve / Reject bar.
+- A document with a wide table (payroll, timesheet, quotation, order) sets `fullWidth`: no side column at any size, it shows its form (editable with `edit`, read-only otherwise) and actions stay in the header; from 1024px approval, sections and activity gather in one "Activity" tab next to "Details", two columns at the content width (approval and sections on the left, unframed and parted by rules as in the context column, the activity feed on the right); below 1024px one tab per part.
+- Below 1024px (not `fullWidth`): one column, the context column's parts under the values, actions in a bar fixed to the bottom.
 - **Activity is one standard everywhere:** documents and records show the same `ActivityFeed`, a card of its own: the comment box (one line until focused), a filter (all, comments, changes, reads), then one timeline newest first under day headings (each opens and closes its day; the day's lines indented under it), each line the time of day in a column, a 20px bullet (the person's avatar for plain doings and comments; a coloured icon for a status reached, a decision, a creation or a sensitive read) and one sentence: who in weight 600, the doing in `dimmed`, what to in weight 600. One changed field reads in the sentence (old struck out → new); a comment's text, or more fields, go in a sunken well under it. There is no separate discussion or history panel; old `?tab=discussion|history` links open the activity.
 
 ### Create page

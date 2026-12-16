@@ -180,8 +180,9 @@ test('one receipt settles the first invoice and part of the second; payment show
   await expect(page.getByText('Thu một phần').first()).toBeVisible()
   await page.goto(`/sales/orders/${order}`)
   await expect(page.getByText('Thu một phần').first()).toBeVisible()
-  // The order shows what was received of it, and each line what was invoiced.
-  await expect(page.getByText('Đã thu 1.180.000 / 2.180.000 đ')).toBeVisible()
+  // The order shows what was received of it and what is still to come, and each line what was invoiced.
+  await expect(page.locator('dt:text-is("Đã thu") + dd')).toHaveText(/^1\.180\.000\s₫$/)
+  await expect(page.locator('dt:text-is("Còn phải thu") + dd')).toHaveText(/^1\.000\.000\s₫$/)
   await expect(page.getByRole('columnheader', { name: 'Đã xuất hoá đơn' })).toBeVisible()
 
   const number = ((await (await staff.get(`/api/sales/receipts/${receipt}`)).json()) as { number: string }).number

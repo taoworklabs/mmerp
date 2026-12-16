@@ -81,6 +81,8 @@ test('an employee sends, withdraws and sends again; the manager approves one req
   await status(e, 'Nháp')
   await e.getByRole('button', { name: 'Gửi duyệt' }).click()
   await status(e, 'Chờ duyệt')
+  // Whom the request waits on is read first, in the header.
+  await expect(e.locator('dt:text-is("Đang chờ") + dd')).toHaveText(login.m)
   await e.getByRole('button', { name: 'Rút lại' }).click()
   // Withdrawing undoes the approvals so far, so it asks first.
   await e.getByRole('dialog').getByRole('button', { name: 'Rút lại' }).click()

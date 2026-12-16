@@ -24,15 +24,6 @@ type Ctx = {
 
 const EditContext = createContext<Ctx | null>(null)
 
-// How FieldGroups lays its groups out: a document's cards, one under the other; or a record's
-// sections, unframed and parted by rules.
-type Arrange = 'cards' | 'sections'
-const ArrangeContext = createContext<Arrange>('cards')
-
-export function SectionFields({ children }: { children: ReactNode }) {
-  return <ArrangeContext value="sections">{children}</ArrangeContext>
-}
-
 type ProviderProps<M> = {
   // The record as the page edits it, at the version saves are made on.
   model: M
@@ -100,13 +91,11 @@ function useEdit<M>() {
   return ctx as Omit<Ctx, 'model'> & { model: M }
 }
 
-// FieldGroups is a record's or document's values: its groups as sections on a record (unframed,
-// parted by rules) or as cards on a document, one under the other, each field read as
-// label over value and, where its access says so, edited in a popover anchored to it. A page puts
+// FieldGroups is a record's or document's values: its groups as sections, unframed and parted by
+// rules, one under the other, each field read as label over value and, where its access says so, edited in a popover anchored to it. A page puts
 // some groups beside the values (who manages the employee) by naming the keys each place shows.
 // A group whose fields are all hidden is left out.
 export function FieldGroups<M>({ groups, keys }: { groups: FieldGroup<M>[]; keys?: string[] }) {
-  const arrange = use(ArrangeContext)
   const shown = groups.flatMap((g) => {
     if (keys && !keys.includes(g.key)) return []
     const fields = g.fields.filter((f) => f.access !== 'hidden')
@@ -115,7 +104,7 @@ export function FieldGroups<M>({ groups, keys }: { groups: FieldGroup<M>[]; keys
   const panel = ({ group: g, fields }: (typeof shown)[number]) => {
     const Icon = g.icon
     return (
-      <Panel key={g.key} plain={arrange === 'sections'} title={g.title} description={g.description} icon={Icon && <Icon {...icon.text} aria-hidden />} actions={g.actions}>
+      <Panel key={g.key} plain title={g.title} description={g.description} icon={Icon && <Icon {...icon.text} aria-hidden />} actions={g.actions}>
         <FieldGrid>
           {fields.map((f) => (
             <EditableField key={f.key} field={f} />
@@ -125,7 +114,7 @@ export function FieldGroups<M>({ groups, keys }: { groups: FieldGroup<M>[]; keys
     )
   }
   if (!shown.length) return null
-  return arrange === 'sections' ? <SectionStack>{shown.map(panel)}</SectionStack> : <Stack gap="lg">{shown.map(panel)}</Stack>
+  return <SectionStack>{shown.map(panel)}</SectionStack>
 }
 
 function EditableField<M>({ field }: { field: Field<M> }) {

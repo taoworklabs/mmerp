@@ -60,7 +60,6 @@
   "purchase.invoice.line.remaining": "Còn phải nhận hoá đơn",
   "purchase.invoice.line.remaining_hint": "Còn phải nhận hoá đơn: {{quantity}}",
   "purchase.invoice.note": "Ghi chú",
-  "purchase.invoice.paid_of": "Đã trả {{paid}} / {{total}} đ",
   "purchase.invoice.payment_link": "Phiếu chi {{number}} · {{amount}} đ",
   "purchase.invoice.print": "In hoá đơn",
   "purchase.invoice.section.general": "Hoá đơn",
@@ -119,7 +118,6 @@
   "purchase.order.invoice_state.partial": "Có hoá đơn một phần",
   "purchase.order.invoice_state.title": "Hoá đơn",
   "purchase.order.invoices_all": "Xem tất cả hoá đơn",
-  "purchase.order.paid_of": "Đã trả {{paid}} / {{total}} đ",
   "purchase.order.print": "In đơn hàng",
   "purchase.order.receipt_state.full": "Đã nhận đủ",
   "purchase.order.receipt_state.none": "Chưa nhận",
@@ -206,5 +204,7 @@
   "purchase.supplier.deactivate_none": "Nhà cung cấp sẽ không được đưa vào chứng từ mới cho đến khi được kích hoạt lại.",
   "purchase.supplier.deactivated": "Đã ngừng giao dịch với {{name}}.",
   "purchase.supplier.reactivate": "Kích hoạt lại",
-  "purchase.supplier.reactivated": "Đã kích hoạt lại {{name}}."
+  "purchase.supplier.reactivated": "Đã kích hoạt lại {{name}}.",
+  "purchase.fact.paid": "Đã trả",
+  "purchase.fact.payable": "Còn phải trả"
 }

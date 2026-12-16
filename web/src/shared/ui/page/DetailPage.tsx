@@ -16,9 +16,9 @@ type Props = Omit<PageHeaderProps, 'tabs' | 'withBack' | 'plain'> & {
 }
 
 // DetailPage: the frame of a document's page (DocumentPage). Header with back, title and status,
-// key facts, actions on the right; then the main column (the values, in cards) and a side column at
-// about 60/40 of plain Panels parted by rules, one column below 1024px with the side column under
-// the main one. Header and columns share one width and left edge.
+// key facts, actions on the right; then the main column (the values, as sections) and an aside of
+// fixed width of plain Panels parted by rules, as on a record's page; one column below 1024px with
+// the aside under the main one. Header and columns share one width and left edge.
 export function DetailPage({ more, banner, side, narrowActions, actions, children, ...header }: Props) {
   const wide = useMediaQuery(`(min-width: ${breakpoint.md})`, true)
   // Rendered in one place only, so each action exists once on the page.
@@ -32,7 +32,7 @@ export function DetailPage({ more, banner, side, narrowActions, actions, childre
   return (
     <Page {...header} withBack actions={all} centered="detail">
       {banner}
-      <RecordColumns ratio="document" main={children} side={side} />
+      <RecordColumns main={children} side={side} />
       {bar && <ActionBar>{narrowActions}</ActionBar>}
     </Page>
   )

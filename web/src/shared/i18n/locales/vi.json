@@ -380,6 +380,8 @@
   "shared.rule.due_hours_hint": "Để trống nếu không có hạn. Quá hạn thì nhắc người duyệt và người gửi.",
   "shared.rule.reason.invalid_due": "Thời hạn phải từ 1 đến 720 giờ.",
   "shared.approval.overdue": "Quá hạn",
+  "shared.approval.fact.waiting": "Đang chờ",
+  "shared.approval.fact.more": "và {{n}} người khác",
   "shared.approval.due": "Hạn: {{at}}",
   "shared.rule.always": "Luôn chạy",
   "shared.rule.cond_all": "Tất cả điều kiện đúng",

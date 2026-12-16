@@ -43,10 +43,10 @@ export function LeavePage() {
         l.leave_type_name,
       ]}
       subject={l.employee_name}
+      aside={[{ key: 'impact', title: t('hrm.leave.impact'), content: <LeaveImpact overlapping={overlapping.data} /> }]}
       attachments
     >
       <LeaveDetails key={l.id} leave={l} deducts={deducts} />
-      <LeaveImpact overlapping={overlapping.data} />
     </DocumentScreen>
   )
 }

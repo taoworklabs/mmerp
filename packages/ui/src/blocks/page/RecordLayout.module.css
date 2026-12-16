@@ -1,5 +1,5 @@
-/* One column below 64em, the side column under the main one; from there 1.6/1 (record), 62/38
-   (document), or a fixed side column beside values that take the rest (context). */
+/* One column below 64em, the side column under the main one; from there a fixed side column beside
+   values that take the rest. */
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -8,15 +8,7 @@
 }
 
 @media (min-width: 64em) {
-  .columns[data-ratio='record'] {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  }
-
-  .columns[data-ratio='document'] {
-    grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
-  }
-
-  .columns[data-ratio='context'] {
+  .columns {
     grid-template-columns: minmax(0, 1fr) var(--mmerp-context-width);
   }
 }
@@ -27,7 +19,7 @@
 
 /* 1360px of page: the side column takes its wide width and the values still keep three columns. */
 @container (min-width: 85rem) {
-  .columns[data-ratio='context'] {
+  .columns {
     grid-template-columns: minmax(0, 1fr) var(--mmerp-context-width-wide);
   }
 }
@@ -37,7 +29,7 @@
   min-width: 0;
 }
 
-/* The side column's parts are unframed, so the values in the cards read first; rules part them.
+/* The side column's parts are unframed, so the values read first; rules part them.
    The [data-plain] arm outranks the plain Panel's own `border: none`. */
 .side > * + *,
 .side > [data-plain]:not(:first-child) {

@@ -3,7 +3,7 @@ import { IconFileInvoice, IconPackageImport } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { DocumentScreen, DocumentStatus } from '@/shared/document'
-import { formatNumber } from '@/shared/i18n'
+import { formatMoney } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { icon } from '@/shared/ui/theme'
 import { DocForm } from '../components/DocForm'
@@ -32,7 +32,6 @@ export function OrderPage() {
       subtitle={[
         d.supplier.name,
         d.org_unit_name,
-        invoices.length > 0 && d.paid !== undefined && t('purchase.order.paid_of', { paid: formatNumber(d.paid), total: formatNumber(d.total) }),
         goodsReceipts.length > 0 && (
           <Group gap="xs" render={<span />}>
             {goodsReceipts.map((r) => (
@@ -65,6 +64,14 @@ export function OrderPage() {
         ),
       ]}
       badges={<DocProgress doc={d} />}
+      facts={
+        invoices.length > 0 && d.paid !== undefined
+          ? [
+              [t('purchase.fact.paid'), formatMoney(d.paid)],
+              [t('purchase.fact.payable'), formatMoney(d.total - d.paid)],
+            ]
+          : []
+      }
       attachments
       // The editable lines table needs the whole width; approval and history become tabs.
       fullWidth

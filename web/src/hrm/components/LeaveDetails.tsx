@@ -1,12 +1,11 @@
-import { FieldList, Group, Panel, Stack, Text } from '@mmerp/ui'
-import { IconCalendarEvent, IconUsers } from '@tabler/icons-react'
+import { FieldList, Group, Stack, Text } from '@mmerp/ui'
+import { IconCalendarEvent } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Leave, type LeaveListItem } from '@/shared/api/hrm'
 import { useInvalidateRecord } from '@/shared/area'
 import { defineFields, FieldEditProvider, FieldGroups, kinds, type FieldGroup } from '@/shared/detail'
 import { DocumentStatus } from '@/shared/document'
 import { formatDate, formatDecimal } from '@/shared/i18n'
-import { icon } from '@/shared/ui/theme'
 import { useLeaveTypes } from '../hooks/useLeave'
 import { leaveDocType } from '../keys'
 import { EmployeeLink } from './EmployeeLink'
@@ -78,39 +77,38 @@ export function LeaveDetails({ leave: l, deducts }: { leave: Leave; deducts: boo
   )
 }
 
-// LeaveImpact is who else is away from the department over the same days, and who takes the work over.
+// LeaveImpact is who else is away from the department over the same days, and who takes the work
+// over: a section of the request's aside.
 export function LeaveImpact({ overlapping }: { overlapping: LeaveListItem[] | undefined }) {
   const { t } = useTranslation()
   return (
-    <Panel title={t('hrm.leave.impact')} icon={<IconUsers {...icon.text} aria-hidden />}>
-      <FieldList
-        stacked
-        rows={[
-          // A list of people and dates: the whole width of the card.
-          [
-            t('hrm.leave.overlapping'),
-            overlapping === undefined ? (
-              '—'
-            ) : overlapping.length === 0 ? (
-              t('hrm.leave.overlapping_none')
-            ) : (
-              <Stack gap="xxs">
-                {overlapping.map((x) => (
-                  <Group key={x.id} gap="xs" wrap={false}>
-                    <EmployeeLink id={x.employee_id}>{x.employee_name}</EmployeeLink>
-                    <Text size="sm" tone="dimmed">
-                      {`${formatDate(x.start_date)} – ${formatDate(x.end_date)}`}
-                    </Text>
-                    <DocumentStatus docType={leaveDocType} status={x.status} />
-                  </Group>
-                ))}
-              </Stack>
-            ),
-            'wide',
-          ],
-          [t('hrm.leave.handover'), '—'],
-        ]}
-      />
-    </Panel>
+    <FieldList
+      stacked
+      rows={[
+        // A list of people and dates: the whole width of the section.
+        [
+          t('hrm.leave.overlapping'),
+          overlapping === undefined ? (
+            '—'
+          ) : overlapping.length === 0 ? (
+            t('hrm.leave.overlapping_none')
+          ) : (
+            <Stack gap="xxs">
+              {overlapping.map((x) => (
+                <Group key={x.id} gap="xs" wrap={false}>
+                  <EmployeeLink id={x.employee_id}>{x.employee_name}</EmployeeLink>
+                  <Text size="sm" tone="dimmed">
+                    {`${formatDate(x.start_date)} – ${formatDate(x.end_date)}`}
+                  </Text>
+                  <DocumentStatus docType={leaveDocType} status={x.status} />
+                </Group>
+              ))}
+            </Stack>
+          ),
+          'wide',
+        ],
+        [t('hrm.leave.handover'), '—'],
+      ]}
+    />
   )
 }
