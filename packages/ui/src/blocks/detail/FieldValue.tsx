@@ -2,6 +2,7 @@ import type * as React from 'react'
 import { cx } from '../../internal/cx.ts'
 import { PencilIcon } from '../../internal/icons.tsx'
 import { ActionIcon } from '../../primitives/input/ActionIcon.tsx'
+import type { FieldSpan } from './FieldGrid.tsx'
 import styles from './FieldValue.module.css'
 
 export interface FieldValueProps extends Omit<React.ComponentPropsWithRef<'div'>, 'children'> {
@@ -10,8 +11,8 @@ export interface FieldValueProps extends Omit<React.ComponentPropsWithRef<'div'>
   children: React.ReactNode
   // Shown dimmed: nothing is stored.
   empty?: boolean
-  // Takes the whole row of its FieldGrid (an address).
-  wide?: boolean
+  // Columns of its FieldGrid it takes: two, or the whole row (an address).
+  span?: FieldSpan
   // Makes the value editable: the pencil and a click on the value call it.
   onEdit?: () => void
   // The pencil's accessible name, e.g. "Sửa Điện thoại".
@@ -29,11 +30,11 @@ export interface FieldValueProps extends Omit<React.ComponentPropsWithRef<'div'>
 // FieldValue is one label over its value in a FieldGrid. Editable, the value reads as text with a
 // pencil after it; a click on either opens the editor, which the page shows in a FieldPopover
 // anchored here. Nothing in the field moves when the editor opens or closes.
-export function FieldValue({ label, children, empty, wide, onEdit, editLabel, editRef, active, extra, note, className, ...props }: FieldValueProps) {
+export function FieldValue({ label, children, empty, span, onEdit, editLabel, editRef, active, extra, note, className, ...props }: FieldValueProps) {
   return (
     <div
       className={cx(styles.root, className)}
-      data-wide={wide ? '' : undefined}
+      data-span={span}
       data-editable={onEdit ? '' : undefined}
       data-active={active ? '' : undefined}
       {...props}

@@ -52,6 +52,11 @@ export const DocumentRatio: Story = {
   args: { main, side, ratio: 'document' },
 }
 
+// The record layout: the side column keeps 340px (380px from 1360px of page), the values the rest.
+export const ContextRatio: Story = {
+  args: { main, side, ratio: 'context' },
+}
+
 // The bar only shows below 64em, where the page header no longer has room for the actions.
 export const WithActionBar: Story = {
   globals: { viewport: { value: 'drawer' } },

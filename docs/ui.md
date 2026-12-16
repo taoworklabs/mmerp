@@ -32,7 +32,7 @@ Below 1024px, page templates switch layout on their own. Areas do not write thei
 | Navigation bar | Hidden behind a menu button in the header, opens as a drawer |
 | `ListPage` | The table becomes a list of cards. Each `DataTable` column declares its role: `title` (first line of the card), `status`, `meta` (secondary line) or `hidden` (not shown on the card). The search box takes a whole line and the filter chips wrap under it; saved views and columns are not offered |
 | `DocumentPage` | One column: the side column's parts (approval, attachments, activity) follow the main column's cards. Action buttons become a bar fixed to the bottom of the screen. A full-width document (`fullWidth`) puts its side column in tabs under the page header instead: "Chi tiết · Duyệt · Đính kèm · Hoạt động" (Details · Approval · Attachments · Activity); old links to the discussion or history tab open "Hoạt động" |
-| `RecordPage` | Overview in one column, the right column's digests under the cards; key facts two to a row below 768px; the tab line scrolls sideways; actions stay in the header |
+| `RecordPage` | Overview in one column, the right column's digests (on the context layout: relations, attachments count, recent activity) under the values; key facts two to a row below 768px; the tab line scrolls sideways; actions stay in the header |
 | `InboxPage` | Switches from two columns to list → detail: the list fills the screen; picking an item opens its detail full screen, with a back button. The browser's Back button also returns to the list |
 | `FormModal` | Full screen |
 | Success notification | Shown top centre, so it does not cover the action bar at the bottom |
@@ -324,7 +324,7 @@ The rules above are enforced by tools wherever tools can do it:
 - [ ] Uses a page template from `shared/ui/page`; no page-level layout of its own.
 - [ ] No custom colours, font sizes or spacing; no inline `style`.
 - [ ] Document status shown with `<DocumentStatus>`; action buttons come from `allowed_actions` through `<DocumentActions>`.
-- [ ] A record's or document's comments and history are its `ActivityFeed`, a card of its own, never a tab (a `RecordPage`'s "Hoạt động" tab excepted); a record's or document's values are `FieldGroups` cards in a `DetailView` or `DocumentScreen`, each value edited in its popover; an empty value the user may fill in shows "+ Bổ sung".
+- [ ] A record's or document's comments and history are its `ActivityFeed`, a card of its own, never a tab (a `RecordPage`'s "Hoạt động" tab excepted); a record's or document's values are `FieldGroups` (cards, or flat sections on a record's context layout) in a `DetailView` or `DocumentScreen`, each value edited in its popover; an empty value the user may fill in shows "+ Bổ sung".
 - [ ] All states present: loading, empty, error, forbidden, read-only.
 - [ ] Filters, sort, page and tab live in the URL.
 - [ ] Each view has exactly one primary button; button names are specific verbs; destructive actions ask for confirmation.

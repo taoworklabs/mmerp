@@ -33,13 +33,16 @@ function useAttachments(docType: string, id: number) {
 }
 
 // useAttachmentSection is the attachments of a record as a DocumentPage section, its count in the title.
-export function useAttachmentSection(docType: string, id: number): DocumentSection {
+export function useAttachmentSection(docType: string, id: number): DocumentSection & { count?: number } {
   const { t } = useTranslation()
-  const count = useAttachments(docType, id).data?.items.length
+  const q = useAttachments(docType, id)
+  const count = q.data?.items.length
   return {
     key: 'attachments',
     title: sectionTitle(t, 'shared.attachments.title', count),
     content: <AttachmentPanel docType={docType} id={id} />,
+    // How many files the user may see; unknown while loading, and none when they may not see them.
+    count: q.data?.hidden ? 0 : count,
   }
 }
 

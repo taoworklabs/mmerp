@@ -1,4 +1,11 @@
-/* The fields' own padding makes the gaps; the grid pulls it back so values line up with the title. */
+/* The grid answers to its own width, so it is measured on this wrapper. */
+.container {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+/* The fields' own padding makes the gaps (24px between values); the grid pulls it back so values line
+   up with the title. Inputs have no such padding: the gaps are the grid's own. */
 .root {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -7,8 +14,32 @@
   margin: calc(-1 * var(--mmerp-space-xs));
 }
 
-@media (min-width: 48em) {
+.root[data-inputs] {
+  gap: var(--mmerp-space-md) var(--mmerp-space-lg);
+  margin: 0;
+}
+
+.cell {
+  min-width: 0;
+}
+
+.root > [data-span='full'] {
+  grid-column: 1 / -1;
+}
+
+/* 520px and 900px. Container queries cannot read custom properties, so the sizes are written here. */
+@container (min-width: 32.5rem) {
   .root {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .root > [data-span='2'] {
+    grid-column: span 2;
+  }
+}
+
+@container (min-width: 56.25rem) {
+  .root {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

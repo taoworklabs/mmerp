@@ -26,6 +26,8 @@ describe('renderTokensCss', () => {
     expect(css).toContain('--mmerp-radius-lg: 0.5rem;')
     expect(css).toContain('--mmerp-font-size-xl: 1.25rem;')
     expect(css).toContain('--mmerp-content-width: 75rem;')
+    expect(css).toContain('--mmerp-context-width: 21.25rem;')
+    expect(css).toContain('--mmerp-context-width-wide: 23.75rem;')
     expect(css).toContain('--mmerp-control-height-xs: 1.5rem;')
     expect(css).toContain('--mmerp-table-row-height: 2.5rem;')
     expect(css).toContain('--mmerp-table-header-height-compact: 1.75rem;')

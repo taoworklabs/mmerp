@@ -34,7 +34,8 @@ export function useEmployeeFields(e: Employee) {
   const groups = useEmployeeGroups(e, {
     edit: can('edit') ? 'editable' : 'readonly',
     attendance: can('edit_attendance') ? 'editable' : 'readonly',
-    sensitive: can('edit') && canSensitive ? 'editable' : 'readonly',
+    // Without the right to see them, the papers are left out rather than shown as forbidden.
+    sensitive: !canSensitive ? 'hidden' : can('edit') ? 'editable' : 'readonly',
     canSensitive,
     all,
     setAll,

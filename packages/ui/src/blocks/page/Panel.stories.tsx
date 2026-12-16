@@ -38,6 +38,20 @@ export const Plain: Story = {
   },
 }
 
+// A line under the title on what the section holds or how it is guarded.
+export const WithDescription: Story = {
+  args: {
+    title: 'Giấy tờ và ngân hàng',
+    plain: true,
+    description: 'Mỗi lần xem được ghi vào hoạt động.',
+    children: <Text size="sm">•••• 6789</Text>,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    expect(canvas.getByRole('region', { name: 'Giấy tờ và ngân hàng' })).toHaveTextContent('Mỗi lần xem được ghi vào hoạt động.')
+  },
+}
+
 export const WithActions: Story = {
   args: {
     title: 'Tệp đính kèm',

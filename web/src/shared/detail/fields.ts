@@ -1,3 +1,4 @@
+import type { FieldSpan } from '@mmerp/ui'
 import type { Icon as TablerIcon } from '@tabler/icons-react'
 import type { TFunction } from 'i18next'
 import type { ComponentType, ReactNode } from 'react'
@@ -42,6 +43,8 @@ export type FieldKind<V> = {
   check?: (value: V, t: TFunction) => string | null
   // Wider popover for an editor with more in it.
   width?: number
+  // Columns a value of this kind takes by default: long text the whole row.
+  span?: FieldSpan
 }
 
 export function defineKind<V>(kind: FieldKind<V>): FieldKind<V> {
@@ -55,8 +58,8 @@ export type Field<M> = {
   label: string
   access: Access
   required?: boolean
-  // Takes the whole row of its card (an address).
-  wide?: boolean
+  // Columns of its section's grid it takes beyond one: two, or the whole row (an address).
+  span?: FieldSpan
   // Shown under the input while editing: what to enter, where it is used.
   hint?: string
   kind: FieldKind<unknown>
@@ -79,8 +82,11 @@ export type FieldGroup<M> = {
   key: string
   title: string
   icon?: TablerIcon
-  // The column from 64em; below it the groups follow in the order given.
-  column: 'start' | 'end'
+  // Under the title: what the section holds, or how it is guarded (each view of it is recorded).
+  description?: string
+  // On a page of cards (not yet on the record layout), the column from 64em; below it the groups
+  // follow in the order given. The record layout stacks its sections and ignores it.
+  column?: 'start' | 'end'
   fields: Field<M>[]
   // On the title line: what else the card offers (show all its masked values).
   actions?: ReactNode
@@ -93,6 +99,8 @@ type Options<M, V> = {
   label: string
   access: Access
   required?: boolean
+  span?: FieldSpan
+  // The whole row: span 'full' by its older name.
   wide?: boolean
   hint?: string
   display?: (value: NonNullable<V>, model: M) => ReactNode
@@ -110,6 +118,9 @@ export function emptyValue(v: unknown): boolean {
   return isEmpty(v)
 }
 
+// spanOf is the columns a field asks for: its own, 'full' for the older wide, or its kind's.
+const spanOf = (opts: { span?: FieldSpan; wide?: boolean }, kind?: { span?: FieldSpan }) => opts.span ?? (opts.wide ? 'full' : kind?.span)
+
 // defineFields gives the field builders for a model: field('phone', kinds.phone(), …) only
 // compiles when the model's phone holds what the phone kind edits.
 export function defineFields<M>() {
@@ -119,7 +130,7 @@ export function defineFields<M>() {
       label: opts.label,
       access: opts.access,
       required: opts.required,
-      wide: opts.wide,
+      span: spanOf(opts, kind),
       hint: opts.hint,
       kind: kind as FieldKind<unknown>,
       read: (m) => m[key],
@@ -129,12 +140,12 @@ export function defineFields<M>() {
     }
   }
   // A value worked out from others (a tenure, a code once issued): shown, never edited.
-  function derived(key: string, opts: { label: string; value: ReactNode; access?: Exclude<Access, 'editable'>; wide?: boolean }): Field<M> {
+  function derived(key: string, opts: { label: string; value: ReactNode; access?: Exclude<Access, 'editable'>; span?: FieldSpan; wide?: boolean }): Field<M> {
     return {
       key,
       label: opts.label,
       access: opts.access ?? 'readonly',
-      wide: opts.wide,
+      span: spanOf(opts),
       kind: { display: () => opts.value, Editor: NoEditor },
       read: () => (isEmpty(opts.value) || opts.value === false ? null : opts.value),
       toPatch: () => ({}),
@@ -146,13 +157,26 @@ export function defineFields<M>() {
   function custom<V>(
     key: string,
     kind: FieldKind<V>,
-    opts: { label: string; access: Access; value: V; start?: V; toPatch: (value: V) => Partial<M>; extra?: ReactNode; editLabel?: string; hint?: string; wide?: boolean; required?: boolean; create?: boolean },
+    opts: {
+      label: string
+      access: Access
+      value: V
+      start?: V
+      toPatch: (value: V) => Partial<M>
+      extra?: ReactNode
+      editLabel?: string
+      hint?: string
+      span?: FieldSpan
+      wide?: boolean
+      required?: boolean
+      create?: boolean
+    },
   ): Field<M> {
     return {
       key,
       label: opts.label,
       access: opts.access,
-      wide: opts.wide,
+      span: spanOf(opts, kind),
       required: opts.required,
       hint: opts.hint,
       kind: kind as FieldKind<unknown>,

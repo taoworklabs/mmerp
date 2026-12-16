@@ -8,7 +8,7 @@ import { DateInput } from '../../primitives/dates/DateInput.tsx'
 import { viLocale } from '../../primitives/dates/storySamples.ts'
 import { TextInput } from '../../primitives/input/TextInput.tsx'
 import { CardColumns } from './CardColumns.tsx'
-import { FieldGrid } from './FieldGrid.tsx'
+import { FieldCell, FieldGrid } from './FieldGrid.tsx'
 import { FieldPopover, type FieldPopoverCloseReason } from './FieldPopover.tsx'
 import { FieldValue } from './FieldValue.tsx'
 import '../../styles/index.css'
@@ -50,6 +50,79 @@ describe('CardColumns', () => {
     const root = (container.firstElementChild as HTMLElement).getBoundingClientRect()
     const a = (container.querySelector('[data-testid="a"]') as HTMLElement).getBoundingClientRect()
     expect(Math.abs(a.width - root.width)).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('FieldGrid', () => {
+  // Columns by the grid's own width, not the window's: 1 below 520px, 2 to 900px, then 3.
+  const grid = (width: number) => (
+    <div style={{ width }}>
+      <FieldGrid>
+        <FieldValue label="Họ tên">An</FieldValue>
+        <FieldValue label="Mã">NV1</FieldValue>
+        <FieldValue label="Ngày vào làm">01/10/2022</FieldValue>
+        <FieldValue label="Chức danh" span={2}>
+          Kế toán trưởng
+        </FieldValue>
+        <FieldValue label="Địa chỉ" span="full">
+          12 Lê Lợi
+        </FieldValue>
+      </FieldGrid>
+    </div>
+  )
+  const columns = (container: HTMLElement) => getComputedStyle(container.querySelector('dl')!).gridTemplateColumns.split(' ').length
+  const spanOf = (container: HTMLElement, label: string) => {
+    const field = [...container.querySelectorAll('dt')].find((dt) => dt.textContent === label)!.parentElement!
+    return Math.round(field.getBoundingClientRect().width)
+  }
+
+  it('lays its fields out in one, two or three columns by the width it is given', async () => {
+    await page.viewport(1300, 900)
+    for (const [width, count] of [
+      [500, 1],
+      [520, 2],
+      [899, 2],
+      [900, 3],
+    ] as const) {
+      const { container, unmount } = await render(grid(width))
+      await expect.poll(() => columns(container)).toBe(count)
+      await unmount()
+    }
+  })
+
+  it('gives a span what the grid has: two of three columns, the whole row, one of one', async () => {
+    await page.viewport(1300, 900)
+    const wide = await render(grid(1000))
+    const one = spanOf(wide.container, 'Họ tên')
+    expect(spanOf(wide.container, 'Chức danh')).toBeGreaterThan(one * 1.9)
+    expect(spanOf(wide.container, 'Chức danh')).toBeLessThan(one * 2.3)
+    expect(spanOf(wide.container, 'Địa chỉ')).toBeGreaterThan(one * 2.9)
+    await wide.unmount()
+
+    const narrow = await render(grid(400))
+    expect(spanOf(narrow.container, 'Chức danh')).toBe(spanOf(narrow.container, 'Họ tên'))
+    expect(getComputedStyle(narrow.container.querySelector('dl')!).gridTemplateColumns.split(' ')).toHaveLength(1)
+  })
+
+  it('holds inputs in the same columns', async () => {
+    await page.viewport(1300, 900)
+    const { container } = await render(
+      <div style={{ width: 1000 }}>
+        <FieldGrid inputs>
+          <FieldCell>
+            <TextInput label="Họ tên" />
+          </FieldCell>
+          <FieldCell span="full">
+            <TextInput label="Địa chỉ" />
+          </FieldCell>
+        </FieldGrid>
+      </div>,
+    )
+    const grid = container.querySelector('[data-inputs]') as HTMLElement
+    expect(grid.tagName).toBe('DIV')
+    expect(getComputedStyle(grid).gridTemplateColumns.split(' ')).toHaveLength(3)
+    const cells = grid.children
+    expect(cells[1]!.getBoundingClientRect().width).toBeGreaterThan(cells[0]!.getBoundingClientRect().width * 2.9)
   })
 })
 

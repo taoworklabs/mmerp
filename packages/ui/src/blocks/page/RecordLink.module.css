@@ -1,0 +1,57 @@
+/* Title and badge on the first line, meta and value on the second; the leading spans both. */
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--mmerp-space-xs);
+  align-items: center;
+  min-width: 0;
+}
+
+.root[data-leading] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.leading {
+  display: flex;
+  grid-row: span 2;
+  align-self: start;
+}
+
+.title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--mmerp-font-size-sm);
+  line-height: var(--mmerp-line-height-sm);
+  font-weight: var(--mmerp-font-weight-medium);
+}
+
+.badge {
+  display: flex;
+  justify-self: end;
+}
+
+.second {
+  display: flex;
+  grid-column: -3 / -1;
+  justify-content: space-between;
+  gap: var(--mmerp-space-xs);
+  min-width: 0;
+  font-size: var(--mmerp-font-size-xs);
+  line-height: var(--mmerp-line-height-xs);
+  color: var(--mmerp-color-dimmed);
+}
+
+.root:not([data-leading]) .second {
+  grid-column: 1 / -1;
+}
+
+.meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--mmerp-color-text);
+}

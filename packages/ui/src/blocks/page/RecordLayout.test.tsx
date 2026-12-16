@@ -2,6 +2,7 @@ import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 import { describe, expect, it } from 'vitest'
 import { AppShell } from '../../primitives/layout/AppShell.tsx'
+import { Panel } from './Panel.tsx'
 import { ActionBar, RecordColumns } from './RecordLayout.tsx'
 import '../../styles/index.css'
 
@@ -37,6 +38,37 @@ describe('RecordColumns', () => {
 
     await page.viewport(800, 900)
     await expect.poll(() => side.getBoundingClientRect().top).toBeGreaterThanOrEqual(main.getBoundingClientRect().bottom)
+  })
+})
+
+describe('RecordColumns context', () => {
+  const columns = (
+    <RecordColumns ratio="context" main={<div data-testid="main">Main</div>} side={<div data-testid="side">Side</div>} />
+  )
+
+  it('keeps the side column at 340px beside values taking the rest, 380px from 1360px of page, and stacks below 64em', async () => {
+    await page.viewport(1300, 900)
+    const { container } = await render(columns)
+    const main = container.querySelector('[data-testid="main"]') as HTMLElement
+    const side = container.querySelector('[data-testid="side"]') as HTMLElement
+    const width = (el: HTMLElement) => el.parentElement!.getBoundingClientRect().width
+    await expect.poll(() => width(side)).toBeCloseTo(340, 0)
+    expect(side.getBoundingClientRect().left).toBeGreaterThan(main.getBoundingClientRect().right)
+
+    await page.viewport(1500, 900)
+    await expect.poll(() => width(side)).toBeCloseTo(380, 0)
+
+    await page.viewport(800, 900)
+    await expect.poll(() => side.getBoundingClientRect().top).toBeGreaterThanOrEqual(main.getBoundingClientRect().bottom)
+  })
+
+  it('rules between plain panels in the side column', async () => {
+    const { container } = await render(
+      <RecordColumns main={<div>Main</div>} side={<><Panel plain title="Đính kèm">a</Panel><Panel plain title="Hoạt động">b</Panel></>} />,
+    )
+    const [first, second] = [...container.querySelectorAll('section')]
+    expect(getComputedStyle(first!).borderTopStyle).toBe('none')
+    expect(getComputedStyle(second!).borderTopStyle).toBe('solid')
   })
 })
 

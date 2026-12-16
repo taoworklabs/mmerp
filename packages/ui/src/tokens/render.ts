@@ -74,6 +74,8 @@ function sizeLines(): string[] {
   lines.push(`--mmerp-side-width: ${rem(tokens.layoutWidth.side)};`)
   lines.push(`--mmerp-aside-width: ${rem(tokens.layoutWidth.aside)};`)
   lines.push(`--mmerp-detail-width: ${rem(tokens.layoutWidth.detail)};`)
+  lines.push(`--mmerp-context-width: ${rem(tokens.layoutWidth.context)};`)
+  lines.push(`--mmerp-context-width-wide: ${rem(tokens.layoutWidth.contextWide)};`)
   for (const [key, px] of Object.entries(tokens.filterWidth)) {
     lines.push(`--mmerp-filter-width-${kebab(key)}: ${rem(px)};`)
   }

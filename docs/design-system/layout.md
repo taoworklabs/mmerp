@@ -45,6 +45,7 @@ One-line description: what the list holds, or the record's key facts
 | Lists, wide documents (`fullWidth`), reports, the approval rule editor (diagram and side panel; below 1280px the panel is a drawer, its own small-screen layout) | Full width of the content area |
 | Form pages (`FormSection`, `Page centered`) | At most 1200px (`--mmerp-content-width`), the header centred with the content so both share a left edge |
 | A record's or document's page (`RecordPage`, `DocumentPage`) | At most 1440px (`--mmerp-detail-width`), header included; main and side column about 62/38, one column below 1024px |
+| A record's context column (`layout="context"`) | 340px (`--mmerp-context-width`), 380px once the page body is 1360px wide (`--mmerp-context-width-wide`); the main column takes the rest; one column below 1024px |
 | Inbox list | 360px (`--mmerp-side-width`) |
 | Side panel (`SidePanel`), side-column content shown as a tab | 480px (`--mmerp-aside-width`, `readingWidth`) |
 | Modal (`FormModal`) | 440px (`md`), 620px with `wide` (`lg`), fullscreen below 1024px |
@@ -113,26 +114,42 @@ Contact        Payment terms        Quotations        Orders
 └────────────────────────────────────────┘
 ```
 
+On tabs, a record moved to the context layout (`layout="context"`; an employee so far, other records keep the older cards until moved) divides its overview by what each part is for:
+
+| Region | Holds |
+| --- | --- |
+| Header | Who the record is: title, status, a subtitle of code and identifiers only, call and email buttons after it (`contact`) |
+| `KeyFacts` | 0–4 facts derived from the record or read from other records (tenure, current contract, leave left), never one of its own editable values |
+| Main column | Its own values, as flat sections parted by rules |
+| Context column | What it relates to (`aside`: the manager, the system account, a termination), then the attachments count and the latest five activity lines, each with "Xem tất cả" opening its tab |
+| Tabs | Related datasets (contracts, leave, dependants) |
+| Actions | At most three buttons; status changes and destructive ones in `more` |
+
 ```
 Employees › Nguyễn Văn An
 (NA) Nguyễn Văn An [Active]                                              [⋯]
-     NV0001 · Kế toán · 0912 345 678 · an@example.com
-Manager        Tenure        Contract type           Leave left 2026
-Trần Thị B     4 years       Open-ended · đến …      12 days
+     NV0001 · Kế toán   ☏ ✉
+Tenure      Contract type            Leave left 2026
+4 years     Open-ended · đến …       12 days
 Overview | Contracts (2) | Leave | Dependants | Files (1) | Activity
-┌ Main details ─────────────────────┐ ┌ Personal and contact ─────────────┐
-│ Name ✎            Code            │ │ Date of birth ✎   Gender ✎        │
-│ Department ✎      Manager ✎       │ │ Phone ✎           Email ✎         │
-└───────────────────────────────────┘ │ Address ✎                         │
-┌ Attendance ───────────────────────┐ ├───────────────────────────────────┤
-│ Shift ✎           Clock ID ✎      │ ┌ Sensitive ─────────── Show all ───┐
-│                                   │ │ National ID •••• 6789 Show ✎      │
-└───────────────────────────────────┘ └───────────────────────────────────┘
+Work                                                     Relations          ✎
+Name ✎            Code              Department ✎         (TB) Trần Thị B
+Hire date ✎       Termination date                            NV0002
+──────────────────────────────────────────────────────   (☺) an.nguyen
+Personal and contact                                     ──────────────────
+Date of birth ✎   Gender ✎          Phone ✎              Attachments
+Email ✎                                                   Xem tất cả
+Address ✎ ……………………………………………………………………………………………       1 file
+──────────────────────────────────────────────────────   ──────────────────
+Papers and bank                              Show all    Hoạt động gần đây
+Each view is recorded in the activity.                    Xem tất cả
+National ID •••• 6789 Show ✎                             13:21 root edited …
 ```
 
-- Header, in this order: back button and breadcrumb ending with the page, title with the status beside it, a subtitle (code, unit, contacts as links), a warning if there is one, at most four key facts (`KeyFacts` tiles), actions on the right and the rarer and destructive ones in `more` (red, confirmed).
+- Header, in this order: back button and breadcrumb ending with the page, title with the status beside it, a subtitle (code, unit; on the context layout the phone and email as icon buttons after it, otherwise as links), a warning if there is one, at most four key facts (`KeyFacts`, a strip of label over value, two to a row below 768px), actions on the right and the rarer and destructive ones in `more` (red, confirmed).
 - Tabs on the header's rule, the whole width, the open tab on `?tab=` (replaced; the first tab is the bare URL); counts in labels once known. Tables in tabs are full `DataTable`s, not cards. Attachments and "Hoạt động" (the `ActivityFeed` with its filter) come last, each only when the page declares it.
-- Overview: the groups as cards in two columns placed by the page, the last card of each column stretching so both end on one line; one column below 1024px in the order declared. Each value is label over value, two to a row (one below 768px), an address taking the row. A `related` side column holds digests only where a record needs them. With a side column (and on one page) the cards stack in the main column, in the order declared; below 1024px the side column follows them.
+- Overview on the context layout: the main column's groups as flat sections parted by rules (title, optional description, actions on the title's line), in the order declared; the context column beside them from 1024px, under them below. Values sit in a grid measured on the section's own width: one column below 520px, two from 520px, three from 900px; a field may span two columns or the row (`span`, an address the row).
+- Overview on the older layout: the groups as cards in two columns placed by the page, the last card of each column stretching so both end on one line; one column below 1024px in the order declared. Each value is label over value, two to a row (one below 768px), an address taking the row. A `related` side column holds digests only where a record needs them. With a side column (and on one page) the cards stack in the main column, in the order declared; below 1024px the side column follows them.
 - Editing: each value the user may change has a pencil; the value or the pencil opens a popover anchored under it (a sheet at the bottom below 768px) with that value's input, Hủy and Lưu. Enter saves, Esc cancels and returns focus to the pencil, a click outside closes it and keeps the draft ("Có thay đổi chưa lưu" by the label, and leaving the page asks), one popover open at a time. The error shows under the input, "Đã lưu" by the label after the save. Nothing on the page moves. A value the user may not change is plain text; one they may not see is left out. Two values that depend on each other in meaning (a department and its manager) are two fields, each saved on its own.
 - Each save sends that one value with the record's version (`PATCH`); if the record changed since (another field, tab or user), the popover says so and offers "Xem bản mới" (the new values load, the draft stays to be saved on them) or "Bỏ thay đổi của tôi". Two saves of different fields never write over each other.
 - Below 1024px the actions stay in the header (wrapping under the title below 768px); `KeyFacts` go two to a row below 768px; the tab line scrolls sideways.
@@ -182,20 +199,27 @@ A new master-data record (an employee, a customer, a supplier, a user) is create
 ```
 Employees › New employee
 ← New employee
-┌ Main details ─────────────────────┐ ┌ Personal and contact ─────────────┐
-│ Name *            Code            │ │ Date of birth     Gender          │
-│ [              ]  [            ]  │ │ [dd/mm/yyyy]      [         ]     │
-│ Department *      Manager         │ │ Phone             Email           │
-│ [            ▾]   [          ▾]   │ │ [            ]    [            ]  │
-└───────────────────────────────────┘ └───────────────────────────────────┘
+Work
+Name *              Code                Department *
+[                ]  [               ]   [              ▾]
+Hire date *
+[dd/mm/yyyy]
+──────────────────────────────────────────────────────────────────────
+Relations
+Manager             Login account
+[              ▾]   [               ]
+──────────────────────────────────────────────────────────────────────
+Personal and contact
+…
+[Add papers]
 ▔ sticky footer from the start:                  [Cancel] [Create employee] ▔
 ```
 
 - The header is the record page's without what needs a record: back button, breadcrumb, title. No status, facts, tabs, attachments or activity.
-- The cards stand where the record's page has them, each field it asks as its kind's input, two to a row (one below 768px), a wide one taking the row. A field is asked unless it says `create: false` (one kept by another endpoint, like the attendance fields) or is `derived`; a value given only at creation (the code) is `editable` there and `readonly` after. A `readonly` field asked is shown in a read-only input and not checked (the identity of a partner picked to build on). A card with nothing to ask is left out.
-- What the page has to say about the record being made (the company a tax code already belongs to, the password rules) is a notice above the cards.
+- The groups stand in one column, in the order declared, as flat sections parted by rules; each field it asks is its kind's input, on the same grid as the record's values (one column below 520px, two from 520px, three from 900px of the section's width), `span` taking two columns or the row. A field is asked unless it says `create: false` (one kept by another endpoint, like the attendance fields) or is `derived`; a value given only at creation (the code) is `editable` there and `readonly` after. A `readonly` field asked is shown in a read-only input and not checked (the identity of a partner picked to build on). A group with nothing to ask is left out.
+- What the page has to say about the record being made (the company a tax code already belongs to, the password rules) is a notice above the sections.
 - A group usually filled later (`later`, the button's label) shows only a `variant="light"` "Add …" button until asked for, then its fields, the first one focused; an error the API gives at one of its fields opens it and focuses that field.
-- One save for the whole record: each field checked when left (required, then its kind's check) and all of them on submit; API errors at their field (`errorFields`, by field key), its input focused, or as the form's banner. After a failed save the footer counts what is left to fix and each card's title how many of its fields. Leaving with something typed asks first.
+- One save for the whole record: each field checked when left (required, then its kind's check) and all of them on submit; API errors at their field (`errorFields`, by field key), its input focused, or as the form's banner. After a failed save the footer counts what is left to fix and each section's title how many of its fields. Leaving with something typed asks first.
 - Without `create` in the list's actions the page is `ForbiddenPage`. After a successful create: toast, then the new record's page (`replace`), where each value is edited on its own.
 
 ### Settings

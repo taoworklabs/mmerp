@@ -10,7 +10,6 @@ import { MissingValue } from '@/shared/ui/MissingValue'
 import { LoadFailed } from '@/shared/ui/states'
 import { useLeaveBalances } from '../hooks/useEmployeeRecords'
 import { tenure } from '../tenure'
-import { EmployeeLink } from './EmployeeLink'
 
 const loading = <Skeleton height="1lh" width="6em" />
 
@@ -25,9 +24,10 @@ export function useTenureText(e: Employee): string {
     .join(' ')
 }
 
-// useEmployeeFacts is the employee's key facts under the page title: manager, tenure, the contract
-// in force and this year's leave. An empty fact links to where it is filled in for who may, and
-// says "not filled in" to the rest; a fact the user may not read is left out.
+// useEmployeeFacts is the employee's key facts under the page title, what their situation is: tenure,
+// the contract in force and this year's leave. An empty fact links to where it is filled in for who
+// may, and says "not filled in" to the rest; a fact the user may not read is left out. Nothing here
+// is one of the profile's own values: the manager is in its relations.
 export function useEmployeeFacts(e: Employee): Facts {
   const { t } = useTranslation()
   const me = useMe()
@@ -35,13 +35,7 @@ export function useEmployeeFacts(e: Employee): Facts {
   const can = (a: string) => e.allowed_actions.includes(a)
   const year = currentYear(me.timezone)
   const served = useTenureText(e)
-  const facts: [string, ReactNode][] = [
-    [
-      t('hrm.employee.manager'),
-      e.manager_id && e.manager_code && e.manager_name ? <EmployeeLink id={e.manager_id}>{e.manager_name}</EmployeeLink> : <MissingValue label={t('hrm.employee.manager')} />,
-    ],
-    [t('hrm.employee.tenure'), served],
-  ]
+  const facts: [string, ReactNode][] = [[t('hrm.employee.tenure'), served]]
   if (can('view_contracts')) {
     const c = e.current_contract
     facts.push([

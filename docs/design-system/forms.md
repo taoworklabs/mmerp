@@ -31,6 +31,7 @@ There is no "Create another" option; series entry goes through Excel import.
 ```
 
 - Sections (`FormSection`) are unframed, separated by a rule; title 16px weight 650, description 12px `dimmed`. From 1280px the title column is on the left and the fields sit on six columns: half a row each by default, a third with `short` (dates, choices, phone numbers: values short whatever they hold), the whole row for long text (`wide` on `TextField`, `multiline`). A section is at most 1200px wide.
+- A new master record (`NewRecordView`, `FieldForm`) is not a `FormSection` form: its groups are flat sections in one column, title on top with the description under it, and its inputs sit on the record page's value grid, measured on the section's own width: one column below 520px, two from 520px, three from 900px; a field with `span: 2` takes two columns, `span: 'full'` (a `textarea`, an address) the row.
 - `FormSection wide` puts the title on top and gives its content the full width: for a lines table or any table inside a form.
 - `FormSection compact` puts the title on top with four fields to a row: a short request of a few fields (new leave, new overtime).
 - `FormRow` spans the field grid for something that is not a field (a table, totals). `InputRow` puts a checkbox or a remove button level with the inputs beside it.

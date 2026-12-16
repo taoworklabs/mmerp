@@ -1,4 +1,4 @@
-import { Button, CardColumns, Panel } from '@mmerp/ui'
+import { Button, FieldCell, FieldGrid, Panel, SectionStack } from '@mmerp/ui'
 import { IconPlus } from '@tabler/icons-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useController, useForm, useFormState, type UseFormReturn } from 'react-hook-form'
@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next'
 import { fieldId, Form, FormActions, useInvalidBadge, type ErrorFields } from '@/shared/ui/form'
 import { icon } from '@/shared/ui/theme'
 import { emptyValue, type Field, type FieldGroup } from './fields'
-import classes from './FieldForm.module.css'
 
 // RecordValues is a new record's form: each asked field's draft under its key.
 export type RecordValues = Record<string, unknown>
@@ -53,15 +52,16 @@ type Props<M> = {
   submitLabel: string
   // The list the form's Cancel goes back to.
   cancelTo: string
-  // Above the cards: what the page has to say about the record being made (the company its tax
+  // Above the sections: what the page has to say about the record being made (the company its tax
   // code already belongs to).
   children?: ReactNode
 }
 
-// FieldForm creates a record from the FieldGroups its page reads and edits it with: the same cards
-// in the same places, each field it asks as its kind's input, all saved at once. A value that is
+// FieldForm creates a record from the FieldGroups its page reads and edits it with: the same
+// sections in the order the groups are given, one under the other in the record layout's columns,
+// each field it asks as its kind's input, all saved at once. A value that is
 // worked out or kept elsewhere is not asked; a group filled later waits behind its "Add …" button.
-// A field is checked when left; after a failed save each card counts its fields to fix.
+// A field is checked when left; after a failed save each section counts its fields to fix.
 export function FieldForm<M>({ groups, initial, form: given, create, onCreated, errorFields, submitLabel, cancelTo, children }: Props<M>) {
   const own = useRecordForm(initial)
   const form = given ?? own
@@ -71,26 +71,25 @@ export function FieldForm<M>({ groups, initial, form: given, create, onCreated, 
     if (id === undefined) return false
     await onCreated(id)
   }
-  const cards = groups.flatMap((g) => {
+  const sections = groups.flatMap((g) => {
     const shown = asked(g)
-    if (!shown.length) return []
-    return [{ key: g.key, column: g.column, content: <Card group={g} fields={shown} initial={initial} /> }]
+    return shown.length ? [<Section key={g.key} group={g} fields={shown} initial={initial} />] : []
   })
   return (
     <Form form={form} onSubmit={save} errorFields={errorFields as ErrorFields<RecordValues>}>
       {children}
-      <CardColumns cards={cards} />
+      <SectionStack>{sections}</SectionStack>
       <FormActions submitLabel={submitLabel} cancelTo={cancelTo} />
     </Form>
   )
 }
 
-function Card<M>({ group: g, fields, initial }: { group: FieldGroup<M>; fields: Field<M>[]; initial: M }) {
+function Section<M>({ group: g, fields, initial }: { group: FieldGroup<M>; fields: Field<M>[]; initial: M }) {
   const ref = useRef<HTMLElement>(null)
   const badge = useInvalidBadge(ref)
   const Icon = g.icon
   return (
-    <Panel ref={ref} title={g.title} icon={Icon && <Icon {...icon.text} aria-hidden />} actions={badge}>
+    <Panel ref={ref} plain title={g.title} description={g.description} icon={Icon && <Icon {...icon.text} aria-hidden />} actions={badge}>
       <GroupInputs fields={fields} later={g.later} initial={initial} />
     </Panel>
   )
@@ -108,7 +107,7 @@ function GroupInputs<M>({ fields, later, initial }: { fields: Field<M>[]; later?
   }, [failed, open])
   if (!open)
     return (
-      // Where the fields will appear, so the card keeps its place on the page.
+      // Where the fields will appear, so the section keeps its place on the page.
       <div>
         <Button
           variant="light"
@@ -124,13 +123,13 @@ function GroupInputs<M>({ fields, later, initial }: { fields: Field<M>[]; later?
       </div>
     )
   return (
-    <div className={classes.grid}>
+    <FieldGrid inputs>
       {fields.map((f) => (
-        <div key={f.key} className={f.wide ? classes.wide : undefined}>
+        <FieldCell key={f.key} span={f.span}>
           <FieldInput field={f} initial={initial} />
-        </div>
+        </FieldCell>
       ))}
-    </div>
+    </FieldGrid>
   )
 }
 
