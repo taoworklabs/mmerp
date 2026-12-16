@@ -8,7 +8,6 @@ import { useAttachmentSection } from '@/shared/document/AttachmentPanel'
 import { DocumentPage, RecordPage, SeeAll, type Crumb, type RecordTab } from '@/shared/ui/page'
 import type { DocumentSection } from '@/shared/ui/page'
 import { ContactActions } from '@/shared/ui/ContactActions'
-import { SectionFields } from './FieldEdit'
 
 // How many comments and changes the activity shows until it is opened in full.
 const digestSize = 5
@@ -68,9 +67,10 @@ export type DocumentViewProps = Header & {
   content?: ReactNode
   // A document-level error from its last action.
   error?: string | null
-  // The side column, in this order: approval, related, attachments, activity.
+  // The side column, in this order: approval, the page's own sections, attachments, activity.
   approval: ReactNode
-  related?: { title: string; content: ReactNode }
+  // What the document relates to (who else is away over a leave's days).
+  aside?: DocumentSection[]
   attachments?: DocRef
   activity: DocRef
 }
@@ -128,7 +128,7 @@ function Frame(props: DetailViewProps & { files: Files }) {
     actions,
   }
   if (isDocument(props)) {
-    const sections = [props.related && { key: 'related', ...props.related }, files].filter((s): s is DocumentSection => !!s)
+    const sections = [...(props.aside ?? []), ...(files ? [files] : [])]
     return (
       <DocumentPage
         {...header}
@@ -196,7 +196,7 @@ function ContextOverview({ body, own, files, activity, tabbed, full = false }: O
           )),
     activity && <ActivityPart key="activity" doc={activity} full={full} seeAll={tabbed ? <SeeAll tab="activity" /> : undefined} />,
   ].filter(Boolean)
-  return <SectionFields>{side.length ? <RecordColumns ratio="context" main={body} side={side} /> : body}</SectionFields>
+  return side.length ? <RecordColumns main={body} side={side} /> : body
 }
 
 const partId = (key: string) => `part-${key}`

@@ -13,7 +13,14 @@ vi.mock('@mmerp/ui', async (original) => {
     Tab: () => null,
     Panel: ({ value, children }: { value: string; children: ReactNode }) => (value === 'overview' ? children : null),
   })
-  return { ...kit, Tabs }
+  // Marked, to tell whether the values stand beside an aside.
+  const RecordColumns = ({ main, side }: { main: ReactNode; side: ReactNode }) => (
+    <div data-columns>
+      {main}
+      {side}
+    </div>
+  )
+  return { ...kit, Tabs, RecordColumns }
 })
 // The back button's tooltip, which the kit imports from its own file.
 vi.mock('../../../../packages/ui/src/primitives/overlay/Tooltip.tsx', () => ({ Tooltip: ({ children }: { children: ReactNode }) => children }))
@@ -63,7 +70,7 @@ test('a record without files leaves their count out, and with nothing beside the
   expect(render({ aside: <p>{'relations'}</p>, attachments: true, activity: true })).not.toContain('shared.attachments.count')
   const alone = render({})
   expect(alone).toContain('values')
-  expect(alone).not.toContain('data-ratio="context"')
+  expect(alone).not.toContain('data-columns')
 })
 
 test('the subtitle is followed by the contact actions', () => {

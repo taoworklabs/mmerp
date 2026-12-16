@@ -88,8 +88,7 @@ test('a field takes the columns it asks for, or else its kind\'s', () => {
   expect(f.derived('tenure', { label: 'Tenure', value: '4 years', span: 'full' }).span).toBe('full')
 })
 
-test('in the record layout the groups named are sections, unframed, in the order the groups are given', async () => {
-  const { SectionFields } = await import('./FieldEdit')
+test('the groups named are sections, unframed, in the order the groups are given', () => {
   const model: Model = { full_name: 'An', phone: '0912', hire_date: '2026-01-05', headcount: null, note: null }
   const groups = [
     { key: 'work', title: 'Work', fields: [f.field('full_name', kinds.text(), { label: 'Name', access: 'editable' as const })] },
@@ -98,9 +97,7 @@ test('in the record layout the groups named are sections, unframed, in the order
   ]
   const html = renderToStaticMarkup(
     <FieldEditProvider model={model} save={async () => {}} reload={async () => {}}>
-      <SectionFields>
-        <FieldGroups groups={groups} keys={['personal', 'work']} />
-      </SectionFields>
+      <FieldGroups groups={groups} keys={['personal', 'work']} />
     </FieldEditProvider>,
   )
   expect(html.indexOf('Work')).toBeLessThan(html.indexOf('Personal'))

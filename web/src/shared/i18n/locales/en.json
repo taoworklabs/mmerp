@@ -380,6 +380,8 @@
   "shared.rule.due_hours_hint": "Leave empty for no due time. When it passes, the approvers and the submitter are reminded.",
   "shared.rule.reason.invalid_due": "The due time must be from 1 to 720 hours.",
   "shared.approval.overdue": "Overdue",
+  "shared.approval.fact.waiting": "Waiting on",
+  "shared.approval.fact.more": "and {{n}} more",
   "shared.approval.due": "Due {{at}}",
   "shared.rule.always": "Always runs",
   "shared.rule.cond_all": "All conditions hold",

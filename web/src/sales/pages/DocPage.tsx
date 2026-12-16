@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api, unwrap, type Doc } from '@/shared/api/sales'
 import { useInvalidateRecord } from '@/shared/area'
 import { DocumentScreen, DocumentStatus } from '@/shared/document'
-import { errorText, formatNumber } from '@/shared/i18n'
+import { errorText, formatMoney } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { notifySuccess } from '@/shared/ui/notify'
 import { icon } from '@/shared/ui/theme'
@@ -37,7 +37,6 @@ export function DocPage({ kind }: { kind: Kind }) {
       subtitle={[
         d.customer.name,
         d.org_unit_name,
-        invoices.length > 0 && d.paid !== undefined && t('sales.order.paid_of', { paid: formatNumber(d.paid), total: formatNumber(d.total) }),
         deliveries.length > 0 && (
           <Group gap="xs" render={<span />}>
             {deliveries.map((r) => (
@@ -78,6 +77,14 @@ export function DocPage({ kind }: { kind: Kind }) {
             </Anchor>
           )}
         </>
+      }
+      facts={
+        invoices.length > 0 && d.paid !== undefined
+          ? [
+              [t('sales.fact.received'), formatMoney(d.paid)],
+              [t('sales.fact.receivable'), formatMoney(d.total - d.paid)],
+            ]
+          : []
       }
       attachments
       // The editable lines table needs the whole width; approval and history become tabs.

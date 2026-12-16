@@ -174,7 +174,6 @@
   "sales.invoice.line.remaining_hint": "Còn phải xuất: {{quantity}}",
   "sales.invoice.line.price": "Đơn giá · Thuế",
   "sales.invoice.line.net": "Thành tiền",
-  "sales.invoice.paid_of": "Đã thu {{paid}} / {{total}} đ",
   "sales.invoice.receipt_link": "Phiếu thu {{number}} · {{amount}} đ",
   "sales.invoice.create_receipt": "Thu tiền",
   "sales.order.invoice_state.title": "Xuất hoá đơn",
@@ -219,7 +218,6 @@
   "sales.receipt.allocation.amount": "Số thu ({{n}})",
   "sales.receipt.allocation.add": "Thêm hoá đơn",
   "sales.line.invoiced_col": "Đã xuất hoá đơn",
-  "sales.order.paid_of": "Đã thu {{paid}} / {{total}} đ",
   "sales.order.invoices_all": "Xem tất cả hoá đơn",
   "sales.customer.recent_orders": "Đơn bán hàng gần đây",
   "sales.customer.deactivate": "Ngừng giao dịch",
@@ -229,5 +227,7 @@
   "sales.customer.deactivate_none": "Khách hàng sẽ không được đưa vào chứng từ mới cho đến khi được kích hoạt lại.",
   "sales.customer.deactivated": "Đã ngừng giao dịch với {{name}}.",
   "sales.customer.reactivate": "Kích hoạt lại",
-  "sales.customer.reactivated": "Đã kích hoạt lại {{name}}."
+  "sales.customer.reactivated": "Đã kích hoạt lại {{name}}.",
+  "sales.fact.received": "Đã thu",
+  "sales.fact.receivable": "Còn phải thu"
 }

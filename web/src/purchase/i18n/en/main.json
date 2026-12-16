@@ -60,7 +60,6 @@
   "purchase.invoice.line.remaining": "Left to bill",
   "purchase.invoice.line.remaining_hint": "Left to bill: {{quantity}}",
   "purchase.invoice.note": "Note",
-  "purchase.invoice.paid_of": "Paid {{paid}} of {{total}} VND",
   "purchase.invoice.payment_link": "Payment {{number}} · {{amount}} VND",
   "purchase.invoice.print": "Print invoice",
   "purchase.invoice.section.general": "Invoice",
@@ -119,7 +118,6 @@
   "purchase.order.invoice_state.partial": "Partly invoiced",
   "purchase.order.invoice_state.title": "Invoicing",
   "purchase.order.invoices_all": "All invoices",
-  "purchase.order.paid_of": "Paid {{paid}} of {{total}} VND",
   "purchase.order.print": "Print order",
   "purchase.order.receipt_state.full": "Fully received",
   "purchase.order.receipt_state.none": "Not received",
@@ -206,5 +204,7 @@
   "purchase.supplier.deactivate_none": "The supplier can no longer be put on new documents until it is reactivated.",
   "purchase.supplier.deactivated": "Stopped trading with {{name}}.",
   "purchase.supplier.reactivate": "Reactivate",
-  "purchase.supplier.reactivated": "{{name}} is active again."
+  "purchase.supplier.reactivated": "{{name}} is active again.",
+  "purchase.fact.paid": "Paid",
+  "purchase.fact.payable": "Still to pay"
 }

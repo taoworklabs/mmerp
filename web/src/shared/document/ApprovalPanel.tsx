@@ -82,6 +82,29 @@ function Decision({ docType, id, inst, step, onError }: { docType: string; id: n
   )
 }
 
+// How many waiting approvers the key fact names before it counts the rest.
+const namedApprovers = 2
+
+// useApprovalFact is the key fact of a document waiting for approval: whom it waits on, and
+// whether a step is overdue; none once the approval is closed, the status then saying it all.
+export function useApprovalFact(docType: string, id: number): [string, ReactNode] | null {
+  const { t } = useTranslation()
+  const inst = useApproval(docType, id).data?.instance
+  if (!inst || inst.status !== 'open') return null
+  const open = inst.steps.filter((s) => s.status === 'open')
+  const names = [...new Set(open.flatMap((s) => s.voters.filter((v) => !v.decision).map((v) => v.name)))]
+  const who = names.length
+    ? names.slice(0, namedApprovers).join(', ') + (names.length > namedApprovers ? ` ${t('shared.approval.fact.more', { n: names.length - namedApprovers })}` : '')
+    : open.map((s) => t('shared.approval.step', { n: s.position })).join(', ')
+  return [
+    t('shared.approval.fact.waiting'),
+    <Group key="who" gap="xs" wrap={false} render={<span />}>
+      {who}
+      {open.some((s) => s.overdue) && <Badge tone="danger">{t('shared.approval.overdue')}</Badge>}
+    </Group>,
+  ]
+}
+
 function votingSteps(inst: ApprovalInstance) {
   return inst.steps.filter((s) => s.status === 'open' && s.allowed_actions.includes('approve'))
 }

@@ -3,7 +3,7 @@ import { IconCash } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { DocumentScreen, DocumentStatus } from '@/shared/document'
-import { formatDate, formatNumber } from '@/shared/i18n'
+import { formatDate, formatMoney, formatNumber } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
@@ -34,7 +34,6 @@ export function InvoicePage() {
           {t('purchase.goods_receipt.order_link', { number: d.order_number })}
         </Anchor>,
         formatDate(d.date),
-        d.status === 'posted' && t('purchase.invoice.paid_of', { paid: formatNumber(d.paid), total: formatNumber(d.totals.total) }),
         d.payments.length > 0 && (
           <Group gap="xs" render={<span />}>
             {d.payments.map((r) => (
@@ -49,6 +48,14 @@ export function InvoicePage() {
         ),
       ]}
       badges={payment && <StatusBadge tone={payment.tone}>{t(payment.label)}</StatusBadge>}
+      facts={
+        d.status === 'posted'
+          ? [
+              [t('purchase.fact.paid'), formatMoney(d.paid)],
+              [t('purchase.fact.payable'), formatMoney(d.totals.total - d.paid)],
+            ]
+          : []
+      }
       attachments
       fullWidth
       extraActions={() =>

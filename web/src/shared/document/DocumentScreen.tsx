@@ -1,8 +1,8 @@
 import { Group } from '@mmerp/ui'
 import { Fragment, useState, type ReactNode } from 'react'
-import { DetailView } from '@/shared/detail'
-import type { Crumb } from '@/shared/ui/page'
-import { ApprovalDecision, ApprovalPanel } from './ApprovalPanel'
+import { DetailView, type Facts } from '@/shared/detail'
+import type { Crumb, DocumentSection } from '@/shared/ui/page'
+import { ApprovalDecision, ApprovalPanel, useApprovalFact } from './ApprovalPanel'
 import { DocumentActions } from './DocumentActions'
 import { DocumentStatus, type DocStatus } from './DocumentStatus'
 
@@ -17,6 +17,10 @@ type Props = {
   subtitle: ReactNode[]
   // Shown after the status (progress, a linked document).
   badges?: ReactNode
+  // Figures read from other documents (received so far), after whom the approval waits on.
+  facts?: [string, ReactNode][]
+  // Beside the values, before the attachments: what the document relates to.
+  aside?: DocumentSection[]
   // Whom the approval is about, when it is a person.
   subject?: string
   // The record type takes attachments.
@@ -33,10 +37,12 @@ type Props = {
 }
 
 // DocumentScreen is a document's DetailView with its lifecycle: number and status in the header,
-// approval decision and lifecycle buttons from allowed_actions, then approval, attachments and
-// activity in the side column.
-export function DocumentScreen({ docType, doc: d, list, subtitle, badges, subject, attachments, fullWidth, extraActions, actions, printLabel, printKind, children }: Props) {
+// approval decision and lifecycle buttons from allowed_actions, whom an open approval waits on as
+// the first key fact, then approval, the page's sections, attachments and activity in the side column.
+export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts = [], aside, subject, attachments, fullWidth, extraActions, actions, printLabel, printKind, children }: Props) {
   const [error, setError] = useState<string | null>(null)
+  const waiting = useApprovalFact(docType, d.id)
+  const shown = [...(waiting ? [waiting] : []), ...facts].slice(0, 4) as Facts
   return (
     <DetailView
       variant={fullWidth ? 'wide-document' : 'document'}
@@ -60,6 +66,7 @@ export function DocumentScreen({ docType, doc: d, list, subtitle, badges, subjec
             ))}
         </Group>
       }
+      facts={shown}
       error={error}
       actions={
         <Group gap="xs" justify="end">
@@ -79,6 +86,7 @@ export function DocumentScreen({ docType, doc: d, list, subtitle, badges, subjec
         </Group>
       }
       approval={<ApprovalPanel docType={docType} id={d.id} subject={subject} decideElsewhere />}
+      aside={aside}
       attachments={attachments ? { docType, id: d.id } : undefined}
       activity={{ docType, id: d.id }}
       overview={children}

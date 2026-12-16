@@ -174,7 +174,6 @@
   "sales.invoice.line.remaining_hint": "Left to invoice: {{quantity}}",
   "sales.invoice.line.price": "Price · VAT",
   "sales.invoice.line.net": "Amount",
-  "sales.invoice.paid_of": "Received {{paid}} of {{total}} VND",
   "sales.invoice.receipt_link": "Receipt {{number}} · {{amount}} VND",
   "sales.invoice.create_receipt": "Receive payment",
   "sales.order.invoice_state.title": "Invoicing",
@@ -219,7 +218,6 @@
   "sales.receipt.allocation.amount": "Amount ({{n}})",
   "sales.receipt.allocation.add": "Add invoice",
   "sales.line.invoiced_col": "Invoiced",
-  "sales.order.paid_of": "Received {{paid}} of {{total}} VND",
   "sales.order.invoices_all": "All invoices",
   "sales.customer.recent_orders": "Recent sales orders",
   "sales.customer.deactivate": "Stop trading",
@@ -229,5 +227,7 @@
   "sales.customer.deactivate_none": "The customer can no longer be put on new documents until it is reactivated.",
   "sales.customer.deactivated": "Stopped trading with {{name}}.",
   "sales.customer.reactivate": "Reactivate",
-  "sales.customer.reactivated": "{{name}} is active again."
+  "sales.customer.reactivated": "{{name}} is active again.",
+  "sales.fact.received": "Received",
+  "sales.fact.receivable": "Still to receive"
 }
