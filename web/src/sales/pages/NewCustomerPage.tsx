@@ -1,31 +1,29 @@
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
-import { useInvalidateRecord } from '@/shared/area'
-import { notifySuccess } from '@/shared/ui/notify'
-import { Page } from '@/shared/ui/page'
-import { ErrorState, ForbiddenPage, PageSkeleton } from '@/shared/ui/states'
-import { CustomerForm } from '../components/CustomerForm'
+import { NewRecordView } from '@/shared/detail'
+import { useNewCustomerFields } from '../components/CustomerOverview'
 import { useCustomerActions } from '../hooks/useSales'
 import { customerDocType } from '../keys'
 
 export function NewCustomerPage() {
   const { t } = useTranslation()
-  const invalidate = useInvalidateRecord()
-  const navigate = useNavigate()
   const actions = useCustomerActions()
-  if (actions.isPending) return <PageSkeleton />
-  if (actions.isError) return <ErrorState queries={[actions]} />
-  if (!actions.data.includes('create')) return <ForbiddenPage />
+  const fields = useNewCustomerFields()
   return (
-    <Page centered title={t('sales.customers.create')} breadcrumbs={[{ label: t('sales.customers.title'), to: '/sales/customers' }]}>
-      <CustomerForm
-        onSaved={async (id) => {
-          await invalidate(customerDocType, id)
-          notifySuccess(t('sales.customer.created'))
-          // The form is clean after a successful save, so leaving is not blocked.
-          setTimeout(() => navigate(`/sales/customers/${id}`, { replace: true }))
-        }}
-      />
-    </Page>
+    <NewRecordView
+      docType={customerDocType}
+      actions={actions}
+      title={t('sales.customers.create')}
+      breadcrumbs={[{ label: t('sales.customers.title'), to: '/sales/customers' }]}
+      created={t('sales.customer.created')}
+      openAt={(id) => `/sales/customers/${id}`}
+      groups={fields.groups}
+      initial={fields.initial}
+      form={fields.form}
+      create={fields.create}
+      errorFields={fields.errorFields}
+      submitLabel={t('sales.customers.create')}
+    >
+      {fields.notice}
+    </NewRecordView>
   )
 }

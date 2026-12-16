@@ -1,6 +1,6 @@
 import { Anchor, Badge, Button, FormBar, FormSection as KitFormSection, Group, Stack, Text } from '@mmerp/ui'
 import { IconAlertCircle, type Icon as TablerIcon } from '@tabler/icons-react'
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { FormProvider, useFormContext, useFormState, type FieldErrors, type FieldValues, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useBlocker } from 'react-router'
@@ -155,6 +155,23 @@ export function Form<T extends FieldValues>({ form, onSubmit, errorFields, id, c
   )
 }
 
+// useInvalidBadge is, after a failed submit, the number of fields still to fix inside `within` (a
+// section, a card), as a badge for its title; nothing while there are none.
+export function useInvalidBadge(within: RefObject<HTMLElement | null>): ReactNode {
+  const { t } = useTranslation()
+  const { errors, submitCount } = useFormState()
+  const [count, setCount] = useState(0)
+  // Which fields are inside is known only from the page, so count after rendering.
+  useEffect(() => setCount(submitCount > 0 ? invalidInputs(errors).filter((el) => within.current?.contains(el)).length : 0))
+  return (
+    count > 0 && (
+      <Badge tone="danger" className={classes.count} aria-label={t('shared.form.section_invalid', { count })}>
+        {count}
+      </Badge>
+    )
+  )
+}
+
 // FormSection groups fields under a title. From 1280px the title and description sit in a
 // left column and the fields on six columns on the right: half a row each, a third when short,
 // the whole row when wide; below that, everything is one column.
@@ -162,12 +179,8 @@ export function Form<T extends FieldValues>({ form, onSubmit, errorFields, id, c
 // compact puts the title on top too, with four fields to a row, for a short request of a few fields.
 // After a failed submit its title carries the number of its fields still to fix.
 export function FormSection({ title, description, icon: Icon, wide, compact, children }: { title: string; description?: string; icon?: TablerIcon; wide?: boolean; compact?: boolean; children: ReactNode }) {
-  const { t } = useTranslation()
-  const { errors, submitCount } = useFormState()
   const ref = useRef<HTMLFieldSetElement>(null)
-  const [count, setCount] = useState(0)
-  // Which fields are in this section is known only from the page, so count after rendering.
-  useEffect(() => setCount(submitCount > 0 ? invalidInputs(errors).filter((el) => ref.current?.contains(el)).length : 0))
+  const badge = useInvalidBadge(ref)
   return (
     <KitFormSection
       ref={ref}
@@ -175,13 +188,7 @@ export function FormSection({ title, description, icon: Icon, wide, compact, chi
       description={description}
       layout={wide ? 'wide' : compact ? 'compact' : 'side'}
       icon={Icon && <Icon {...icon.text} aria-hidden />}
-      badge={
-        count > 0 && (
-          <Badge tone="danger" className={classes.count} aria-label={t('shared.form.section_invalid', { count })}>
-            {count}
-          </Badge>
-        )
-      }
+      badge={badge}
     >
       {children}
     </KitFormSection>

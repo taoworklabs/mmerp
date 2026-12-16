@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { NewRecordView } from '@/shared/detail'
-import { useEmployeeFields } from '../components/EmployeeOverview'
+import { useNewEmployeeFields } from '../components/employeeFields'
 import { useEmployeeActions } from '../hooks/useEmployeeActions'
 import { employeeDocType } from '../keys'
 
 export function NewEmployeePage() {
   const { t } = useTranslation()
   const actions = useEmployeeActions()
-  const fields = useEmployeeFields(undefined, actions.data)
+  const fields = useNewEmployeeFields(actions.data)
   return (
     <NewRecordView
       docType={employeeDocType}
@@ -17,7 +17,7 @@ export function NewEmployeePage() {
       created={t('hrm.employee.created')}
       openAt={(id) => `/hrm/employees/${id}`}
       groups={fields.groups}
-      initial={fields.model}
+      initial={fields.initial}
       create={fields.create}
       errorFields={fields.errorFields}
       submitLabel={t('hrm.employees.create')}

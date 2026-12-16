@@ -16,11 +16,11 @@ test('an administrator builds the tree and grants a role from the admin screens'
   await expect(page.getByRole('list', { name: 'Cây tổ chức' }).getByText(`UI ${run}`)).toBeVisible()
 
   await page.getByRole('navigation').getByRole('link', { name: 'Người dùng' }).click()
+  await page.getByRole('link', { name: 'Tạo người dùng' }).click()
+  await page.getByRole('textbox', { name: 'Tên đăng nhập' }).fill(`ui_${run}`)
+  await page.getByRole('textbox', { name: 'Họ tên' }).fill(`UI ${run}`)
+  await page.getByLabel(/^Mật khẩu/).fill(password)
   await page.getByRole('button', { name: 'Tạo người dùng' }).click()
-  await page.getByRole('dialog').getByLabel('Tên đăng nhập').fill(`ui_${run}`)
-  await page.getByRole('dialog').getByLabel('Họ tên').fill(`UI ${run}`)
-  await page.getByRole('dialog').getByLabel(/^Mật khẩu/).fill(password)
-  await page.getByRole('dialog').getByRole('button', { name: 'Tạo người dùng' }).click()
   await expect(page.getByRole('heading', { name: `UI ${run}` })).toBeVisible()
 
   await page.getByRole('button', { name: 'Cấp vai trò' }).click()
@@ -36,11 +36,17 @@ test('an administrator builds the tree and grants a role from the admin screens'
 
 test('an administrator renames a user and sets their email, each in its own popover', async ({ page }) => {
   await signInAs(page, admin.login, '/admin/users')
+  await page.getByRole('link', { name: 'Tạo người dùng' }).click()
+  await expect(page).toHaveURL(/\/admin\/users\/new$/)
+  await page.getByRole('textbox', { name: 'Tên đăng nhập' }).fill(`ue_${run}`)
+  await page.getByRole('textbox', { name: 'Họ tên' }).fill(`UE ${run}`)
+  // A password the policy refuses: the broken rules above the cards, the password focused again.
+  await page.getByLabel(/^Mật khẩu/).fill('abc')
   await page.getByRole('button', { name: 'Tạo người dùng' }).click()
-  await page.getByRole('dialog').getByLabel('Tên đăng nhập').fill(`ue_${run}`)
-  await page.getByRole('dialog').getByLabel('Họ tên').fill(`UE ${run}`)
-  await page.getByRole('dialog').getByLabel(/^Mật khẩu/).fill(password)
-  await page.getByRole('dialog').getByRole('button', { name: 'Tạo người dùng' }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: /^Có ít nhất \d+ ký tự\.$/ })).toBeVisible()
+  await expect(page.getByLabel(/^Mật khẩu/)).toBeFocused()
+  await page.getByLabel(/^Mật khẩu/).fill(password)
+  await page.getByRole('button', { name: 'Tạo người dùng' }).click()
   await expect(page.getByRole('heading', { name: `UE ${run}` })).toBeVisible()
 
   const account = page.getByRole('region', { name: 'Tài khoản' })

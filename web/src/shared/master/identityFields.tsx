@@ -4,6 +4,9 @@ import { defineFields, kinds, type Access } from '@/shared/detail'
 
 const f = defineFields<PartnerPatch>()
 
+// canEditPartner: whether the identity may be changed, from the partner's own actions.
+export const canEditPartner = (p?: { allowed_actions: string[] }) => !!p?.allowed_actions.includes('edit')
+
 // useIdentityFields are a partner's identity fields, on the partner's page and on the page of a
 // role over it (a customer), which names the partner its own way.
 export function useIdentityFields(access: Access, nameLabel?: string) {

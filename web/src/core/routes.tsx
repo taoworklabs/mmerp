@@ -4,6 +4,7 @@ import { ForbiddenPage, NotFoundPage } from '@/shared/ui/states'
 import { CodeSeriesPage } from './pages/CodeSeriesPage'
 import { LoginPolicyPage } from './pages/LoginPolicyPage'
 import { MailServerPage } from './pages/MailServerPage'
+import { NewUserPage } from './pages/NewUserPage'
 import { OrgUnitsPage } from './pages/OrgUnitsPage'
 import { PeriodLocksPage } from './pages/PeriodLocksPage'
 import { PrintTemplatesPage } from './pages/PrintTemplatesPage'
@@ -23,6 +24,7 @@ export default function CoreRoutes() {
     <Routes>
       <Route path="org-units" element={canOrg ? <OrgUnitsPage /> : <ForbiddenPage />} />
       <Route path="users" element={canUsers ? <UsersPage /> : <ForbiddenPage />} />
+      <Route path="users/new" element={canUsers ? <NewUserPage /> : <ForbiddenPage />} />
       <Route path="users/:id" element={canUsers ? <UserPage /> : <ForbiddenPage />} />
       <Route path="login-policy" element={canUsers ? <LoginPolicyPage /> : <ForbiddenPage />} />
       <Route path="period-locks" element={canPeriods ? <PeriodLocksPage /> : <ForbiddenPage />} />
