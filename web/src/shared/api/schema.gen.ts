@@ -2089,6 +2089,26 @@ export interface paths {
         patch: operations["patch-partner"];
         trace?: never;
     };
+    "/partners/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a partner's roles
+         * @description The customers and suppliers made over the partner that the caller may view, by type then code.
+         */
+        get: operations["list-partner-roles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/period-locks": {
         parameters: {
             query?: never;
@@ -6413,6 +6433,24 @@ export interface components {
              * @description The partner's version the edit was made on; another is version_conflict
              */
             version: number;
+        };
+        PartnerRole: {
+            active: boolean;
+            code: string;
+            /** Format: int64 */
+            id: number;
+            org_unit_name: string;
+            /** @description The record's type: sales.customer, purchase.supplier */
+            type: string;
+        };
+        PartnerRoleList: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PartnerRoleList.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PartnerRole"][];
         };
         Payroll: {
             /**
@@ -14467,6 +14505,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Partner"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-partner-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerRoleList"];
                 };
             };
             /** @description Error */

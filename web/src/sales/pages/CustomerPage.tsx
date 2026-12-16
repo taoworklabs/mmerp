@@ -1,11 +1,12 @@
-import { Anchor, Group } from '@mmerp/ui'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import type { Customer } from '@/shared/api/sales'
 import { DetailView, FieldEditProvider, FieldGroups } from '@/shared/detail'
+import { PartnerRoles } from '@/shared/master'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { loaded } from '@/shared/ui/loaded'
-import { useCustomerFacts, useCustomerOverview, useCustomerSections } from '../components/CustomerOverview'
+import { ErrorState } from '@/shared/ui/states'
+import { RecentOrders, useCustomerFacts, useCustomerOverview, useCustomerStatus, useCustomerTabs } from '../components/CustomerOverview'
 import { CustomerStatus } from '../components/CustomerStatus'
 import { useCustomer } from '../hooks/useSales'
 import { customerDocType } from '../keys'
@@ -24,7 +25,8 @@ function CustomerView({ customer: c }: { customer: Customer }) {
   const { t } = useTranslation()
   const overview = useCustomerOverview(c)
   const facts = useCustomerFacts(c)
-  const sections = useCustomerSections(c)
+  const tabs = useCustomerTabs(c)
+  const status = useCustomerStatus(c)
   const p = c.partner
   return (
     <FieldEditProvider model={overview.model} save={overview.save} reload={overview.reload}>
@@ -33,20 +35,26 @@ function CustomerView({ customer: c }: { customer: Customer }) {
         breadcrumbs={[{ label: t('sales.customers.title'), to: '/sales/customers' }]}
         leading={<PersonAvatar name={p.name} size="lg" />}
         status={<CustomerStatus active={c.active} />}
-        subtitle={
-          <Group gap="xs" render={<span />}>
-            {[c.code, c.org_unit_name].join(' · ')}
-            {p.phone && <Anchor href={`tel:${p.phone.replace(/\s/g, '')}`}>{p.phone}</Anchor>}
-            {p.email && <Anchor href={`mailto:${p.email}`}>{p.email}</Anchor>}
-          </Group>
-        }
+        subtitle={[c.code, c.org_unit_name].join(' · ')}
+        contact={{ phone: p.phone, email: p.email }}
+        warning={status.error && <ErrorState message={status.error} />}
         facts={facts}
-        overview={<FieldGroups groups={overview.groups} />}
-        arrangement="single"
-        sections={sections}
+        more={status.item}
+        layout="context"
+        overview={<FieldGroups groups={overview.groups} keys={['general', 'contact', 'sales']} />}
+        aside={
+          <>
+            <FieldGroups groups={overview.groups} keys={['relations']} />
+            <PartnerRoles partner={c.partner_id} title={t('shared.partner.other_roles')} except={{ type: customerDocType, id: c.id }} />
+            <RecentOrders customer={c.id} />
+          </>
+        }
+        tabs={tabs}
         attachments={{ docType: customerDocType, id: c.id }}
         activity={{ docType: customerDocType, id: c.id }}
-      />
+      >
+        {status.dialog}
+      </DetailView>
     </FieldEditProvider>
   )
 }

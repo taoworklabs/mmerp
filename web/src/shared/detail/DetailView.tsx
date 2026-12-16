@@ -1,5 +1,4 @@
 import { Anchor, Group, KeyFacts, Panel, RecordColumns, Stack, Text } from '@mmerp/ui'
-import type { Icon as TablerIcon } from '@tabler/icons-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
@@ -9,7 +8,6 @@ import { useAttachmentSection } from '@/shared/document/AttachmentPanel'
 import { DocumentPage, RecordPage, SeeAll, type Crumb, type RecordTab } from '@/shared/ui/page'
 import type { DocumentSection } from '@/shared/ui/page'
 import { ContactActions } from '@/shared/ui/ContactActions'
-import { icon } from '@/shared/ui/theme'
 import { SectionFields, StackedFields } from './FieldEdit'
 
 // How many comments and changes the activity shows until it is opened in full.
@@ -36,26 +34,19 @@ type Header = {
   children?: ReactNode
 }
 
-// One part of a record read on one page: a card under its values with the latest few related
-// records, `to` the module's list filtered to the record.
-export type RecordSection = { key: string; title: string; icon?: TablerIcon; to?: string; content: ReactNode }
-
 // The record layout (layout="context"): the values as sections in the main column, and beside them
 // an aside of fixed width: the page's own sections (who or what the record relates to, usually its
-// FieldGroups of relations), then a count of the files and the recent activity, each opening its
-// tab. Pages not moved to it yet keep their cards.
+// FieldGroups of relations, then digests of related records), then a count of the files and the
+// recent activity, each opening its tab. Without tabs of its own the record has no tab bar: the
+// files are listed in the aside and the activity opens in place. Pages not moved to it yet keep
+// their cards.
 type Context = { layout?: 'context'; aside?: ReactNode }
 
-// How a record's parts are laid out. Tabs (the default) for a record people work through part by
-// part, with full tables (an employee); one page for one read at a glance with the latest of each
-// part (a customer), its old tab links scrolling to the part.
-type Arrangement =
-  | ({ arrangement?: 'tabs'; tabs?: RecordTab[]; sections?: never } & Context)
-  | { arrangement: 'single'; sections?: RecordSection[]; tabs?: never; layout?: never; aside?: never }
-
 export type RecordViewProps = Header &
-  Arrangement & {
+  Context & {
   variant?: 'record'
+  // The record's own parts, each a tab holding a whole table (contracts, orders).
+  tabs?: RecordTab[]
   // Left of the title, e.g. a person's avatar.
   leading?: ReactNode
   // Call or write from the header, beside the subtitle; the values live in the contact section.
@@ -93,8 +84,8 @@ export type DetailViewProps = RecordViewProps | DocumentViewProps
 
 // DetailView is the frame of every record's and document's page. The header always reads back,
 // title and status, subtitle, warning, key facts; the parts come in a fixed order, so a page only
-// says what it has. A record shows its overview then its parts as tabs on the URL, or all on one
-// page; a document its values beside approval, related, attachments and activity.
+// says what it has. A record shows its overview then its parts as tabs on the URL (none when it has
+// no parts of its own); a document its values beside approval, related, attachments and activity.
 export function DetailView(props: DetailViewProps) {
   if (props.attachments) return <WithAttachments {...props} attachments={props.attachments} />
   return <Frame {...props} files={null} />
@@ -160,7 +151,7 @@ function Frame(props: DetailViewProps & { files: Files }) {
     )
   }
 
-  if (props.arrangement === 'single') return <OnePage {...props} files={files} header={header} />
+  if (props.layout === 'context' && !props.tabs?.length) return <UntabbedPage {...props} files={files} header={header} />
 
   const body = (
     <Stack gap="lg">
@@ -174,7 +165,7 @@ function Frame(props: DetailViewProps & { files: Files }) {
       label: t('shared.record.overview'),
       content:
         props.layout === 'context' ? (
-          <ContextOverview body={body} own={props.aside} files={files} activity={props.activity} />
+          <ContextOverview body={body} own={props.aside} files={files} activity={props.activity} tabbed />
         ) : props.related ? (
           <StackedFields>
             <RecordColumns main={body} side={props.related} />
@@ -194,67 +185,62 @@ function Frame(props: DetailViewProps & { files: Files }) {
   )
 }
 
+type Overview = { body: ReactNode; own?: ReactNode; files: Files; activity?: DocRef }
+
 // ContextOverview is the overview of a record on the record layout: its values as sections, and
-// beside them the page's own sections, then how many files it has and its recent activity, each leading
-// to its tab. A file count of none is left out; with nothing beside them the values take the width.
-function ContextOverview({ body, own, files, activity }: { body: ReactNode; own?: ReactNode; files: Files; activity?: DocRef }) {
+// beside them the page's own sections, then its files and its activity. Beside tabs, how many files
+// and the recent activity, each leading to its tab, a count of none left out; without tabs, the
+// files listed and the activity opened in place (`full` when a link asked for it). With nothing
+// beside them the values take the width.
+function ContextOverview({ body, own, files, activity, tabbed, full = false }: Overview & { tabbed: boolean; full?: boolean }) {
   const { t } = useTranslation()
   const side = [
     own,
-    files && !!files.count && (
-      <Panel key={files.key} plain title={t('shared.attachments.title')} actions={<SeeAll tab={files.key} />}>
-        <Text size="sm">{t('shared.attachments.count', { count: files.count })}</Text>
-      </Panel>
-    ),
-    activity && <ActivityPart key="activity" doc={activity} full={false} seeAll={<SeeAll tab="activity" />} />,
+    files &&
+      (tabbed
+        ? !!files.count && (
+            <Panel key={files.key} plain title={t('shared.attachments.title')} actions={<SeeAll tab={files.key} />}>
+              <Text size="sm">{t('shared.attachments.count', { count: files.count })}</Text>
+            </Panel>
+          )
+        : (
+            <Panel key={files.key} plain id={partId(files.key)} title={files.title}>
+              {files.content}
+            </Panel>
+          )),
+    activity && <ActivityPart key="activity" doc={activity} full={full} seeAll={tabbed ? <SeeAll tab="activity" /> : undefined} />,
   ].filter(Boolean)
   return <SectionFields>{side.length ? <RecordColumns ratio="context" main={body} side={side} /> : body}</SectionFields>
 }
 
 const partId = (key: string) => `part-${key}`
 
-// OnePage: the values and the latest of each part on the left, attachments and the activity on the
-// right, as a document's. A link to an old tab scrolls to its part; to the activity opens it in full.
-function OnePage(props: RecordViewProps & { arrangement: 'single'; files: Files; header: Omit<Parameters<typeof RecordPage>[0], 'tabs'> }) {
-  const { files, activity, header } = props
+type PageProps = RecordViewProps & { files: Files; header: Omit<Parameters<typeof RecordPage>[0], 'tabs'> }
+
+// useLinkedPart: the part an old ?tab= link asks for, scrolled to; the activity took over the
+// discussion and history tabs.
+function useLinkedPart(aliases: Record<string, string> | undefined) {
   const [search] = useSearchParams()
   const asked = search.get('tab') ?? ''
-  // The activity took over the discussion and history tabs.
-  const target = props.aliases?.[asked] ?? (asked === 'history' || asked === 'discussion' ? 'activity' : asked)
+  const target = aliases?.[asked] ?? (asked === 'history' || asked === 'discussion' ? 'activity' : asked)
   useEffect(() => {
     if (target) document.getElementById(partId(target))?.scrollIntoView({ block: 'start' })
   }, [target])
-  const main = (
+  return target
+}
+
+// UntabbedPage: a record on the record layout with no tabs of its own (a partner) has no tab bar.
+function UntabbedPage(props: PageProps) {
+  const target = useLinkedPart(props.aliases)
+  const body = (
     <Stack gap="lg">
       {props.overview}
       {props.content}
-      {props.sections?.map((s) => (
-        <Panel key={s.key} id={partId(s.key)} title={s.title} icon={s.icon && <s.icon {...icon.text} aria-hidden />} actions={s.to && <SeeAll to={s.to} />}>
-          {s.content}
-        </Panel>
-      ))}
     </Stack>
   )
-  const side = (props.related || files || activity) && (
-    <>
-      {props.related}
-      {files && (
-        <Panel plain id={partId(files.key)} title={files.title}>
-          {files.content}
-        </Panel>
-      )}
-      {activity && <ActivityPart doc={activity} full={target === 'activity'} />}
-    </>
-  )
   return (
-    <RecordPage {...header} leading={props.leading} more={props.more}>
-      {side ? (
-        <StackedFields>
-          <RecordColumns ratio="document" main={main} side={side} />
-        </StackedFields>
-      ) : (
-        main
-      )}
+    <RecordPage {...props.header} leading={props.leading} more={props.more}>
+      <ContextOverview body={body} own={props.aside} files={props.files} activity={props.activity} tabbed={false} full={target === 'activity'} />
       {props.children}
     </RecordPage>
   )

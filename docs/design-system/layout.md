@@ -60,7 +60,7 @@ Pick the type first; the template follows.
 | --- | --- | --- |
 | Many documents or master-data records | List | `ListPage` |
 | One document (number, status, lifecycle) | Document detail | `DocumentScreen` (a `DetailView` document) |
-| One master-data record | Record detail, with tabs or on one page | `DetailView` |
+| One master-data record | Record detail | `DetailView` |
 | A new master-data record (an employee, a customer, a supplier, a user) | Record create | `NewRecordView` |
 | A form that creates a document | Create page | `CreatePage` + `Form` |
 | A short create/edit form (≤ 6 fields) | Create/edit modal | `FormModal` on its list |
@@ -92,38 +92,21 @@ With rows selected, the filter bar row becomes `BulkBar`: `☑ 12 selected  [Act
 
 Every record without a lifecycle (an employee, a customer, a user) is a `DetailView` (`@/shared/detail`), its overview a `FieldGroups`. ESLint refuses a page that assembles `RecordPage` or `RecordColumns` by hand.
 
-A record's parts come in one of two arrangements, chosen by what people do with it, not by how many fields it has:
-
-- **Tabs** (the default; an employee, a user): people work through the record part by part, each part a full table they act on (contracts, leave, roles).
-- **One page** (`arrangement="single"`; a customer, a supplier, a partner): people read the record at a glance. No tab bar: the values stacked in the main column (about 62%), under them each part as a card (`sections`) with its count in the title, its latest five rows and "Xem tất cả" opening the module's list filtered to the record; in the side column, unframed as a document's, attachments then "Hoạt động", its latest five comments and changes with the comment box, "Xem tất cả" opening the whole feed with its filter in place. Below 1024px one column: values, parts, attachments, activity. An old `?tab=` link scrolls to its part; `?tab=activity` (or `history`, `discussion`) opens the whole feed.
-
-```
-Customers › Công ty ABC
-(CA) Công ty ABC [Đang giao dịch]                                        [⋯]
-     KH00001 · Công ty Thử · 0912 345 678
-Contact        Payment terms        Quotations        Orders
-┌ General ───────────────────────────────┐  Attachments
-│ Name ✎            Code                 │  ──────────────────────────────
-│ Partner           Tax code ✎           │  Hoạt động            Xem tất cả
-└────────────────────────────────────────┘  [Viết bình luận…]
-┌ Contact ───────────────────────────────┐  TODAY
-│ Contact ✎         Phone ✎              │  13:21 root edited the customer…
-└────────────────────────────────────────┘
-┌ Orders (12) ───────────── Xem tất cả ──┐
-│ DH-2026-00012   15/12/2026   12.000.000│
-└────────────────────────────────────────┘
-```
-
-On tabs, a record moved to the context layout (`layout="context"`; an employee so far, other records keep the older cards until moved) divides its overview by what each part is for:
+A record moved to the context layout (`layout="context"`; an employee, a customer, a supplier, a partner; a user keeps the older cards until moved) divides its page by what each part is for:
 
 | Region | Holds |
 | --- | --- |
 | Header | Who the record is: title, status, a subtitle of code and identifiers only, call and email buttons after it (`contact`) |
-| `KeyFacts` | 0–4 facts derived from the record or read from other records (tenure, current contract, leave left), never one of its own editable values |
+| `KeyFacts` | 0–4 facts derived from the record or read from other records (tenure, current contract, leave left, how many orders), never one of its own editable values |
 | Main column | Its own values, as flat sections parted by rules |
-| Context column | What it relates to (`aside`: the manager, the system account, a termination), then the attachments count and the latest five activity lines, each with "Xem tất cả" opening its tab |
-| Tabs | Related datasets (contracts, leave, dependants) |
+| Context column | What it relates to (`aside`: the manager, the partner, the partner's other roles), digests of related records (`RecentRecords`, its latest three orders), then its files and its activity |
+| Tabs | Related datasets, each a whole paged table (contracts, leave, quotations, orders) |
 | Actions | At most three buttons; status changes and destructive ones in `more` |
+
+Its tabs come from what it has, not from a setting:
+
+- **With tabs of its own** (an employee, a customer, a supplier): the tab bar reads Overview, its tabs, then Attachments and Activity. The context column shows how many files it has (left out at none) and the latest five activity lines, each with "Xem tất cả" opening its tab.
+- **Without** (a partner): no tab bar. The context column lists the files in full (drop to attach) and shows the activity, "Xem tất cả" opening the whole feed with its filter in place. An old `?tab=` link scrolls to its part; `?tab=activity` (or `history`, `discussion`) opens the whole feed.
 
 ```
 Employees › Nguyễn Văn An
@@ -146,10 +129,37 @@ Each view is recorded in the activity.                    Xem tất cả
 National ID •••• 6789 Show ✎                             13:21 root edited …
 ```
 
+```
+Customers › Công ty ABC
+(CA) Công ty ABC [Đang giao dịch]                                        [⋯]
+     KH00001 · Kinh doanh HCM   ☏ ✉                  ⋯ Ngừng giao dịch
+Quotations   Sales orders
+5            12
+Overview | Quotations (5) | Sales orders (12) | Files (2) | Activity
+General                                                  Relations
+Name ✎            Code              Tax code ✎           Partner
+──────────────────────────────────────────────────────   (▣) DT00012
+Contact                                                      Shares its name…
+Contact ✎         Phone ✎           Email ✎              ──────────────────
+Address ✎ ……………………………………………………………………………………………       The partner's other roles
+──────────────────────────────────────────────────────   (▤) NCC00003 [Active]
+Sales                                                        Supplier · Mua HCM
+Org unit ✎        Payment terms ✎ ……………………………………       ──────────────────
+                                                         Recent sales orders
+                                                         DH-2026-00012 [Posted]
+                                                         15/12/2026  12.000.000 ₫
+                                                         ──────────────────
+                                                         Attachments · 2 files
+                                                         Hoạt động gần đây …
+```
+
+A partner has no tabs: its identity and contact in the main column; beside them its roles (the customers and suppliers made over it that the user may see), its files and its activity.
+
 - Header, in this order: back button and breadcrumb ending with the page, title with the status beside it, a subtitle (code, unit; on the context layout the phone and email as icon buttons after it, otherwise as links), a warning if there is one, at most four key facts (`KeyFacts`, a strip of label over value, two to a row below 768px), actions on the right and the rarer and destructive ones in `more` (red, confirmed).
 - Tabs on the header's rule, the whole width, the open tab on `?tab=` (replaced; the first tab is the bare URL); counts in labels once known. Tables in tabs are full `DataTable`s, not cards. Attachments and "Hoạt động" (the `ActivityFeed` with its filter) come last, each only when the page declares it.
 - Overview on the context layout: the main column's groups as flat sections parted by rules (title, optional description, actions on the title's line), in the order declared; the context column beside them from 1024px, under them below. Values sit in a grid measured on the section's own width: one column below 520px, two from 520px, three from 900px; a field may span two columns or the row (`span`, an address the row).
-- Overview on the older layout: the groups as cards in two columns placed by the page, the last card of each column stretching so both end on one line; one column below 1024px in the order declared. Each value is label over value, two to a row (one below 768px), an address taking the row. A `related` side column holds digests only where a record needs them. With a side column (and on one page) the cards stack in the main column, in the order declared; below 1024px the side column follows them.
+- Overview on the older layout (a user): the groups as cards in two columns placed by the page, the last card of each column stretching so both end on one line; one column below 1024px in the order declared. A `related` side column holds digests only where a record needs them; with it the cards stack in the main column, and below 1024px the side column follows them.
+- A customer's or supplier's status changes from `more` ("Ngừng giao dịch" confirms, naming how many documents it holds back; "Kích hoạt lại" applies at once with Undo), never as a field; a new one trades from the start.
 - Editing: each value the user may change has a pencil; the value or the pencil opens a popover anchored under it (a sheet at the bottom below 768px) with that value's input, Hủy and Lưu. Enter saves, Esc cancels and returns focus to the pencil, a click outside closes it and keeps the draft ("Có thay đổi chưa lưu" by the label, and leaving the page asks), one popover open at a time. The error shows under the input, "Đã lưu" by the label after the save. Nothing on the page moves. A value the user may not change is plain text; one they may not see is left out. Two values that depend on each other in meaning (a department and its manager) are two fields, each saved on its own.
 - Each save sends that one value with the record's version (`PATCH`); if the record changed since (another field, tab or user), the popover says so and offers "Xem bản mới" (the new values load, the draft stays to be saved on them) or "Bỏ thay đổi của tôi". Two saves of different fields never write over each other.
 - Below 1024px the actions stay in the header (wrapping under the title below 768px); `KeyFacts` go two to a row below 768px; the tab line scrolls sideways.

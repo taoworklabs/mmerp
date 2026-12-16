@@ -485,5 +485,13 @@
   "shared.partner.address": "Địa chỉ",
   "shared.toast.close": "Đóng thông báo",
   "shared.error.stock_transfer_same_warehouse": "Kho xuất và kho nhập phải khác nhau.",
-  "shared.error.stock_count_duplicate": "Dòng {{line_no}}: mặt hàng, lô hoặc số serial này đã có ở dòng khác."
+  "shared.error.stock_count_duplicate": "Dòng {{line_no}}: mặt hàng, lô hoặc số serial này đã có ở dòng khác.",
+  "shared.partner.relations": "Quan hệ",
+  "shared.partner.roles": "Vai trò",
+  "shared.partner.other_roles": "Vai trò khác của đối tác",
+  "shared.partner.role.customer": "Khách hàng",
+  "shared.partner.role.supplier": "Nhà cung cấp",
+  "shared.partner.role.active": "Đang giao dịch",
+  "shared.partner.role.inactive": "Ngừng giao dịch",
+  "shared.partner.shared_identity": "Dùng chung tên, mã số thuế và liên hệ"
 }

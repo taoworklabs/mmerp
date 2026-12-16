@@ -9414,6 +9414,60 @@
         ],
         "type": "object"
       },
+      "PartnerRole": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "org_unit_name": {
+            "type": "string"
+          },
+          "type": {
+            "description": "The record's type: sales.customer, purchase.supplier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "code",
+          "org_unit_name",
+          "active"
+        ],
+        "type": "object"
+      },
+      "PartnerRoleList": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PartnerRoleList.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerRole"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Payroll": {
         "additionalProperties": false,
         "properties": {
@@ -25024,6 +25078,50 @@
             "description": "Error"
           }
         },
+        "tags": [
+          "core",
+          "core"
+        ]
+      }
+    },
+    "/partners/{id}/roles": {
+      "get": {
+        "description": "The customers and suppliers made over the partner that the caller may view, by type then code.",
+        "operationId": "list-partner-roles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerRoleList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List a partner's roles",
         "tags": [
           "core",
           "core"

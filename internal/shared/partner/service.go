@@ -20,7 +20,10 @@ import (
 // Type is the partner's record type, e.g. for another record's Type.HistoryFrom.
 const Type = "partner.partner"
 
-type Service struct{ d Deps }
+type Service struct {
+	d     Deps
+	roles []RoleSource
+}
 
 // NewService registers the partner roles, code series and record type; no product gates them.
 func NewService(d Deps) *Service {

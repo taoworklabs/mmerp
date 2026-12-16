@@ -13,6 +13,8 @@ type partnersOutput struct{ Body PartnerList }
 
 type partnerOutput struct{ Body Partner }
 
+type rolesOutput struct{ Body PartnerRoleList }
+
 type partnerInput struct{ Body NewPartner }
 
 type updatePartnerInput struct {
@@ -36,6 +38,13 @@ func registerHandlers(api huma.API, s *Service) {
 		func(ctx context.Context, in *platform.IDInput) (*partnerOutput, error) {
 			p, err := s.Get(ctx, in.ID)
 			return &partnerOutput{Body: p}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "list-partner-roles", Method: http.MethodGet, Path: "/partners/{id}/roles",
+		Summary:     "List a partner's roles",
+		Description: "The customers and suppliers made over the partner that the caller may view, by type then code."},
+		func(ctx context.Context, in *platform.IDInput) (*rolesOutput, error) {
+			l, err := s.Roles(ctx, in.ID)
+			return &rolesOutput{Body: l}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "create-partner", Method: http.MethodPost, Path: "/partners", DefaultStatus: http.StatusCreated},
 		func(ctx context.Context, in *partnerInput) (*platform.CreatedOutput, error) {

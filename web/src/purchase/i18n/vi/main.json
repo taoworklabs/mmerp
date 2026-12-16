@@ -173,7 +173,6 @@
   "purchase.payments.title": "Phiếu chi",
   "purchase.supplier.address": "Địa chỉ",
   "purchase.supplier.code": "Mã nhà cung cấp",
-  "purchase.supplier.contact_name": "Người liên hệ",
   "purchase.supplier.created": "Đã thêm nhà cung cấp.",
   "purchase.supplier.email": "Email",
   "purchase.supplier.existing_partner": "Đối tác có sẵn",
@@ -189,7 +188,6 @@
   "purchase.supplier.status": "Trạng thái",
   "purchase.supplier.status.active": "Đang giao dịch",
   "purchase.supplier.status.inactive": "Ngừng giao dịch",
-  "purchase.supplier.status_hint": "Nhà cung cấp ngừng giao dịch không được đưa vào chứng từ mới",
   "purchase.supplier.tax_code": "Mã số thuế",
   "purchase.supplier.use_partner": "Dùng đối tác này",
   "purchase.suppliers.back": "Về danh sách nhà cung cấp",
@@ -199,5 +197,14 @@
   "purchase.suppliers.empty_description": "Nhà cung cấp là nơi bạn đặt mua hàng.",
   "purchase.suppliers.search": "Tìm nhà cung cấp",
   "purchase.suppliers.search_hint": "Mã, tên hoặc mã số thuế",
-  "purchase.suppliers.title": "Nhà cung cấp"
+  "purchase.suppliers.title": "Nhà cung cấp",
+  "purchase.supplier.recent_orders": "Đơn mua hàng gần đây",
+  "purchase.supplier.deactivate": "Ngừng giao dịch",
+  "purchase.supplier.deactivate_title": "Ngừng giao dịch với {{name}}?",
+  "purchase.supplier.deactivate_open_one": "Nhà cung cấp sẽ không được đưa vào chứng từ mới, và {{count}} đơn mua hàng chưa duyệt sẽ không gửi duyệt hay duyệt được cho đến khi được kích hoạt lại.",
+  "purchase.supplier.deactivate_open_other": "Nhà cung cấp sẽ không được đưa vào chứng từ mới, và {{count}} đơn mua hàng chưa duyệt sẽ không gửi duyệt hay duyệt được cho đến khi được kích hoạt lại.",
+  "purchase.supplier.deactivate_none": "Nhà cung cấp sẽ không được đưa vào chứng từ mới cho đến khi được kích hoạt lại.",
+  "purchase.supplier.deactivated": "Đã ngừng giao dịch với {{name}}.",
+  "purchase.supplier.reactivate": "Kích hoạt lại",
+  "purchase.supplier.reactivated": "Đã kích hoạt lại {{name}}."
 }

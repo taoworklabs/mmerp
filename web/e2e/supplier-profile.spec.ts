@@ -47,13 +47,27 @@ test('the identity and the supplier role are each edited in place, at their own 
   await page.keyboard.press('Enter')
   await expect(contact.getByRole('link', { name: '0234 381 1111' })).toBeVisible()
 
-  await purchase.getByRole('button', { name: 'Sửa Trạng thái' }).click()
-  const status = page.getByRole('dialog', { name: 'Sửa trạng thái' })
-  await status.getByRole('combobox', { name: 'Trạng thái' }).click()
-  await page.getByRole('option', { name: 'Ngừng giao dịch' }).click()
-  await status.getByRole('button', { name: 'Lưu' }).click()
-  await expect(status).toHaveCount(0)
-  await expect(purchase.getByText('Ngừng giao dịch')).toBeVisible()
+  // A field of the supplier role, saved at the supplier's version.
+  await purchase.getByRole('button', { name: 'Sửa Điều kiện thanh toán' }).click()
+  const terms = page.getByRole('dialog', { name: 'Sửa điều kiện thanh toán' })
+  await terms.getByRole('textbox', { name: 'Điều kiện thanh toán' }).fill('20 ngày')
+  await terms.getByRole('button', { name: 'Lưu' }).click()
+  await expect(terms).toHaveCount(0)
+  await expect(purchase.getByText('20 ngày')).toBeVisible()
+
+  // The supplier's status, from the page's menu: stopping trade asks first.
+  await page.getByRole('button', { name: 'Thao tác khác' }).click()
+  await page.getByRole('menuitem', { name: 'Ngừng giao dịch' }).click()
+  const stop = page.getByRole('dialog', { name: `Ngừng giao dịch với ${name}?` })
+  await expect(stop.getByText('Nhà cung cấp sẽ không được đưa vào chứng từ mới cho đến khi được kích hoạt lại.')).toBeVisible()
+  await stop.getByRole('button', { name: 'Ngừng giao dịch' }).click()
+  await expect(page.getByText('Ngừng giao dịch', { exact: true })).toBeVisible()
+  // Trading again applies at once; Undo stops it again, at the version saved by then.
+  await page.getByRole('button', { name: 'Thao tác khác' }).click()
+  await page.getByRole('menuitem', { name: 'Kích hoạt lại' }).click()
+  await expect(page.getByText('Đang giao dịch', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Hoàn tác' }).click()
+  await expect(page.getByText('Ngừng giao dịch', { exact: true })).toBeVisible()
 
   // Someone else saves the partner meanwhile: an edit of the identity is refused on the older one.
   const api = await signedInApi(baseURL!)

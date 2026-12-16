@@ -9,7 +9,7 @@ import classes from './ListPage.module.css'
 import { listState, type ListQuery } from './listState'
 import { PageHeader, type PageHeaderProps } from './Page'
 
-type Paging = { page: number; pageSize: number; total: number; onPage: (page: number) => void; onPageSize: (size: number) => void }
+export type Paging = { page: number; pageSize: number; total: number; onPage: (page: number) => void; onPageSize: (size: number) => void }
 
 // A list's rows: the query result, the table to show them in, the texts of its two empty states and its paging.
 export type ListBody<T> = {
@@ -108,7 +108,8 @@ function ListContent<T>({ list, onClearFilters }: { list: ListBody<T>; onClearFi
   }
 }
 
-function PagingBar({ page, pageSize, total, onPage, onPageSize }: Paging) {
+// PagingBar is a list's paging under its table: a list page's, or a record tab's.
+export function PagingBar({ page, pageSize, total, onPage, onPageSize }: Paging) {
   const { t } = useTranslation()
   return (
     <KitPagingBar

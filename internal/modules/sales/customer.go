@@ -312,3 +312,14 @@ type CustomerCopy struct {
 	Email       *string `json:"email"`
 	ContactName *string `json:"contact_name"`
 }
+
+// PartnerRoles is Sales' role source for partners: the customers made over the partner in the
+// units where the actor may view customers. A partner has a handful; the first hundred are plenty.
+func (s *Service) PartnerRoles(ctx context.Context, partnerID int64) ([]partner.PartnerRole, error) {
+	l, err := s.Customers(ctx, CustomerFilter{PartnerID: partnerID, Paging: platform.Paging{Page: 1, PageSize: 100}})
+	out := make([]partner.PartnerRole, 0, len(l.Items))
+	for _, c := range l.Items {
+		out = append(out, partner.PartnerRole{Type: customerType, ID: c.ID, Code: c.Code, OrgUnitName: c.OrgUnitName, Active: c.Active})
+	}
+	return out, err
+}

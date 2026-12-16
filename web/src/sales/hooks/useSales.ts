@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '@/shared/api/sales'
 import { salesKeys, type Kind } from '../keys'
 
@@ -35,15 +35,29 @@ export function useDoc(kind: Kind, id: number, enabled = true) {
   })
 }
 
-// useCustomerDocs: a customer's latest quotations or orders, newest first, and how many there are.
-export function useCustomerDocs(kind: Kind, customer: number) {
+// useCustomerDocs: one page of a customer's quotations or orders, newest first, and how many there
+// are; the first page of 20 also feeds the page's counts and digest.
+export function useCustomerDocs(kind: Kind, customer: number, paging: { page: number; pageSize: number } = { page: 1, pageSize: 20 }) {
   return useQuery({
-    queryKey: salesKeys.docs.customer(kind, customer),
+    queryKey: [...salesKeys.docs.customer(kind, customer), paging.page, paging.pageSize],
     queryFn: () => {
-      const p = { params: { query: { customer_id: customer, sort: '-date' as const, page_size: 20 as const } } }
+      const p = { params: { query: { customer_id: customer, sort: '-date' as const, page: paging.page, page_size: paging.pageSize as 20 } } }
       return unwrap(kind === 'quote' ? api.GET('/sales/quotes', p) : api.GET('/sales/orders', p))
     },
+    placeholderData: keepPreviousData,
   })
+}
+
+// openDocCount: how many of a customer's quotations and orders are drafts or awaiting approval,
+// which stopping trade with the customer holds back.
+export async function openDocCount(customer: number): Promise<number> {
+  const totals = await Promise.all(
+    (['draft', 'pending_approval'] as const).flatMap((status) => {
+      const p = { params: { query: { customer_id: customer, status, page_size: 20 as const } } }
+      return [unwrap(api.GET('/sales/quotes', p)), unwrap(api.GET('/sales/orders', p))]
+    }),
+  )
+  return totals.reduce((n, l) => n + l.total, 0)
 }
 
 export function useDelivery(id: number) {

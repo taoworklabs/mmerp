@@ -256,7 +256,15 @@ What `shared/ui` already has (see also Storybook), to use before building your o
 - **Button placement:** action buttons are always right-aligned: in the page header (the page template's `actions`), at the top of a `RecordPage` tab (`TabContent`'s `actions`) and in a form or modal footer (`FormActions`). Areas do not align buttons themselves.
 - **Button names are specific verbs:** "Lưu" (Save), "Gửi duyệt" (Submit for approval), "Rút lại" (Withdraw), "Duyệt" (Approve), "Từ chối" (Reject), "Hủy chứng từ" (Cancel document). Never "OK" or "Đồng ý" (Agree).
 - **Ask for confirmation** before deleting a draft, cancelling a posted document, rejecting an approval, and any step the server cannot take back (revoking a role, recomputing results). Rejecting requires a reason. The confirm button repeats the exact verb ("Hủy chứng từ"), not "Có" (Yes). Edits inside an unsaved form (removing a line) do not ask: Discard covers them.
-- **Undo instead of confirmation** for reversible actions that write no ledger, approval or notification (mark read, retire or reactivate a catalogue record): they apply at once, optimistically, and a toast offers Undo for 5 seconds (`notifyUndo`). Lifecycle actions never offer undo.
+- **Undo instead of confirmation** for reversible actions that write no ledger, approval or notification (mark read, retire or reactivate a catalogue record, reactivate a customer or supplier): they apply at once, optimistically, and a toast offers Undo for 5 seconds (`notifyUndo`). Undo is a new write, checked for permission and version and audited like any other. Lifecycle actions never offer undo.
+- **How a change of state is handled**, by what it touches:
+
+  | The change | Handling |
+  | --- | --- |
+  | A plain edit of a value | Saved at once (its popover) |
+  | Reversible and low-impact (reactivate a customer, retire a catalogue item) | Applied at once, toast with Undo |
+  | Holds back other documents (stop trading with a customer or supplier) | Confirm, naming the consequence and how many documents (`useStatusChange`) |
+  | Post, lock a period, cancel a document | Confirm, the button repeating the verb |
 - **In progress:** a submitting button cannot be pressed again, and shows a loading state only if the action takes longer than 300ms, to avoid flicker (`FormActions` does this). The first load uses skeletons: `PageSkeleton` replaces the whole page, with the same margins as `Page`; `ContentSkeleton` replaces a region inside a page (page body, tab, panel), with no margins of its own so it lines up with the header. Skeletons shaped like each layout are added when needed.
 - **Success:** a short notification in the bottom-right corner, closing itself after 3 seconds, after every save, create and lifecycle action (not after an inline edit, whose value shows the result).
 - **Errors:** place the error near what caused it (the field, or a banner at the top of the page). Corner notifications are only for job errors. A `version` conflict error always shows a "Dữ liệu đã thay đổi" (Data has changed) dialog with a "Tải lại" (Reload) button.

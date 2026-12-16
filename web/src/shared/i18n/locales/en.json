@@ -485,5 +485,13 @@
   "shared.partner.address": "Address",
   "shared.toast.close": "Close notification",
   "shared.error.stock_transfer_same_warehouse": "The source and destination warehouses must differ.",
-  "shared.error.stock_count_duplicate": "Line {{line_no}}: this item, lot or serial is already on another line."
+  "shared.error.stock_count_duplicate": "Line {{line_no}}: this item, lot or serial is already on another line.",
+  "shared.partner.relations": "Relations",
+  "shared.partner.roles": "Roles",
+  "shared.partner.other_roles": "The partner's other roles",
+  "shared.partner.role.customer": "Customer",
+  "shared.partner.role.supplier": "Supplier",
+  "shared.partner.role.active": "Active",
+  "shared.partner.role.inactive": "Inactive",
+  "shared.partner.shared_identity": "Shares its name, tax code and contacts"
 }

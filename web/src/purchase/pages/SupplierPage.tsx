@@ -1,11 +1,12 @@
-import { Anchor, Group } from '@mmerp/ui'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import type { Supplier } from '@/shared/api/purchase'
 import { DetailView, FieldEditProvider, FieldGroups } from '@/shared/detail'
+import { PartnerRoles } from '@/shared/master'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { loaded } from '@/shared/ui/loaded'
-import { useSupplierFacts, useSupplierOverview, useSupplierSections } from '../components/SupplierOverview'
+import { ErrorState } from '@/shared/ui/states'
+import { RecentOrders, useSupplierFacts, useSupplierOverview, useSupplierStatus, useSupplierTabs } from '../components/SupplierOverview'
 import { SupplierStatus } from '../components/SupplierStatus'
 import { useSupplier } from '../hooks/usePurchase'
 import { supplierDocType } from '../keys'
@@ -24,7 +25,8 @@ function SupplierView({ supplier: s }: { supplier: Supplier }) {
   const { t } = useTranslation()
   const overview = useSupplierOverview(s)
   const facts = useSupplierFacts(s)
-  const sections = useSupplierSections(s)
+  const tabs = useSupplierTabs(s)
+  const status = useSupplierStatus(s)
   const p = s.partner
   return (
     <FieldEditProvider model={overview.model} save={overview.save} reload={overview.reload}>
@@ -33,20 +35,26 @@ function SupplierView({ supplier: s }: { supplier: Supplier }) {
         breadcrumbs={[{ label: t('purchase.suppliers.title'), to: '/purchase/suppliers' }]}
         leading={<PersonAvatar name={p.name} size="lg" />}
         status={<SupplierStatus active={s.active} />}
-        subtitle={
-          <Group gap="xs" render={<span />}>
-            {[s.code, s.org_unit_name].join(' · ')}
-            {p.phone && <Anchor href={`tel:${p.phone.replace(/\s/g, '')}`}>{p.phone}</Anchor>}
-            {p.email && <Anchor href={`mailto:${p.email}`}>{p.email}</Anchor>}
-          </Group>
-        }
+        subtitle={[s.code, s.org_unit_name].join(' · ')}
+        contact={{ phone: p.phone, email: p.email }}
+        warning={status.error && <ErrorState message={status.error} />}
         facts={facts}
-        overview={<FieldGroups groups={overview.groups} />}
-        arrangement="single"
-        sections={sections}
+        more={status.item}
+        layout="context"
+        overview={<FieldGroups groups={overview.groups} keys={['general', 'contact', 'purchase']} />}
+        aside={
+          <>
+            <FieldGroups groups={overview.groups} keys={['relations']} />
+            <PartnerRoles partner={s.partner_id} title={t('shared.partner.other_roles')} except={{ type: supplierDocType, id: s.id }} />
+            <RecentOrders supplier={s.id} />
+          </>
+        }
+        tabs={tabs}
         attachments={{ docType: supplierDocType, id: s.id }}
         activity={{ docType: supplierDocType, id: s.id }}
-      />
+      >
+        {status.dialog}
+      </DetailView>
     </FieldEditProvider>
   )
 }
