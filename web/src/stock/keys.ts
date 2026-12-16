@@ -1,4 +1,5 @@
 // The record types of the stock area, as registered by the backend.
+export const itemDocType = 'item.item'
 export const adjustmentDocType = 'stock.adjustment'
 export const transferDocType = 'stock.transfer'
 export const stocktakeDocType = 'stock.stocktake'
@@ -23,6 +24,7 @@ export const stockKeys = {
   items: {
     all: () => ['stock', 'items'] as const,
     list: (q: ItemQuery) => ['stock', 'items', 'list', q] as const,
+    detail: (id: number) => ['stock', 'items', 'detail', id] as const,
   },
   // Items with stock, for document lines and the stock card.
   pickerItems: (q: string) => ['stock', 'picker-items', q] as const,
@@ -34,6 +36,9 @@ export const stockKeys = {
     all: () => ['stock', 'on-hand'] as const,
     list: (q: OnHandQuery) => ['stock', 'on-hand', 'list', q] as const,
     lines: (warehouse: number, item: number) => ['stock', 'on-hand', 'lines', warehouse, item] as const,
+    // One item's stock across the company, and its rows by lot and serial.
+    item: (item: number) => ['stock', 'on-hand', 'item', item] as const,
+    itemRows: (item: number, paging: { page: number; pageSize: number }) => ['stock', 'on-hand', 'item-rows', item, paging] as const,
   },
   card: (q: StockCardQuery) => ['stock', 'card', q] as const,
   // Every stock card, whatever its item and range.

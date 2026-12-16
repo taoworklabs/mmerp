@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { api, unwrap } from '@/shared/api/core'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { api, unwrap, type ItemStock } from '@/shared/api/core'
 import type { Option } from '@/shared/ui/form'
 import { stockKeys } from '../keys'
 
@@ -54,5 +54,34 @@ export function useStocktake(id: number) {
   return useQuery({
     queryKey: stockKeys.stocktakes.detail(id),
     queryFn: () => unwrap(api.GET('/stock/stocktakes/{id}', { params: { path: { id } } })),
+  })
+}
+
+export function useItem(id: number) {
+  return useQuery({
+    queryKey: stockKeys.items.detail(id),
+    queryFn: () => unwrap(api.GET('/items/{id}', { params: { path: { id } } })),
+  })
+}
+
+// useItemStock: the item's stock across the company. Sales and Purchasing documents move it, and
+// posted orders hold it, without refreshing this area's queries.
+export function useItemStock<T = ItemStock>(id: number, enabled: boolean, select?: (s: ItemStock) => T) {
+  return useQuery({
+    queryKey: stockKeys.onHand.item(id),
+    queryFn: () => unwrap(api.GET('/stock/items/{id}', { params: { path: { id } } })),
+    staleTime: 0,
+    enabled,
+    select,
+  })
+}
+
+// useItemRows: what the warehouses hold of the item, by lot and serial, a page at a time.
+export function useItemRows(id: number, paging: { page: number; pageSize: number }) {
+  return useQuery({
+    queryKey: stockKeys.onHand.itemRows(id, paging),
+    queryFn: () => unwrap(api.GET('/stock/on-hand', { params: { query: { item_id: id, page: paging.page, page_size: paging.pageSize as 20 | 50 | 100 } } })),
+    staleTime: 0,
+    placeholderData: keepPreviousData,
   })
 }

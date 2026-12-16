@@ -85,7 +85,7 @@ const remove = (d: Dependent) =>
 
 An undo needs an inverse the server already offers (reactivate is an edit with `active: true`); when there is none, the action confirms instead. Undo is a new write: the server checks the permission and the version again and audits it, so it is sent at the version the page shows after the first change.
 
-A master record's status (a customer or supplier trading or not, a user locked or not) is changed from the page's "…" menu, never as a field, through `useStatusChange` (`@/shared/detail`): stopping confirms with the consequence, starting again acts at once with Undo, a failure shows as the page's warning. Each side takes an `icon` where the default circle does not fit (a lock).
+A master record's status (a customer or supplier trading or not, a user locked or not, an item sold or not) is changed from the page's "…" menu, never as a field, through `useStatusChange` (`@/shared/detail`): stopping that holds back other documents or people confirms with the consequence (`ask`); stopping that touches nothing else (retiring an item) passes no `ask` and acts at once with Undo, like starting again; a failure shows as the page's warning. Each side takes an `icon` where the default circle does not fit (a lock).
 
 ```tsx
 const status = useStatusChange({
@@ -103,8 +103,8 @@ const status = useStatusChange({
 Only for the reversible, side-effect-free actions above, and for personal display settings (`useListView` does it: a failed column change simply reverts, which the user sees; saving a named view reports its error in its own dialog). Documents, money and approvals always wait for the server: it computes numbers, totals and status.
 
 ```tsx
-// The full version is the catalogue's Retire/Put back on sale in stock/pages/ItemsPage.tsx; toFields,
-// markInactive and reactivate stand for the area's own helpers.
+// A list row's own state changed in place; toFields, markInactive and reactivate stand for the
+// area's own helpers. A record's status on its page goes through useStatusChange instead.
 const retire = useMutation({
   mutationFn: (item: Item) => unwrap(api.PUT('/items/{id}', { params: { path: { id: item.id } }, body: { ...toFields(item), active: false } })),
   onMutate: async (item) => {

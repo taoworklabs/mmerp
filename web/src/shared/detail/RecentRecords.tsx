@@ -19,8 +19,8 @@ export type RecentRow = {
 
 type Props<T> = {
   title: string
-  // The module's list filtered to the record, where "Xem tất cả" leads.
-  to: string
+  // Where "Xem tất cả" leads: the module's list filtered to the record, or the record's own tab.
+  seeAll: { to: string } | { tab: string }
   // The list query, newest first.
   query: UseQueryResult<{ items: T[] }>
   row: (item: T) => RecentRow
@@ -29,7 +29,7 @@ type Props<T> = {
 // RecentRecords is a digest in a record's aside: its latest three related records (orders), each
 // opening its page. With none, or none the user may read, it leaves no trace; the tab or list it
 // leads to says why.
-export function RecentRecords<T>({ title, to, query, row }: Props<T>) {
+export function RecentRecords<T>({ title, seeAll, query, row }: Props<T>) {
   if (query.isError) return null
   if (query.isPending)
     return (
@@ -44,7 +44,7 @@ export function RecentRecords<T>({ title, to, query, row }: Props<T>) {
   const rows = query.data.items.slice(0, shown).map(row)
   if (!rows.length) return null
   return (
-    <Panel plain title={title} actions={<SeeAll to={to} />}>
+    <Panel plain title={title} actions={<SeeAll {...seeAll} />}>
       <Stack gap="md" role="list" aria-label={title}>
         {rows.map((r) => (
           <div key={r.key} role="listitem">

@@ -3,7 +3,9 @@ import { useCan } from '@/shared/auth/me'
 import { ForbiddenPage, NotFoundPage } from '@/shared/ui/states'
 import { AdjustmentPage } from './pages/AdjustmentPage'
 import { AdjustmentsPage } from './pages/AdjustmentsPage'
+import { ItemPage } from './pages/ItemPage'
 import { ItemsPage } from './pages/ItemsPage'
+import { NewItemPage } from './pages/NewItemPage'
 import { NewAdjustmentPage } from './pages/NewAdjustmentPage'
 import { NewStocktakePage } from './pages/NewStocktakePage'
 import { NewTransferPage } from './pages/NewTransferPage'
@@ -18,11 +20,14 @@ import { WarehousesPage } from './pages/WarehousesPage'
 
 export default function StockRoutes() {
   const canItems = useCan('item.view')
+  const canManageItems = useCan('item.manage')
   const canStock = useCan('stock.view')
   return (
     <Routes>
       <Route index element={<Navigate to={canStock ? 'on-hand' : 'items'} replace />} />
       <Route path="items" element={canItems ? <ItemsPage /> : <ForbiddenPage />} />
+      <Route path="items/new" element={canManageItems ? <NewItemPage /> : <ForbiddenPage />} />
+      <Route path="items/:id" element={canItems ? <ItemPage /> : <ForbiddenPage />} />
       <Route path="on-hand" element={canStock ? <OnHandPage /> : <ForbiddenPage />} />
       <Route path="card" element={canStock ? <StockCardPage /> : <ForbiddenPage />} />
       <Route path="adjustments" element={canStock ? <AdjustmentsPage /> : <ForbiddenPage />} />

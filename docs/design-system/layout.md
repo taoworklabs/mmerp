@@ -105,8 +105,8 @@ A record divides its page by what each part is for:
 
 Its tabs come from what it has, not from a setting:
 
-- **With tabs of its own** (an employee, a customer, a supplier, a user): the tab bar reads Overview, its tabs, then Attachments and Activity. The context column shows how many files it has (left out at none) and the latest five activity lines, each with "Xem tất cả" opening its tab.
-- **Without** (a partner): no tab bar. The context column lists the files in full (drop to attach) and shows the activity, "Xem tất cả" opening the whole feed with its filter in place. An old `?tab=` link scrolls to its part; `?tab=activity` (or `history`, `discussion`) opens the whole feed.
+- **With tabs of its own** (an employee, a customer, a supplier, a user, an item kept in stock, for who may view stock): the tab bar reads Overview, its tabs, then Attachments and Activity. The context column shows how many files it has (left out at none) and the latest five activity lines, each with "Xem tất cả" opening its tab.
+- **Without** (a partner, a service item): no tab bar. The context column lists the files in full (drop to attach) and shows the activity, "Xem tất cả" opening the whole feed with its filter in place. An old `?tab=` link scrolls to its part; `?tab=activity` (or `history`, `discussion`) opens the whole feed.
 
 ```
 Employees › Nguyễn Văn An
@@ -152,6 +152,8 @@ Org unit ✎        Payment terms ✎ ……………………………………
                                                          Attachments · 2 files
                                                          Hoạt động gần đây …
 ```
+
+An item kept in stock shows, to who may view stock, on hand, held for orders and available across the company as key facts, its first three warehouses in the aside, and a Stock tab by warehouse, lot and serial, each row opening its stock card; a service, or a reader without stock, has none of them.
 
 A partner has no tabs: its identity and contact in the main column; beside them its roles (the customers and suppliers made over it that the user may see), its files and its activity.
 
