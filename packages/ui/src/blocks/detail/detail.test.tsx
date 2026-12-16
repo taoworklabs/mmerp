@@ -132,6 +132,9 @@ describe('FieldValue and FieldPopover', () => {
     await render(<Harness onClose={() => {}} onSubmit={onSubmit} />)
     expect(page.getByRole('button', { name: 'Sửa Mã' }).query()).toBeNull()
     const value = page.getByText('nhà riêng').element()
+    // Measured once the fonts the layout asked for have loaded, or their swap moves the value.
+    value.getBoundingClientRect()
+    await document.fonts.ready
     const before = value.getBoundingClientRect()
     await userEvent.click(page.getByRole('button', { name: 'Sửa Điện thoại' }))
     const input = page.getByRole('dialog', { name: 'Sửa điện thoại' }).getByRole('textbox', { name: 'Điện thoại' })
