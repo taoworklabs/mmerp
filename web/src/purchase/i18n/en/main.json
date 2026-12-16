@@ -173,7 +173,6 @@
   "purchase.payments.title": "Supplier payments",
   "purchase.supplier.address": "Address",
   "purchase.supplier.code": "Supplier code",
-  "purchase.supplier.contact_name": "Contact person",
   "purchase.supplier.created": "Supplier added.",
   "purchase.supplier.email": "Email",
   "purchase.supplier.existing_partner": "Existing partner",
@@ -189,7 +188,6 @@
   "purchase.supplier.status": "Status",
   "purchase.supplier.status.active": "Active",
   "purchase.supplier.status.inactive": "Inactive",
-  "purchase.supplier.status_hint": "A supplier no longer traded with is left out of new documents",
   "purchase.supplier.tax_code": "Tax code",
   "purchase.supplier.use_partner": "Use this partner",
   "purchase.suppliers.back": "Back to suppliers",
@@ -199,5 +197,14 @@
   "purchase.suppliers.empty_description": "Suppliers are who you buy from.",
   "purchase.suppliers.search": "Search suppliers",
   "purchase.suppliers.search_hint": "Code, name or tax code",
-  "purchase.suppliers.title": "Suppliers"
+  "purchase.suppliers.title": "Suppliers",
+  "purchase.supplier.recent_orders": "Recent purchase orders",
+  "purchase.supplier.deactivate": "Stop trading",
+  "purchase.supplier.deactivate_title": "Stop trading with {{name}}?",
+  "purchase.supplier.deactivate_open_one": "The supplier can no longer be put on new documents, and {{count}} purchase order not yet approved cannot be sent or approved until it is reactivated.",
+  "purchase.supplier.deactivate_open_other": "The supplier can no longer be put on new documents, and {{count}} purchase orders not yet approved cannot be sent or approved until it is reactivated.",
+  "purchase.supplier.deactivate_none": "The supplier can no longer be put on new documents until it is reactivated.",
+  "purchase.supplier.deactivated": "Stopped trading with {{name}}.",
+  "purchase.supplier.reactivate": "Reactivate",
+  "purchase.supplier.reactivated": "{{name}} is active again."
 }

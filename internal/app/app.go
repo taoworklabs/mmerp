@@ -107,6 +107,7 @@ func Modules() []platform.Module {
 	prt := partner.NewService(partner.Deps{IAM: ids, Record: rec, Audit: audit.NewService(), Numbering: num})
 	sal := sales.NewService(sales.Deps{IAM: ids, Record: rec, Audit: audit.NewService(), Setting: set, Printing: prn, Numbering: num, Partner: prt, Stock: stk, Posting: pst, Tax: tx})
 	pur := purchase.NewService(purchase.Deps{IAM: ids, Record: rec, Audit: audit.NewService(), Setting: set, Printing: prn, Numbering: num, Partner: prt, Stock: stk, Posting: pst, Tax: tx})
+	prt.SetRoleSources(sal.PartnerRoles, pur.PartnerRoles)
 	return []platform.Module{iam.Module(ids), setting.Module(set), numbering.Module(num), record.Module(rec), approval.Module(appr), dataio.Module(dio), attachment.Module(att), printing.Module(prn), discussion.Module(dis), notification.Module(ntf), item.Module(itm), tax.Module(tx), stock.Module(stk), partner.Module(prt), hrm.Module(h), sales.Module(sal), accounting.Module(acc), purchase.Module(pur)}
 }
 

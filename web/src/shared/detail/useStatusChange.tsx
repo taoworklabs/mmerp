@@ -1,0 +1,52 @@
+import { IconCircleCheck, IconCircleOff } from '@tabler/icons-react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { ConfirmOptions } from '@/shared/ui/confirm'
+import { MenuAction } from '@/shared/ui/MenuAction'
+import { notifyUndo } from '@/shared/ui/notify'
+import { useAction } from '@/shared/ui/useAction'
+
+type Options = {
+  active: boolean
+  // Whether the user may change it (the record's edit action).
+  allowed: boolean
+  // Saves the status at the version the page shows, then refreshes the record.
+  change: (active: boolean) => Promise<unknown>
+  // Stopping affects other documents, so it asks first, naming what follows; `ask` may look up
+  // how many documents are concerned (and must not fail: without the count, say it in general).
+  deactivate: { label: string; ask: () => ConfirmOptions | Promise<ConfirmOptions>; done: string }
+  // Starting again is reversible and low-impact: it applies at once and offers Undo.
+  reactivate: { label: string; done: string }
+}
+
+// useStatusChange is a master record's status as the "…" menu changes it. Undo is a new write:
+// the server checks the permission and the version again and audits it, as for any change.
+// Render `item` in `more`, `dialog` once on the page, and `error` as the page's warning.
+export function useStatusChange({ active, allowed, change, deactivate, reactivate }: Options): { item: ReactNode; dialog: ReactNode; error: string | null } {
+  const { t } = useTranslation()
+  const action = useAction()
+  // Undo runs after the record was refreshed, so it writes at the version shown then.
+  const latest = useRef(change)
+  useEffect(() => {
+    latest.current = change
+  })
+  async function stop() {
+    await action.run(() => latest.current(false), { confirm: await deactivate.ask(), success: deactivate.done })
+  }
+  async function start() {
+    if (await action.run(() => latest.current(true)))
+      notifyUndo(reactivate.done, t('shared.undo'), () => void action.run(() => latest.current(false)))
+  }
+  const item =
+    allowed &&
+    (active ? (
+      <MenuAction icon={IconCircleOff} danger onClick={() => void stop()}>
+        {deactivate.label}
+      </MenuAction>
+    ) : (
+      <MenuAction icon={IconCircleCheck} onClick={() => void start()}>
+        {reactivate.label}
+      </MenuAction>
+    ))
+  return { item, dialog: action.dialog, error: action.error }
+}

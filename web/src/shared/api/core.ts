@@ -58,6 +58,7 @@ export type StocktakeLineOut = components['schemas']['StocktakeLineOut']
 export type StocktakeListItem = components['schemas']['StocktakeListItem']
 export type StocktakeSort = NonNullable<NonNullable<operations['list-stock-stocktakes']['parameters']['query']>['sort']>
 export type Partner = components['schemas']['Partner']
+export type PartnerRole = components['schemas']['PartnerRole']
 export type PartnerIdentity = components['schemas']['PartnerFields']
 // The identity as a page edits it; the version is the page's.
 export type PartnerPatch = Omit<components['schemas']['PartnerPatch'], '$schema' | 'version'>

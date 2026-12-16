@@ -1,20 +1,17 @@
-import { Anchor } from '@mmerp/ui'
-import { IconAddressBook, IconId, IconReceipt, IconShoppingCart } from '@tabler/icons-react'
-import type { ReactNode } from 'react'
+import { IconAddressBook, IconId, IconShoppingCart, IconUsers } from '@tabler/icons-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
 import { api as coreApi, type PartnerPatch } from '@/shared/api/core'
 import { api, unwrap, type NewSupplier, type Supplier, type SupplierPatch } from '@/shared/api/purchase'
 import { useInvalidateRecord } from '@/shared/area'
-import { useCan } from '@/shared/auth/me'
-import { defineFields, kinds, LatestList, useRecordForm, type Access, type Facts, type FieldGroup, type RecordSection } from '@/shared/detail'
-import { formatNumber } from '@/shared/i18n'
-import { canEditPartner, partnerOf, useIdentityFields, useNewPartnerRole } from '@/shared/master'
-import { MissingValue } from '@/shared/ui/MissingValue'
-import { useSupplierOrders } from '../hooks/usePurchase'
-import { partnerType, supplierDocType } from '../keys'
+import { defineFields, kinds, RecentRecords, useRecordForm, useStatusChange, type Access, type Facts, type FieldGroup } from '@/shared/detail'
+import { DocumentStatus } from '@/shared/document'
+import { formatDate, formatMoney, formatNumber } from '@/shared/i18n'
+import { canEditPartner, PartnerLink, partnerOf, useIdentityFields, useNewPartnerRole } from '@/shared/master'
+import { TabTable, type RecordTab } from '@/shared/ui/page'
+import { openOrderCount, useSupplierOrders } from '../hooks/usePurchase'
+import { orderDocType, partnerType, supplierDocType } from '../keys'
 import { useOrderColumns } from './docColumns'
-import { SupplierStatus } from './SupplierStatus'
 
 // SupplierEdit is the supplier as its pages edit it: the identity, which is the partner's and saved
 // on the partner, the supplier role's own fields, and what only a new one asks: its code and the
@@ -34,39 +31,36 @@ function editModel(s: Supplier): SupplierEdit {
     contact_name: p.contact_name ?? null,
     payment_terms: s.payment_terms ?? null,
     org_unit_id: s.org_unit_id,
-    active: s.active,
   }
 }
 
-// A new supplier: nothing typed in, trading.
-const blank: SupplierEdit = { code: null, partner_id: null, name: '', tax_code: null, address: null, phone: null, email: null, contact_name: null, payment_terms: null, active: true }
+// A new supplier: nothing typed in; it trades from the start, stopped later from its page.
+const blank: SupplierEdit = { code: null, partner_id: null, name: '', tax_code: null, address: null, phone: null, email: null, contact_name: null, payment_terms: null }
 
 // newSupplierBody is what creating the supplier sends: its own fields over the partner picked or
 // typed in. A code left empty takes the next of the suppliers' series.
 export function newSupplierBody(v: SupplierEdit): NewSupplier {
-  return { code: v.code ?? '', payment_terms: v.payment_terms ?? null, org_unit_id: v.org_unit_id!, active: v.active ?? true, ...partnerOf(v) }
+  return { code: v.code ?? '', payment_terms: v.payment_terms ?? null, org_unit_id: v.org_unit_id!, active: true, ...partnerOf(v) }
 }
 
 type Ctx = {
   // Who may change the supplier's own fields, and its identity (the partner's).
   role: Access
   identity: Access
-  // A new supplier's pick of an existing partner, first in its card.
+  // A new supplier's pick of an existing partner, first in its section.
   pick?: FieldGroup<SupplierEdit>['fields']
 }
 
 // useSupplierGroups is the supplier as its pages show it, the page of an existing one (s) and the
-// page of a new one alike.
+// page of a new one alike. Its status is changed from the page's menu, not as a field.
 function useSupplierGroups(s: Supplier | undefined, { role, identity, pick = [] }: Ctx): FieldGroup<SupplierEdit>[] {
   const { t } = useTranslation()
-  const canSeePartner = useCan('partner.view')
   const ident = useIdentityFields(identity, t('purchase.supplier.name'))
   return [
     {
       key: 'general',
       title: t('purchase.supplier.section.general'),
       icon: IconId,
-      column: 'start',
       fields: [
         ...pick,
         ident.name,
@@ -74,23 +68,14 @@ function useSupplierGroups(s: Supplier | undefined, { role, identity, pick = [] 
         s
           ? f.derived('code', { label: t('purchase.supplier.code'), value: s.code })
           : f.field('code', kinds.text({ maxLength: 50 }), { label: t('purchase.supplier.code'), access: 'editable', hint: t('shared.form.code_hint') }),
-        ...(s
-          ? [
-              f.derived('partner', {
-                label: t('purchase.supplier.partner'),
-                value: canSeePartner ? <Anchor render={<Link to={`/sales/partners/${s.partner_id}`} />}>{s.partner_code}</Anchor> : s.partner_code,
-              }),
-            ]
-          : []),
         ident.tax_code,
       ],
     },
-    { key: 'contact', title: t('shared.partner.contact'), icon: IconAddressBook, column: 'end', fields: ident.contact },
+    { key: 'contact', title: t('shared.partner.contact'), icon: IconAddressBook, fields: ident.contact },
     {
       key: 'purchase',
       title: t('purchase.supplier.section.purchase'),
       icon: IconShoppingCart,
-      column: 'start',
       fields: [
         f.field('org_unit_id', kinds.orgUnit({ product: 'purchase', permission: 'purchase.supplier.edit' }), {
           label: t('purchase.supplier.org_unit'),
@@ -98,20 +83,18 @@ function useSupplierGroups(s: Supplier | undefined, { role, identity, pick = [] 
           required: true,
           display: () => s?.org_unit_name,
         }),
-        f.field('active', kinds.flag({ on: t('purchase.supplier.status.active'), off: t('purchase.supplier.status.inactive') }), {
-          label: t('purchase.supplier.status'),
-          access: role,
-          required: true,
-          hint: t('purchase.supplier.status_hint'),
-          display: (v) => <SupplierStatus active={v} />,
-        }),
         f.field('payment_terms', kinds.textarea({ maxLength: 1000 }), {
           label: t('purchase.supplier.payment_terms'),
           access: role,
           hint: t('purchase.supplier.payment_terms_hint'),
-          wide: true,
         }),
       ],
+    },
+    {
+      key: 'relations',
+      title: t('shared.partner.relations'),
+      icon: IconUsers,
+      fields: s ? [f.derived('partner', { label: t('purchase.supplier.partner'), value: <PartnerLink id={s.partner_id} code={s.partner_code} /> })] : [],
     },
   ]
 }
@@ -127,18 +110,48 @@ export function useSupplierOverview(s: Supplier) {
 
   async function save(patch: Partial<SupplierEdit>) {
     // One field at a time: either the role's or the identity's.
-    const { payment_terms, org_unit_id, active, ...partner } = patch
+    const { payment_terms, org_unit_id, ...partner } = patch
     if (Object.keys(partner).length > 0) {
       await unwrap(coreApi.PATCH('/partners/{id}', { params: { path: { id: s.partner_id } }, body: { ...partner, version: s.partner_version } }))
       await invalidate(partnerType, s.partner_id)
     } else {
-      await unwrap(api.PATCH('/purchase/suppliers/{id}', { params: { path: { id: s.id } }, body: { payment_terms, org_unit_id, active, version: s.version } }))
+      await unwrap(api.PATCH('/purchase/suppliers/{id}', { params: { path: { id: s.id } }, body: { payment_terms, org_unit_id, version: s.version } }))
     }
     await refresh()
   }
 
   const groups = useSupplierGroups(s, { role, identity })
   return { model: editModel(s), save, reload: refresh, groups }
+}
+
+// useSupplierStatus: stopping trade holds back the supplier's open orders, so it asks first,
+// saying how many; trading again applies at once with Undo.
+export function useSupplierStatus(s: Supplier) {
+  const { t } = useTranslation()
+  const invalidate = useInvalidateRecord()
+  const name = s.partner.name
+  return useStatusChange({
+    active: s.active,
+    allowed: s.allowed_actions.includes('edit'),
+    change: async (active) => {
+      await unwrap(api.PATCH('/purchase/suppliers/{id}', { params: { path: { id: s.id } }, body: { active, version: s.version } }))
+      await invalidate(supplierDocType, s.id)
+    },
+    deactivate: {
+      label: t('purchase.supplier.deactivate'),
+      ask: async () => {
+        const count = await openOrderCount(s.id).catch(() => 0)
+        return {
+          title: t('purchase.supplier.deactivate_title', { name }),
+          message: count ? t('purchase.supplier.deactivate_open', { count }) : t('purchase.supplier.deactivate_none'),
+          confirmLabel: t('purchase.supplier.deactivate'),
+          danger: true,
+        }
+      },
+      done: t('purchase.supplier.deactivated', { name }),
+    },
+    reactivate: { label: t('purchase.supplier.reactivate'), done: t('purchase.supplier.reactivated', { name }) },
+  })
 }
 
 // useNewSupplierFields is the adapter of a new supplier's page: made over a partner picked, or
@@ -164,43 +177,54 @@ export function useNewSupplierFields() {
   return { form, initial: blank, create, groups, notice: partner.notice, errorFields: { supplier_code_taken: 'code', partner_tax_code_taken: 'tax_code' } }
 }
 
-// useSupplierFacts is the supplier's key facts under the page title: who to talk to, the default
-// terms, and how many orders they have. A list the user may not read is left out.
+// useSupplierFacts: how many orders the supplier has; left out when the user may not read orders.
 export function useSupplierFacts(s: Supplier): Facts {
   const { t } = useTranslation()
   const orders = useSupplierOrders(s.id)
-  const facts: [string, ReactNode][] = [
-    [t('purchase.supplier.contact_name'), s.partner.contact_name || <MissingValue label={t('purchase.supplier.contact_name')} />],
-    [t('purchase.supplier.payment_terms'), s.payment_terms || <MissingValue label={t('purchase.supplier.payment_terms')} />],
-  ]
-  if (!orders.isError) facts.push([t('purchase.orders.title'), orders.isPending ? '…' : formatNumber(orders.data?.total ?? 0)])
-  return facts as Facts
+  return orders.isError ? [] : [[t('purchase.orders.title'), orders.isPending ? '…' : formatNumber(orders.data?.total ?? 0)]]
 }
 
-// useSupplierSections: the supplier's latest orders, newest first, each opening its page; none
-// when the user may not read orders.
-export function useSupplierSections(s: Supplier): RecordSection[] {
+// useSupplierTabs: the supplier's orders as a whole paged table; no tab when the user may not
+// read orders.
+export function useSupplierTabs(s: Supplier): RecordTab[] {
   const { t } = useTranslation()
-  const list = useSupplierOrders(s.id)
+  const first = useSupplierOrders(s.id)
+  if (first.isError) return []
+  const count = first.data?.total
+  return [{ value: 'orders', label: count ? t('purchase.orders.title_count', { count }) : t('purchase.orders.title'), content: <SupplierOrders supplier={s.id} /> }]
+}
+
+function SupplierOrders({ supplier }: { supplier: number }) {
+  const { t } = useTranslation()
+  const [paging, setPaging] = useState({ page: 1, pageSize: 20 })
+  const list = useSupplierOrders(supplier, paging)
   const columns = useOrderColumns({ supplier: false })
-  if (list.isError) return []
-  const count = list.data?.total
-  return [
-    {
-      key: 'orders',
-      title: count ? t('purchase.orders.title_count', { count }) : t('purchase.orders.title'),
-      icon: IconReceipt,
-      to: `/purchase/orders?supplier_id=${s.id}`,
-      content: (
-        <LatestList
-          query={list}
-          label={t('purchase.orders.title')}
-          columns={columns}
-          rowKey={(d) => d.id}
-          href={(d) => `/purchase/orders/${d.id}`}
-          empty={t('purchase.orders.empty')}
-        />
-      ),
-    },
-  ]
+  return (
+    <TabTable
+      query={list}
+      table={{ label: t('purchase.orders.title'), columns, rowKey: (d) => d.id, href: (d) => `/purchase/orders/${d.id}` }}
+      empty={{ title: t('purchase.orders.empty') }}
+      paging={{ ...paging, onPage: (page) => setPaging((p) => ({ ...p, page })), onPageSize: (pageSize) => setPaging({ page: 1, pageSize }) }}
+    />
+  )
+}
+
+// RecentOrders: the supplier's latest three orders in the aside.
+export function RecentOrders({ supplier }: { supplier: number }) {
+  const { t } = useTranslation()
+  return (
+    <RecentRecords
+      title={t('purchase.supplier.recent_orders')}
+      to={`/purchase/orders?supplier_id=${supplier}`}
+      query={useSupplierOrders(supplier)}
+      row={(d) => ({
+        key: d.id,
+        href: `/purchase/orders/${d.id}`,
+        title: d.number,
+        badge: <DocumentStatus docType={orderDocType} status={d.status} />,
+        meta: formatDate(d.date),
+        value: formatMoney(d.total),
+      })}
+    />
+  )
 }

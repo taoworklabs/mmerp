@@ -7,6 +7,7 @@ export const masterKeys = {
     all: () => ['partner'] as const,
     picker: (q: string) => ['partner', 'picker', q] as const,
     detail: (id: number) => ['partner', 'detail', id] as const,
+    roles: (id: number) => ['partner', 'roles', id] as const,
   },
   vatRates: () => ['vat-rates'] as const,
 }

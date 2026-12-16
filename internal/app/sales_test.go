@@ -428,3 +428,46 @@ func TestInvoiceAndReceiptProductOff(t *testing.T) {
 		}
 	}
 }
+
+// A partner's roles are the customers and suppliers over it that the caller may view: the
+// admin sees both, staff of A only the customer, staff of B none.
+func TestPartnerRoles(t *testing.T) {
+	f := newSalesFixture(t, []string{"sales", "purchase"})
+	var c struct {
+		PartnerID int64 `json:"partner_id"`
+	}
+	if err := json.Unmarshal(f.ok(f.staffA, "GET", fmt.Sprintf("/api/sales/customers/%d", f.customer), "", 200), &c); err != nil {
+		t.Fatal(err)
+	}
+	supplier := f.id(f.admin, "/api/purchase/suppliers", fmt.Sprintf(`{"code":"NCC1","partner_id":%d,"payment_terms":null,"org_unit_id":%d,"active":false}`, c.PartnerID, f.a))
+	path := fmt.Sprintf("/api/partners/%d/roles", c.PartnerID)
+	type role struct {
+		Type        string `json:"type"`
+		ID          int64  `json:"id"`
+		Code        string `json:"code"`
+		OrgUnitName string `json:"org_unit_name"`
+		Active      bool   `json:"active"`
+	}
+	roles := func(cl *client) []role {
+		t.Helper()
+		var l struct{ Items []role }
+		if err := json.Unmarshal(f.ok(cl, "GET", path, "", 200), &l); err != nil {
+			t.Fatal(err)
+		}
+		return l.Items
+	}
+	want := []role{
+		{Type: "purchase.supplier", ID: supplier, Code: "NCC1", OrgUnitName: "Kinh doanh A", Active: false},
+		{Type: "sales.customer", ID: f.customer, Code: "KH1", OrgUnitName: "Kinh doanh A", Active: true},
+	}
+	if got := roles(f.admin); !slices.Equal(got, want) {
+		t.Errorf("admin: got %+v, want %+v", got, want)
+	}
+	if got := roles(f.staffA); !slices.Equal(got, want[1:]) {
+		t.Errorf("staff A: got %+v, want %+v", got, want[1:])
+	}
+	if got := roles(f.staffB); len(got) != 0 {
+		t.Errorf("staff B: got %+v, want none", got)
+	}
+	wantCode(t, f.staffA.do("GET", "/api/partners/999999/roles", ""), 404, "not_found")
+}

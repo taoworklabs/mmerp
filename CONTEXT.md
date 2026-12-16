@@ -142,7 +142,8 @@ Product description: [products/hrm.md](./products/hrm.md).
 ## Shared master data
 
 - **Partner** (`partner.partner`, vi: "Đối tác"): a company or person known to the whole tenant; identity only (code, name, tax code, address, phone, email, contact person). Tax code is unique among partners when present. Readable and editable by anyone holding `partner.view` or `partner.edit` anywhere.
-- **Partner role** (vi: "Vai trò đối tác"): a product's relation to a partner, holding that product's fields and ownership (customer today, supplier later).
+- **Partner role** (vi: "Vai trò đối tác"): a product's relation to a partner, holding that product's fields and ownership: a customer in Sales, a supplier in Purchasing. A partner's page lists its roles in the units the user may see; each product hands its roles to the partner module (`SetRoleSources`), which reads no product table.
+- **Stop trading / reactivate** (vi: "Ngừng giao dịch" / "Kích hoạt lại"): turning a customer's or supplier's active flag off or on. An inactive one is put on no new document, and its documents not yet approved can be neither sent nor approved until it is reactivated.
 - **Partner code** (`code`, vi: "Mã đối tác"): issued from the code series `partner.partner`, prefix `DT` (`DT00001`).
 - **Partner roles and item roles** (vi: "Vai trò dữ liệu dùng chung"): `partner.viewer`, `partner.editor`, `item.viewer`, `item.admin` (`item.manage`; tenant-wide only), `tax.admin` (`tax.manage`: the VAT rate catalogue; tenant-wide only; anyone signed in reads the rates).
 - **Warehouse** (`stock.warehouses`, vi: "Kho"): a place goods are kept, belonging to one legal entity. Each legal entity has a default warehouse.

@@ -56,7 +56,8 @@ A document moves between `draft`, `pending_approval`, `posted`, `cancelled` only
 | --- | --- |
 | Cannot be taken back by the server: delete, cancel a document, reject, revoke a role, overwrite computed results (payroll compute), discard changes | **Confirm first** with `useConfirm`: title = the action, message names the object and the consequence, confirm button repeats the verb, `danger: true` for destructive |
 | Writes a ledger line, an approval decision, a notification, or anything audited as a business event | Confirm when destructive, otherwise act; **never undo** |
-| Reversible, personal or catalogue state with no side effects: mark read/unread, retire/reactivate a catalogue item, hide/show something | **Act at once, then `notifyUndo`** (5 seconds) calling the inverse operation |
+| Reversible, personal or catalogue state with no side effects: mark read/unread, retire/reactivate a catalogue item, reactivate a customer or supplier, hide/show something | **Act at once, then `notifyUndo`** (5 seconds) calling the inverse operation |
+| Changes a master record's status so that other documents are held back: stop trading with a customer or supplier (its documents not yet approved can no longer be sent or approved) | **Confirm first**, the message naming the consequence and how many documents it holds back |
 | An edit inside an unsaved form (remove a line, clear a field) | Neither: the form's Discard covers it |
 
 ```tsx
@@ -82,7 +83,20 @@ const remove = (d: Dependent) =>
 // <TabContent error={action.error}>…{action.dialog}</TabContent>
 ```
 
-An undo needs an inverse the server already offers (reactivate is an edit with `active: true`); when there is none, the action confirms instead.
+An undo needs an inverse the server already offers (reactivate is an edit with `active: true`); when there is none, the action confirms instead. Undo is a new write: the server checks the permission and the version again and audits it, so it is sent at the version the page shows after the first change.
+
+A master record's status (a customer or supplier trading or not) is changed from the page's "…" menu, never as a field, through `useStatusChange` (`@/shared/detail`): stopping confirms with the consequence, starting again acts at once with Undo, a failure shows as the page's warning.
+
+```tsx
+const status = useStatusChange({
+  active: c.active,
+  allowed: c.allowed_actions.includes('edit'),
+  change: async (active) => { await unwrap(api.PATCH('/sales/customers/{id}', { params: { path: { id: c.id } }, body: { active, version: c.version } })); await invalidate(customerDocType, c.id) },
+  deactivate: { label: t('sales.customer.deactivate'), ask: async () => ({ title, message: t('sales.customer.deactivate_open', { count }), confirmLabel: t('sales.customer.deactivate'), danger: true }), done },
+  reactivate: { label: t('sales.customer.reactivate'), done },
+})
+// <DetailView more={status.item} warning={status.error && <ErrorState message={status.error} />}>{status.dialog}</DetailView>
+```
 
 ## Optimistic updates
 

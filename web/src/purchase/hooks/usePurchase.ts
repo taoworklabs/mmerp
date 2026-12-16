@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '@/shared/api/purchase'
 import { purchaseKeys } from '../keys'
 
@@ -34,12 +34,26 @@ export function useOrder(id: number, enabled = true) {
   })
 }
 
-// useSupplierOrders: a supplier's latest orders, newest first, and how many there are.
-export function useSupplierOrders(supplier: number) {
+// useSupplierOrders: one page of a supplier's orders, newest first, and how many there are; the
+// first page of 20 also feeds the page's count and digest.
+export function useSupplierOrders(supplier: number, paging: { page: number; pageSize: number } = { page: 1, pageSize: 20 }) {
   return useQuery({
-    queryKey: purchaseKeys.orders.supplier(supplier),
-    queryFn: () => unwrap(api.GET('/purchase/orders', { params: { query: { supplier_id: supplier, sort: '-date', page_size: 20 } } })),
+    queryKey: [...purchaseKeys.orders.supplier(supplier), paging.page, paging.pageSize],
+    queryFn: () =>
+      unwrap(api.GET('/purchase/orders', { params: { query: { supplier_id: supplier, sort: '-date', page: paging.page, page_size: paging.pageSize as 20 } } })),
+    placeholderData: keepPreviousData,
   })
+}
+
+// openOrderCount: how many of a supplier's orders are drafts or awaiting approval, which stopping
+// trade with the supplier holds back.
+export async function openOrderCount(supplier: number): Promise<number> {
+  const totals = await Promise.all(
+    (['draft', 'pending_approval'] as const).map((status) =>
+      unwrap(api.GET('/purchase/orders', { params: { query: { supplier_id: supplier, status, page_size: 20 } } })),
+    ),
+  )
+  return totals.reduce((n, l) => n + l.total, 0)
 }
 
 export function useGoodsReceipt(id: number) {

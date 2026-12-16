@@ -1,12 +1,12 @@
 import { Anchor, Group, Panel, Text } from '@mmerp/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { IconAddressBook, IconBeach, IconBriefcase, IconUser } from '@tabler/icons-react'
-import { useState } from 'react'
+import { IconAddressBook, IconBriefcase, IconUser } from '@tabler/icons-react'
+import { useState, type ReactNode } from 'react'
 import { expect, userEvent, within } from 'storybook/test'
 import { ApiError } from '@/shared/api/error'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 import type { RecordTab } from '@/shared/ui/page'
-import { DetailView, type RecordSection } from './DetailView'
+import { DetailView } from './DetailView'
 import { FieldEditProvider, FieldGroups } from './FieldEdit'
 import { defineFields, type Access, type FieldGroup } from './fields'
 import { kinds } from './kinds'
@@ -70,7 +70,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 // Person is a record page as an area builds one: the model, a save that answers like the server,
 // the groups, and the frame around them.
-function PersonPage({ access = 'editable', conflict = false, single = false }: { access?: Access; conflict?: boolean; single?: boolean }) {
+function PersonPage({ access = 'editable', conflict = false, untabbed = false }: { access?: Access; conflict?: boolean; untabbed?: boolean }) {
   const [p, setP] = useState(sample)
   async function save(patch: Partial<Person>) {
     await wait(300)
@@ -78,12 +78,14 @@ function PersonPage({ access = 'editable', conflict = false, single = false }: {
     if (conflict) throw new ApiError(409, 'version_conflict')
     setP((old) => ({ ...old, ...patch }))
   }
-  const parts: { arrangement: 'single'; sections: RecordSection[] } | { tabs: RecordTab[] } = single
-    ? {
-        arrangement: 'single',
-        sections: [{ key: 'leaves', title: 'Nghỉ phép (2)', icon: IconBeach, to: '/', content: <Text size="sm">Hai đơn nghỉ gần nhất.</Text> }],
-      }
-    : { tabs: [{ value: 'leaves', label: 'Nghỉ phép', content: <Text size="sm">Danh sách đơn nghỉ.</Text> }] }
+  const contract = (
+    <Panel plain title="Hợp đồng">
+      <Text size="sm">HĐ-2024-015 · Không xác định thời hạn</Text>
+    </Panel>
+  )
+  const parts: { layout: 'context'; aside: ReactNode } | { tabs: RecordTab[]; related: ReactNode } = untabbed
+    ? { layout: 'context', aside: contract }
+    : { tabs: [{ value: 'leaves', label: 'Nghỉ phép', content: <Text size="sm">Danh sách đơn nghỉ.</Text> }], related: contract }
   return (
     <FieldEditProvider model={p} save={save} reload={async () => {}}>
       <DetailView
@@ -102,11 +104,6 @@ function PersonPage({ access = 'editable', conflict = false, single = false }: {
           ['Phép còn lại', '8,5 ngày'],
         ]}
         overview={<FieldGroups groups={groups(access)} />}
-        related={
-          <Panel plain title="Hợp đồng">
-            <Text size="sm">HĐ-2024-015 · Không xác định thời hạn</Text>
-          </Panel>
-        }
         {...parts}
       />
     </FieldEditProvider>
@@ -155,15 +152,14 @@ export const Conflict: Story = {
   },
 }
 
-// A record read at a glance: no tabs, its values stacked beside the side column, then each part as
-// a card leading to its whole list.
-export const OnePage: Story = {
-  args: { single: true },
+// A record with no tabs of its own (a partner): no tab bar, its values as sections beside what it
+// relates to.
+export const Untabbed: Story = {
+  args: { untabbed: true },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body)
     await expect(page.queryByRole('tablist')).toBeNull()
-    const leaves = page.getByRole('region', { name: 'Nghỉ phép (2)' })
-    await expect(within(leaves).getByRole('link', { name: 'Xem tất cả' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Hợp đồng' })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Thông tin cá nhân' })).toBeVisible()
   },
 }

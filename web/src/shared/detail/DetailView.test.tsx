@@ -21,7 +21,7 @@ vi.mock('../../../../packages/ui/src/primitives/overlay/Tooltip.tsx', () => ({ T
 vi.mock('@/shared/document/ActivityFeed', () => ({ ActivityFeed: ({ recent }: { recent?: number }) => <p>{`feed of ${recent ?? 'all'}`}</p> }))
 const files = vi.hoisted(() => ({ count: 2 as number | undefined }))
 vi.mock('@/shared/document/AttachmentPanel', () => ({
-  useAttachmentSection: () => ({ key: 'attachments', title: 'Files', content: null, count: files.count }),
+  useAttachmentSection: () => ({ key: 'attachments', title: 'Files', content: <p>{'file list'}</p>, count: files.count }),
 }))
 
 beforeEach(() => {
@@ -29,7 +29,7 @@ beforeEach(() => {
 })
 
 const doc = { docType: 'hrm.employee', id: 7 }
-const render = (props: { aside?: ReactNode; attachments?: boolean; activity?: boolean }) =>
+const render = (props: { aside?: ReactNode; attachments?: boolean; activity?: boolean; untabbed?: boolean }) =>
   renderToStaticMarkup(
     <MemoryRouter>
       <DetailView
@@ -40,7 +40,7 @@ const render = (props: { aside?: ReactNode; attachments?: boolean; activity?: bo
         layout="context"
         overview={<p>{'values'}</p>}
         aside={props.aside}
-        tabs={[{ value: 'contracts', label: 'Hợp đồng', content: null }]}
+        tabs={props.untabbed ? undefined : [{ value: 'contracts', label: 'Hợp đồng', content: null }]}
         attachments={props.attachments ? doc : undefined}
         activity={props.activity ? doc : undefined}
       />
@@ -71,4 +71,15 @@ test('the subtitle is followed by the contact actions', () => {
   const html = render({})
   expect(html.indexOf('href="tel:0912345678"')).toBeGreaterThan(html.indexOf('NV0001 · Phòng Kế toán'))
   expect(html).not.toContain('mailto:')
+})
+
+test('without tabs of its own a record has no tab bar: the aside lists the files and opens the activity in place', () => {
+  const html = render({ aside: <p>{'roles'}</p>, attachments: true, activity: true, untabbed: true })
+  const at = (text: string) => html.indexOf(text)
+  expect(html).not.toContain('role="tablist"')
+  expect(at('roles')).toBeGreaterThan(at('values'))
+  expect(at('file list')).toBeGreaterThan(at('roles'))
+  expect(at('feed of 5')).toBeGreaterThan(at('file list'))
+  expect(html).not.toContain('?tab=')
+  expect(html).toContain('shared.document.tab.activity')
 })

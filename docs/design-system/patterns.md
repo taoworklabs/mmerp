@@ -161,7 +161,7 @@ const groups: FieldGroup<EmployeeEdit>[] = [
 </FieldEditProvider>
 ```
 
-Only a record moved to the context layout passes `layout="context"`; the others keep `column` on their groups and the cards until moved. The adapter owns everything the frame does not: the data, each field's `access` from `allowed_actions`, the mutation (a field with its own endpoint, like the attendance fields, is routed there by the patch's keys), what to refresh after a save. A lookup of the module's own records (an employee) is a kind it defines with `defineKind`. A sensitive value is a `custom` field with `kinds.sensitive`: its presence and tail, "Hiện" an audited read, a new value typed into an empty input.
+Only a record moved to the context layout passes `layout="context"`; the others (a user) keep `column` on their groups and the cards until moved. A customer (`sales/pages/CustomerPage.tsx`) adds what a master record of trade needs: `tabs` of whole paged tables (`TabTable`), an aside of its relations, the partner's other roles (`PartnerRoles`) and its latest orders (`RecentRecords`), and its status in `more` (`useStatusChange`, `actions.md`). A partner (`sales/pages/PartnerPage.tsx`) passes no `tabs`, so it has no tab bar. The adapter owns everything the frame does not: the data, each field's `access` from `allowed_actions`, the mutation (a field with its own endpoint, like the attendance fields, is routed there by the patch's keys), what to refresh after a save. A lookup of the module's own records (an employee) is a kind it defines with `defineKind`. A sensitive value is a `custom` field with `kinds.sensitive`: its presence and tail, "Hiện" an audited read, a new value typed into an empty input.
 
 ## Settings list
 
