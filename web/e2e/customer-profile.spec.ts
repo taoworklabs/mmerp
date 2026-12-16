@@ -45,6 +45,8 @@ test('the identity and the customer role are each edited in place, at their own 
   await phone.getByRole('textbox', { name: 'Điện thoại' }).fill('0234 382 2222')
   await page.keyboard.press('Enter')
   await expect(contact.getByRole('link', { name: '0234 382 2222' })).toBeVisible()
+  // A click while the popover is still closing would only close it.
+  await expect(phone).toHaveCount(0)
 
   // The customer's status, from the page's menu: stopping trade asks first.
   await page.getByRole('button', { name: 'Thao tác khác' }).click()

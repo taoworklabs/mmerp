@@ -46,6 +46,8 @@ test('the identity and the supplier role are each edited in place, at their own 
   await page.getByRole('dialog', { name: 'Sửa điện thoại' }).getByRole('textbox', { name: 'Điện thoại' }).fill('0234 381 1111')
   await page.keyboard.press('Enter')
   await expect(contact.getByRole('link', { name: '0234 381 1111' })).toBeVisible()
+  // A click while the popover is still closing would only close it.
+  await expect(page.getByRole('dialog', { name: 'Sửa điện thoại' })).toHaveCount(0)
 
   // A field of the supplier role, saved at the supplier's version.
   await purchase.getByRole('button', { name: 'Sửa Điều kiện thanh toán' }).click()
