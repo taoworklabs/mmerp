@@ -2,7 +2,7 @@ import { breakpoint, ActionBar, Panel, Tabs, useMediaQuery } from '@mmerp/ui'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
-import { UnsavedProvider } from '../form'
+import { DocumentForms, UnsavedProvider } from '../form'
 import { Notice } from '../Notice'
 import { Activity, type DocumentSection } from './Activity'
 import { DetailPage } from './DetailPage'
@@ -35,11 +35,14 @@ type Props = Omit<PageHeaderProps, 'actions' | 'leading' | 'tabs'> & {
 // the main column; approval, the sections and the activity in the side column (DetailPage), under
 // the main one below 1024px, where the actions become a bar at the bottom. A full-width document
 // moves the side column to tabs instead (details · approval · … · activity, on the URL).
-// The page knows whether its form holds unsaved edits, so its actions can ask to save first.
+// The page knows whether its form holds unsaved edits, so its actions can ask to save first; its
+// forms read like a record's values (DocumentForms).
 export function DocumentPage(props: Props) {
   return (
     <UnsavedProvider>
-      <DocumentLayout {...props} />
+      <DocumentForms>
+        <DocumentLayout {...props} />
+      </DocumentForms>
     </UnsavedProvider>
   )
 }

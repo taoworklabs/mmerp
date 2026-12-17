@@ -1,10 +1,11 @@
 import { Checkbox, Combobox, DateInput, FileInput, MonthPickerInput, MultiSelect, NumberInput, PasswordInput, Select, Textarea, TextInput } from '@mmerp/ui'
 import { IconCalendar } from '@tabler/icons-react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { useController, useFormContext, type RegisterOptions } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { calendarLocale, formatDate, formatMonthShort } from '@/shared/i18n'
+import { calendarLocale, formatDate, formatDecimal, formatMonthShort, formatNumber } from '@/shared/i18n'
 import { icon } from '../theme'
+import { ReadValue, useDocumentForms } from './DocumentForms'
 import { fieldId } from './Form'
 import classes from './Form.module.css'
 
@@ -15,9 +16,11 @@ import classes from './Form.module.css'
 type Base = { name: string; label: string; required?: boolean; description?: string; readOnly?: boolean; bare?: boolean; short?: boolean; error?: string }
 
 // Every field: label above, * when required, error under the input, checked on blur and submit.
-// A read-only field shows only its value: no *, no description (the kit greys its box).
+// A read-only field shows only its value: no *, no description (the kit greys its box); on a
+// document's page, the value as text (`text`), unless in a table cell, which has its own look.
 function useField({ name, label, required, description, bare, short, readOnly, error }: Base, rules: RegisterOptions = {}) {
   const { t } = useTranslation()
+  const onDocument = useDocumentForms()
   const { control } = useFormContext()
   const { field, fieldState } = useController({
     name,
@@ -39,6 +42,7 @@ function useField({ name, label, required, description, bare, short, readOnly, e
     },
     // short takes a third of a FormSection row through the kit's [data-short] hook.
     place: (el: ReactElement) => (short ? <div data-short="">{el}</div> : el),
+    text: !!readOnly && !bare && onDocument,
   }
 }
 
@@ -54,7 +58,7 @@ export function TextField(
     rules?: RegisterOptions
   },
 ) {
-  const { field, common, place } = useField(props, props.rules)
+  const { field, common, place, text } = useField(props, props.rules)
   const shared = {
     ...common,
     maxLength: props.maxLength,
@@ -64,6 +68,7 @@ export function TextField(
   }
   // Long text spans the whole row of a form grid through the kit's [data-full-row] hook.
   const row = (el: ReactElement) => (props.wide || props.multiline ? <div data-full-row="">{el}</div> : place(el))
+  if (text) return row(<ReadValue id={common.id} label={props.label} error={common.error}>{field.value}</ReadValue>)
   if (props.multiline) return row(<Textarea {...shared} autosize minRows={2} onChange={(e) => field.onChange(e.currentTarget.value)} />)
   return row(<TextInput {...shared} type={props.type} autoComplete={props.autoComplete} onChange={(e) => field.onChange(e.currentTarget.value)} />)
 }
@@ -109,8 +114,9 @@ function dateLook({ bare, readOnly }: Base, format: string) {
 // DateField holds a business date as YYYY-MM-DD; shown in the user's format, weeks start on Monday.
 export function DateField(props: Base & { clearable?: boolean }) {
   const { t } = useTranslation()
-  const { field, common, place } = useField(props)
+  const { field, common, place, text } = useField(props)
   const clearing = useClearing(props.clearable, props.label)
+  if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{field.value && formatDate(field.value)}</ReadValue>)
   return place(
     <DateInput
       {...common}
@@ -129,8 +135,9 @@ export function DateField(props: Base & { clearable?: boolean }) {
 // MonthField holds a month as YYYY-MM, shown as MM/YYYY.
 export function MonthField(props: Base & { clearable?: boolean }) {
   const { t } = useTranslation()
-  const { field, common, place } = useField(props)
+  const { field, common, place, text } = useField(props)
   const clearing = useClearing(props.clearable, props.label)
+  if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{field.value && formatMonthShort(field.value)}</ReadValue>)
   return place(
     <MonthPickerInput
       {...common}
@@ -172,7 +179,8 @@ export function useClearing(clearable: boolean | undefined, label: string): { cl
 // them up as the user types. onChange runs after the user picks, e.g. to fill other fields from the choice.
 export function SelectField(props: Base & { data: Option[]; clearable?: boolean; onSearch?: (q: string) => void; onChange?: (v: string | null) => void }) {
   const clearing = useClearing(props.clearable, props.label)
-  const { field, common, place } = useField(props)
+  const { field, common, place, text } = useField(props)
+  if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{optionLabel(props.data, field.value)}</ReadValue>)
   const shared = {
     ...common,
     data: props.data,
@@ -186,10 +194,14 @@ export function SelectField(props: Base & { data: Option[]; clearable?: boolean;
   return place(<Select {...shared} {...clearing} />)
 }
 
+// optionLabel is what a chosen value reads as; a value missing from the options reads as itself.
+const optionLabel = (data: Option[], value: string | null | undefined): ReactNode => (value ? (data.find((o) => o.value === value)?.label ?? value) : null)
+
 // MultiSelectField holds several values from a list (e.g. several approvers), typed into to narrow it.
 export function MultiSelectField(props: Base & { data: Option[]; max?: number }) {
   const { t } = useTranslation()
-  const { field, common, place } = useField(props)
+  const { field, common, place, text } = useField(props)
+  if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{((field.value ?? []) as string[]).map((v) => optionLabel(props.data, v)).join(', ')}</ReadValue>)
   return place(
     <MultiSelect
       {...common}
@@ -215,7 +227,8 @@ function useNumberLocale() {
 // sent to the API; `scale` is the number of decimals the field allows.
 export function DecimalField(props: Base & { scale: number; step?: number; min?: number; allowNegative?: boolean }) {
   const locale = useNumberLocale()
-  const { field, common, place } = useField(props)
+  const { field, common, place, text } = useField(props)
+  if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{formatDecimal(field.value, props.scale)}</ReadValue>)
   return place(
     <NumberInput
       {...common}
@@ -252,7 +265,8 @@ export function CheckboxField(props: Omit<Base, 'required'>) {
 // MoneyField holds an amount in minor units (đồng: whole numbers) with grouped digits.
 export function MoneyField(props: Base & { min?: number }) {
   const locale = useNumberLocale()
-  const { field, common, place } = useField(props)
+  const { field, common, place, text } = useField(props)
+  if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{toNumber(field.value) === null ? null : formatNumber(toNumber(field.value)!)}</ReadValue>)
   return place(
     <NumberInput
       {...common}
@@ -269,7 +283,8 @@ export function MoneyField(props: Base & { min?: number }) {
 // IntegerField holds a whole number (a port, a year, a count of levels) without digit grouping,
 // so 8080 and 2026 read as typed.
 export function IntegerField(props: Base & { min?: number; max?: number; rules?: RegisterOptions }) {
-  const { field, common, place } = useField(props, props.rules)
+  const { field, common, place, text } = useField(props, props.rules)
+  if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{field.value == null ? null : String(field.value)}</ReadValue>)
   return place(
     <NumberInput
       {...common}
