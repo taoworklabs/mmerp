@@ -14,7 +14,7 @@
 }
 
 /* One column below 80em; from there "side" puts the title in a left column (4/12) and the
-   fields on the right (8/12), while "wide"/"compact" keep the title on top at every width. */
+   fields on the right (8/12), while "top", "wide" and "compact" keep the title on top. */
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -47,8 +47,8 @@
   margin-top: var(--mmerp-space-xxs);
 }
 
-/* A section's field grid: one column below 80em; from there six for "side" (a field takes half
-   a row, a short one a third, a wide one the whole row), two from 48em and four from 80em for
+/* A section's field grid: one column below 80em; from there six for "side" and "top" (a field
+   takes half a row, a short one a third, a wide one the whole row), two from 48em and four from 80em for
    "compact"; "wide" stays one column. Data entry gets taller fields than toolbars and filters. */
 .fields {
   --mmerp-control-height: var(--mmerp-control-height-lg);
@@ -59,15 +59,15 @@
 }
 
 @media (min-width: 80em) {
-  .fields[data-layout='side'] {
+  .fields:is([data-layout='side'], [data-layout='top']) {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
-  .fields[data-layout='side'] > * {
+  .fields:is([data-layout='side'], [data-layout='top']) > * {
     grid-column: span 3;
   }
 
-  .fields[data-layout='side'] > :is(.short, [data-short]) {
+  .fields:is([data-layout='side'], [data-layout='top']) > :is(.short, [data-short]) {
     grid-column: span 2;
   }
 }

@@ -10,6 +10,7 @@ import { useConfirm } from '../confirm'
 import { ModalFooter } from '../ModalFooter'
 import { Notice } from '../Notice'
 import { icon } from '../theme'
+import { useDocumentForms } from './DocumentForms'
 import { fieldOfError, type ErrorFields } from './errorFields'
 import classes from './Form.module.css'
 
@@ -177,16 +178,19 @@ export function useInvalidBadge(within: RefObject<HTMLElement | null>): ReactNod
 // the whole row when wide; below that, everything is one column.
 // wide puts the title on top and gives the content the whole width, for a table of lines.
 // compact puts the title on top too, with four fields to a row, for a short request of a few fields.
+// On a document's page (DocumentForms) the title is always on top.
 // After a failed submit its title carries the number of its fields still to fix.
 export function FormSection({ title, description, icon: Icon, wide, compact, children }: { title: string; description?: string; icon?: TablerIcon; wide?: boolean; compact?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLFieldSetElement>(null)
   const badge = useInvalidBadge(ref)
+  // A document's page reads like a record's: the title over the fields, no column beside them.
+  const onDocument = useDocumentForms()
   return (
     <KitFormSection
       ref={ref}
       title={title}
       description={description}
-      layout={wide ? 'wide' : compact ? 'compact' : 'side'}
+      layout={wide ? 'wide' : compact ? 'compact' : onDocument ? 'top' : 'side'}
       icon={Icon && <Icon {...icon.text} aria-hidden />}
       badge={badge}
     >

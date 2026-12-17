@@ -16,3 +16,14 @@
 .alert {
   color: var(--mmerp-color-danger-light-color);
 }
+
+/* A read-only value in a form's grid: a list of one, without the list's own margins, its value
+   level with the section's title; line breaks of a long text kept. */
+.read {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.read > * {
+  padding-inline: 0;
+}

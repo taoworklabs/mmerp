@@ -1,6 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { createGate, useOpenCreated } from '@/shared/detail'
+import { DocumentForms } from '@/shared/ui/form'
 import { Page, type Crumb } from '@/shared/ui/page'
 import { ErrorState, ForbiddenPage, PageSkeleton } from '@/shared/ui/states'
 
@@ -22,7 +23,8 @@ type Props = {
 }
 
 // CreatePage is the page of a new document: forbidden without the action, then the form; once
-// created it refreshes the record, says so and opens it.
+// created it refreshes the record, says so and opens it. The form is laid out as on the document's
+// page, so it does not move once created.
 export function CreatePage({ docType, actions, action = 'create', title, breadcrumbs, description, created, openAt, children }: Props) {
   const onCreated = useOpenCreated(docType, created, openAt)
   const gate = createGate(actions, action)
@@ -32,7 +34,7 @@ export function CreatePage({ docType, actions, action = 'create', title, breadcr
   const allowed = Array.isArray(actions) ? actions : actions.data!
   return (
     <Page centered title={title} breadcrumbs={breadcrumbs} description={description}>
-      {children(onCreated, allowed)}
+      <DocumentForms>{children(onCreated, allowed)}</DocumentForms>
     </Page>
   )
 }

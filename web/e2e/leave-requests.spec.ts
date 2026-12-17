@@ -191,10 +191,11 @@ test('the form computes the days of the range, half days included', async ({ pag
   // A date field hands its value to the form on blur, so move off it before reading the count.
   await page.getByRole('textbox', { name: /^Lý do/ }).click()
   await expect(page.getByText('Khoảng ngày đã chọn có 5 ngày làm việc.')).toBeVisible()
-  const days = page.getByRole('textbox', { name: /^Số ngày/ })
-  await expect(days).toHaveValue('5')
+  // Worked out from the calendar, the count reads as text, not as an input.
+  const days = page.locator('dt', { hasText: /^Số ngày/ }).locator('xpath=following-sibling::dd[1]')
+  await expect(days).toHaveText('5')
   await page.getByRole('checkbox', { name: 'Ngày cuối chỉ nghỉ buổi sáng' }).check()
-  await expect(days).toHaveValue('4,5')
+  await expect(days).toHaveText('4,5')
   await page.getByRole('button', { name: 'Tạo bản nháp' }).click()
   await expect(page.getByRole('heading', { name: /^NP-2026-/ })).toBeVisible()
   await expect(page.getByRole('main').getByText('4,5 ngày làm việc').first()).toBeVisible()

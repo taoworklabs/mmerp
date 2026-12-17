@@ -1,4 +1,4 @@
-import { Combobox } from '@mmerp/ui'
+import { Combobox, Group } from '@mmerp/ui'
 import { IconSitemap } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import type * as React from 'react'
@@ -6,6 +6,7 @@ import { useController, useFormContext } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type OrgUnit } from '@/shared/api/core'
 import { OrgUnitIcon, OrgUnitName } from '../OrgUnitName'
+import { ReadValue, useDocumentForms } from './DocumentForms'
 import { FilterChip } from './FilterChip'
 import { fieldId } from './Form'
 import { useClearing, type Option } from './fields'
@@ -119,6 +120,22 @@ export function OrgUnitSelect({ product, permission, label, required, clearable,
   )
 }
 
+// OrgUnitValue is a read-only unit on a document's page: its kind icon and name as text.
+function OrgUnitValue({ id, label, error, product, permission, value }: Scope & { id: string; label: string; error?: string; value: string | null }) {
+  const { data = [] } = useOrgUnits({ product, permission })
+  const unit = useTreeSelect(data).unitOf(value)
+  return (
+    <ReadValue id={id} label={label} error={error}>
+      {unit && (
+        <Group gap="xs" wrap={false} render={<span />}>
+          <OrgUnitIcon kind={unit.kind} size={20} />
+          {unit.name}
+        </Group>
+      )}
+    </ReadValue>
+  )
+}
+
 // OrgUnitField is OrgUnitSelect in a form.
 export function OrgUnitField({
   name,
@@ -133,6 +150,8 @@ export function OrgUnitField({
   const { t } = useTranslation()
   const { control } = useFormContext()
   const { field, fieldState } = useController({ name, control, rules: { required: required ? t('shared.form.required') : false } })
+  const onDocument = useDocumentForms()
+  if (readOnly && onDocument) return <OrgUnitValue id={fieldId(name)} label={label} error={fieldState.error?.message ?? error} product={product} permission={permission} value={field.value ?? null} />
   return (
     <OrgUnitSelect
       id={fieldId(name)}
