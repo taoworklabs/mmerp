@@ -233,7 +233,7 @@ Phone             Email
 …
 Papers and bank
 [Add papers]
-▔▔▔▔▔ sticky footer from the start, across the page:  [Cancel] [Create employee] ▔▔▔▔▔
+▔ sticky footer from the start, its rule across the page while pinned:  [Cancel] [Create employee] ▔
 ```
 
 - The header is the record page's without what needs a record: back button, breadcrumb, title. No status, facts, tabs, attachments or activity.
@@ -243,7 +243,6 @@ Papers and bank
 - What the page has to say about the record being made (the company a tax code already belongs to, the password rules) is a notice above the sections.
 - A group usually filled later (`later`, the button's label) shows only a `variant="light"` "Add …" button until asked for, then its fields, the first one focused; an error the API gives at one of its fields opens it and focuses that field.
 - One save for the whole record: each field checked when left (required, then its kind's check) and all of them on submit; API errors at their field (`errorFields`, by field key), its input focused, or as the form's banner. After a failed save the footer counts what is left to fix and each section's title how many of its fields. Leaving with something typed asks first.
-- The footer runs across the whole page under its rule, without a shadow; its buttons stay at the form's right edge.
 - Without `create` in the list's actions the page is `ForbiddenPage`. After a successful create: toast, then the new record's page (`replace`), where each value is edited on its own.
 
 ### Settings

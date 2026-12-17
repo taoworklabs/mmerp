@@ -136,7 +136,6 @@ Components already carry their radius through theme defaults; set `radius` only 
 | Default | `--mmerp-color-elevation-surface` | none | The page and everything flat on it; framed with `withBorder` |
 | Raised | surface | `shadow="xs"` | Reserved for a card that can be dragged; no screen has one yet |
 | Overlay | surface | `md` (`0 8px 12px #1E1F2126, 0 0 1px #1E1F214F`) | Menus, popovers, modals, toasts: the kit applies it |
-| Pinned footer | body | `--mmerp-shadow-footer` (`0 -6px 8px -6px #1E1F2126`, upwards only) | A page form's footer while the form runs on under it (`FormActions`) |
 
 A card on the page is `Paper withBorder`, never a shadow.
 

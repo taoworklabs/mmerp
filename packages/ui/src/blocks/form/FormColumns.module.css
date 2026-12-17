@@ -26,14 +26,3 @@
   }
 }
 
-/* The form's footer runs the whole width of the page, its rule and background past the form on
-   both sides, its buttons still at the form's right edge. Drawn as a border image's outset, which
-   paints without widening what scrolls; the shadow goes, the rule across the page is enough. */
-.main [data-form-bar] {
-  border-top: none;
-  border-image: linear-gradient(to bottom, var(--mmerp-color-border) 0 1px, var(--mmerp-color-body) 1px) fill 0 / 0 / 0 100vmax;
-}
-
-.main [data-form-bar][data-stuck] {
-  box-shadow: none;
-}
