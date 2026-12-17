@@ -52,15 +52,7 @@ test('toast survives navigation, and page tabs move by arrow keys', async ({ pag
   await expect(page.getByRole('heading', { name: `Khách toast ${run}` })).toBeVisible()
   await expect(page.getByText('Đã thêm khách hàng.')).toBeVisible()
 
-  // A quotation's tabs (details, activity) move by arrow keys.
-  const customer = Number(/customers\/(\d+)/.exec(page.url())![1])
-  const line = { item_id: item, description: 'Bút', quantity: '1', unit_price: 1000, discount_percent: '0', vat_rate: '10' }
-  const quote = await created(
-    page.request.post('/api/sales/quotes', {
-      data: { request_id: crypto.randomUUID(), date: '2026-03-02', org_unit_id: dept, customer_id: customer, valid_until: '2026-03-31', delivery_date: null, payment_terms: null, delivery_terms: null, note: null, lines: [line] },
-    }),
-  )
-  await page.goto(`/sales/quotes/${quote}`)
+  // The customer's tabs (overview, its orders, …) move by arrow keys.
   const tabs = page.getByRole('tab')
   await tabs.first().focus()
   await page.keyboard.press('ArrowRight')

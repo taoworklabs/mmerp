@@ -73,8 +73,6 @@ export function OrderPage() {
           : []
       }
       attachments
-      // The editable lines table needs the whole width; approval and history become tabs.
-      fullWidth
       extraActions={() => (
         <>
           {d.allowed_actions.includes('create_goods_receipt') && (

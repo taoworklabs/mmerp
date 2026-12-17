@@ -23,7 +23,6 @@ export function PaymentPage() {
       list={{ label: t('purchase.payments.title'), to: list }}
       subtitle={[d.supplier_name, d.org_unit_name, formatDate(d.date), t(`purchase.payment.method_${d.method}`), `${formatNumber(d.amount)} đ`]}
       attachments
-      fullWidth
       printLabel={t('purchase.payment.print')}
     >
       {/* Keyed by version: a reload after a conflict starts from the saved data. */}

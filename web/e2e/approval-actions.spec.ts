@@ -126,8 +126,7 @@ test('cancelling a posted order waits for the manager', async ({ browser }) => {
   await expect(staff.getByText(`Đã gửi yêu cầu duyệt cho ${order.number}.`)).toBeVisible()
   await status(staff, 'Đã xác nhận')
   await expect(staff.getByRole('button', { name: 'Hủy chứng từ' })).toHaveCount(0)
-  // On a wide screen the approval panel sits in the activity tab.
-  await staff.getByRole('tab', { name: 'Hoạt động' }).click()
+  // The approval panel sits in the context column.
   await expect(staff.getByText('Yêu cầu hủy chứng từ')).toBeVisible()
 
   await managerApproves(browser, order.number, 'Yêu cầu hủy chứng từ')

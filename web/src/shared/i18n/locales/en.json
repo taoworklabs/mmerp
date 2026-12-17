@@ -137,7 +137,6 @@
   "shared.document.conflict.message": "Someone, or another tab, just changed this document. Reload to see the latest version, then try again.",
   "shared.document.conflict.reload": "Reload",
   "shared.document.open": "Open document",
-  "shared.document.tab.details": "Details",
   "shared.document.tab.approval": "Approval",
   "shared.document.tab.activity": "Activity",
   "shared.approval.none": "Not sent for approval yet.",

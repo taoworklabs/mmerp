@@ -25,7 +25,6 @@ export function ClosingPage() {
       list={{ label: t('accounting.closings.title'), to: list }}
       subtitle={[entities.find((o) => o.value === String(d.legal_entity_id))?.label, formatDate(d.date), d.description]}
       attachments
-      fullWidth
     >
       <ClosingForm key={d.version} doc={d} />
     </DocumentScreen>
