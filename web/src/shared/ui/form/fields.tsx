@@ -245,7 +245,9 @@ export function DecimalField(props: Base & { scale: number; step?: number; min?:
 }
 
 export function CheckboxField(props: Omit<Base, 'required'>) {
-  const { field, common, place } = useField(props)
+  const { t } = useTranslation()
+  const { field, common, place, text } = useField(props)
+  if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{t(field.value ? 'shared.form.yes' : 'shared.form.no')}</ReadValue>)
   return place(
     <Checkbox
       id={common.id}

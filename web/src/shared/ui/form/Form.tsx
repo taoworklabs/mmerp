@@ -178,7 +178,8 @@ export function useInvalidBadge(within: RefObject<HTMLElement | null>): ReactNod
 // the whole row when wide; below that, everything is one column.
 // wide puts the title on top and gives the content the whole width, for a table of lines.
 // compact puts the title on top too, with four fields to a row, for a short request of a few fields.
-// On a document's page (DocumentForms) the title is always on top.
+// On a document's page (DocumentForms) the title is always on top, two fields to a row however
+// short the request: the column beside the context column has no room for four.
 // After a failed submit its title carries the number of its fields still to fix.
 export function FormSection({ title, description, icon: Icon, wide, compact, children }: { title: string; description?: string; icon?: TablerIcon; wide?: boolean; compact?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLFieldSetElement>(null)
@@ -190,7 +191,7 @@ export function FormSection({ title, description, icon: Icon, wide, compact, chi
       ref={ref}
       title={title}
       description={description}
-      layout={wide ? 'wide' : compact ? 'compact' : onDocument ? 'top' : 'side'}
+      layout={wide ? 'wide' : onDocument ? 'top' : compact ? 'compact' : 'side'}
       icon={Icon && <Icon {...icon.text} aria-hidden />}
       badge={badge}
     >

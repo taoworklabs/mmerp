@@ -32,6 +32,8 @@
   "shared.list.next": "Trang sau",
   "shared.table.actions": "Thao tác khác",
   "shared.form.required": "Chưa nhập.",
+  "shared.form.yes": "Có",
+  "shared.form.no": "Không",
   "shared.form.code_hint": "Để trống để hệ thống tự cấp mã.",
   "shared.form.date_placeholder": "dd/mm/yyyy",
   "shared.form.previous_month": "Tháng trước",

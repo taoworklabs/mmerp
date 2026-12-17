@@ -7,7 +7,8 @@ Forms use React Hook Form through `@/shared/ui/form`: `Form`, `FormSection`, `Fo
 | The form | Where |
 | --- | --- |
 | Is the record itself (a document, an employee, a customer, a user) | A page. An employee, a customer, a supplier, a user or an item is created on `NewRecordView`, from the groups of its `DetailView`; a document on `CreatePage` + `Form`. A record is then read and edited on its own `DetailView`, a document on its `DocumentScreen` |
-| One group of a record's or document's values (an employee's personal details, a leave request), on its page | Each value in its own popover (`FieldGroups`), saved with the record's version; values that only make sense together (a leave's dates and half days) are one field. Never a `FormModal` |
+| One group of a record's values (an employee's personal details), on its page | Each value in its own popover (`FieldGroups`), saved with the record's version; values that only make sense together are one field. Never a `FormModal` |
+| A document's draft (a leave request, a contract, an order), on its page | The form that created it, the same component (`doc` given), saved as a whole with the document's version; a conflict offers to reload |
 | Needs at most 6 fields, and the result is worked on its own page or lives in a list (timesheet period, payroll period, a setting) | `FormModal` on the list |
 | Configuration with more than 6 fields or tables of its own (approval rules, mail server) | A page |
 
@@ -33,7 +34,7 @@ There is no "Create another" option; series entry goes through Excel import.
 - Sections (`FormSection`) are unframed, separated by a rule; title 16px weight 650, description 12px `dimmed`. From 1280px the title column is on the left (on a document's page and a new document's page, `DocumentForms`, the title stays on top) and the fields sit on six columns: half a row each by default, a third with `short` (dates, choices, phone numbers: values short whatever they hold), the whole row for long text (`wide` on `TextField`, `multiline`). A section is at most 1200px wide.
 - A new master record (`NewRecordView`, `FieldForm`) is not a `FormSection` form: its groups are flat sections in one column, title on top with the description under it, and its inputs sit on the record page's value grid, measured on the section's own width: one column below 520px, two from 520px, three from 900px; a field with `span: 2` takes two columns, `span: 'full'` (a `textarea`, an address) the row.
 - `FormSection wide` puts the title on top and gives its content the full width: for a lines table or any table inside a form.
-- `FormSection compact` puts the title on top with four fields to a row: a short request of a few fields (new leave, new overtime).
+- `FormSection compact` puts the title on top with four fields to a row: a short request of a few fields. On a document's page and a new document's page (`DocumentForms`: leave, overtime) it is two to a row like any section there, since the column beside the context column has no room for four.
 - `FormRow` spans the field grid for something that is not a field (a table, totals). `InputRow` puts a checkbox or a remove button level with the inputs beside it.
 - Order fields by how people fill them: what identifies the record first, with its required fields together, then what it is about, then terms and notes. Group what is filled together; at most about eight fields per section.
 - A create form asks only what is known at creation: a field that only makes sense later (an employee's leaving date) shows on the record's page only, and a section usually filled later (sensitive details) keeps its title and description but shows, in place of its fields, a `variant="light"` "Add …" button in a `FormRow` that opens the fields there and focuses the first one.
@@ -165,7 +166,7 @@ const lineColumns: LineColumn[] = [
 
 ## Editing a record's values
 
-A record on a `DetailView` edits each of its values in a popover (`FieldGroups`, `layout.md`), sensitive values included (a new value replaces the masked one) and values another depends on (a department, then its manager, each a field of its own). A document's draft is edited the same way while `allowed_actions` has `edit`: each value saves the whole draft with its version, so the server counts derived values again; documents edited as a table of lines (`fullWidth`) keep their form. Each record save is one request with the version, one audit entry, and no toast: "Đã lưu" shows by the value.
+A record on a `DetailView` edits each of its values in a popover (`FieldGroups`, `layout.md`), sensitive values included (a new value replaces the masked one) and values another depends on (a department, then its manager, each a field of its own). A document's draft is not: it keeps the form that created it while `allowed_actions` has `edit`, saved once with its version (`useDocumentMutation`, which offers to reload on a conflict), so the server counts derived values (a leave's days) again; the form is keyed by the document's id and version, so a reload starts from the saved data. Each record save is one request with the version, one audit entry, and no toast: "Đã lưu" shows by the value.
 
 ## Do / Don't
 

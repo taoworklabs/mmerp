@@ -32,6 +32,8 @@
   "shared.list.next": "Next page",
   "shared.table.actions": "More actions",
   "shared.form.required": "Required.",
+  "shared.form.yes": "Yes",
+  "shared.form.no": "No",
   "shared.form.code_hint": "Leave empty to have a code issued automatically.",
   "shared.form.date_placeholder": "dd/mm/yyyy",
   "shared.form.previous_month": "Previous month",
