@@ -23,7 +23,7 @@ type Props = Omit<PageHeaderProps, 'tabs' | 'withBack' | 'plain'> & {
 
 // RecordPage: one record with much to read (an employee). A summary header (breadcrumb ending with
 // the page, title with status, key facts, actions on the right), then the record's parts as tabs on
-// the header's rule, each the full width; the open tab is on the URL. Centred at the detail width.
+// the header's rule, each the full width; the open tab is on the URL. The whole width, as a list.
 export function RecordPage({ more, actions, tabs, aliases, children, ...header }: Props) {
   const all = (actions || more) && (
     <Group gap="xs" justify="end" wrap={false}>
@@ -33,7 +33,7 @@ export function RecordPage({ more, actions, tabs, aliases, children, ...header }
   )
   if (!tabs)
     return (
-      <Page {...header} withBack actions={all} centered="detail">
+      <Page {...header} withBack actions={all}>
         {children}
       </Page>
     )
@@ -77,7 +77,6 @@ function Tabbed({
         {...header}
         withBack
         actions={all}
-        centered="detail"
         tabs={
           <Tabs.List scroll onRule>
             {tabs.map((x) => (

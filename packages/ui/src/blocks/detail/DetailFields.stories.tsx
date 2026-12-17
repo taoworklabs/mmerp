@@ -16,7 +16,7 @@ const meta: Meta<typeof FieldGrid> = {
   component: FieldGrid,
   decorators: [
     (Story) => (
-      <Page variant="detail" header={<PageHeader title="Nguyễn Văn An" />}>
+      <Page variant="full" header={<PageHeader title="Nguyễn Văn An" />}>
         <Story />
       </Page>
     ),

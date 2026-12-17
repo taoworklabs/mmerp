@@ -555,7 +555,7 @@ function DetailScreen({ id, go }: { id: number; go: (route: Route) => void }) {
   return (
     <Tabs value={tab} onChange={setTab}>
       <Page
-        variant="detail"
+        variant="full"
         header={
           <PageHeader
             title={e.name}

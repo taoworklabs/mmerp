@@ -32,14 +32,6 @@ export const Centered: Story = {
   },
 }
 
-export const Detail: Story = {
-  args: {
-    variant: 'detail',
-    header: <PageHeader title="Đơn bán hàng SO-0001" />,
-    children: <div>Nội dung chi tiết</div>,
-  },
-}
-
 function FillDemo() {
   return (
     <AppShell header={<div>Thanh đầu ứng dụng</div>}>

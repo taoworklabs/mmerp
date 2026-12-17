@@ -9,20 +9,17 @@ export interface RecordColumnsProps extends React.ComponentPropsWithRef<'div'> {
 }
 
 // RecordColumns lays out a record's or document's overview: its values on the left, taking the
-// rest, and its relations, files and activity in a side column of fixed width (340px, 380px on a
-// wide page); one column below 64em, the side column under the main one.
+// rest, and its relations, files and activity in a side column growing with the page (340px to
+// 560px); one column below 64em, the side column under the main one.
 export function RecordColumns({ main, side, className, ...props }: RecordColumnsProps) {
-  // The side column widens with the page, which only a container around the columns can measure.
   return (
-    <div className={cx(styles.frame, className)} {...props}>
-      <div className={styles.columns}>
-        <Stack gap="md" className={styles.main}>
-          {main}
-        </Stack>
-        <Stack gap={0} className={styles.side}>
-          {side}
-        </Stack>
-      </div>
+    <div className={cx(styles.columns, className)} {...props}>
+      <Stack gap="md" className={styles.main}>
+        {main}
+      </Stack>
+      <Stack gap={0} className={styles.side}>
+        {side}
+      </Stack>
     </div>
   )
 }

@@ -42,10 +42,9 @@ One-line description: what the list holds, or the record's key facts
 
 | Region | Width |
 | --- | --- |
-| Lists, wide documents (`fullWidth`), reports, the approval rule editor (diagram and side panel; below 1280px the panel is a drawer, its own small-screen layout) | Full width of the content area |
+| Lists, a record's or document's page (`RecordPage`, `DocumentPage`, `NewRecordView`, header included), wide documents (`fullWidth`), reports, the approval rule editor (diagram and side panel; below 1280px the panel is a drawer, its own small-screen layout) | Full width of the content area |
 | Form pages (`FormSection`, `Page centered`) | At most 1200px (`--mmerp-content-width`), the header centred with the content so both share a left edge |
-| A record's or document's page (`RecordPage`, `DocumentPage`) | At most 1440px (`--mmerp-detail-width`), header included; the main column beside the context column, one column below 1024px |
-| A record's or document's context column | 340px (`--mmerp-context-width`), 380px once the page body is 1360px wide (`--mmerp-context-width-wide`); the main column takes the rest; one column below 1024px |
+| A record's or document's context column | From 1024px it grows with the page: 30% of it, at least 340px (`--mmerp-context-width`) and at most 560px (`--mmerp-context-width-max`); the main column takes the rest; one column below 1024px |
 | Inbox list | 360px (`--mmerp-side-width`) |
 | Side panel (`SidePanel`), side-column content shown as a tab | 480px (`--mmerp-aside-width`, `readingWidth`) |
 | Modal (`FormModal`) | 440px (`md`), 620px with `wide` (`lg`), fullscreen below 1024px |
@@ -174,7 +173,7 @@ Leave › NP-0012
   Nguyễn Văn An · Phòng Kế toán · Annual leave
   Đang chờ        Quỹ phép còn
   Trần Văn B      Còn 12 ngày · Sau khi duyệt còn 10 ngày
- main column (the rest)                       context column 340px
+ main column (the rest)                       context column 340–560px
  ▣ Request                                    Approval (every step)
  Label          Label                         ───────────────────────────
  value          value                         Impact (who else is away)
@@ -186,7 +185,7 @@ Leave › NP-0012
 
 - `DocumentPage` builds on `DetailPage`. Header: number with `DocumentStatus` beside it (`status`), the person it is for (a link to their profile) and key facts under it: first, while an approval is open, whom it waits on ("Đang chờ", two names then "và n người khác", "Quá hạn" when a step is overdue), then the page's own (an order's or invoice's "Đã thu" and "Còn phải thu" once it is invoiced or posted); the actor's "Từ chối" and "Duyệt" (`ApprovalDecision`) when they decide the current step, then `DocumentActions` ("Rút lại" asks first).
 - Main column: the form that created the document (leave, overtime, contract, termination), its sections unframed and parted by rules with the title over the fields; editable as a whole while `allowed_actions` has `edit` (a draft) and saved once with its version, otherwise its values as text, label over value, "—" when empty. Values the server works out (a leave's days, a termination's allowance) read as text in it.
-- Context column, the same as a record's (340px, 380px on a wide page), unframed (`Panel plain`, parted by rules): `ApprovalPanel` with `decideElsewhere` (the buttons are in the header) and `subject` ("gửi thay cho …" when sent for someone else); it lists every step ("Đã duyệt", "Đang chờ", "Chưa tới", "Từ chối"). Then the page's own sections (`aside`: a leave's impact, who else in the department is away over its days), the attachments, then the activity. The inbox keeps its own sticky Approve / Reject bar.
+- Context column, the same as a record's (340px to 560px, growing with the page), unframed (`Panel plain`, parted by rules): `ApprovalPanel` with `decideElsewhere` (the buttons are in the header) and `subject` ("gửi thay cho …" when sent for someone else); it lists every step ("Đã duyệt", "Đang chờ", "Chưa tới", "Từ chối"). Then the page's own sections (`aside`: a leave's impact, who else in the department is away over its days), the attachments, then the activity. The inbox keeps its own sticky Approve / Reject bar.
 - A document with a wide table (payroll, timesheet, quotation, order) sets `fullWidth`: no side column at any size, it shows its form (editable with `edit`; otherwise its values as text, label over value; each section's title over its fields, as on the page that creates it) and actions stay in the header; from 1024px approval, sections and activity gather in one "Activity" tab next to "Details", two columns at the content width (approval and sections on the left, unframed and parted by rules as in the context column, the activity feed on the right); below 1024px one tab per part.
 - Below 1024px (not `fullWidth`): one column, the context column's parts under the values, actions in a bar fixed to the bottom.
 - **Activity is one standard everywhere:** documents and records show the same `ActivityFeed`, a card of its own: the comment box (one line until focused), a filter (all, comments, changes, reads), then one timeline newest first under day headings (each opens and closes its day; the day's lines indented under it), each line the time of day in a column, a 20px bullet (the person's avatar for plain doings and comments; a coloured icon for a status reached, a decision, a creation or a sensitive read) and one sentence: who in weight 600, the doing in `dimmed`, what to in weight 600. One changed field reads in the sentence (old struck out → new); a comment's text, or more fields, go in a sunken well under it. There is no separate discussion or history panel; old `?tab=discussion|history` links open the activity.
