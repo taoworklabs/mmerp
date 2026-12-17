@@ -94,9 +94,8 @@ function PersonPage({ access = 'editable', conflict = false, untabbed = false }:
           </Group>
         }
         facts={[
-          ['Quản lý trực tiếp', 'Trần Thị Bình'],
-          ['Thâm niên', '4 năm 2 tháng'],
-          ['Phép còn lại', '8,5 ngày'],
+          { label: 'Thâm niên', value: '4 năm 2 tháng' },
+          { label: 'Phép còn lại', value: '8,5 ngày', to: '?tab=leaves' },
         ]}
         overview={<FieldGroups groups={groups(access)} />}
         aside={contract}

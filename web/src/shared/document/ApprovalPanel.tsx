@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiError, unwrap, type ApprovalInstance, type ApprovalPlan, type ApprovalStep } from '@/shared/api/core'
 import { useInvalidateRecord } from '@/shared/area'
 import { useMe } from '@/shared/auth/me'
+import type { Fact } from '@/shared/detail'
 import { errorText, formatDateTime } from '@/shared/i18n'
 import { useConfirm } from '@/shared/ui/confirm'
 import { Form, FormActions, SelectField, TextField } from '@/shared/ui/form'
@@ -87,7 +88,7 @@ const namedApprovers = 2
 
 // useApprovalFact is the key fact of a document waiting for approval: whom it waits on, and
 // whether a step is overdue; none once the approval is closed, the status then saying it all.
-export function useApprovalFact(docType: string, id: number): [string, ReactNode] | null {
+export function useApprovalFact(docType: string, id: number): Fact | null {
   const { t } = useTranslation()
   const inst = useApproval(docType, id).data?.instance
   if (!inst || inst.status !== 'open') return null
@@ -96,13 +97,15 @@ export function useApprovalFact(docType: string, id: number): [string, ReactNode
   const who = names.length
     ? names.slice(0, namedApprovers).join(', ') + (names.length > namedApprovers ? ` ${t('shared.approval.fact.more', { n: names.length - namedApprovers })}` : '')
     : open.map((s) => t('shared.approval.step', { n: s.position })).join(', ')
-  return [
-    t('shared.approval.fact.waiting'),
-    <Group key="who" gap="xs" wrap={false} render={<span />}>
-      {who}
-      {open.some((s) => s.overdue) && <Badge tone="danger">{t('shared.approval.overdue')}</Badge>}
-    </Group>,
-  ]
+  return {
+    label: t('shared.approval.fact.waiting'),
+    value: (
+      <Group gap="xs" wrap={false} render={<span />}>
+        {who}
+        {open.some((s) => s.overdue) && <Badge tone="danger">{t('shared.approval.overdue')}</Badge>}
+      </Group>
+    ),
+  }
 }
 
 function votingSteps(inst: ApprovalInstance) {

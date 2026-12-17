@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { api as coreApi, type PartnerPatch } from '@/shared/api/core'
 import { api, unwrap, type Customer, type CustomerPatch, type NewCustomer } from '@/shared/api/sales'
 import { useInvalidateRecord } from '@/shared/area'
-import { defineFields, kinds, RecentRecords, useRecordForm, useStatusChange, type Access, type Facts, type FieldGroup } from '@/shared/detail'
+import { defineFields, kinds, RecentRecords, useRecordForm, useStatusChange, type Access, type FieldGroup } from '@/shared/detail'
 import { DocumentStatus } from '@/shared/document'
-import { formatDate, formatMoney, formatNumber } from '@/shared/i18n'
+import { formatDate, formatMoney } from '@/shared/i18n'
 import { canEditPartner, PartnerLink, partnerOf, useIdentityFields, useNewPartnerRole } from '@/shared/master'
 import { TabTable, type RecordTab } from '@/shared/ui/page'
 import { openDocCount, useCustomerDocs } from '../hooks/useSales'
@@ -175,19 +175,6 @@ export function useNewCustomerFields() {
     }
   }
   return { form, initial: blank, create, groups, notice: partner.notice, errorFields: { customer_code_taken: 'code', partner_tax_code_taken: 'tax_code' } }
-}
-
-// useCustomerFacts: how many quotations and orders the customer has; a list the user may not read
-// is left out.
-export function useCustomerFacts(c: Customer): Facts {
-  const { t } = useTranslation()
-  const quotes = useCustomerDocs('quote', c.id)
-  const orders = useCustomerDocs('order', c.id)
-  const count = (q: typeof quotes) => (q.isPending ? '…' : formatNumber(q.data?.total ?? 0))
-  const facts: [string, string][] = []
-  if (!quotes.isError) facts.push([t('sales.quotes.title'), count(quotes)])
-  if (!orders.isError) facts.push([t('sales.orders.title'), count(orders)])
-  return facts as Facts
 }
 
 // useCustomerTabs: the customer's quotations and orders, each a whole paged table; a list the user

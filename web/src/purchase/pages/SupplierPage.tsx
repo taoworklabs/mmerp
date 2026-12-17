@@ -6,7 +6,7 @@ import { PartnerRoles } from '@/shared/master'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { loaded } from '@/shared/ui/loaded'
 import { ErrorState } from '@/shared/ui/states'
-import { RecentOrders, useSupplierFacts, useSupplierOverview, useSupplierStatus, useSupplierTabs } from '../components/SupplierOverview'
+import { RecentOrders, useSupplierOverview, useSupplierStatus, useSupplierTabs } from '../components/SupplierOverview'
 import { SupplierStatus } from '../components/SupplierStatus'
 import { useSupplier } from '../hooks/usePurchase'
 import { supplierDocType } from '../keys'
@@ -24,7 +24,6 @@ export function SupplierPage() {
 function SupplierView({ supplier: s }: { supplier: Supplier }) {
   const { t } = useTranslation()
   const overview = useSupplierOverview(s)
-  const facts = useSupplierFacts(s)
   const tabs = useSupplierTabs(s)
   const status = useSupplierStatus(s)
   const p = s.partner
@@ -38,7 +37,6 @@ function SupplierView({ supplier: s }: { supplier: Supplier }) {
         subtitle={[s.code, s.org_unit_name].join(' · ')}
         contact={{ phone: p.phone, email: p.email }}
         warning={status.error && <ErrorState message={status.error} />}
-        facts={facts}
         more={status.item}
         overview={<FieldGroups groups={overview.groups} keys={['general', 'contact', 'purchase']} />}
         aside={

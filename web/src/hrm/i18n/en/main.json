@@ -456,7 +456,7 @@
   "hrm.contract.no_lines": "No allowances or supports.",
   "hrm.timesheet.saved": "Timesheet saved.",
   "hrm.contracts.back": "Back to contracts",
-  "hrm.employee.contract_type": "Current contract type",
+  "hrm.employee.current_contract": "Current contract",
   "hrm.employee.tenure_years_one": "{{count}} year",
   "hrm.employee.tenure_years_other": "{{count}} years",
   "hrm.employee.tenure_months_one": "{{count}} month",

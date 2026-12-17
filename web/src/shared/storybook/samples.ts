@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import type { KeyFact } from '@mmerp/ui'
 import { ApiError } from '@/shared/api/error'
 
 // Sample rows and facts the stories share, so the same people show from one component to the next.
@@ -12,11 +12,9 @@ export const rows: Row[] = [
 ]
 
 // A record's headline facts, as a record page's header shows them.
-export const facts: [string, ReactNode][] = [
-  ['Quản lý trực tiếp', 'Trần Thị Bình'],
-  ['Thâm niên', '4 năm 2 tháng'],
-  ['Loại hợp đồng', 'Không xác định thời hạn'],
-  ['Phép còn lại', '8,5 ngày'],
+export const facts: KeyFact[] = [
+  { label: 'Thâm niên', value: '4 năm 2 tháng' },
+  { label: 'Phép còn lại', value: '-1,5 ngày', tone: 'warning' },
 ]
 
 export const queryStates = ['loading', 'error', 'empty', 'no_results', 'not_found', 'data'] as const

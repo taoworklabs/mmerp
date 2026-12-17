@@ -6,7 +6,7 @@ import { PartnerRoles } from '@/shared/master'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { loaded } from '@/shared/ui/loaded'
 import { ErrorState } from '@/shared/ui/states'
-import { RecentOrders, useCustomerFacts, useCustomerOverview, useCustomerStatus, useCustomerTabs } from '../components/CustomerOverview'
+import { RecentOrders, useCustomerOverview, useCustomerStatus, useCustomerTabs } from '../components/CustomerOverview'
 import { CustomerStatus } from '../components/CustomerStatus'
 import { useCustomer } from '../hooks/useSales'
 import { customerDocType } from '../keys'
@@ -24,7 +24,6 @@ export function CustomerPage() {
 function CustomerView({ customer: c }: { customer: Customer }) {
   const { t } = useTranslation()
   const overview = useCustomerOverview(c)
-  const facts = useCustomerFacts(c)
   const tabs = useCustomerTabs(c)
   const status = useCustomerStatus(c)
   const p = c.partner
@@ -38,7 +37,6 @@ function CustomerView({ customer: c }: { customer: Customer }) {
         subtitle={[c.code, c.org_unit_name].join(' · ')}
         contact={{ phone: p.phone, email: p.email }}
         warning={status.error && <ErrorState message={status.error} />}
-        facts={facts}
         more={status.item}
         overview={<FieldGroups groups={overview.groups} keys={['general', 'contact', 'sales']} />}
         aside={

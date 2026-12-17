@@ -47,7 +47,18 @@ export function LeavePage() {
         l.leave_type_name,
       ]}
       subject={l.employee_name}
-      facts={balance ? [[t('hrm.leave.balance'), balance]] : []}
+      facts={
+        balance
+          ? [
+              {
+                label: t('hrm.leave.balance'),
+                ...balance,
+                // Only for who may open the employee's profile.
+                to: employee.data ? `/hrm/employees/${l.employee_id}?tab=balances` : undefined,
+              },
+            ]
+          : []
+      }
       aside={[{ key: 'impact', title: t('hrm.leave.impact'), content: <LeaveImpact overlapping={overlapping.data} /> }]}
       attachments
     >
@@ -61,12 +72,17 @@ export function LeavePage() {
 const halves = (s: string) => Math.round(Number(s) * 2)
 
 // balanceFact is the balance of the request's own kind: what approving leaves of it while the
-// request waits, what is left once approved; none for a kind that deducts nothing.
-function balanceFact(t: TFunction, l: Leave, deducts: boolean | undefined): string | undefined {
+// request waits, what is left once approved; none for a kind that deducts nothing. Below zero it
+// is a warning: approving takes more than is left.
+function balanceFact(t: TFunction, l: Leave, deducts: boolean | undefined): { value: string; tone?: 'warning' } | undefined {
   if (!deducts || l.balance === null || l.balance === undefined) return undefined
-  const left = formatDecimal(l.balance)
   const waiting = l.status === 'draft' || l.status === 'pending_approval'
   // The API always returns days on a request; the field is optional only as an input.
-  const after = formatDecimal(String((halves(l.balance) - halves(l.days ?? '0')) / 2))
-  return waiting ? t('hrm.leave.balance_after', { left, after }) : t('hrm.leave.balance_left', { left })
+  const rest = halves(l.balance) - (waiting ? halves(l.days ?? '0') : 0)
+  const left = formatDecimal(l.balance)
+  const after = formatDecimal(String(rest / 2))
+  return {
+    value: waiting ? t('hrm.leave.balance_after', { left, after }) : t('hrm.leave.balance_left', { left }),
+    tone: rest < 0 ? 'warning' : undefined,
+  }
 }

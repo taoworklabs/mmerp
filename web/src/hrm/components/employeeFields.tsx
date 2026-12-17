@@ -1,5 +1,5 @@
 import { Anchor, Button, RecordLink } from '@mmerp/ui'
-import { IconAddressBook, IconBriefcase, IconClockHour4, IconEye, IconEyeOff, IconFileX, IconLock, IconUserCircle, IconUsers } from '@tabler/icons-react'
+import { IconAddressBook, IconBriefcase, IconClockHour4, IconEye, IconEyeOff, IconFileText, IconFileX, IconLock, IconUserCircle, IconUsers } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type Employee, type EmployeePatch } from '@/shared/api/hrm'
@@ -7,6 +7,7 @@ import { useMe } from '@/shared/auth/me'
 import { defineFields, kinds, type Access, type FieldGroup } from '@/shared/detail'
 import { formatDate, today } from '@/shared/i18n'
 import { PersonAvatar } from '@/shared/ui/avatar'
+import { MissingValue } from '@/shared/ui/MissingValue'
 import { icon } from '@/shared/ui/theme'
 import { useShiftTypes } from '../hooks/useShifts'
 import { tenure } from '../tenure'
@@ -126,6 +127,24 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
     )
   })
 
+  // The contract in force, opening its page; who may draw one up is led to it when there is none.
+  const currentContract = (e: Employee) => {
+    const c = e.current_contract
+    const label = t('hrm.employee.current_contract')
+    return f.derived('current_contract', {
+      label,
+      value: c ? (
+        <RecordLink
+          leading={<IconFileText {...icon.text} aria-hidden />}
+          title={<Anchor render={<Link to={`/hrm/contracts/${c.id}`} />}>{c.contract_type}</Anchor>}
+          meta={c.end_date ? t('hrm.employee.contract_until', { date: formatDate(c.end_date) }) : t('hrm.employee.contract_open_ended')}
+        />
+      ) : (
+        <MissingValue label={label} to={e.allowed_actions.includes('create_contract') ? `/hrm/contracts/new?employee=${e.id}` : undefined} />
+      ),
+    })
+  }
+
   // The groups in the order a new employee asks them; the employee's page shows relations in its
   // aside and the others as its sections.
   return [
@@ -165,6 +184,7 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
           hint: t('hrm.employee.user_login_hint'),
           display: (v) => <RecordLink leading={<IconUserCircle {...icon.text} aria-hidden />} title={v} />,
         }),
+        ...(e?.allowed_actions.includes('view_contracts') ? [currentContract(e)] : []),
         ...(e?.termination
           ? [
               f.derived('termination', {

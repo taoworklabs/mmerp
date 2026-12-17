@@ -96,9 +96,9 @@ A record divides its page by what each part is for:
 | Region | Holds |
 | --- | --- |
 | Header | Who the record is: title, status, a subtitle of code and identifiers only, call and email buttons after it (`contact`) |
-| `KeyFacts` | 0–4 facts derived from the record or read from other records (tenure, current contract, leave left, how many orders), never one of its own editable values |
+| `KeyFacts` | 0–4 figures that lead to action or a decision, derived from the record or read from other records (tenure, leave left, stock available, still to receive), never one of its own editable values nor a count its tab label already shows; a value calling for action takes a tone (leave below zero `warning`, nothing available `danger`), and a figure opens where it comes from (its tab, a filtered list) |
 | Main column | Its own values, as flat sections parted by rules |
-| Context column | What it relates to (`aside`: the manager, the partner, the partner's other roles), digests of related records (`RecentRecords`, its latest three orders), then its files and its activity |
+| Context column | What it relates to (`aside`: the manager, the contract in force, the partner, the partner's other roles), digests of related records (`RecentRecords`, its latest three orders), then its files and its activity |
 | Tabs | Related datasets, each a whole paged table (contracts, leave, quotations, orders) |
 | Actions | At most three buttons; status changes and destructive ones in `more` |
 
@@ -111,13 +111,17 @@ Its tabs come from what it has, not from a setting:
 Employees › Nguyễn Văn An
 (NA) Nguyễn Văn An [Active]                                              [⋯]
      NV0001 · Kế toán   ☏ ✉
-Tenure      Contract type            Leave left 2026
-4 years     Open-ended · đến …       12 days
+┌───────────┐ ┌─────────────────┐
+│ Tenure    │ │ Leave left 2026 │
+│ 4 years   │ │ 12 days       › │
+└───────────┘ └─────────────────┘
 Overview | Contracts (2) | Leave | Dependants | Files (1) | Activity
 Work                                                     Relations          ✎
 Name ✎            Code              Department ✎         (TB) Trần Thị B
 Hire date ✎       Termination date                            NV0002
 ──────────────────────────────────────────────────────   (☺) an.nguyen
+                                                         (▤) Open-ended
+                                                             đến …
 Personal and contact                                     ──────────────────
 Date of birth ✎   Gender ✎          Phone ✎              Attachments
 Email ✎                                                   Xem tất cả
@@ -132,8 +136,6 @@ National ID •••• 6789 Show ✎                             13:21 root ed
 Customers › Công ty ABC
 (CA) Công ty ABC [Đang giao dịch]                                        [⋯]
      KH00001 · Kinh doanh HCM   ☏ ✉                  ⋯ Ngừng giao dịch
-Quotations   Sales orders
-5            12
 Overview | Quotations (5) | Sales orders (12) | Files (2) | Activity
 General                                                  Relations
 Name ✎            Code              Tax code ✎           Partner
@@ -156,7 +158,7 @@ An item kept in stock shows, to who may view stock, on hand, held for orders and
 
 A partner has no tabs: its identity and contact in the main column; beside them its roles (the customers and suppliers made over it that the user may see), its files and its activity.
 
-- Header, in this order: back button and breadcrumb ending with the page, title with the status beside it, a subtitle (code, unit; the phone and email as icon buttons after it), a warning if there is one, at most four key facts (`KeyFacts`, a strip of label over value, two to a row below 768px), actions on the right and the rarer and destructive ones in `more` (red, confirmed).
+- Header, in this order: back button and breadcrumb ending with the page, title with the status beside it, a subtitle (code, unit; the phone and email as icon buttons after it), a warning if there is one, at most four key facts (`KeyFacts`, a tile each of label over value, two to a row below 768px), actions on the right and the rarer and destructive ones in `more` (red, confirmed).
 - Tabs on the header's rule, the whole width, the open tab on `?tab=` (replaced; the first tab is the bare URL); counts in labels once known. Tables in tabs are full `DataTable`s, not cards. Attachments and "Hoạt động" (the `ActivityFeed` with its filter) come last, each only when the page declares it.
 - Overview: the main column's groups as flat sections parted by rules (title, optional description, actions on the title's line), in the order declared; the context column beside them from 1024px, under them below. Values sit in a grid measured on the section's own width: one column below 520px, two from 520px, three from 900px; a field may span two columns or the row (`span`, an address the row).
 - A customer's or supplier's status changes from `more` ("Ngừng giao dịch" confirms, naming how many documents it holds back; "Kích hoạt lại" applies at once with Undo), never as a field; a new one trades from the start.
@@ -183,7 +185,7 @@ Leave › NP-0012
                                               Activity (comment, timeline)
 ```
 
-- `DocumentPage` builds on `DetailPage`. Header: number with `DocumentStatus` beside it (`status`), the person it is for (a link to their profile) and key facts under it: first, while an approval is open, whom it waits on ("Đang chờ", two names then "và n người khác", "Quá hạn" when a step is overdue), then the page's own (an order's or invoice's "Đã thu" and "Còn phải thu" once it is invoiced or posted); the actor's "Từ chối" and "Duyệt" (`ApprovalDecision`) when they decide the current step, then `DocumentActions` ("Rút lại" asks first).
+- `DocumentPage` builds on `DetailPage`. Header: number with `DocumentStatus` beside it (`status`), the person it is for (a link to their profile) and key facts under it: first, while an approval is open, whom it waits on ("Đang chờ", two names then "và n người khác", "Quá hạn" when a step is overdue), then the page's own (an order's or invoice's "Đã thu" and "Còn phải thu" once it is invoiced or posted, an order's opening its invoices; a leave's balance, `warning` below zero, opening the employee's leave tab); the actor's "Từ chối" and "Duyệt" (`ApprovalDecision`) when they decide the current step, then `DocumentActions` ("Rút lại" asks first).
 - Main column: the form that created the document (a leave, a quotation, a payroll), its sections unframed and parted by rules with the title over the fields; editable as a whole while `allowed_actions` has `edit` (a draft) and saved once with its version, otherwise its values as text, label over value, "—" when empty. Values the server works out (a leave's days, a termination's allowance) read as text in it. A table of lines or a grid (a quotation's lines, a timesheet) wider than the column scrolls sideways inside itself; the page never gives up the context column for it.
 - Context column, the same as a record's (340px to 560px, growing with the page), unframed (`Panel plain`, parted by rules): `ApprovalPanel` with `decideElsewhere` (the buttons are in the header) and `subject` ("gửi thay cho …" when sent for someone else); it lists every step ("Đã duyệt", "Đang chờ", "Chưa tới", "Từ chối"). Then the page's own sections (`aside`: a leave's impact, who else in the department is away over its days), the attachments, then the activity. The inbox keeps its own sticky Approve / Reject bar.
 - Below 1024px: one column, the context column's parts under the values, actions in a bar fixed to the bottom.

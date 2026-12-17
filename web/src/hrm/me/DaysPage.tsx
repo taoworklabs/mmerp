@@ -70,10 +70,10 @@ export function DaysPage() {
     mode === 'month' && data ? (
       <KeyFacts
         facts={[
-          [t('hrm.me.days.sum_worked'), formatNumber(sum(data.days.map((d) => d.worked)))],
-          [t('hrm.me.days.sum_leave'), formatNumber(sum(data.days.map((d) => (d.leave?.paid ? d.leave.days : null))))],
-          [t('hrm.me.days.sum_overtime'), formatNumber(sum(data.days.map((d) => d.overtime_hours)))],
-          [t('hrm.me.days.sum_standard'), formatNumber(data.standard_days)],
+          { label: t('hrm.me.days.sum_worked'), value: formatNumber(sum(data.days.map((d) => d.worked))) },
+          { label: t('hrm.me.days.sum_leave'), value: formatNumber(sum(data.days.map((d) => (d.leave?.paid ? d.leave.days : null)))) },
+          { label: t('hrm.me.days.sum_overtime'), value: formatNumber(sum(data.days.map((d) => d.overtime_hours))) },
+          { label: t('hrm.me.days.sum_standard'), value: formatNumber(data.standard_days) },
         ]}
       />
     ) : undefined

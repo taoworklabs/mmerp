@@ -51,8 +51,8 @@ export function InvoicePage() {
       facts={
         d.status === 'posted'
           ? [
-              [t('sales.fact.received'), formatMoney(d.paid)],
-              [t('sales.fact.receivable'), formatMoney(d.totals.total - d.paid)],
+              { label: t('sales.fact.received'), value: formatMoney(d.paid) },
+              { label: t('sales.fact.receivable'), value: formatMoney(d.totals.total - d.paid) },
             ]
           : []
       }
