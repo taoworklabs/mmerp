@@ -154,8 +154,8 @@ A card on the page is `Paper withBorder`, never a shadow.
 | Scrollbar (`ScrollArea`) | 8px; in a table it runs between the sticky header and footer | the kit's `ScrollArea`, `DataTable.module.css` |
 | Inbox list | 360px | `--mmerp-side-width` |
 | Content width (form sections, a form page, a `fullWidth` document's tab) | 1200px | `--mmerp-content-width`, applied by `FormSection` and `Page centered` |
-| Record or document page (`RecordPage`, `DocumentPage`) | 1440px, header included; the main column beside the context column, one column below 1024px | `--mmerp-detail-width`, `packages/ui/src/blocks/page/RecordLayout.module.css` |
-| A record's or document's context column (`RecordColumns`) | 340px; 380px once the columns are 1360px wide | `--mmerp-context-width`, `--mmerp-context-width-wide`, `layoutWidth.context`/`contextWide` |
+| Record or document page (`RecordPage`, `DocumentPage`, `NewRecordView`) | The whole width, as a list, header included; the main column beside the context column, one column below 1024px | `packages/ui/src/blocks/page/RecordLayout.module.css` |
+| A record's or document's context column (`RecordColumns`) | 30% of the columns, at least 340px and at most 560px | `--mmerp-context-width`, `--mmerp-context-width-max`, `layoutWidth.context`/`contextMax` |
 | A record's value grid (`FieldGrid`) | One column, two from 520px, three from 900px of the section's own width (container queries) | `packages/ui/src/blocks/detail/FieldGrid.module.css` |
 | Side panel, side-column tab | 480px | `--mmerp-aside-width`, `readingWidth` (`page/Page.tsx`) |
 | Breakpoints | `sm` 768, `md` 1024 (navigation becomes a drawer, tables become cards), `lg` 1280 (design size) | `breakpoint` (`@mmerp/ui`) |

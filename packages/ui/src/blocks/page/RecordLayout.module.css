@@ -1,5 +1,5 @@
-/* One column below 64em, the side column under the main one; from there a fixed side column beside
-   values that take the rest. */
+/* One column below 64em, the side column under the main one; from there the side column beside
+   values that take the rest, growing with the page from 340px to 560px. */
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -9,18 +9,7 @@
 
 @media (min-width: 64em) {
   .columns {
-    grid-template-columns: minmax(0, 1fr) var(--mmerp-context-width);
-  }
-}
-
-.frame {
-  container-type: inline-size;
-}
-
-/* 1360px of page: the side column takes its wide width and the values still keep three columns. */
-@container (min-width: 85rem) {
-  .columns {
-    grid-template-columns: minmax(0, 1fr) var(--mmerp-context-width-wide);
+    grid-template-columns: minmax(0, 1fr) clamp(var(--mmerp-context-width), 30%, var(--mmerp-context-width-max));
   }
 }
 

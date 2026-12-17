@@ -10,10 +10,9 @@ import { ActionBar, RecordColumns } from './RecordLayout.tsx'
 const meta: Meta<typeof RecordColumns> = {
   title: 'Blocks/RecordLayout',
   component: RecordColumns,
-  // A record's page centres and caps its columns; RecordColumns alone just fills its container.
   decorators: [
     (Story) => (
-      <Page variant="detail" header={<PageHeader title="HĐ-2024-0012" />}>
+      <Page variant="full" header={<PageHeader title="HĐ-2024-0012" />}>
         <Story />
       </Page>
     ),
@@ -44,7 +43,7 @@ const side = (
   </>
 )
 
-// The side column keeps 340px (380px from 1360px of page), the values the rest.
+// The side column grows with the page from 340px to 560px, the values take the rest.
 export const Columns: Story = {
   args: { main, side },
 }

@@ -39,7 +39,7 @@ export function NewRecordView<M>({ docType, actions, title, breadcrumbs, created
   if (gate === 'error' && !Array.isArray(actions)) return <ErrorState queries={[actions]} />
   if (gate !== 'ok') return <ForbiddenPage />
   return (
-    <Page title={title} breadcrumbs={breadcrumbs} withBack centered="detail">
+    <Page title={title} breadcrumbs={breadcrumbs} withBack>
       <FieldForm
         groups={groups}
         initial={initial}

@@ -32,7 +32,7 @@
   min-height: 0;
 }
 
-/* A record's or a form's page is centred at the width it stops at, its header too, so both share a left edge. */
+/* A form's page is centred at the width it stops at, its header too, so both share a left edge. */
 .inner {
   display: flex;
   flex-direction: column;
@@ -40,10 +40,6 @@
   width: 100%;
   max-width: var(--mmerp-content-width);
   margin-inline: auto;
-}
-
-.inner.detail {
-  max-width: var(--mmerp-detail-width);
 }
 
 /* The scrolling area of a fill page: everything above it (the header) stays put. */

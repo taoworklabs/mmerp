@@ -71,7 +71,7 @@ function NewPerson({ refuseId = false, notice }: { refuseId?: boolean; notice?: 
     return 7
   }
   return (
-    <Page title="Tạo nhân viên" breadcrumbs={[{ label: 'Nhân viên', to: '/' }]} withBack centered="detail">
+    <Page title="Tạo nhân viên" breadcrumbs={[{ label: 'Nhân viên', to: '/' }]} withBack>
       {created && <Notice tone="success">{`Đã tạo: ${JSON.stringify(created)}`}</Notice>}
       <FieldForm groups={groups} initial={blank} create={create} onCreated={() => {}} errorFields={{ code_taken: 'code', id_required: 'id_number' }} submitLabel="Tạo nhân viên" cancelTo="/">
         {notice && <Notice tone="warning">{notice}</Notice>}

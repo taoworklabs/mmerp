@@ -70,8 +70,8 @@ export const tokens = {
   // Table rows per density; the header row is a step shorter than a body row.
   tableRowHeight: { compact: 32, standard: 40, comfortable: 48 },
   tableHeaderHeight: { compact: 28, standard: 36, comfortable: 40 },
-  // context is a record page's aside (relations, files, activity), contextWide the same on a wide page.
-  layoutWidth: { content: 1200, side: 360, aside: 480, detail: 1440, context: 340, contextWide: 380 },
+  // context and contextMax bound a record page's aside (relations, files, activity), which grows with the page.
+  layoutWidth: { content: 1200, side: 360, aside: 480, context: 340, contextMax: 560 },
   filterWidth: { search: 280, searchMin: 160, chip: 320, menu: 240 },
   motionDuration: 150,
   touchTarget: 44,

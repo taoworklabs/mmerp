@@ -31,12 +31,11 @@ export type PageHeaderProps = {
 export const readingWidth = 480
 
 // Page is the frame every page template builds on: header (breadcrumbs, title, at most one
-// primary action), then content. A record's or a form's page is centred at the width it stops at
-// (centered: the content width, or 'detail' for the wider record width), its header too, so both
-// share a left edge; lists and dashboards use the whole width.
-export function Page({ children, className, centered, ...header }: PageHeaderProps & { children: ReactNode; className?: string; centered?: boolean | 'detail' }) {
+// primary action), then content. A form's page is centred at the width it stops at (centered),
+// its header too, so both share a left edge; lists, records and dashboards use the whole width.
+export function Page({ children, className, centered, ...header }: PageHeaderProps & { children: ReactNode; className?: string; centered?: boolean }) {
   return (
-    <KitPage variant={centered === 'detail' ? 'detail' : centered ? 'centered' : 'full'} className={className} header={<PageHeader {...header} />}>
+    <KitPage variant={centered ? 'centered' : 'full'} className={className} header={<PageHeader {...header} />}>
       {children}
     </KitPage>
   )

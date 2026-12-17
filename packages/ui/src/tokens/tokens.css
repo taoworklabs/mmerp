@@ -170,9 +170,8 @@
   --mmerp-content-width: 75rem;
   --mmerp-side-width: 22.5rem;
   --mmerp-aside-width: 30rem;
-  --mmerp-detail-width: 90rem;
   --mmerp-context-width: 21.25rem;
-  --mmerp-context-width-wide: 23.75rem;
+  --mmerp-context-width-max: 35rem;
   --mmerp-filter-width-search: 17.5rem;
   --mmerp-filter-width-search-min: 10rem;
   --mmerp-filter-width-chip: 20rem;

@@ -33,7 +33,7 @@ type Header = {
   children?: ReactNode
 }
 
-// A record's values go as sections in the main column, and beside them an aside of fixed width:
+// A record's values go as sections in the main column, and beside them an aside growing with the page:
 // the page's own sections (who or what the record relates to, usually its FieldGroups of
 // relations, then digests of related records), then a count of the files and the recent activity,
 // each opening its tab. Without tabs of its own the record has no tab bar: the files are listed in

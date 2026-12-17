@@ -11,17 +11,21 @@ describe('RecordColumns', () => {
     <RecordColumns main={<div data-testid="main">Main</div>} side={<div data-testid="side">Side</div>} />
   )
 
-  it('keeps the side column at 340px beside values taking the rest, 380px from 1360px of page, and stacks below 64em', async () => {
-    await page.viewport(1300, 900)
+  it('grows the side column with the page from 340px to 560px beside values taking the rest, and stacks below 64em', async () => {
+    await page.viewport(1100, 900)
     const { container } = await render(columns)
     const main = container.querySelector('[data-testid="main"]') as HTMLElement
     const side = container.querySelector('[data-testid="side"]') as HTMLElement
     const width = (el: HTMLElement) => el.parentElement!.getBoundingClientRect().width
+    const grid = () => side.parentElement!.parentElement!.getBoundingClientRect().width
     await expect.poll(() => width(side)).toBeCloseTo(340, 0)
     expect(side.getBoundingClientRect().left).toBeGreaterThan(main.getBoundingClientRect().right)
 
     await page.viewport(1500, 900)
-    await expect.poll(() => width(side)).toBeCloseTo(380, 0)
+    await expect.poll(() => width(side)).toBeCloseTo(grid() * 0.3, 0)
+
+    await page.viewport(2200, 900)
+    await expect.poll(() => width(side)).toBeCloseTo(560, 0)
 
     await page.viewport(800, 900)
     await expect.poll(() => side.getBoundingClientRect().top).toBeGreaterThanOrEqual(main.getBoundingClientRect().bottom)
