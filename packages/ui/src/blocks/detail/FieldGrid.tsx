@@ -11,8 +11,9 @@ export interface FieldGridProps extends React.ComponentPropsWithRef<'dl'> {
   inputs?: boolean
 }
 
-// FieldGrid holds a section's fields in one, two or three columns by the width it has itself (below
-// 520px, then up to 900px, then wider), not by the window's, so a section in a narrow column and one
+// FieldGrid holds a section's values in one, two or three columns by the width it has itself (below
+// 520px, then up to 900px, then wider), not by the window's; inputs in one column, then six from
+// 520px (half a row each, a third when short), so a section in a narrow column and one
 // across the page each fill their place; every section on a page keeps the same columns. Values
 // (FieldValue) or inputs (FieldCell) keep their own height, so an editor opens right under its value.
 export function FieldGrid({ inputs, className, ...props }: FieldGridProps) {
@@ -29,9 +30,11 @@ export function FieldGrid({ inputs, className, ...props }: FieldGridProps) {
 
 export interface FieldCellProps extends React.ComponentPropsWithRef<'div'> {
   span?: FieldSpan
+  // A third of the row instead of half: a value short whatever it holds (a date, a choice).
+  size?: 'short'
 }
 
 // FieldCell is one input's place in a FieldGrid of inputs.
-export function FieldCell({ span, className, ...props }: FieldCellProps) {
-  return <div className={cx(styles.cell, className)} data-span={span} {...props} />
+export function FieldCell({ span, size, className, ...props }: FieldCellProps) {
+  return <div className={cx(styles.cell, className)} data-span={span} data-size={size} {...props} />
 }

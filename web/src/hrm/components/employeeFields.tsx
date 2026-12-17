@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type Employee, type EmployeePatch } from '@/shared/api/hrm'
 import { useMe } from '@/shared/auth/me'
-import { defineFields, kinds, type Access, type FieldGroup } from '@/shared/detail'
+import { arrange, defineFields, kinds, type Access, type FieldGroup } from '@/shared/detail'
 import { formatDate, today } from '@/shared/i18n'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { MissingValue } from '@/shared/ui/MissingValue'
@@ -253,8 +253,9 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
 // useNewEmployeeFields is the adapter of a new employee's page, the list's actions saying what it
 // may ask: created at once by POST; the attendance is set on its page once it exists.
 export function useNewEmployeeFields(actions: string[] = []) {
+  const { t } = useTranslation()
   const canSensitive = actions.includes('view_sensitive')
-  const groups = useEmployeeGroups(undefined, {
+  const own = useEmployeeGroups(undefined, {
     // Only created with create allowed, so all it asks is editable.
     edit: 'editable',
     attendance: 'editable',
@@ -262,6 +263,14 @@ export function useNewEmployeeFields(actions: string[] = []) {
     sensitive: canSensitive ? 'editable' : 'hidden',
     canSensitive,
   })
+  // Asked in the order HR has them: the job first, what creating needs; the rest can wait.
+  const groups = arrange(own, [
+    { key: 'work', title: t('hrm.employee.section.work'), fields: ['full_name', 'code', 'org_unit_id', 'hire_date', 'manager_id'] },
+    { key: 'contact', title: t('hrm.employee.section.contact'), fields: ['phone', 'email', 'address'], optional: true },
+    { key: 'personal', title: t('hrm.employee.section.personal_details'), fields: ['date_of_birth', 'gender'] },
+    { key: 'account', title: t('hrm.employee.section.account'), fields: ['user_login'] },
+    { from: 'papers' },
+  ])
   async function create(v: EmployeeEdit) {
     const body = {
       // Left empty, the next code of the employees' series.

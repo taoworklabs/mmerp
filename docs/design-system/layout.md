@@ -42,8 +42,9 @@ One-line description: what the list holds, or the record's key facts
 
 | Region | Width |
 | --- | --- |
-| Lists, a record's or document's page (`RecordPage`, `DocumentPage`, `NewRecordView`, header included), reports, the approval rule editor (diagram and side panel; below 1280px the panel is a drawer, its own small-screen layout) | Full width of the content area |
+| Lists, a record's or document's page (`RecordPage`, `DocumentPage`, header included), reports, the approval rule editor (diagram and side panel; below 1280px the panel is a drawer, its own small-screen layout) | Full width of the content area |
 | Form pages (`FormSection`, `Page centered`) | At most 1200px (`--mmerp-content-width`), the header centred with the content so both share a left edge |
+| A new master record's form (`NewRecordView`, `FormColumns`) | At most 840px (`--mmerp-form-width`) inside a `Page centered`; from 1280px its section list beside it, 200px (`--mmerp-form-nav-width`) |
 | A record's or document's context column | From 1024px it grows with the page: 30% of it, at least 340px (`--mmerp-context-width`) and at most 560px (`--mmerp-context-width-max`); the main column takes the rest; one column below 1024px |
 | Inbox list | 360px (`--mmerp-side-width`) |
 | Side panel (`SidePanel`), side-column content shown as a tab | 480px (`--mmerp-aside-width`, `readingWidth`) |
@@ -197,8 +198,8 @@ Leave › NP-0012
 List › New
 Create quotation
 ───────────────────────────────────────────────────────────────────────
-Section title        field            field
-Description          field            field
+Section title
+field                              field
 ───────────────────────────────────────────────────────────────────────
 Lines (wide section: title on top, table full width)
 ▔ sticky footer from the start:                  [Cancel] [Create draft] ▔
@@ -215,27 +216,34 @@ A new master-data record (an employee, a customer, a supplier, a user) is create
 ```
 Employees › New employee
 ← New employee
-Work
-Name *              Code                Department *
-[                ]  [               ]   [              ▾]
-Hire date *
-[dd/mm/yyyy]
-──────────────────────────────────────────────────────────────────────
-Relations
-Manager             Login account
-[              ▾]   [               ]
-──────────────────────────────────────────────────────────────────────
-Personal and contact
+┌ form, at most 840px ─────────────────────────┐   ┌ from 1280px, sticky ┐
+Work                                                ▍Work             3
+Name *                    Code                       Contact
+[                      ]  [                    ]     Personal details
+Department *              Hire date *                System account
+[                    ▾]   [dd/mm/yyyy]               Papers and bank
+Manager
+[                    ▾]
+──────────────────────────────────────────────
+More details
+Not needed to create it; they can be filled in later on its page.
+Contact
+Phone             Email
+[            ]    [                    ]
 …
+Papers and bank
 [Add papers]
-▔ sticky footer from the start:                  [Cancel] [Create employee] ▔
+▔▔▔▔▔ sticky footer from the start, across the page:  [Cancel] [Create employee] ▔▔▔▔▔
 ```
 
 - The header is the record page's without what needs a record: back button, breadcrumb, title. No status, facts, tabs, attachments or activity.
-- The groups stand in one column, in the order declared, as flat sections parted by rules; each field it asks is its kind's input, on the same grid as the record's values (one column below 520px, two from 520px, three from 900px of the section's width), `span` taking two columns or the row. A field is asked unless it says `create: false` (one kept by another endpoint, like the attendance fields) or is `derived`; a value given only at creation (the code) is `editable` there and `readonly` after. A `readonly` field asked is shown in a read-only input and not checked (the identity of a partner picked to build on). A group with nothing to ask is left out.
+- The form stops at 840px (`FormColumns` in a `Page centered`), so its fields read two to a row on any screen. From 1280px, with four sections or more, the sections are listed beside it (`SectionNav`), staying in view: the one being read is marked, a link scrolls its section up and moves the focus to it, and after a failed save each one counts its fields to fix. Below 1280px the list is hidden.
+- The groups stand in one column, in the order declared, as flat sections parted by rules, their titles without icons. An adapter may lay the same fields out otherwise for creating (`arrange`): the order a new record is filled in, not the record page's; every field asked must be placed exactly once. The first group marked `optional`, and those after it, stand apart under "Thông tin bổ sung" (they can wait for the record's page).
+- Each field it asks is its kind's input on six columns from 520px of the section's width (one below): half a row, a third for a kind that is short whatever it holds (a date, a choice, a phone number, a number), the row for `span` 2 or `'full'`. A field is asked unless it says `create: false` (one kept by another endpoint, like the attendance fields) or is `derived`; a value given only at creation (the code) is `editable` there and `readonly` after. A `readonly` field asked is shown in a read-only input and not checked (the identity of a partner picked to build on). A group with nothing to ask is left out.
 - What the page has to say about the record being made (the company a tax code already belongs to, the password rules) is a notice above the sections.
 - A group usually filled later (`later`, the button's label) shows only a `variant="light"` "Add …" button until asked for, then its fields, the first one focused; an error the API gives at one of its fields opens it and focuses that field.
 - One save for the whole record: each field checked when left (required, then its kind's check) and all of them on submit; API errors at their field (`errorFields`, by field key), its input focused, or as the form's banner. After a failed save the footer counts what is left to fix and each section's title how many of its fields. Leaving with something typed asks first.
+- The footer runs across the whole page under its rule, without a shadow; its buttons stay at the form's right edge.
 - Without `create` in the list's actions the page is `ForbiddenPage`. After a successful create: toast, then the new record's page (`replace`), where each value is edited on its own.
 
 ### Settings

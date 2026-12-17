@@ -78,6 +78,8 @@ export { FieldValue, type FieldValueProps } from './blocks/detail/FieldValue.tsx
 export { FieldPopover, type FieldPopoverProps, type FieldPopoverCloseReason } from './blocks/detail/FieldPopover.tsx'
 export { FormSection, type FormSectionProps, type FormSectionLayout, type FormSectionShortProps, type FormSectionRowProps, type FormSectionInputRowProps, FormFields, type FormFieldsProps } from './blocks/form/FormSection.tsx'
 export { FormBar, type FormBarProps, type FormBarUnsavedDotProps } from './blocks/form/FormBar.tsx'
+export { FormColumns, type FormColumnsProps } from './blocks/form/FormColumns.tsx'
+export { SectionNav, type SectionNavProps, type SectionNavItem } from './blocks/form/SectionNav.tsx'
 export { FilterBar, type FilterBarProps, type FilterBarSearchProps } from './blocks/list/FilterBar.tsx'
 export { FilterChip, type FilterChipProps } from './blocks/list/FilterChip.tsx'
 export { MonthFilterChip, type MonthFilterChipProps } from './blocks/list/MonthFilterChip.tsx'

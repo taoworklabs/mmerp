@@ -1,0 +1,39 @@
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, var(--mmerp-form-width));
+  gap: var(--mmerp-space-xxl);
+  align-items: start;
+}
+
+.main {
+  min-width: 0;
+}
+
+.nav {
+  display: none;
+}
+
+/* 80em: the section list beside the form, held in view under the top of the scrolling area. */
+@media (min-width: 80em) {
+  .root:has(> .nav) {
+    grid-template-columns: minmax(0, var(--mmerp-form-width)) var(--mmerp-form-nav-width);
+  }
+
+  .nav {
+    display: block;
+    position: sticky;
+    top: var(--mmerp-space-lg);
+  }
+}
+
+/* The form's footer runs the whole width of the page, its rule and background past the form on
+   both sides, its buttons still at the form's right edge. Drawn as a border image's outset, which
+   paints without widening what scrolls; the shadow goes, the rule across the page is enough. */
+.main [data-form-bar] {
+  border-top: none;
+  border-image: linear-gradient(to bottom, var(--mmerp-color-border) 0 1px, var(--mmerp-color-body) 1px) fill 0 / 0 / 0 100vmax;
+}
+
+.main [data-form-bar][data-stuck] {
+  box-shadow: none;
+}

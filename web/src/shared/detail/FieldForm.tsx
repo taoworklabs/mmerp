@@ -1,10 +1,11 @@
-import { Button, FieldCell, FieldGrid, Panel, SectionStack } from '@mmerp/ui'
+import { Button, FieldCell, FieldGrid, FormColumns, Panel, SectionNav, SectionStack, Text } from '@mmerp/ui'
 import { IconPlus } from '@tabler/icons-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useController, useForm, useFormState, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { fieldId, Form, FormActions, useInvalidBadge, type ErrorFields } from '@/shared/ui/form'
 import { icon } from '@/shared/ui/theme'
+import classes from './FieldForm.module.css'
 import { emptyValue, type Field, type FieldGroup } from './fields'
 
 // RecordValues is a new record's form: each asked field's draft under its key.
@@ -57,9 +58,10 @@ type Props<M> = {
   children?: ReactNode
 }
 
-// FieldForm creates a record from the FieldGroups its page reads and edits it with: the same
-// sections in the order the groups are given, one under the other in the record layout's columns,
-// each field it asks as its kind's input, all saved at once. A value that is
+// FieldForm creates a record from the FieldGroups its page reads and edits it with (or the same
+// fields arranged for creating): the sections in the order given, one under the other at the
+// form's width, two inputs to a row (three when short), the ones that can wait under a heading of
+// their own, a list of the sections beside them on a wide screen; all saved at once. A value that is
 // worked out or kept elsewhere is not asked; a group filled later waits behind its "Add …" button.
 // A field is checked when left; after a failed save each section counts its fields to fix.
 export function FieldForm<M>({ groups, initial, form: given, create, onCreated, errorFields, submitLabel, cancelTo, children }: Props<M>) {
@@ -71,25 +73,70 @@ export function FieldForm<M>({ groups, initial, form: given, create, onCreated, 
     if (id === undefined) return false
     await onCreated(id)
   }
-  const sections = groups.flatMap((g) => {
-    const shown = asked(g)
-    return shown.length ? [<Section key={g.key} group={g} fields={shown} initial={initial} />] : []
+  const shown = groups.flatMap((g) => {
+    const fields = asked(g)
+    return fields.length ? [{ group: g, fields }] : []
   })
+  const section = ({ group: g, fields }: (typeof shown)[number]) => <Section key={g.key} group={g} fields={fields} initial={initial} />
+  // The groups that can wait stand apart, after those the record needs.
+  const split = shown.findIndex((s) => s.group.optional)
+  const needed = split < 0 ? shown : shown.slice(0, split)
+  const later = split < 0 ? [] : shown.slice(split)
   return (
     <Form form={form} onSubmit={save} errorFields={errorFields as ErrorFields<RecordValues>}>
-      {children}
-      <SectionStack>{sections}</SectionStack>
-      <FormActions submitLabel={submitLabel} cancelTo={cancelTo} />
+      <FormColumns nav={shown.length >= navFrom && <Nav sections={shown} />}>
+        {children}
+        <SectionStack>{needed.map(section)}</SectionStack>
+        {later.length > 0 && <Later>{later.map(section)}</Later>}
+        <FormActions submitLabel={submitLabel} cancelTo={cancelTo} />
+      </FormColumns>
     </Form>
+  )
+}
+
+// From this many sections the form lists them beside it.
+const navFrom = 4
+
+const sectionId = (key: string) => `section-${key}`
+
+function Later({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <div className={classes.later}>
+      <div className={classes.laterHead}>
+        <Text size="sm" weight={600}>
+          {t('shared.detail.optional_title')}
+        </Text>
+        <Text size="xs" tone="dimmed">
+          {t('shared.detail.optional_hint')}
+        </Text>
+      </div>
+      <SectionStack>{children}</SectionStack>
+    </div>
+  )
+}
+
+// Nav lists the sections; after a failed save each one says how many of its fields to fix.
+function Nav<M>({ sections }: { sections: { group: FieldGroup<M>; fields: Field<M>[] }[] }) {
+  const { t } = useTranslation()
+  const { errors, submitCount } = useFormState()
+  return (
+    <SectionNav
+      aria-label={t('shared.detail.sections')}
+      items={sections.map(({ group: g, fields }) => {
+        const invalid = submitCount > 0 ? fields.filter((f) => errors[f.key]).length : 0
+        return { id: sectionId(g.key), label: g.title, invalid, invalidLabel: t('shared.form.section_invalid', { count: invalid }) }
+      })}
+    />
   )
 }
 
 function Section<M>({ group: g, fields, initial }: { group: FieldGroup<M>; fields: Field<M>[]; initial: M }) {
   const ref = useRef<HTMLElement>(null)
   const badge = useInvalidBadge(ref)
-  const Icon = g.icon
+  // No icon: on a form the title says enough. Focusable, for the section list to move to.
   return (
-    <Panel ref={ref} plain title={g.title} description={g.description} icon={Icon && <Icon {...icon.text} aria-hidden />} actions={badge}>
+    <Panel ref={ref} id={sectionId(g.key)} tabIndex={-1} className={classes.section} plain title={g.title} description={g.description} actions={badge}>
       <GroupInputs fields={fields} later={g.later} initial={initial} />
     </Panel>
   )
@@ -125,7 +172,7 @@ function GroupInputs<M>({ fields, later, initial }: { fields: Field<M>[]; later?
   return (
     <FieldGrid inputs>
       {fields.map((f) => (
-        <FieldCell key={f.key} span={f.span}>
+        <FieldCell key={f.key} span={f.span} size={f.short ? 'short' : undefined}>
           <FieldInput field={f} initial={initial} />
         </FieldCell>
       ))}

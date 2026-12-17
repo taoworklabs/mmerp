@@ -71,6 +71,8 @@ function sizeLines(): string[] {
     lines.push(`--mmerp-table-header-height${key === 'standard' ? '' : `-${key}`}: ${rem(px)};`)
   }
   lines.push(`--mmerp-content-width: ${rem(tokens.layoutWidth.content)};`)
+  lines.push(`--mmerp-form-width: ${rem(tokens.layoutWidth.form)};`)
+  lines.push(`--mmerp-form-nav-width: ${rem(tokens.layoutWidth.formNav)};`)
   lines.push(`--mmerp-side-width: ${rem(tokens.layoutWidth.side)};`)
   lines.push(`--mmerp-aside-width: ${rem(tokens.layoutWidth.aside)};`)
   lines.push(`--mmerp-context-width: ${rem(tokens.layoutWidth.context)};`)

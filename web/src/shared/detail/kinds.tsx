@@ -201,6 +201,7 @@ export const kinds = {
     span: 'full',
   }),
   phone: <V extends Text>(): FieldKind<V> => ({
+    short: true,
     display: (v) => <Anchor href={`tel:${String(v).replace(/\s/g, '')}`}>{v}</Anchor>,
     Editor: editor<V>(TextEditor),
     options: { type: 'tel', maxLength: 50, autoComplete: 'tel' },
@@ -215,22 +216,26 @@ export const kinds = {
     check: (v, t) => (v && !email.test(v) ? t('shared.detail.invalid_email') : null),
   }),
   date: <V extends Text>(): FieldKind<V> => ({
+    short: true,
     display: (v) => formatDate(v),
     Editor: editor<V>(DateEditor),
   }),
   select: <V extends Text>(choices: Option[]): FieldKind<V> => ({
+    short: true,
     display: (v) => choices.find((c) => c.value === v)?.label ?? v,
     Editor: editor<V>(SelectEditor),
     options: { choices },
   }),
   // A choice of records by id (a shift type).
   selectId: <V extends Num>(choices: { value: number; label: string }[]): FieldKind<V> => ({
+    short: true,
     display: (v) => choices.find((c) => c.value === v)?.label ?? v,
     Editor: editor<V>(SelectEditor),
     options: { choices: choices.map((c) => ({ value: String(c.value), label: c.label })), numeric: true },
   }),
   // Yes or no, chosen between two named states (Đang giao dịch, Ngừng giao dịch); a required field.
   flag: <V extends Flag>(o: { on: string; off: string }): FieldKind<V> => ({
+    short: true,
     display: (v) => (v ? o.on : o.off),
     Editor: editor<V>(SelectEditor),
     options: {
@@ -242,6 +247,7 @@ export const kinds = {
     },
   }),
   number: <V extends Num>(o: { scale?: number; min?: number } = {}): FieldKind<V> => ({
+    short: true,
     display: (v) => formatNumber(v as number),
     Editor: editor<V>(NumberEditor),
     options: o,
@@ -255,6 +261,7 @@ export const kinds = {
   }),
   // Money in the currency's minor unit (đồng), a whole number.
   money: <V extends Num>(): FieldKind<V> => ({
+    short: true,
     display: (v) => formatMoney(v as number),
     Editor: editor<V>(NumberEditor),
     options: { scale: 0, min: 0 },

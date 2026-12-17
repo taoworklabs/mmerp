@@ -1,0 +1,23 @@
+/* The sections that can wait open with a heading of their own, a step above their titles. */
+.later {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--mmerp-space-md);
+  padding-top: var(--mmerp-space-lg);
+  border-top: 1px solid var(--mmerp-color-border);
+}
+
+.laterHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mmerp-space-xxxs);
+}
+
+/* Jumped to from the section list: clear of the top edge, and no focus ring on the whole section. */
+.section {
+  scroll-margin-top: var(--mmerp-space-lg);
+}
+
+.section:focus {
+  outline: none;
+}

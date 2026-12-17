@@ -27,7 +27,7 @@ function FormBarRoot({ children, status, className, ref, ...props }: FormBarProp
   // detach and reattach pinned, tearing down and recreating the IntersectionObserver each time.
   const mergedRef = useMemo(() => mergeRefs(ref, pinned), [ref, pinned])
   return (
-    <Group ref={mergedRef} justify="end" gap="lg" className={cx(styles.bar, className)} data-stuck={stuck || undefined} {...props}>
+    <Group ref={mergedRef} justify="end" gap="lg" className={cx(styles.bar, className)} data-form-bar="" data-stuck={stuck || undefined} {...props}>
       {status}
       <Group gap="sm" wrap={false}>
         {children}
