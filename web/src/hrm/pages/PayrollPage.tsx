@@ -43,7 +43,6 @@ export function PayrollPage() {
       doc={p}
       list={{ label: t('hrm.payrolls.title'), to: '/hrm/payrolls' }}
       subtitle={[p.legal_entity_name, formatMonth(p.period_start.slice(0, 7))]}
-      fullWidth
       extraActions={(onError) => (
         <>
           {can('compute') && <ComputeButton payroll={p} busy={computing} onQueued={follow} onError={onError} />}

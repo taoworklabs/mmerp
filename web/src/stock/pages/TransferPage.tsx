@@ -23,8 +23,6 @@ export function TransferPage() {
       list={{ label: t('stock.transfers.title'), to: list }}
       subtitle={[`${d.from_warehouse_code} → ${d.to_warehouse_code}`, formatDate(d.date)]}
       attachments
-      // The editable lines table needs the whole width; approval and history become tabs.
-      fullWidth
       printLabel={t('stock.transfer.print')}
     >
       {/* Keyed by version: a reload after a conflict starts from the saved data. */}

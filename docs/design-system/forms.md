@@ -45,7 +45,7 @@ There is no "Create another" option; series entry goes through Excel import.
 - Label above every field, always visible, 12px weight 600 `dimmed` (the theme does it); never a placeholder instead of a label.
 - A placeholder shows a format, never a label or a value: date fields show `dd/mm/yyyy` (month fields `mm/yyyy`) and a calendar icon by themselves; a `TextField` takes `placeholder` for a sample starting "VD:" when the label does not make the format plain (phone). Read-only fields show none.
 - A read-only field in a form is a grey fill without an edge, in the input's place, so rows keep their height and the layout does not move between viewing and editing: no `*`, no help text. Each shared field marks its wrapper `data-readonly` when `readOnly`, and `FormSection` does the rest; a screen sets nothing. A custom field built on a kit input must pass `readOnly` through to it (as `OrgUnitField` does), or it counts as still editable. On a document's page and a new document's page (`DocumentForms`) a read-only field is not an input at all: it shows its value as text, label over value (`ReadValue`), "—" when empty, like a record's values; a custom field does the same there (`useDocumentForms`, as `OrgUnitField` does).
-- Values that are only read (a record, a document out of draft) are label–value pairs (`FieldGroups`), never a form of read-only inputs. Only `fullWidth` documents (payroll, timesheet, quotation, order) show their form read-only.
+- Values that are only read (a record, a document out of draft) are label–value pairs (`FieldGroups`), never a form of read-only inputs. A document out of draft shows the form that created it with its values as text (`DocumentForms`), label over value, not inputs.
 - `required` adds `*` after the label; no legend, no "(required)".
 - `description` is one sentence under the input, only when the label is not enough.
 - In a table cell, `bare` drops the visible label (kept as `aria-label`) and the description: the column header names the field.
@@ -120,7 +120,7 @@ The same data uses the same field everywhere (a month is never a text input chec
 
 ## Document lines
 
-A document with lines (quotation, order) edits them in `LinesTable`, inside a `FormSection wide`, on a `DocumentPage fullWidth` (the table needs the width; approval, attachments and the activity feed move to one "Activity" tab):
+A document with lines (quotation, order) edits them in `LinesTable`, inside a `FormSection wide`, in the main column of a `DocumentPage`, beside the context column like every document; a table wider than the column scrolls sideways inside itself:
 
 ```
 # │ Item *        │ Description *   │ Qty * │ Unit price * │ Disc. % │ VAT *  │

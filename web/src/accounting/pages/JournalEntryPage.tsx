@@ -25,8 +25,6 @@ export function JournalEntryPage() {
       list={{ label: t('accounting.entries.title'), to: list }}
       subtitle={[entities.find((o) => o.value === String(d.legal_entity_id))?.label, formatDate(d.date), d.description]}
       attachments
-      // The editable lines table needs the whole width; approval and history become tabs.
-      fullWidth
     >
       {/* Keyed by version: a reload after a conflict starts from the saved data. */}
       <JournalEntryForm key={d.version} doc={d} />

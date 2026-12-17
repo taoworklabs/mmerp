@@ -95,7 +95,7 @@ One hook builds the groups for both pages, given who may change what; each page 
 
 ## Document page
 
-Working example: `web/src/hrm/pages/LeavePage.tsx` with `hrm/components/LeaveDetails.tsx` (values in `FieldGroups`, the side column), `web/src/sales/pages/DocPage.tsx` with `sales/components/DocForm.tsx` (lines, `fullWidth`).
+Working example: `web/src/hrm/pages/LeavePage.tsx` with `hrm/components/LeaveDetails.tsx` (values in `FieldGroups`, the side column), `web/src/sales/pages/DocPage.tsx` with `sales/components/DocForm.tsx` (lines).
 
 ```tsx
 const doc = useDoc(kind, id)                                                       // the area's query hook
@@ -110,7 +110,6 @@ return (
     subtitle={[d.customer.name, d.org_unit_name]}                                  // joined by "·", falsy parts left out
     badges={<DocProgress doc={d} />}                                               // after the status
     attachments                                                                    // the record type takes files
-    fullWidth                                                                      // only with a wide table (lines, grid, payroll)
     extraActions={(onError) => <CreateOrderButton quote={d} onError={onError} />}  // the document's own buttons, before the lifecycle ones
     printLabel={t('sales.quote.print')}
   >
@@ -119,7 +118,7 @@ return (
 )
 ```
 
-`DocumentScreen` is a `DetailView` document with the lifecycle drawn from `allowed_actions`: "Từ chối" and "Duyệt" (`ApprovalDecision`) for the actor at the current step, then `DocumentActions` (print, delete through the core route, then back to the list); the approval steps (`ApprovalPanel decideElsewhere`, `subject` naming whom it is for), attachments and activity in the side column, or as tabs when `fullWidth`. A failed action shows in the page's banner. The children are the form that created the document, given the document (`doc`) and keyed by its id and version: editable while `allowed_actions` has `edit` (a draft), saved once with the version through `useDocumentMutation`, so the server counts derived values (a leave's days) again; read-only otherwise, its values as text (`DocumentForms`). Figures read from other records (a leave's balance) are key facts, not fields. Lines: `LinesTable` in a `FormSection wide` on a `fullWidth` page (`forms.md`). The person a document is for is an `EmployeeLink` in the subtitle.
+`DocumentScreen` is a `DetailView` document with the lifecycle drawn from `allowed_actions`: "Từ chối" and "Duyệt" (`ApprovalDecision`) for the actor at the current step, then `DocumentActions` (print, delete through the core route, then back to the list); the approval steps (`ApprovalPanel decideElsewhere`, `subject` naming whom it is for), attachments and activity in the side column. A failed action shows in the page's banner. The children are the form that created the document, given the document (`doc`) and keyed by its id and version: editable while `allowed_actions` has `edit` (a draft), saved once with the version through `useDocumentMutation`, so the server counts derived values (a leave's days) again; read-only otherwise, its values as text (`DocumentForms`). Figures read from other records (a leave's balance) are key facts, not fields. Lines: `LinesTable` in a `FormSection wide`, scrolling sideways when wider than the main column (`forms.md`). The person a document is for is an `EmployeeLink` in the subtitle.
 
 ## Record page
 

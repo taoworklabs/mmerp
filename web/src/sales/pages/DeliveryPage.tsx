@@ -30,8 +30,6 @@ export function DeliveryPage() {
         formatDate(d.date),
       ]}
       attachments
-      // The editable lines table needs the whole width; approval and history become tabs.
-      fullWidth
     >
       {/* Keyed by version: a reload after a conflict starts from the saved data. */}
       <DeliveryForm key={d.version} order={d.order_id} doc={d} />

@@ -31,7 +31,7 @@ Run every item against the change before calling it done. An item that does not 
 - [ ] A master record's status changes from `more` through `useStatusChange`, never as a field: confirmed with its consequence when it holds back other documents, with Undo when it does not.
 - [ ] On a document page, Approve / Reject are in the header (`ApprovalDecision`) and `ApprovalPanel` gets `decideElsewhere`; "Rút lại" confirms.
 - [ ] People link to their profile (`EmployeeLink`); a phone is `tel:`, an email `mailto:`.
-- [ ] A document with a wide table (editable lines, grid, payroll) uses `fullWidth`, and the approval rule editor takes the whole width; form pages rely on the 1200px cap and record and document pages take the whole width, none setting its own.
+- [ ] Every document keeps its context column, a wide table (lines, grid, payroll) scrolling sideways in the main column; the approval rule editor takes the whole width; form pages rely on the 1200px cap and record and document pages take the whole width, none setting its own.
 - [ ] Breadcrumb points to the record's own list.
 
 ## Tables (`tables.md`)

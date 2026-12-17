@@ -23,7 +23,6 @@ export function ReceiptPage() {
       list={{ label: t('sales.receipts.title'), to: list }}
       subtitle={[d.customer_name, d.org_unit_name, formatDate(d.date), t(`sales.receipt.method_${d.method}`), `${formatNumber(d.amount)} đ`]}
       attachments
-      fullWidth
       printLabel={t('sales.receipt.print')}
     >
       {/* Keyed by version: a reload after a conflict starts from the saved data. */}

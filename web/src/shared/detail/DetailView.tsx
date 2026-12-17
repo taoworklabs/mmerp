@@ -61,8 +61,7 @@ export type RecordViewProps = Header & {
 }
 
 export type DocumentViewProps = Header & {
-  // A wide document (a payroll) takes the whole width and moves the side column to tabs.
-  variant: 'document' | 'wide-document'
+  variant: 'document'
   overview: ReactNode
   content?: ReactNode
   // A document-level error from its last action.
@@ -101,7 +100,7 @@ function summary(warning: ReactNode, facts: Facts | undefined) {
   )
 }
 
-const isDocument = (p: DetailViewProps): p is DocumentViewProps => p.variant === 'document' || p.variant === 'wide-document'
+const isDocument = (p: DetailViewProps): p is DocumentViewProps => p.variant === 'document'
 
 // The subtitle, with the record's contact actions after it.
 function description(subtitle: ReactNode, contact: RecordViewProps['contact']) {
@@ -136,7 +135,6 @@ function Frame(props: DetailViewProps & { files: Files }) {
         approval={props.approval}
         sections={sections}
         activity={<ActivityFeed docType={props.activity.docType} id={props.activity.id} />}
-        fullWidth={props.variant === 'wide-document'}
       >
         {/* The document's column spaces its parts itself. */}
         {props.overview}

@@ -57,7 +57,6 @@ export function InvoicePage() {
           : []
       }
       attachments
-      fullWidth
       extraActions={() =>
         d.allowed_actions.includes('create_receipt') && (
           <Button variant="default" leftSection={<IconCash {...icon.button} />} render={<Link to={`/sales/receipts/new?invoice=${d.id}`} />}>

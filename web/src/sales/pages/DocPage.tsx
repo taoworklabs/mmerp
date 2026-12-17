@@ -87,8 +87,6 @@ export function DocPage({ kind }: { kind: Kind }) {
           : []
       }
       attachments
-      // The editable lines table needs the whole width; approval and history become tabs.
-      fullWidth
       extraActions={(onError) => (
         <>
           {d.allowed_actions.includes('create_order') && <CreateOrderButton quote={d} onError={onError} />}

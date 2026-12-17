@@ -137,7 +137,6 @@
   "shared.document.conflict.message": "Chứng từ vừa được người khác hoặc ở tab khác thay đổi. Tải lại để xem bản mới nhất rồi thao tác lại.",
   "shared.document.conflict.reload": "Tải lại",
   "shared.document.open": "Mở chứng từ",
-  "shared.document.tab.details": "Chi tiết",
   "shared.document.tab.approval": "Duyệt",
   "shared.document.tab.activity": "Hoạt động",
   "shared.approval.none": "Chưa gửi duyệt.",
