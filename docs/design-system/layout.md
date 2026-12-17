@@ -172,20 +172,20 @@ A partner has no tabs: its identity and contact in the main column; beside them 
 Leave › NP-0012
 ← NP-0012 [Pending approval]                [Từ chối] [Duyệt]  [Rút lại] [⋯]
   Nguyễn Văn An · Phòng Kế toán · Annual leave
-  Đang chờ
-  Trần Văn B
+  Đang chờ        Quỹ phép còn
+  Trần Văn B      Còn 12 ngày · Sau khi duyệt còn 10 ngày
  main column (the rest)                       context column 340px
  ▣ Request                                    Approval (every step)
- Label          Label          Label          ───────────────────────────
- value ✎        value ✎        value ✎        Impact (who else is away)
- ─────────────────────────────────────────    ───────────────────────────
- ▣ Reason                                     Attachments (2)
- value ✎                                      ───────────────────────────
+ Label          Label                         ───────────────────────────
+ value          value                         Impact (who else is away)
+ Label          Label                         ───────────────────────────
+ value          value                         Attachments (2)
+ (a draft: the inputs, then [Lưu])            ───────────────────────────
                                               Activity (comment, timeline)
 ```
 
 - `DocumentPage` builds on `DetailPage`. Header: number with `DocumentStatus` beside it (`status`), the person it is for (a link to their profile) and key facts under it: first, while an approval is open, whom it waits on ("Đang chờ", two names then "và n người khác", "Quá hạn" when a step is overdue), then the page's own (an order's or invoice's "Đã thu" and "Còn phải thu" once it is invoiced or posted); the actor's "Từ chối" and "Duyệt" (`ApprovalDecision`) when they decide the current step, then `DocumentActions` ("Rút lại" asks first).
-- Main column: the document's values as `FieldGroups` sections, unframed and parted by rules as on a record (leave, overtime, contract, termination), each value label over value; its pencil shows while `allowed_actions` has `edit` (a draft) and edits that value in a popover. An empty value is "+ Bổ sung" only while the draft may be edited, "—" once decided.
+- Main column: the form that created the document (leave, overtime, contract, termination), its sections unframed and parted by rules with the title over the fields; editable as a whole while `allowed_actions` has `edit` (a draft) and saved once with its version, otherwise its values as text, label over value, "—" when empty. Values the server works out (a leave's days, a termination's allowance) read as text in it.
 - Context column, the same as a record's (340px, 380px on a wide page), unframed (`Panel plain`, parted by rules): `ApprovalPanel` with `decideElsewhere` (the buttons are in the header) and `subject` ("gửi thay cho …" when sent for someone else); it lists every step ("Đã duyệt", "Đang chờ", "Chưa tới", "Từ chối"). Then the page's own sections (`aside`: a leave's impact, who else in the department is away over its days), the attachments, then the activity. The inbox keeps its own sticky Approve / Reject bar.
 - A document with a wide table (payroll, timesheet, quotation, order) sets `fullWidth`: no side column at any size, it shows its form (editable with `edit`; otherwise its values as text, label over value; each section's title over its fields, as on the page that creates it) and actions stay in the header; from 1024px approval, sections and activity gather in one "Activity" tab next to "Details", two columns at the content width (approval and sections on the left, unframed and parted by rules as in the context column, the activity feed on the right); below 1024px one tab per part.
 - Below 1024px (not `fullWidth`): one column, the context column's parts under the values, actions in a bar fixed to the bottom.
@@ -204,7 +204,7 @@ Lines (wide section: title on top, table full width)
 ▔ sticky footer from the start:                  [Cancel] [Create draft] ▔
 ```
 
-A short request of a few fields (new leave, new overtime) uses `FormSection compact`: title on top, four fields to a row.
+A short request of a few fields uses `FormSection compact`: title on top, four fields to a row; on a document's page or a new document's page, two to a row like its other sections.
 
 After a successful create: toast, then the new record's page.
 

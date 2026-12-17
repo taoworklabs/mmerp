@@ -3,7 +3,7 @@ export { DetailView, type DetailViewProps, type DocRef, type DocumentViewProps, 
 export { isConflict } from './editState'
 export { FieldEditProvider, FieldGroups } from './FieldEdit'
 export { defineFields, defineKind, type Access, type EditorProps, type Field, type FieldGroup, type FieldKind } from './fields'
-export { CheckboxEditor, DateEditor, kinds } from './kinds'
+export { kinds } from './kinds'
 export { RecentRecords, type RecentRow } from './RecentRecords'
 export { useStatusChange } from './useStatusChange'
 export { useRecordForm, type RecordForm, type RecordValues } from './FieldForm'

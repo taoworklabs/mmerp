@@ -2,8 +2,11 @@ import { IconCash, IconClipboardList, IconUserOff } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { api, unwrap, type TerminationFields, type TerminationReason } from '@/shared/api/hrm'
-import { CheckboxField, DateField, Form, FormActions, FormSection, IntegerField, SelectField, TextField, type ErrorFields } from '@/shared/ui/form'
+import { api, unwrap, type Termination, type TerminationFields, type TerminationReason } from '@/shared/api/hrm'
+import { useDocumentMutation } from '@/shared/document'
+import { formatMoney, formatNumber } from '@/shared/i18n'
+import { CheckboxField, DateField, Form, FormActions, FormSection, IntegerField, ReadValue, SelectField, TextField, type ErrorFields } from '@/shared/ui/form'
+import { terminationDocType } from '../keys'
 
 // The reasons of the Labour Code, in its order; `satisfies` fails tsc if the API changes them.
 export const terminationReasons = [
@@ -41,26 +44,32 @@ const errorFields: ErrorFields<Values> = {
 }
 
 type Props = {
+  // The saved termination: a draft the user may edit is edited here, otherwise it shows read-only.
+  doc?: Termination
   employeeId?: number
   onCreated?: (id: number) => Promise<void>
 }
 
-// TerminationForm creates a termination; a draft is edited a field at a time on its page.
-export function TerminationForm({ employeeId, onCreated }: Props) {
+// TerminationForm creates a termination, and edits a draft on its page as a whole: one save at
+// the version shown. A saved one also shows the allowance the server worked out from its values;
+// its amount only with access to salaries.
+export function TerminationForm({ doc, employeeId, onCreated }: Props) {
   const { t } = useTranslation()
   // One id per opened form: sending it twice returns the document made the first time.
   const [requestId] = useState(() => crypto.randomUUID())
+  const ro = doc ? !doc.allowed_actions.includes('edit') : false
+  const mutation = useDocumentMutation(terminationDocType, doc?.id ?? 0, doc?.version ?? 0)
   const form = useForm<Values>({
     mode: 'onBlur',
     defaultValues: {
-      termination_date: null,
-      reason: null,
-      decision_date: null,
-      pension_eligible: false,
-      insured_months: null,
-      paid_months: 0,
-      handover: '',
-      note: '',
+      termination_date: doc?.termination_date ?? null,
+      reason: doc?.reason ?? null,
+      decision_date: doc?.decision_date ?? null,
+      pension_eligible: doc?.pension_eligible ?? false,
+      insured_months: doc?.insured_months ?? null,
+      paid_months: doc?.paid_months ?? 0,
+      handover: doc?.handover ?? '',
+      note: doc?.note ?? '',
     },
   })
 
@@ -75,6 +84,10 @@ export function TerminationForm({ employeeId, onCreated }: Props) {
       handover: v.handover.trim() || null,
       note: v.note.trim() || null,
     }
+    if (doc) {
+      await mutation.run((version) => unwrap(api.PUT('/hrm/terminations/{id}', { params: { path: { id: doc.id } }, body: { version, ...body } })))
+      return
+    }
     const { id } = await unwrap(api.POST('/hrm/terminations', { body: { request_id: requestId, employee_id: employeeId ?? 0, ...body } }))
     await onCreated?.(id)
   }
@@ -83,22 +96,23 @@ export function TerminationForm({ employeeId, onCreated }: Props) {
   const fields = {
     main: (
       <>
-        <DateField name="termination_date" label={t('hrm.termination.date')} description={t('hrm.termination.date_hint')} required />
-        <SelectField name="reason" label={t('hrm.termination.reason')} required data={reasons} />
-        <DateField name="decision_date" label={t('hrm.termination.decision_date')} />
+        <DateField name="termination_date" label={t('hrm.termination.date')} description={t('hrm.termination.date_hint')} required readOnly={ro} />
+        <SelectField name="reason" label={t('hrm.termination.reason')} required readOnly={ro} data={reasons} />
+        <DateField name="decision_date" label={t('hrm.termination.decision_date')} readOnly={ro} />
       </>
     ),
     allowance: (
       <>
-        <IntegerField name="insured_months" label={t('hrm.termination.insured_months')} description={t('hrm.termination.insured_months_hint')} required min={0} max={1200} />
-        <IntegerField name="paid_months" label={t('hrm.termination.paid_months')} description={t('hrm.termination.paid_months_hint')} min={0} max={1200} />
-        <CheckboxField name="pension_eligible" label={t('hrm.termination.pension_eligible')} description={t('hrm.termination.pension_eligible_hint')} />
+        <IntegerField name="insured_months" label={t('hrm.termination.insured_months')} description={t('hrm.termination.insured_months_hint')} required readOnly={ro} min={0} max={1200} />
+        <IntegerField name="paid_months" label={t('hrm.termination.paid_months')} description={t('hrm.termination.paid_months_hint')} readOnly={ro} min={0} max={1200} />
+        <CheckboxField name="pension_eligible" label={t('hrm.termination.pension_eligible')} description={t('hrm.termination.pension_eligible_hint')} readOnly={ro} />
+        {doc && <Allowance allowance={doc.allowance} />}
       </>
     ),
     handover: (
       <>
-        <TextField name="handover" label={t('hrm.termination.handover')} description={t('hrm.termination.handover_hint')} multiline wide maxLength={4000} />
-        <TextField name="note" label={t('hrm.termination.note')} multiline wide maxLength={1000} />
+        <TextField name="handover" label={t('hrm.termination.handover')} description={t('hrm.termination.handover_hint')} multiline wide maxLength={4000} readOnly={ro} />
+        <TextField name="note" label={t('hrm.termination.note')} multiline wide maxLength={1000} readOnly={ro} />
       </>
     ),
   }
@@ -114,7 +128,29 @@ export function TerminationForm({ employeeId, onCreated }: Props) {
       <FormSection title={t('hrm.termination.section_handover')} description={t('hrm.termination.section_handover_hint')} icon={IconClipboardList}>
         {fields.handover}
       </FormSection>
-      <FormActions submitLabel={t('hrm.common.create_draft')} cancelTo={`/hrm/employees/${employeeId}`} />
+      {!ro && <FormActions submitLabel={t(doc ? 'hrm.common.save' : 'hrm.common.create_draft')} cancelTo={doc ? undefined : `/hrm/employees/${employeeId}`} />}
+      {mutation.dialog}
     </Form>
+  )
+}
+
+// Allowance is what the server worked out at the last save: the kind, the months and years
+// counted, and with access to salaries the average and the amount.
+function Allowance({ allowance: a }: { allowance: Termination['allowance'] }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <ReadValue label={t('hrm.termination.allowance_kind')}>{t(`hrm.termination.allowance.${a.kind}`)}</ReadValue>
+      <ReadValue label={t('hrm.termination.months_worked')}>{formatNumber(a.months_worked)}</ReadValue>
+      <ReadValue label={t('hrm.termination.years')}>{t('hrm.termination.years_value', { years: a.years, months: a.months_counted })}</ReadValue>
+      {a.amount != null && a.average != null ? (
+        <>
+          <ReadValue label={t('hrm.termination.average')}>{formatMoney(a.average)}</ReadValue>
+          <ReadValue label={t('hrm.termination.amount')}>{formatMoney(a.amount)}</ReadValue>
+        </>
+      ) : (
+        <ReadValue label={t('hrm.termination.amount')}>{t('hrm.termination.amount_hidden')}</ReadValue>
+      )}
+    </>
   )
 }

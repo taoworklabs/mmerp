@@ -2,8 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
-import { OvertimeDetails } from '../components/OvertimeDetails'
 import { EmployeeLink } from '../components/EmployeeLink'
+import { OvertimeForm } from '../components/OvertimeForm'
 import { loaded } from '@/shared/ui/loaded'
 import { useOvertime } from '../hooks/useOvertime'
 import { overtimeDocType } from '../keys'
@@ -32,7 +32,8 @@ export function OvertimePage() {
       subject={o.employee_name}
       attachments
     >
-      <OvertimeDetails key={o.id} overtime={o} />
+      {/* Keyed by version: a reload after a conflict starts from the saved data. */}
+      <OvertimeForm key={`${o.id}-${o.version}`} doc={o} />
     </DocumentScreen>
   )
 }

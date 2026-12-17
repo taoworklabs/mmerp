@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
-import { ContractDetails } from '../components/ContractDetails'
+import { ContractForm } from '../components/ContractForm'
 import { EmployeeLink } from '../components/EmployeeLink'
 import { loaded } from '@/shared/ui/loaded'
 import { useContract } from '../hooks/useContract'
@@ -30,7 +30,8 @@ export function ContractPage() {
       attachments
       printLabel={t('hrm.contract.print')}
     >
-      <ContractDetails key={c.id} contract={c} />
+      {/* Keyed by version: a reload after a conflict starts from the saved data. */}
+      <ContractForm key={`${c.id}-${c.version}`} doc={c} />
     </DocumentScreen>
   )
 }

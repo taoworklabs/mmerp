@@ -1,10 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
-import { api, unwrap } from '@/shared/api/hrm'
+import { api, unwrap, type Leave } from '@/shared/api/hrm'
 import { DocumentScreen } from '@/shared/document'
+import { formatDecimal } from '@/shared/i18n'
 import { EmployeeLink } from '../components/EmployeeLink'
-import { LeaveDetails, LeaveImpact } from '../components/LeaveDetails'
+import { LeaveForm } from '../components/LeaveForm'
+import { LeaveImpact } from '../components/LeaveImpact'
 import { loaded } from '@/shared/ui/loaded'
 import { useLeave, useLeaveTypes, useOverlappingLeaves } from '../hooks/useLeave'
 import { hrmKeys, leaveDocType } from '../keys'
@@ -30,6 +33,7 @@ export function LeavePage() {
   if (!state.ok) return state.fallback
   const l = state.data
   const deducts = types.data?.find((x) => x.id === l.leave_type_id)?.deducts_balance
+  const balance = balanceFact(t, l, deducts)
   return (
     <DocumentScreen
       docType={leaveDocType}
@@ -43,10 +47,26 @@ export function LeavePage() {
         l.leave_type_name,
       ]}
       subject={l.employee_name}
+      facts={balance ? [[t('hrm.leave.balance'), balance]] : []}
       aside={[{ key: 'impact', title: t('hrm.leave.impact'), content: <LeaveImpact overlapping={overlapping.data} /> }]}
       attachments
     >
-      <LeaveDetails key={l.id} leave={l} deducts={deducts} />
+      {/* Keyed by version: a reload after a conflict starts from the saved data. */}
+      <LeaveForm key={`${l.id}-${l.version}`} doc={l} />
     </DocumentScreen>
   )
+}
+
+// halves turns a day count in half-day steps ("2.5") into whole halves, so sums stay exact.
+const halves = (s: string) => Math.round(Number(s) * 2)
+
+// balanceFact is the balance of the request's own kind: what approving leaves of it while the
+// request waits, what is left once approved; none for a kind that deducts nothing.
+function balanceFact(t: TFunction, l: Leave, deducts: boolean | undefined): string | undefined {
+  if (!deducts || l.balance === null || l.balance === undefined) return undefined
+  const left = formatDecimal(l.balance)
+  const waiting = l.status === 'draft' || l.status === 'pending_approval'
+  // The API always returns days on a request; the field is optional only as an input.
+  const after = formatDecimal(String((halves(l.balance) - halves(l.days ?? '0')) / 2))
+  return waiting ? t('hrm.leave.balance_after', { left, after }) : t('hrm.leave.balance_left', { left })
 }

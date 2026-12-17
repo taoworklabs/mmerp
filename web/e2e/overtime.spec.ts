@@ -60,12 +60,18 @@ test.describe('overtime', () => {
 
     await e.reload()
     await expect(e.getByText('Lý do: Chưa có kế hoạch tăng ca')).toBeVisible()
+    // The draft is edited as a whole, in the form that created it, then sent again.
+    await e.getByRole('textbox', { name: /^Giờ ca đêm/ }).fill('1,5')
+    await e.getByRole('textbox', { name: /^Lý do/ }).click()
+    await e.getByRole('button', { name: 'Lưu' }).click()
+    await expect(e.getByRole('button', { name: 'Lưu' })).toHaveCount(0)
+    await expect(e.getByRole('textbox', { name: /^Giờ ca đêm/ })).toHaveValue('1,5')
     await e.getByRole('button', { name: 'Gửi duyệt' }).click()
     await status(e, 'Chờ duyệt')
 
     await m.goto('/inbox')
     await m.getByRole('button', { name: new RegExp(number) }).click()
-    await expect(m.getByText('2,5')).toBeVisible()
+    await expect(m.getByText('1,5')).toBeVisible()
     await m.getByRole('button', { name: 'Duyệt', exact: true }).click()
     await expect(m.getByText('Đã duyệt.')).toBeVisible()
     await m.goto('/me/team/overtimes')

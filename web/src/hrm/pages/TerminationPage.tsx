@@ -3,8 +3,9 @@ import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
+import { Notice } from '@/shared/ui/Notice'
 import { EmployeeLink } from '../components/EmployeeLink'
-import { TerminationDetails } from '../components/TerminationDetails'
+import { TerminationForm } from '../components/TerminationForm'
 import { useTermination } from '../hooks/useTermination'
 import { terminationDocType } from '../keys'
 
@@ -31,7 +32,24 @@ export function TerminationPage() {
       attachments
       printLabel={t('hrm.termination.print')}
     >
-      <TerminationDetails key={x.id} termination={x} />
+      {x.warnings.length > 0 && (
+        <Notice tone="warning" title={t('hrm.termination.warnings')}>
+          <ul>
+            {x.warnings.map((w, i) => (
+              <li key={i}>{t(`hrm.termination.warning.${w.code}`, warningParams(w.params))}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+      {/* Keyed by version: a reload after a conflict starts from the saved data. */}
+      <TerminationForm key={`${x.id}-${x.version}`} doc={x} />
     </DocumentScreen>
   )
+}
+
+// Dates in a warning read in the user's format; the other params (numbers, days) as they are.
+function warningParams(params: Record<string, unknown> | null | undefined) {
+  const out: Record<string, unknown> = { ...params }
+  for (const k of ['date', 'start_date', 'end_date']) if (typeof out[k] === 'string') out[k] = formatDate(out[k] as string)
+  return out
 }

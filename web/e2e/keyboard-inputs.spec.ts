@@ -73,7 +73,8 @@ test.describe('dates', () => {
     await page.getByRole('textbox', { name: /^Lý do/ }).click()
     await page.getByRole('button', { name: 'Tạo bản nháp' }).click()
     await expect(page.getByRole('heading', { name: /^NP-2026-/ })).toBeVisible()
-    await expect(page.getByRole('main').getByText('05/03/2026').first()).toBeVisible()
+    // The draft opens in the same form, the date as it was typed.
+    await expect(page.getByRole('textbox', { name: /^Từ ngày/ })).toHaveValue('05/03/2026')
   })
 
   test('date picker moves by keyboard', async ({ page }) => {

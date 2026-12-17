@@ -109,33 +109,35 @@ test('an employee sends, withdraws and sends again; the manager approves one req
   await expect(m.getByText('Lý do: Trùng lịch dự án')).toBeVisible()
 })
 
-test('two tabs editing the same draft: the second save is refused in its editor', async ({ browser }) => {
+test('two tabs editing the same draft: the second save is refused and offers the saved one', async ({ browser }) => {
   const ctx = await browser.newContext()
   const one = await ctx.newPage()
   await signInAs(one, login.e, '/me/requests')
   const id = await newLeave(one, '10/06/2026', '10/06/2026')
   const two = await ctx.newPage()
   await two.goto(`/me/requests/leave/${id}`)
-  // A draft's values are edited one at a time, each in a popover; the period's dates and half days together.
-  await two.getByRole('region', { name: 'Thông tin nghỉ' }).getByRole('button', { name: 'Sửa Thời gian nghỉ' }).click()
-  const late = two.getByRole('dialog', { name: 'Sửa thời gian nghỉ' })
-  await expect(late.getByRole('textbox', { name: /^Đến ngày/ })).toHaveValue('10/06/2026')
+  // A draft is edited as a whole, as it was created, and saved at the version shown.
+  await expect(two.getByRole('textbox', { name: /^Đến ngày/ })).toHaveValue('10/06/2026')
 
-  await one.getByRole('region', { name: 'Thông tin nghỉ' }).getByRole('button', { name: 'Sửa Thời gian nghỉ' }).click()
-  const first = one.getByRole('dialog', { name: 'Sửa thời gian nghỉ' })
-  await first.getByRole('textbox', { name: /^Đến ngày/ }).fill('11/06/2026')
-  await first.getByRole('button', { name: 'Lưu' }).click()
-  await expect(first).toHaveCount(0)
+  await one.getByRole('textbox', { name: /^Đến ngày/ }).fill('11/06/2026')
+  await one.getByRole('textbox', { name: /^Lý do/ }).click()
+  await one.getByRole('button', { name: 'Lưu' }).click()
   // The server counts the days again.
-  await expect(one.getByRole('region', { name: 'Thông tin nghỉ' }).getByText('2 ngày làm việc')).toBeVisible()
+  await expect(days(one)).toHaveText('2')
+  await expect(one.getByRole('button', { name: 'Lưu' })).toHaveCount(0)
 
-  await late.getByRole('textbox', { name: /^Đến ngày/ }).fill('12/06/2026')
-  await late.getByRole('button', { name: 'Lưu' }).click()
-  await expect(late.getByText('Bản ghi vừa được người khác sửa')).toBeVisible()
-  await late.getByRole('button', { name: 'Bỏ thay đổi của tôi' }).click()
-  await expect(late).toHaveCount(0)
-  await expect(two.getByRole('region', { name: 'Thông tin nghỉ' }).getByText('2 ngày làm việc')).toBeVisible()
+  await two.getByRole('textbox', { name: /^Đến ngày/ }).fill('12/06/2026')
+  await two.getByRole('textbox', { name: /^Lý do/ }).click()
+  await two.getByRole('button', { name: 'Lưu' }).click()
+  const conflict = two.getByRole('dialog', { name: 'Dữ liệu đã thay đổi' })
+  await conflict.getByRole('button', { name: 'Tải lại' }).click()
+  await expect(conflict).toHaveCount(0)
+  await expect(two.getByRole('textbox', { name: /^Đến ngày/ })).toHaveValue('11/06/2026')
+  await expect(days(two)).toHaveText('2')
 })
+
+// days is the request's day count, worked out from the calendar and read as text.
+const days = (page: Page) => page.getByRole('group', { name: 'Thông tin nghỉ' }).locator('dt', { hasText: /^Số ngày$/ }).locator('xpath=following-sibling::dd[1]')
 
 test('approving from the inbox refreshes the leave balance on the HRM screen', async ({ page, baseURL }) => {
   // Friday 10 and Monday 13 July: two working days.
@@ -192,13 +194,12 @@ test('the form computes the days of the range, half days included', async ({ pag
   await page.getByRole('textbox', { name: /^Lý do/ }).click()
   await expect(page.getByText('Khoảng ngày đã chọn có 5 ngày làm việc.')).toBeVisible()
   // Worked out from the calendar, the count reads as text, not as an input.
-  const days = page.locator('dt', { hasText: /^Số ngày/ }).locator('xpath=following-sibling::dd[1]')
-  await expect(days).toHaveText('5')
+  await expect(days(page)).toHaveText('5')
   await page.getByRole('checkbox', { name: 'Ngày cuối chỉ nghỉ buổi sáng' }).check()
-  await expect(days).toHaveText('4,5')
+  await expect(days(page)).toHaveText('4,5')
   await page.getByRole('button', { name: 'Tạo bản nháp' }).click()
   await expect(page.getByRole('heading', { name: /^NP-2026-/ })).toBeVisible()
-  await expect(page.getByRole('main').getByText('4,5 ngày làm việc').first()).toBeVisible()
+  await expect(days(page)).toHaveText('4,5')
 
   // One day: a single half-day box.
   await page.goto('/me/requests/leave/new')
