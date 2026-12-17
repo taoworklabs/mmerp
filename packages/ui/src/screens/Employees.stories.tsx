@@ -594,10 +594,8 @@ function DetailScreen({ id, go }: { id: number; go: (route: Route) => void }) {
             summary={
               <KeyFacts
                 facts={[
-                  ['Quản lý trực tiếp', e.manager ? <Anchor href="#">{e.manager}</Anchor> : '—'],
-                  ['Thâm niên', '3 năm 2 tháng'],
-                  ['Loại hợp đồng', 'Không xác định thời hạn'],
-                  ['Phép còn lại 2026', '8,5 ngày'],
+                  { label: 'Thâm niên', value: '3 năm 2 tháng' },
+                  { label: 'Phép còn lại 2026', value: '8,5 ngày', link: <a href="#leave" /> },
                 ]}
               />
             }

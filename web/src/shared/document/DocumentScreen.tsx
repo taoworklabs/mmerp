@@ -1,6 +1,6 @@
 import { Group } from '@mmerp/ui'
 import { Fragment, useState, type ReactNode } from 'react'
-import { DetailView, type Facts } from '@/shared/detail'
+import { DetailView, type Fact, type Facts } from '@/shared/detail'
 import type { Crumb, DocumentSection } from '@/shared/ui/page'
 import { ApprovalDecision, ApprovalPanel, useApprovalFact } from './ApprovalPanel'
 import { DocumentActions } from './DocumentActions'
@@ -18,7 +18,7 @@ type Props = {
   // Shown after the status (progress, a linked document).
   badges?: ReactNode
   // Figures read from other documents (received so far), after whom the approval waits on.
-  facts?: [string, ReactNode][]
+  facts?: Fact[]
   // Beside the values, before the attachments: what the document relates to.
   aside?: DocumentSection[]
   // Whom the approval is about, when it is a person.

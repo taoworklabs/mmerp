@@ -1,8 +1,8 @@
-/* A strip, not tiles: each fact as wide as it reads, set apart by space alone; two to a row on a phone. */
+/* A tile per fact, as wide as it reads (not stretched over an even grid); two to a row on a phone. */
 .root {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--mmerp-space-sm) var(--mmerp-space-md);
+  gap: var(--mmerp-space-xs);
   margin: var(--mmerp-space-md) 0;
 }
 
@@ -10,14 +10,75 @@
   .root {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--mmerp-space-sm) var(--mmerp-space-xl);
   }
 }
 
 .fact {
+  position: relative;
   min-width: 0;
+  padding: var(--mmerp-space-xs) var(--mmerp-space-md);
+  background: var(--mmerp-color-elevation-surface-sunken);
+  border-radius: var(--mmerp-radius-md);
+}
+
+@media (min-width: 48em) {
+  .fact {
+    min-width: 9rem;
+  }
 }
 
 .fact dd {
   margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Room for the chevron, so a long value never runs under it. */
+.fact[data-link] {
+  padding-right: calc(var(--mmerp-space-md) + 1rem);
+}
+
+.fact[data-link]:hover {
+  background: var(--mmerp-color-gray-1);
+}
+
+.link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--mmerp-radius-md);
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: 2px solid var(--mmerp-color-primary-6);
+  outline-offset: 2px;
+}
+
+.chevron {
+  position: absolute;
+  top: var(--mmerp-space-xs);
+  right: var(--mmerp-space-xs);
+  color: var(--mmerp-color-dimmed);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fact[data-link]:hover .chevron,
+.fact[data-link]:focus-within .chevron {
+  opacity: 1;
+}
+
+/* Touch screens have no hover: the chevron stays, so the tile still reads as a link. */
+@media (hover: none) {
+  .chevron {
+    opacity: 1;
+  }
 }

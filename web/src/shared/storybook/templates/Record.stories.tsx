@@ -97,9 +97,8 @@ function ProfilePage() {
           // What the record's situation is, none of its own values; a missing one says so, with a
           // way to add it where the reader may.
           facts={[
-            ['Thâm niên', '4 năm 2 tháng'],
-            ['Hợp đồng hiện tại', 'Không xác định thời hạn'],
-            ['Phép còn lại', <MissingValue key="l" label="Phép còn lại" onAdd={() => {}} />],
+            { label: 'Thâm niên', value: '4 năm 2 tháng' },
+            { label: 'Phép còn lại', value: <MissingValue label="Phép còn lại" onAdd={() => {}} /> },
           ]}
           actions={<Button variant="default">Tạo hợp đồng</Button>}
           overview={<FieldGroups groups={groups} keys={['work', 'personal', 'papers']} />}

@@ -1,7 +1,7 @@
 import { Anchor, Group, KeyFacts, Panel, RecordColumns, Stack, Text } from '@mmerp/ui'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 // Not the index: DocumentScreen, in it, is built on DetailView.
 import { ActivityFeed } from '@/shared/document/ActivityFeed'
 import { useAttachmentSection } from '@/shared/document/AttachmentPanel'
@@ -12,7 +12,9 @@ import { ContactActions } from '@/shared/ui/ContactActions'
 // How many comments and changes the activity shows until it is opened in full.
 const digestSize = 5
 
-type Fact = [string, ReactNode]
+// A figure that leads to action or a decision (left to receive, stock available, leave left), never
+// a count a tab already shows. `to` opens where it comes from: a filtered list, or `?tab=` a tab.
+export type Fact = { label: string; value: ReactNode; tone?: 'warning' | 'danger'; to?: string }
 // At most four key facts: what is read first, not a second overview.
 export type Facts = [] | [Fact] | [Fact, Fact] | [Fact, Fact, Fact] | [Fact, Fact, Fact, Fact]
 
@@ -95,7 +97,15 @@ function summary(warning: ReactNode, facts: Facts | undefined) {
   return (
     <>
       {warning}
-      {facts && facts.length > 0 && <KeyFacts facts={facts} />}
+      {facts && facts.length > 0 && (
+        <KeyFacts
+          facts={facts.map(({ to, ...f }) => ({
+            ...f,
+            // A tab of the same page replaces the entry, as the tab bar does.
+            link: to ? <Link to={to} replace={to.startsWith('?')} /> : undefined,
+          }))}
+        />
+      )}
     </>
   )
 }

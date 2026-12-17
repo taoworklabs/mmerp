@@ -153,15 +153,17 @@ export function useStockOf(it: ItemDetail) {
   return tracked && !stock.isError ? stock : null
 }
 
-// useItemFacts: on hand, what posted orders hold and what is left, across the company.
+// useItemFacts: on hand, what posted orders hold and what is left, across the company; nothing
+// left to sell is a danger, and what is left opens the stock tab.
 export function useItemFacts(it: ItemDetail, stock: ReturnType<typeof useStockOf>): Facts {
   const { t } = useTranslation()
   if (!stock) return []
   const qty = (pick: (s: ItemStock) => string) => (stock.data ? `${formatDecimal(pick(stock.data), 3)} ${it.unit}` : '…')
+  const out = stock.data && Number(stock.data.available) <= 0
   return [
-    [t('stock.item.on_hand'), qty((s) => s.on_hand)],
-    [t('stock.item.committed'), qty((s) => s.committed)],
-    [t('stock.item.available'), qty((s) => s.available)],
+    { label: t('stock.item.on_hand'), value: qty((s) => s.on_hand) },
+    { label: t('stock.item.committed'), value: qty((s) => s.committed) },
+    { label: t('stock.item.available'), value: qty((s) => s.available), tone: out ? 'danger' : undefined, to: '?tab=stock' },
   ]
 }
 

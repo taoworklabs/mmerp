@@ -67,8 +67,9 @@ export function OrderPage() {
       facts={
         invoices.length > 0 && d.paid !== undefined
           ? [
-              [t('purchase.fact.paid'), formatMoney(d.paid)],
-              [t('purchase.fact.payable'), formatMoney(d.total - d.paid)],
+              { label: t('purchase.fact.paid'), value: formatMoney(d.paid) },
+              // What is left is spread over the order's invoices.
+              { label: t('purchase.fact.payable'), value: formatMoney(d.total - d.paid), to: `/purchase/invoices?order_id=${d.id}` },
             ]
           : []
       }

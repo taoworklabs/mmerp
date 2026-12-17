@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { api as coreApi, type PartnerPatch } from '@/shared/api/core'
 import { api, unwrap, type NewSupplier, type Supplier, type SupplierPatch } from '@/shared/api/purchase'
 import { useInvalidateRecord } from '@/shared/area'
-import { defineFields, kinds, RecentRecords, useRecordForm, useStatusChange, type Access, type Facts, type FieldGroup } from '@/shared/detail'
+import { defineFields, kinds, RecentRecords, useRecordForm, useStatusChange, type Access, type FieldGroup } from '@/shared/detail'
 import { DocumentStatus } from '@/shared/document'
-import { formatDate, formatMoney, formatNumber } from '@/shared/i18n'
+import { formatDate, formatMoney } from '@/shared/i18n'
 import { canEditPartner, PartnerLink, partnerOf, useIdentityFields, useNewPartnerRole } from '@/shared/master'
 import { TabTable, type RecordTab } from '@/shared/ui/page'
 import { openOrderCount, useSupplierOrders } from '../hooks/usePurchase'
@@ -175,13 +175,6 @@ export function useNewSupplierFields() {
     }
   }
   return { form, initial: blank, create, groups, notice: partner.notice, errorFields: { supplier_code_taken: 'code', partner_tax_code_taken: 'tax_code' } }
-}
-
-// useSupplierFacts: how many orders the supplier has; left out when the user may not read orders.
-export function useSupplierFacts(s: Supplier): Facts {
-  const { t } = useTranslation()
-  const orders = useSupplierOrders(s.id)
-  return orders.isError ? [] : [[t('purchase.orders.title'), orders.isPending ? '…' : formatNumber(orders.data?.total ?? 0)]]
 }
 
 // useSupplierTabs: the supplier's orders as a whole paged table; no tab when the user may not

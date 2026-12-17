@@ -81,8 +81,9 @@ export function DocPage({ kind }: { kind: Kind }) {
       facts={
         invoices.length > 0 && d.paid !== undefined
           ? [
-              [t('sales.fact.received'), formatMoney(d.paid)],
-              [t('sales.fact.receivable'), formatMoney(d.total - d.paid)],
+              { label: t('sales.fact.received'), value: formatMoney(d.paid) },
+              // What is left is spread over the order's invoices.
+              { label: t('sales.fact.receivable'), value: formatMoney(d.total - d.paid), to: `/sales/invoices?order_id=${d.id}` },
             ]
           : []
       }
