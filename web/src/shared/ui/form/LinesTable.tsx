@@ -182,7 +182,6 @@ function EditLines<L extends object>(props: EditProps<L>) {
                     })
                 : undefined
             }
-            appearance={{ density: 'compact' }}
             scrolled={grid && scrolled}
           >
             <Head columns={columns} sticky={grid} />

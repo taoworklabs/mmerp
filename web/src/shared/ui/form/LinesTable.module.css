@@ -1,5 +1,6 @@
 /* Clips the header's tinted cells to the frame's rounded corners. Cell inputs keep the compact
-   height inside a form's taller fields. */
+   height inside a form's taller fields, in rows of a table's standard height: room above and
+   below each input, the same height as the read-only lines. */
 .frame {
   --mmerp-control-height: var(--mmerp-control-height-sm);
   overflow: hidden;

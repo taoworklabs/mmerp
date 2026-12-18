@@ -161,6 +161,7 @@ const lineColumns: LineColumn[] = [
 
 - A column's `width` is kept as the frame grows; exactly one column, the widest text (description, item, name), has no width and takes the rest (200px at least). A frame too narrow scrolls sideways. Amounts go last, next to the remove button and the totals. The header marks required columns with `*`, never each cell, unless every column is required. A column required only under a condition (a lot for a lot-tracked item) has no `*`; its error shows at the cell when the condition holds.
 - One row per line, `#` first, a grey remove button last (no confirmation: Discard covers mistakes; hidden at `minLines`). "Add line" appends an empty line at the end.
+- Rows are a table's standard height (40px) with 30px inputs, so each input has room above and below; read-only lines are the same height.
 - Cells use the normal fields with `bare`; their `aria-label` names the line ("Số lượng (1)"). Numeric cells are right-aligned without spin buttons. A short text after an input (the unit after a quantity, a mark after a price) goes in `CellAside`.
 - Line errors from the server map in `errorFields` to `lines.*.<field>`: `Form` puts the error on the line the server's `line` parameter names (1-based); without it the error is the form's banner.
 - Below 1024px each line is a card with labelled fields, and errors sit under the input as in any form.
