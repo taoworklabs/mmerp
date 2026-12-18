@@ -2309,6 +2309,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/purchase/orders/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description What the lines would cost if the draft were saved now; writes nothing. A line a save would refuse carries the error code and is left out of the totals. */
+        post: operations["preview-purchase-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/purchase/orders/{id}": {
         parameters: {
             query?: never;
@@ -2744,6 +2761,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sales/orders/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description What the lines would cost if the draft were saved now; writes nothing. A line a save would refuse carries the error code and is left out of the totals. */
+        post: operations["preview-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sales/orders/{id}": {
         parameters: {
             query?: never;
@@ -2819,6 +2853,23 @@ export interface paths {
         get: operations["get-quote-actions"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/quotes/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description What the lines would cost if the draft were saved now; writes nothing. A line a save would refuse carries the error code and is left out of the totals. */
+        post: operations["preview-quote"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5486,6 +5537,24 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["LineItem"][];
         };
+        LinePreview: {
+            /** Format: int64 */
+            amount: number;
+            /** Format: int64 */
+            discount: number;
+            /** @enum {string} */
+            error?: "invalid_quantity" | "invalid_discount" | "invalid_vat_rate" | "line_amount_too_large";
+            /**
+             * Format: int64
+             * @description Amount less discount
+             */
+            net: number;
+            /**
+             * Format: int64
+             * @description Null until the date and org unit are given
+             */
+            vat: number | null;
+        };
         ListColumn: {
             hidden: boolean;
             key: string;
@@ -6912,6 +6981,46 @@ export interface components {
             /** Format: int64 */
             queued: number;
         };
+        Preview: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/Preview.json
+             */
+            readonly $schema?: string;
+            lines: components["schemas"]["LinePreview"][];
+            totals: components["schemas"]["PreviewTotals"];
+        };
+        PreviewInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PreviewInput.json
+             */
+            readonly $schema?: string;
+            /** Format: date */
+            date?: string;
+            lines: components["schemas"]["PreviewLine"][];
+            /** Format: int64 */
+            org_unit_id?: number;
+        };
+        PreviewLine: {
+            discount_percent: string;
+            quantity: string;
+            /** Format: int64 */
+            unit_price: number;
+            vat_rate: string;
+        };
+        PreviewTotals: {
+            /** Format: int64 */
+            discount_total: number;
+            /** Format: int64 */
+            subtotal: number;
+            /** Format: int64 */
+            total: number | null;
+            /** Format: int64 */
+            vat_total: number | null;
+        };
         PrintBlock: {
             en: string;
             key: string;
@@ -7306,6 +7415,24 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["PurchaseLineItem"][];
         };
+        PurchaseLinePreview: {
+            /** Format: int64 */
+            amount: number;
+            /** Format: int64 */
+            discount: number;
+            /** @enum {string} */
+            error?: "invalid_quantity" | "invalid_discount" | "invalid_vat_rate" | "line_amount_too_large";
+            /**
+             * Format: int64
+             * @description Amount less discount
+             */
+            net: number;
+            /**
+             * Format: int64
+             * @description Null until the date and org unit are given
+             */
+            vat: number | null;
+        };
         PurchaseNewGoodsReceipt: {
             /**
              * Format: uri
@@ -7615,6 +7742,46 @@ export interface components {
             supplier_id: number;
             /** Format: int32 */
             version: number;
+        };
+        PurchasePreview: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PurchasePreview.json
+             */
+            readonly $schema?: string;
+            lines: components["schemas"]["PurchaseLinePreview"][];
+            totals: components["schemas"]["PurchasePreviewTotals"];
+        };
+        PurchasePreviewInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PurchasePreviewInput.json
+             */
+            readonly $schema?: string;
+            /** Format: date */
+            date?: string;
+            lines: components["schemas"]["PurchasePreviewLine"][];
+            /** Format: int64 */
+            org_unit_id?: number;
+        };
+        PurchasePreviewLine: {
+            discount_percent: string;
+            quantity: string;
+            /** Format: int64 */
+            unit_price: number;
+            vat_rate: string;
+        };
+        PurchasePreviewTotals: {
+            /** Format: int64 */
+            discount_total: number;
+            /** Format: int64 */
+            subtotal: number;
+            /** Format: int64 */
+            total: number | null;
+            /** Format: int64 */
+            vat_total: number | null;
         };
         PurchaseReceiptLine: {
             description: string;
@@ -15270,6 +15437,39 @@ export interface operations {
             };
         };
     };
+    "preview-purchase-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchasePreviewInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePreview"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "get-purchase-order": {
         parameters: {
             query?: never;
@@ -16662,6 +16862,39 @@ export interface operations {
             };
         };
     };
+    "preview-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "get-order": {
         parameters: {
             query?: never;
@@ -16880,6 +17113,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Actions"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "preview-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
                 };
             };
             /** @description Error */

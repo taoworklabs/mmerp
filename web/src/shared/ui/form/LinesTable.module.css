@@ -1,5 +1,6 @@
 /* Clips the header's tinted cells to the frame's rounded corners. Cell inputs keep the compact
-   height inside a form's taller fields. */
+   height inside a form's taller fields, in rows of a table's standard height: room above and
+   below each input, the same height as the read-only lines. */
 .frame {
   --mmerp-control-height: var(--mmerp-control-height-sm);
   overflow: hidden;
@@ -71,4 +72,35 @@
 /* A cell's input takes the column's width instead of widening it to the input's natural size. */
 .table td input:not([type='checkbox']) {
   width: 0;
+}
+
+/* Grid: a focused cell scrolls clear of the page's sticky footer (a button and its padding). */
+.cell {
+  scroll-margin-block-end: calc(var(--mmerp-control-height-lg) + var(--mmerp-space-lg));
+}
+
+/* The error mark sits on the line number's baseline; without an error its place stays empty. */
+.mark {
+  display: inline-flex;
+}
+
+.mark[data-empty] {
+  visibility: hidden;
+}
+
+/* Figures being counted again read as not final yet. */
+.totals[data-busy] dd {
+  color: var(--mmerp-color-dimmed);
+}
+
+.aside > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Beside the input box, also when a card's label sits above it. */
+.aside > :not(:first-child) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mmerp-control-height);
 }

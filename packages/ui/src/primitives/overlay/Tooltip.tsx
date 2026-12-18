@@ -8,12 +8,16 @@ export interface TooltipProps {
   label: React.ReactNode
   side?: TooltipSide
   disabled?: boolean
+  // Controlled: shown while open is true, e.g. an error shown while its field has focus.
+  // onOpenChange still reports hover, so the owner can add it to its own reason to show.
+  open?: boolean
+  onOpenChange?(open: boolean): void
   children: React.ReactElement
 }
 
-export function Tooltip({ label, side = 'top', disabled, children }: TooltipProps) {
+export function Tooltip({ label, side = 'top', disabled, open, onOpenChange, children }: TooltipProps) {
   return (
-    <BaseTooltip.Root disabled={disabled}>
+    <BaseTooltip.Root disabled={disabled} open={open} onOpenChange={onOpenChange ? (next) => onOpenChange(next) : undefined}>
       <BaseTooltip.Trigger render={children} />
       <BaseTooltip.Portal>
         <BaseTooltip.Positioner side={side} sideOffset={6} className={styles.positioner}>

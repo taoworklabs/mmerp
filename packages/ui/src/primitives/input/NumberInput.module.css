@@ -1,6 +1,7 @@
 .wrapper {
   display: flex;
   align-items: center;
+  gap: var(--mmerp-space-xxs);
   height: var(--mmerp-control-height);
   padding: 0 var(--mmerp-space-sm);
   border-radius: var(--mmerp-radius-md);
@@ -40,6 +41,15 @@
 
 .input:disabled {
   cursor: not-allowed;
+}
+
+/* Text after the number (its unit): dimmed, never wrapped, never squeezing the digits away. */
+.section {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--mmerp-color-dimmed);
 }
 
 /* Read-only: the same grey, edgeless box as TextInput's. */

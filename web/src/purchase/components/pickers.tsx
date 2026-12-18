@@ -1,4 +1,6 @@
 import { api, unwrap, type SupplierListItem, type LineItem } from '@/shared/api/purchase'
+import { useTranslation } from 'react-i18next'
+import { formatNumber } from '@/shared/i18n'
 import { RemoteSelectField, type RemoteRow } from '@/shared/ui/form'
 import { purchaseKeys } from '../keys'
 
@@ -45,8 +47,9 @@ export function ItemField({
   current?: RemoteRow
   readOnly?: boolean
   bare?: boolean
-  onPicked?: (i: LineItem) => void
+  onPicked?: (i: LineItem, previous: string | null) => void
 }) {
+  const { t } = useTranslation()
   return (
     <RemoteSelectField
       name={name}
@@ -56,6 +59,8 @@ export function ItemField({
       required
       bare={bare}
       onPicked={onPicked}
+      // The unit and price tell apart items of like names.
+      meta={(it) => t('shared.lines.item_meta', { unit: it.unit, price: formatNumber(it.price) })}
       queryKey={purchaseKeys.items.picker}
       search={async (q) => (await unwrap(api.GET('/purchase/line-items', { params: { query: { q: q || undefined } } }))).items}
     />

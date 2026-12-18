@@ -1,7 +1,8 @@
-import { Combobox, useDebouncedValue } from '@mmerp/ui'
+import { Combobox, Text, useDebouncedValue } from '@mmerp/ui'
 import type { Icon as TablerIcon } from '@tabler/icons-react'
 import { keepPreviousData, useQuery, type QueryKey } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { FilterChip } from './FilterChip'
 import { SelectField, useClearing, type Option } from './fields'
 
@@ -37,6 +38,7 @@ export function RemoteSelectField<T extends RemoteRow>({
   bare,
   error,
   onPicked,
+  meta,
 }: {
   name: string
   label: string
@@ -48,16 +50,21 @@ export function RemoteSelectField<T extends RemoteRow>({
   required?: boolean
   bare?: boolean
   error?: string
-  onPicked?: (row: T) => void
+  // previous is the id held before this pick (a string, as the form holds it).
+  onPicked?: (row: T, previous: string | null) => void
+  // A line under the option's label that tells like records apart (the unit and price of an item).
+  meta?: (row: T) => ReactNode
 }) {
+  const { t } = useTranslation()
   const [text, setText] = useState('')
   const [q] = useDebouncedValue(text, 300)
-  const [picked, setPicked] = useState<T>()
+  // Every record picked in this form keeps its label, so undoing back to one still shows it.
+  const [picked, setPicked] = useState<T[]>([])
   // The last results stay while the next search runs: an emptied list would drop the option
   // highlighted with the arrow keys before Enter picks it.
   const found = useQuery({ queryKey: queryKey(q), queryFn: () => search(q), enabled: !readOnly, placeholderData: keepPreviousData })
   const rows = found.data ?? []
-  const options = remoteOptions(rows, [picked, current])
+  const options = remoteOptions(rows, [...picked, current])
   return (
     <SelectField
       name={name}
@@ -68,13 +75,31 @@ export function RemoteSelectField<T extends RemoteRow>({
       readOnly={readOnly}
       bare={bare}
       error={error}
+      loading={found.isFetching}
+      nothingFound={found.isError ? t('shared.form.search_failed') : t('shared.form.nothing_found')}
+      renderOption={
+        meta &&
+        ((o) => {
+          const row = rows.find((r) => String(r.id) === o.value)
+          return (
+            <div>
+              <Text size="sm">{o.label}</Text>
+              {row && (
+                <Text size="xs" tone="dimmed">
+                  {meta(row)}
+                </Text>
+              )}
+            </div>
+          )
+        })
+      }
       // Select puts the chosen option's label into the search box; that is not a search.
       onSearch={(s) => setText(options.some((o) => o.label === s) ? '' : s)}
-      onChange={(v) => {
+      onChange={(v, previous) => {
         const row = rows.find((r) => String(r.id) === v)
         if (!row) return
-        setPicked(row)
-        onPicked?.(row)
+        setPicked((p) => [row, ...p.filter((r) => r.id !== row.id)])
+        onPicked?.(row, previous)
       }}
     />
   )

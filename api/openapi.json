@@ -6517,6 +6517,48 @@
         ],
         "type": "object"
       },
+      "LinePreview": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "discount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "enum": [
+              "invalid_quantity",
+              "invalid_discount",
+              "invalid_vat_rate",
+              "line_amount_too_large"
+            ],
+            "type": "string"
+          },
+          "net": {
+            "description": "Amount less discount",
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat": {
+            "description": "Null until the date and org unit are given",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "discount",
+          "net",
+          "vat"
+        ],
+        "type": "object"
+      },
       "ListColumn": {
         "additionalProperties": false,
         "properties": {
@@ -10547,6 +10589,130 @@
         ],
         "type": "object"
       },
+      "Preview": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/Preview.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LinePreview"
+            },
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/PreviewTotals"
+          }
+        },
+        "required": [
+          "lines",
+          "totals"
+        ],
+        "type": "object"
+      },
+      "PreviewInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PreviewInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewLine"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "org_unit_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "type": "object"
+      },
+      "PreviewLine": {
+        "additionalProperties": false,
+        "properties": {
+          "discount_percent": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "quantity": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "unit_price": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "vat_rate": {
+            "maxLength": 5,
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity",
+          "unit_price",
+          "discount_percent",
+          "vat_rate"
+        ],
+        "type": "object"
+      },
+      "PreviewTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "discount_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "subtotal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "vat_total": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "subtotal",
+          "discount_total",
+          "vat_total",
+          "total"
+        ],
+        "type": "object"
+      },
       "PrintBlock": {
         "additionalProperties": false,
         "properties": {
@@ -11804,6 +11970,48 @@
         ],
         "type": "object"
       },
+      "PurchaseLinePreview": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "discount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "enum": [
+              "invalid_quantity",
+              "invalid_discount",
+              "invalid_vat_rate",
+              "line_amount_too_large"
+            ],
+            "type": "string"
+          },
+          "net": {
+            "description": "Amount less discount",
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat": {
+            "description": "Null until the date and org unit are given",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "discount",
+          "net",
+          "vat"
+        ],
+        "type": "object"
+      },
       "PurchaseNewGoodsReceipt": {
         "additionalProperties": false,
         "properties": {
@@ -12743,6 +12951,130 @@
           "method",
           "note",
           "allocations"
+        ],
+        "type": "object"
+      },
+      "PurchasePreview": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PurchasePreview.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLinePreview"
+            },
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/PurchasePreviewTotals"
+          }
+        },
+        "required": [
+          "lines",
+          "totals"
+        ],
+        "type": "object"
+      },
+      "PurchasePreviewInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PurchasePreviewInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PurchasePreviewLine"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "org_unit_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "type": "object"
+      },
+      "PurchasePreviewLine": {
+        "additionalProperties": false,
+        "properties": {
+          "discount_percent": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "quantity": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "unit_price": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "vat_rate": {
+            "maxLength": 5,
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity",
+          "unit_price",
+          "discount_percent",
+          "vat_rate"
+        ],
+        "type": "object"
+      },
+      "PurchasePreviewTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "discount_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "subtotal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "vat_total": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "subtotal",
+          "discount_total",
+          "vat_total",
+          "total"
         ],
         "type": "object"
       },
@@ -26405,6 +26737,48 @@
         ]
       }
     },
+    "/purchase/orders/preview": {
+      "post": {
+        "description": "What the lines would cost if the draft were saved now; writes nothing. A line a save would refuse carries the error code and is left out of the totals.",
+        "operationId": "preview-purchase-order",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchasePreviewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchasePreview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "purchase",
+          "purchase"
+        ]
+      }
+    },
     "/purchase/orders/{id}": {
       "get": {
         "operationId": "get-purchase-order",
@@ -28772,6 +29146,48 @@
         ]
       }
     },
+    "/sales/orders/preview": {
+      "post": {
+        "description": "What the lines would cost if the draft were saved now; writes nothing. A line a save would refuse carries the error code and is left out of the totals.",
+        "operationId": "preview-order",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "sales",
+          "sales"
+        ]
+      }
+    },
     "/sales/orders/{id}": {
       "get": {
         "operationId": "get-order",
@@ -29152,6 +29568,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Actions"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "sales",
+          "sales"
+        ]
+      }
+    },
+    "/sales/quotes/preview": {
+      "post": {
+        "description": "What the lines would cost if the draft were saved now; writes nothing. A line a save would refuse carries the error code and is left out of the totals.",
+        "operationId": "preview-quote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
                 }
               }
             },

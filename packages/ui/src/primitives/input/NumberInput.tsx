@@ -15,6 +15,8 @@ export interface NumberInputProps extends FieldProps, Omit<React.ComponentPropsW
   locale?: string
   format?: Intl.NumberFormatOptions
   placeholder?: string
+  // Text after the number inside the box, such as its unit ("cái", "kg"); read out with the value.
+  rightSection?: React.ReactNode
 }
 
 export function NumberInput({
@@ -33,13 +35,15 @@ export function NumberInput({
   locale,
   format,
   placeholder,
+  rightSection,
   className,
   ...props
 }: NumberInputProps) {
   // NumberField.Input never registers description ids with Field, so the describedby link is wired by hand.
   const descriptionId = useId()
   const errorId = useId()
-  const describedBy = cx(description !== undefined && descriptionId, error !== undefined && errorId) || undefined
+  const sectionId = useId()
+  const describedBy = cx(rightSection !== undefined && sectionId, description !== undefined && descriptionId, error !== undefined && errorId) || undefined
   return (
     <Field
       label={label}
@@ -77,6 +81,11 @@ export function NumberInput({
           aria-required={required || undefined}
           {...props}
         />
+        {rightSection !== undefined && (
+          <span id={sectionId} className={styles.section}>
+            {rightSection}
+          </span>
+        )}
       </NumberField.Root>
     </Field>
   )

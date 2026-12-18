@@ -27,3 +27,16 @@
   font-size: var(--mmerp-font-size-xs);
   color: var(--mmerp-color-error);
 }
+
+/* CellErrors: read out, not shown. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

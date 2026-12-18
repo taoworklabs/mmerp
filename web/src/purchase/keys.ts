@@ -55,6 +55,8 @@ export const purchaseKeys = {
     all: () => ['purchase', 'orders'] as const,
     actions: () => ['purchase', 'orders', 'actions'] as const,
     lists: () => ['purchase', 'orders', 'list'] as const,
+    // What a draft's lines would cost, priced while typed.
+    preview: () => ['purchase', 'orders', 'preview'] as const,
     list: (q: OrderQuery) => ['purchase', 'orders', 'list', q] as const,
     detail: (id: number) => ['purchase', 'orders', 'detail', id] as const,
     // Under lists, so whatever refreshes the lists refreshes it too.

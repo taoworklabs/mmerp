@@ -23,6 +23,10 @@ type orderFromQuoteOutput struct {
 	}
 }
 
+type previewInput struct{ Body PreviewInput }
+
+type previewOutput struct{ Body Preview }
+
 type updateDocInput struct {
 	ID   int64 `path:"id"`
 	Body DocUpdate
@@ -36,11 +40,18 @@ func registerDocHandlers(api huma.API, s *Service) {
 		get             func(context.Context, int64) (Doc, error)
 		create          func(context.Context, NewDoc) (int64, error)
 		update          func(context.Context, int64, DocUpdate) error
+		preview         func(context.Context, PreviewInput) (Preview, error)
 	}{
-		{"/sales/quotes", "quote", "quotes", s.QuoteActions, s.Quotes, s.Quote, s.CreateQuote, s.UpdateQuote},
-		{"/sales/orders", "order", "orders", s.OrderActions, s.Orders, s.Order, s.CreateOrder, s.UpdateOrder},
+		{"/sales/quotes", "quote", "quotes", s.QuoteActions, s.Quotes, s.Quote, s.CreateQuote, s.UpdateQuote, s.PreviewQuote},
+		{"/sales/orders", "order", "orders", s.OrderActions, s.Orders, s.Order, s.CreateOrder, s.UpdateOrder, s.PreviewOrder},
 	}
 	for _, d := range docs {
+		huma.Register(api, huma.Operation{OperationID: "preview-" + d.one, Method: http.MethodPost, Path: d.path + "/preview",
+			Description: "What the lines would cost if the draft were saved now; writes nothing. A line a save would refuse carries the error code and is left out of the totals."},
+			func(ctx context.Context, in *previewInput) (*previewOutput, error) {
+				p, err := d.preview(ctx, in.Body)
+				return &previewOutput{Body: p}, err
+			})
 		huma.Register(api, huma.Operation{OperationID: "list-" + d.many, Method: http.MethodGet, Path: d.path},
 			func(ctx context.Context, in *DocFilter) (*docsOutput, error) {
 				l, err := d.list(ctx, *in)

@@ -63,6 +63,8 @@ export const salesKeys = {
     all: (k: Kind) => ['sales', k] as const,
     actions: (k: Kind) => ['sales', k, 'actions'] as const,
     lists: (k: Kind) => ['sales', k, 'list'] as const,
+    // What a draft's lines would cost, priced while typed.
+    preview: (k: Kind) => ['sales', k, 'preview'] as const,
     list: (k: Kind, q: OrderQuery) => ['sales', k, 'list', q] as const,
     detail: (k: Kind, id: number) => ['sales', k, 'detail', id] as const,
     // Under lists, so whatever refreshes the lists refreshes it too.

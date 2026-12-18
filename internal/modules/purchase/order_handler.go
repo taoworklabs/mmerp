@@ -20,6 +20,10 @@ type updateOrderInput struct {
 	Body OrderUpdate
 }
 
+type previewInput struct{ Body PreviewInput }
+
+type previewOutput struct{ Body Preview }
+
 type lineItemsInput struct {
 	Q string `query:"q" maxLength:"100"`
 }
@@ -41,6 +45,12 @@ func registerOrderHandlers(api huma.API, s *Service) {
 		Description: "Sending the same request_id again returns the document created the first time."},
 		func(ctx context.Context, in *newOrderInput) (*platform.CreatedOutput, error) {
 			return platform.Created(s.CreateOrder(ctx, in.Body))
+		})
+	huma.Register(api, huma.Operation{OperationID: "preview-purchase-order", Method: http.MethodPost, Path: "/purchase/orders/preview",
+		Description: "What the lines would cost if the draft were saved now; writes nothing. A line a save would refuse carries the error code and is left out of the totals."},
+		func(ctx context.Context, in *previewInput) (*previewOutput, error) {
+			p, err := s.PreviewOrder(ctx, in.Body)
+			return &previewOutput{Body: p}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "get-purchase-order", Method: http.MethodGet, Path: "/purchase/orders/{id}"},
 		func(ctx context.Context, in *platform.IDInput) (*orderOutput, error) {

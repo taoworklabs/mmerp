@@ -1,5 +1,5 @@
 import { Field as BaseField } from '@base-ui/react/field'
-import type * as React from 'react'
+import * as React from 'react'
 import { cx } from '../../internal/cx.ts'
 import styles from './Field.module.css'
 
@@ -10,6 +10,15 @@ export interface FieldProps {
   required?: boolean
   disabled?: boolean
   readOnly?: boolean
+}
+
+// Inside a grid of inputs (a document's lines) a message under the input would make its row taller
+// than the others. CellErrors keeps the message for screen readers, through the input's
+// aria-describedby, and leaves showing it to the grid (on focus or hover).
+const ErrorShown = React.createContext(true)
+
+export function CellErrors({ children }: { children: React.ReactNode }) {
+  return <ErrorShown.Provider value={false}>{children}</ErrorShown.Provider>
 }
 
 interface FieldComponentProps extends FieldProps, Omit<React.ComponentPropsWithRef<'div'>, 'children'> {
@@ -37,6 +46,7 @@ export function Field({
   controlId,
   ...props
 }: FieldComponentProps) {
+  const errorShown = React.useContext(ErrorShown)
   return (
     <BaseField.Root
       invalid={!!error}
@@ -63,7 +73,7 @@ export function Field({
       )}
       {error !== undefined && (
         // `match` forces the message to render from our own `error` prop instead of native validity.
-        <BaseField.Error id={errorId} match className={styles.error}>
+        <BaseField.Error id={errorId} match className={errorShown ? styles.error : styles.hidden}>
           {error}
         </BaseField.Error>
       )}

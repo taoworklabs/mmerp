@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useForm } from 'react-hook-form'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { LinePrice, LinesPreview, LineUnit, PreviewNet, PreviewTotals, usePickItem, type PreviewRequest, type PreviewResponse } from '@/shared/document'
 import { formatDecimal, formatNumber } from '@/shared/i18n'
-import { DecimalField, IntegerField, MoneyField, TextField } from './fields'
+import { DecimalField, IntegerField, MoneyField, SelectField, TextField } from './fields'
 import { Form, FormActions, FormRow, FormSection } from './Form'
-import { LinesTable, LinesTotals } from './LinesTable'
+import { CellAside, LinesTable, LinesTotals, type LineColumn } from './LinesTable'
+import { RemoteSelectField } from './RemoteSelectField'
 
 const meta: Meta<typeof LinesTable> = {
   title: 'App/Form/LinesTable',
@@ -94,4 +96,222 @@ export const ReadOnly: Story = {
       footer={<LinesTotals rows={totals} />}
     />
   ),
+}
+
+// Grid: a quotation's lines as Sales edits them. The catalogue and the preview answer in the
+// browser; the preview's figures stand in for the server's.
+const catalogue = [
+  { id: 1, code: 'MIN-LZ', name: 'Máy in laser HP M211', unit: 'cái', price: 3_900_000, vat_rate: '10' },
+  { id: 2, code: 'GIAY-A4', name: 'Giấy A4 Double A 80gsm', unit: 'ram', price: 68_000, vat_rate: '10' },
+  { id: 3, code: 'MUC-136', name: 'Hộp mực HP 136A', unit: 'hộp', price: 1_250_000, vat_rate: '8' },
+  { id: 4, code: 'DV-VC', name: 'Vận chuyển nội thành', unit: 'chuyến', price: 350_000, vat_rate: '8' },
+]
+const searchItems = async (q: string) => catalogue.filter((it) => `${it.code} ${it.name}`.toLowerCase().includes(q.toLowerCase()))
+const vatRates = [
+  { value: '0', label: '0%' },
+  { value: '8', label: '8%' },
+  { value: '10', label: '10%' },
+]
+
+// Stands in for POST …/preview: whole đồng, half away from zero, VAT per line, none without the header.
+async function fakePreview(body: PreviewRequest): Promise<PreviewResponse> {
+  await new Promise((r) => setTimeout(r, 150))
+  const lines = body.lines.map((l) => {
+    const amount = Math.round(Number(l.quantity) * l.unit_price)
+    const discount = Math.round((amount * Number(l.discount_percent)) / 100)
+    const vat = Math.round(((amount - discount) * Number(l.vat_rate)) / 100)
+    return { amount, discount, net: amount - discount, vat }
+  })
+  const sum = (f: (l: (typeof lines)[number]) => number) => lines.reduce((s, l) => s + f(l), 0)
+  const subtotal = sum((l) => l.amount)
+  const discount_total = sum((l) => l.discount)
+  const vat_total = sum((l) => l.vat)
+  if (!body.date || !body.org_unit_id) {
+    return { lines: lines.map((l) => ({ ...l, vat: null })), totals: { subtotal, discount_total, vat_total: null, total: null } }
+  }
+  return { lines, totals: { subtotal, discount_total, vat_total, total: subtotal - discount_total + vat_total } }
+}
+
+type GridLine = { item_id: string | null; item_code: string; description: string; quantity: string; unit_price: number | null; discount_percent: string; vat_rate: string | null; unit?: string }
+const blank: GridLine = { item_id: null, item_code: '', description: '', quantity: '1', unit_price: null, discount_percent: '0', vat_rate: null }
+
+function Grid({ lines, header = true }: { lines: GridLine[]; header?: boolean }) {
+  const form = useForm({ defaultValues: { date: header ? '2026-12-18' : null, org_unit_id: header ? '2' : null, lines } })
+  const pick = usePickItem(form)
+  const columns: LineColumn[] = [
+    {
+      key: 'item',
+      header: 'Mặt hàng',
+      required: true,
+      width: 220,
+      field: 'item_id',
+      cell: (i, bare) => (
+        <RemoteSelectField
+          name={`lines.${i}.item_id`}
+          label={`Mặt hàng (${i + 1})`}
+          bare={bare}
+          required
+          queryKey={(q) => ['storybook', 'items', q]}
+          search={searchItems}
+          current={lines[i]?.item_id ? catalogue.find((it) => String(it.id) === lines[i]?.item_id) : undefined}
+          meta={(it) => `${it.unit} · ${formatNumber(it.price)} đ`}
+          onPicked={(it, previous) => pick(i, it, previous)}
+        />
+      ),
+    },
+    { key: 'description', header: 'Diễn giải', required: true, field: 'description', cell: (i, bare) => <TextField name={`lines.${i}.description`} label={`Diễn giải (${i + 1})`} bare={bare} required /> },
+    {
+      key: 'quantity',
+      header: 'Số lượng',
+      numeric: true,
+      required: true,
+      width: 128,
+      field: 'quantity',
+      cell: (i, bare) => <DecimalField name={`lines.${i}.quantity`} label={`Số lượng (${i + 1})`} bare={bare} required scale={3} min={0} unit={<LineUnit index={i} />} />,
+    },
+    {
+      key: 'unit_price',
+      header: 'Đơn giá (đ)',
+      numeric: true,
+      required: true,
+      width: 128,
+      field: 'unit_price',
+      cell: (i, bare) => (
+        <CellAside aside={<LinePrice index={i} />}>
+          <MoneyField name={`lines.${i}.unit_price`} label={`Đơn giá (${i + 1})`} bare={bare} required />
+        </CellAside>
+      ),
+    },
+    { key: 'discount', header: 'Chiết khấu %', numeric: true, width: 88, field: 'discount_percent', cell: (i, bare) => <DecimalField name={`lines.${i}.discount_percent`} label={`Chiết khấu % (${i + 1})`} bare={bare} scale={2} min={0} /> },
+    { key: 'vat_rate', header: 'Thuế suất', required: true, width: 96, field: 'vat_rate', cell: (i, bare) => <SelectField name={`lines.${i}.vat_rate`} label={`Thuế suất (${i + 1})`} bare={bare} required data={vatRates} /> },
+    { key: 'net', header: 'Thành tiền (đ)', numeric: true, width: 128, cell: (i, bare) => <PreviewNet index={i} label={bare ? undefined : 'Thành tiền (đ)'} /> },
+  ]
+  return (
+    <Form form={form} onSubmit={async () => {}}>
+      <FormSection title="Dòng hàng" description="Giá và thuế suất lấy sẵn từ danh mục, sửa được trên từng dòng" wide>
+        <FormRow>
+          <LinesPreview queryKey={['storybook', 'preview']} fetch={fakePreview}>
+            <LinesTable
+              name="lines"
+              label="Dòng hàng"
+              columns={columns}
+              newLine={() => ({ ...blank })}
+              addLabel="Thêm dòng hàng"
+              lineLabel={(n) => `Dòng ${n}`}
+              removeLabel={(n) => `Xóa dòng ${n}`}
+              minLines={1}
+              interaction="grid"
+              footer={<PreviewTotals labels={{ subtotal: 'Tạm tính (đ)', discount_total: 'Chiết khấu (đ)', vat_total: 'Thuế GTGT (đ)', total: 'Tổng cộng (đ)' }} />}
+            />
+          </LinesPreview>
+        </FormRow>
+      </FormSection>
+      <FormActions submitLabel="Tạo nháp" cancelTo="/" />
+    </Form>
+  )
+}
+
+const filled: GridLine[] = [
+  { item_id: '1', item_code: 'MIN-LZ', description: 'Máy in laser HP M211', quantity: '3', unit_price: 3_900_000, discount_percent: '0', vat_rate: '10', unit: 'cái' },
+  { item_id: '2', item_code: 'GIAY-A4', description: 'Giấy A4 Double A 80gsm', quantity: '20', unit_price: 68_000, discount_percent: '5', vat_rate: '10', unit: 'ram' },
+  { item_id: '3', item_code: 'MUC-136', description: 'Hộp mực HP 136A', quantity: '6', unit_price: 1_150_000, discount_percent: '0', vat_rate: '10', unit: 'hộp' },
+]
+
+const focused = () => document.activeElement as HTMLElement
+
+// Keyboard only: pick an item, the quantity is next with its value selected; Enter runs to the
+// line's end and past it into a new line.
+export const GridEntry: Story = {
+  render: () => <Grid lines={[{ ...blank }]} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const item = canvas.getByRole('combobox', { name: 'Mặt hàng (1)' })
+    await userEvent.click(item)
+    await userEvent.keyboard('giay')
+    const option = await within(document.body).findByRole('option', { name: /GIAY-A4/ })
+    await expect(option).toHaveTextContent('ram · 68.000 đ')
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    await waitFor(() => expect(focused()).toHaveAccessibleName('Số lượng (1)'))
+    await expect(canvas.getByRole('textbox', { name: 'Diễn giải (1)' })).toHaveValue('Giấy A4 Double A 80gsm')
+    await userEvent.keyboard('20{Enter}')
+    await expect(focused()).toHaveAccessibleName('Đơn giá (1)')
+    await userEvent.keyboard('{Enter}{Enter}')
+    await expect(focused()).toHaveAccessibleName('Thuế suất (1)')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(focused()).toHaveAccessibleName('Mặt hàng (2)'))
+    await waitFor(() => expect(canvas.getByText('1.496.000')).toBeVisible())
+    await expect(canvas.getByText('Tạm tính, sẽ tính lại khi lưu.')).toBeVisible()
+  },
+}
+
+// Up and down keep the column; a number does not step on them.
+export const GridArrows: Story = {
+  render: () => <Grid lines={filled} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const qty = canvas.getByRole('textbox', { name: 'Số lượng (2)' })
+    await userEvent.click(qty)
+    await userEvent.keyboard('{ArrowDown}')
+    await expect(focused()).toHaveAccessibleName('Số lượng (3)')
+    await expect(qty).toHaveValue('20')
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}')
+    await expect(focused()).toHaveAccessibleName('Số lượng (1)')
+  },
+}
+
+// A failed save marks the lines without making them taller; the message shows on focus.
+export const GridErrors: Story = {
+  render: () => <Grid lines={[filled[0]!, { ...blank }]} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const row = canvas.getByRole('textbox', { name: 'Diễn giải (2)' }).closest('tr')!
+    const height = row.getBoundingClientRect().height
+    await userEvent.click(canvas.getByRole('button', { name: 'Tạo nháp' }))
+    await expect(canvas.getByRole('img', { name: 'Dòng 2 có 4 lỗi' })).toBeVisible()
+    await expect(row.getBoundingClientRect().height).toBe(height)
+    await userEvent.click(canvas.getByRole('textbox', { name: 'Diễn giải (2)' }))
+    await expect(await within(document.body).findByRole('tooltip')).toHaveTextContent('Chưa nhập.')
+    await expect(canvas.getByRole('textbox', { name: 'Diễn giải (2)' })).toHaveAccessibleDescription('Chưa nhập.')
+  },
+}
+
+// Another item replaces a typed description and price; the toast undoes it.
+export const GridItemChange: Story = {
+  render: () => <Grid lines={filled} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const description = canvas.getByRole('textbox', { name: 'Diễn giải (3)' })
+    await userEvent.clear(description)
+    await userEvent.type(description, 'Mực in giao kho Huế')
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Mặt hàng (3)' }))
+    await userEvent.keyboard('{Control>}a{/Control}máy in')
+    await userEvent.click(await within(document.body).findByRole('option', { name: /MIN-LZ/ }))
+    await expect(description).toHaveValue('Máy in laser HP M211')
+    const undo = await within(document.body).findByRole('button', { name: 'Hoàn tác' })
+    await expect(document.body).toHaveTextContent('Dòng 3: diễn giải, đơn giá đã sửa được thay theo MIN-LZ.')
+    await expect(document.body).toHaveTextContent('đơn vị tính đổi từ hộp sang cái')
+    await userEvent.click(undo)
+    await expect(description).toHaveValue('Mực in giao kho Huế')
+    await expect(canvas.getByRole('textbox', { name: 'Đơn giá (3)' })).toHaveValue('1.150.000')
+  },
+}
+
+// Three filled lines: each net and the totals as the server would answer.
+export const GridPopulated: Story = {
+  render: () => <Grid lines={filled} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() => expect(canvas.getByText('21.881.200')).toBeVisible())
+  },
+}
+
+// A new document before its date and org unit: the nets show, VAT and total wait for them.
+export const GridNoHeader: Story = {
+  render: () => <Grid lines={filled} header={false} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() => expect(canvas.getByText('11.700.000')).toBeVisible())
+    await expect(canvas.getByText('19.960.000')).toBeVisible()
+    await expect(canvas.getByText('Chọn ngày và đơn vị để tính thuế.')).toBeVisible()
+  },
 }

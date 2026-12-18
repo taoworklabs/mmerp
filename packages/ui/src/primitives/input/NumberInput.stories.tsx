@@ -37,6 +37,15 @@ export const Filled: Story = {
   render: (args) => <Controlled {...args} />,
 }
 
+// The unit inside the box, after the number; read out with the value.
+export const WithUnit: Story = {
+  args: { value: 20, rightSection: 'ram' },
+  render: (args) => <Controlled {...args} />,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('textbox', { name: 'Số lượng' })).toHaveAccessibleDescription('ram')
+  },
+}
+
 export const Placeholder: Story = {
   args: { value: null, placeholder: 'Nhập số lượng' },
   render: (args) => <Controlled {...args} />,

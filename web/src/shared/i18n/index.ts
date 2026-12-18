@@ -63,9 +63,14 @@ export function setErrorPrefixes(prefixes: string[]) {
 
 // errorText translates an API error code; unknown codes fall back to a generic message.
 export function errorText(t: TFunction, err: unknown): string {
-  const code = err instanceof ApiError ? err.code : 'network_error'
+  return err instanceof ApiError ? codeText(t, err.code, err.params) : codeText(t, 'network_error')
+}
+
+// codeText is the message for an error code the API returned inside a body (a line's error in
+// a preview) rather than as the response's error.
+export function codeText(t: TFunction, code: string, params: Record<string, unknown> = {}): string {
   const keys = [...errorPrefixes.map((p) => `${p}.error.${code}`), `shared.error.${code}`]
-  return t(keys, { ...(err instanceof ApiError ? err.params : {}), defaultValue: t('shared.error.unexpected_error') })
+  return t(keys, { ...params, defaultValue: t('shared.error.unexpected_error') })
 }
 
 const intlLocale = (locale: string) => (locale === 'en' ? 'en-GB' : 'vi-VN')
