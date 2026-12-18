@@ -159,9 +159,7 @@ export function DocForm({ doc, onCreated }: Props) {
       field: 'quantity',
       value: (l) => `${formatDecimal(l.quantity, 3)} ${l.unit}`,
       cell: (i, bare) => (
-        <CellAside aside={<LineUnit index={i} />}>
-          <DecimalField name={`lines.${i}.quantity`} label={t('purchase.line.quantity', { n: i + 1 })} bare={bare} required scale={3} min={0} />
-        </CellAside>
+        <DecimalField name={`lines.${i}.quantity`} label={t('purchase.line.quantity', { n: i + 1 })} bare={bare} required scale={3} min={0} unit={<LineUnit index={i} />} />
       ),
     },
     {

@@ -193,18 +193,11 @@ export function DocForm({ kind, doc, onCreated }: Props) {
           </Group>
         )
       },
-      cell: (i, bare, line) => (
-        <CellAside
-          aside={
-            <>
-              <LineUnit index={i} />
-              {typeof line.available === 'string' && <Shortage index={i} available={line.available} />}
-            </>
-          }
-        >
-          <DecimalField name={`lines.${i}.quantity`} label={t('sales.line.quantity', { n: i + 1 })} bare={bare} required scale={3} min={0} />
-        </CellAside>
-      ),
+      cell: (i, bare, line) => {
+        const field = <DecimalField name={`lines.${i}.quantity`} label={t('sales.line.quantity', { n: i + 1 })} bare={bare} required scale={3} min={0} unit={<LineUnit index={i} />} />
+        if (typeof line.available !== 'string') return field
+        return <CellAside aside={<Shortage index={i} available={line.available} />}>{field}</CellAside>
+      },
     },
     {
       key: 'unit_price',

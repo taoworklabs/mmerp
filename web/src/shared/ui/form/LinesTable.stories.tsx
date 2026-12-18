@@ -104,6 +104,7 @@ const catalogue = [
   { id: 1, code: 'MIN-LZ', name: 'Máy in laser HP M211', unit: 'cái', price: 3_900_000, vat_rate: '10' },
   { id: 2, code: 'GIAY-A4', name: 'Giấy A4 Double A 80gsm', unit: 'ram', price: 68_000, vat_rate: '10' },
   { id: 3, code: 'MUC-136', name: 'Hộp mực HP 136A', unit: 'hộp', price: 1_250_000, vat_rate: '8' },
+  { id: 4, code: 'DV-VC', name: 'Vận chuyển nội thành', unit: 'chuyến', price: 350_000, vat_rate: '8' },
 ]
 const searchItems = async (q: string) => catalogue.filter((it) => `${it.code} ${it.name}`.toLowerCase().includes(q.toLowerCase()))
 const vatRates = [
@@ -163,11 +164,7 @@ function Grid({ lines }: { lines: GridLine[] }) {
       required: true,
       width: 128,
       field: 'quantity',
-      cell: (i, bare) => (
-        <CellAside aside={<LineUnit index={i} />}>
-          <DecimalField name={`lines.${i}.quantity`} label={`Số lượng (${i + 1})`} bare={bare} required scale={3} min={0} />
-        </CellAside>
-      ),
+      cell: (i, bare) => <DecimalField name={`lines.${i}.quantity`} label={`Số lượng (${i + 1})`} bare={bare} required scale={3} min={0} unit={<LineUnit index={i} />} />,
     },
     {
       key: 'unit_price',

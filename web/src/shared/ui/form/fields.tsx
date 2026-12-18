@@ -251,7 +251,8 @@ function useNumberLocale() {
 
 // DecimalField holds a fractional quantity as a decimal string (e.g. "2.5"), never a float
 // sent to the API; `scale` is the number of decimals the field allows.
-export function DecimalField(props: Base & { scale: number; step?: number; min?: number; allowNegative?: boolean }) {
+// unit goes after the number inside the box (a line's "cái").
+export function DecimalField(props: Base & { scale: number; step?: number; min?: number; allowNegative?: boolean; unit?: ReactNode }) {
   const locale = useNumberLocale()
   const { field, common, place, text } = useField(props)
   if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{formatDecimal(field.value, props.scale)}</ReadValue>)
@@ -266,6 +267,7 @@ export function DecimalField(props: Base & { scale: number; step?: number; min?:
       format={{ maximumFractionDigits: props.scale }}
       step={props.step}
       min={props.min ?? (props.allowNegative ? undefined : 0)}
+      rightSection={props.unit}
     />,
   )
 }

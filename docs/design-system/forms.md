@@ -124,8 +124,8 @@ A document with lines (quotation, order) edits them in `LinesTable`, inside a `F
 
 ```
 #  │ Item *            │ Description *        │ Qty *       │ Unit price * │ Disc. % │ VAT *   │ Net (đ)    │
-1  │ [MIN-LZ · Máy …▾] │ [Máy in laser HP M211] │ [   3] cái │ [ 3.900.000] │ [    0] │ [10% ▾] │ 11.700.000 │ 🗑
-⚠2 │ [GIAY-A4 · Gi…▾]  │ [Giấy A4 Double A    ] │ ⟦   0⟧ ram │ [    68.000] │ [    5] │ [10% ▾] │          — │ 🗑
+1  │ [MIN-LZ · Máy …▾] │ [Máy in laser HP M211] │ [   3 cái] │ [ 3.900.000] │ [    0] │ [10% ▾] │ 11.700.000 │ 🗑
+⚠2 │ [GIAY-A4 · Gi…▾]  │ [Giấy A4 Double A    ] │ ⟦   0 ram⟧ │ [    68.000] │ [    5] │ [10% ▾] │          — │ 🗑
 + Add line
                                                       Estimate; counted again when saved.
                                                       Subtotal (đ)          11.700.000
@@ -139,7 +139,7 @@ const lineColumns: LineColumn[] = [
   { key: 'item', header: t('sales.line.item_col'), required: true, width: 220, field: 'item_id',
     cell: (i, bare) => <ItemField name={`lines.${i}.item_id`} label={t('sales.line.item', { n: i + 1 })} bare={bare} onPicked={(it, previous) => pick(i, it, previous)} /> },
   { key: 'quantity', header: t('sales.line.quantity_col'), numeric: true, required: true, width: 128, field: 'quantity',
-    cell: (i, bare) => <CellAside aside={<LineUnit index={i} />}><DecimalField name={`lines.${i}.quantity`} label={t('sales.line.quantity', { n: i + 1 })} bare={bare} required scale={3} min={0} /></CellAside> },
+    cell: (i, bare) => <DecimalField name={`lines.${i}.quantity`} label={t('sales.line.quantity', { n: i + 1 })} bare={bare} required scale={3} min={0} unit={<LineUnit index={i} />} /> },
   { key: 'net', header: t('sales.line.net_col'), numeric: true, width: 128, value: (l) => formatNumber(l.amount - l.discount),
     cell: (i, bare) => <PreviewNet index={i} label={bare ? undefined : t('sales.line.net_col')} /> },
   …
@@ -162,7 +162,7 @@ const lineColumns: LineColumn[] = [
 - A column's `width` is kept as the frame grows; exactly one column, the widest text (description, item, name), has no width and takes the rest (200px at least). A frame too narrow scrolls sideways. Amounts go last, next to the remove button and the totals. The header marks required columns with `*`, never each cell, unless every column is required. A column required only under a condition (a lot for a lot-tracked item) has no `*`; its error shows at the cell when the condition holds.
 - One row per line, `#` first, a grey remove button last (no confirmation: Discard covers mistakes; hidden at `minLines`). "Add line" appends an empty line at the end.
 - Rows are a table's standard height (40px) with 30px inputs, so each input has room above and below; read-only lines are the same height.
-- Cells use the normal fields with `bare`; their `aria-label` names the line ("Số lượng (1)"). Numeric cells are right-aligned without spin buttons. A short text after an input (the unit after a quantity, a mark after a price) goes in `CellAside`.
+- Cells use the normal fields with `bare`; their `aria-label` names the line ("Số lượng (1)"). Numeric cells are right-aligned without spin buttons. A quantity's unit goes inside its box, after the number (`DecimalField unit`, `LineUnit`), so every box of the column keeps its width whatever the unit; the number stays right-aligned against the unit. A mark after an input (the catalogue price mark, a stock warning) goes in `CellAside`.
 - Line errors from the server map in `errorFields` to `lines.*.<field>`: `Form` puts the error on the line the server's `line` parameter names (1-based); without it the error is the form's banner.
 - Below 1024px each line is a card with labelled fields, and errors sit under the input as in any form.
 - Rows saved on their own, apart from the document's form (a payroll's adjustments), sit in a `Section` holding its own `Form`, `LinesTable` and page `FormActions`; see `hrm/components/AdjustmentsSection.tsx`. A table never goes into a `FormModal`.

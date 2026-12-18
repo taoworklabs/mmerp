@@ -7,16 +7,9 @@ import { icon } from '@/shared/ui/theme'
 import type { CatalogueItem } from './lineItem'
 import classes from './LineCells.module.css'
 
-// LineUnit is a line's unit after its quantity: the item's, as picked or as saved.
+// LineUnit is a line's unit, inside its quantity's box: the item's, as picked or as saved.
 export function LineUnit({ index, lines = 'lines' }: { index: number; lines?: string }) {
-  const unit = useWatch({ name: `${lines}.${index}.unit` }) as string | undefined
-  return (
-    unit && (
-      <Text size="sm" tone="dimmed">
-        {unit}
-      </Text>
-    )
-  )
+  return (useWatch({ name: `${lines}.${index}.unit` }) as string | undefined) ?? null
 }
 
 // LinePrice marks a unit price that differs from the catalogue's, known for an item picked in
