@@ -13,7 +13,7 @@ export interface FieldValueProps extends Omit<React.ComponentPropsWithRef<'div'>
   empty?: boolean
   // Columns of its FieldGrid it takes: two, or the whole row (an address).
   span?: FieldSpan
-  // Makes the value editable: the pencil and a click on the value call it.
+  // Makes the value editable: the pencil calls it.
   onEdit?: () => void
   // The pencil's accessible name, e.g. "Sửa Điện thoại".
   editLabel?: string
@@ -28,14 +28,13 @@ export interface FieldValueProps extends Omit<React.ComponentPropsWithRef<'div'>
 }
 
 // FieldValue is one label over its value in a FieldGrid. Editable, the value reads as text with a
-// pencil after it; a click on either opens the editor, which the page shows in a FieldPopover
-// anchored here. Nothing in the field moves when the editor opens or closes.
+// pencil after it; the pencil opens the editor, which the page shows in a FieldPopover anchored
+// here. Nothing in the field moves when the editor opens or closes.
 export function FieldValue({ label, children, empty, span, onEdit, editLabel, editRef, active, extra, note, className, ...props }: FieldValueProps) {
   return (
     <div
       className={cx(styles.root, className)}
       data-span={span}
-      data-editable={onEdit ? '' : undefined}
       data-active={active ? '' : undefined}
       {...props}
     >
@@ -44,13 +43,8 @@ export function FieldValue({ label, children, empty, span, onEdit, editLabel, ed
         {note && <span className={styles.note}>{note}</span>}
       </dt>
       <dd className={styles.row}>
-        <span
-          className={styles.value}
-          data-empty={empty ? '' : undefined}
-          // The pencil is the keyboard's way in; a click on the value is a shortcut for the mouse,
-          // except on a link inside it (a phone number, a manager).
-          onClick={onEdit && ((e) => !(e.target as Element).closest('a, button') && onEdit())}
-        >
+        {/* Only the pencil edits: the value stays text to read, select and copy. */}
+        <span className={styles.value} data-empty={empty ? '' : undefined}>
           {children}
         </span>
         {extra}
