@@ -15,6 +15,7 @@
 }
 
 .root[data-inputs] {
+  --mmerp-control-height: var(--mmerp-control-height-lg);
   gap: var(--mmerp-space-md) var(--mmerp-space-lg);
   margin: 0;
 }
