@@ -1,18 +1,22 @@
-// Screens/Employees: the HRM employee list, record and new-employee screens, built only from
-// @mmerp/ui — proof the kit can show a real mmerp screen end to end. Routing between the three is
-// local React state, as a real area would do it with the router.
+// Screens/Employees: the HRM employee list, record and new-employee screens as the app builds them,
+// from @mmerp/ui only — proof the kit can show a real mmerp screen end to end. Routing between the
+// three is local React state, as a real area would do it with the router.
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
   IconAddressBook,
-  IconArrowsExchange,
   IconBeach,
   IconBell,
+  IconBriefcase,
   IconBuildingSkyscraper,
   IconCalendar,
   IconCash,
   IconChevronDown,
   IconCircleDot,
   IconClock,
+  IconClockHour4,
+  IconDownload,
+  IconEye,
+  IconFileExport,
   IconFileImport,
   IconFileText,
   IconHourglass,
@@ -21,13 +25,15 @@ import {
   IconLayoutSidebarLeftExpand,
   IconLock,
   IconLogout,
-  IconPencil,
+  IconMail,
+  IconPhone,
   IconPlus,
-  IconUser,
+  IconSitemap,
+  IconUserCircle,
   IconUserOff,
   IconUsers,
 } from '@tabler/icons-react'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { expect, waitFor, within } from 'storybook/test'
 import {
   ActionIcon,
@@ -40,12 +46,15 @@ import {
   Combobox,
   DataTable,
   DateInput,
-  FieldList,
+  Divider,
+  FieldCell,
+  FieldGrid,
+  FieldPopover,
+  FieldValue,
   FilterBar,
   FilterChip,
   FormBar,
-  FormFields,
-  FormSection,
+  FormColumns,
   Group,
   Indicator,
   KeyFacts,
@@ -57,10 +66,14 @@ import {
   PagingBar,
   Panel,
   RecordColumns,
+  RecordLink,
+  SectionNav,
+  SectionStack,
   Select,
   Stack,
   Tabs,
   Text,
+  Textarea,
   TextInput,
   ThemeIcon,
   Tooltip,
@@ -73,6 +86,7 @@ import {
   type CalendarLocale,
   type Column,
   type DecorativeColor,
+  type FieldSpan,
 } from '../index.ts'
 import { employees, units, type Employee } from './samples.ts'
 
@@ -135,15 +149,6 @@ function PersonName({ name }: { name: string }) {
 
 function Status({ status }: { status: Employee['status'] }) {
   return status === 'active' ? <Badge tone="success">Đang làm việc</Badge> : <Badge tone="neutral">Đã nghỉ việc</Badge>
-}
-
-// MissingValue is an empty field's placeholder: "+ Bổ sung" where a value would otherwise sit.
-function MissingValue() {
-  return (
-    <Anchor render={<button type="button" />}>
-      + Bổ sung
-    </Anchor>
-  )
 }
 
 // ---- shell: header bar, grouped nav with a rail toggle ------------------------------------------
@@ -279,6 +284,8 @@ const statusOptions = [
   { value: 'terminated', label: 'Đã nghỉ việc' },
 ]
 
+const unitOptions = units.map((u) => ({ value: u, label: u }))
+
 const dataTableLabels = {
   actions: 'Thao tác khác',
   selectAll: 'Chọn tất cả',
@@ -291,14 +298,14 @@ const pagingLabels = { previous: 'Trang trước', next: 'Trang sau', page: (p: 
 function ListScreen({ go }: { go: (route: Route) => void }) {
   const [q, setQ] = useState('')
   const [status, setStatus] = useState<string | null>(null)
+  const [unit, setUnit] = useState<string | null>(null)
   const [sort, setSort] = useState('name')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
-  const [selected, setSelected] = useState<ReadonlySet<string | number>>(new Set())
 
   const term = q.trim().toLowerCase()
   const filtered = employees.filter(
-    (e) => (!term || e.name.toLowerCase().includes(term) || e.code.toLowerCase().includes(term)) && (!status || e.status === status),
+    (e) => (!term || e.name.toLowerCase().includes(term) || e.code.toLowerCase().includes(term)) && (!status || e.status === status) && (!unit || e.unit === unit),
   )
   const key = (sort.startsWith('-') ? sort.slice(1) : sort) as 'name' | 'code' | 'hire'
   const direction = sort.startsWith('-') ? -1 : 1
@@ -307,26 +314,36 @@ function ListScreen({ go }: { go: (route: Route) => void }) {
 
   const columns: Column<Employee>[] = [
     { key: 'name', header: 'Họ tên', role: 'title', kind: 'person', sortable: true, render: (e) => <PersonName name={e.name} /> },
-    { key: 'code', header: 'Mã', role: 'meta', kind: 'code', sortable: true, render: (e) => e.code },
+    { key: 'code', header: 'Mã nhân viên', role: 'meta', kind: 'code', sortable: true, render: (e) => e.code },
     { key: 'unit', header: 'Phòng ban', role: 'meta', render: (e) => e.unit },
     { key: 'hire', header: 'Ngày vào làm', role: 'hidden', kind: 'date', sortable: true, render: (e) => formatDate(e.hire) },
     { key: 'status', header: 'Trạng thái', role: 'status', kind: 'status', render: (e) => <Status status={e.status} /> },
   ]
+
+  const filter = (set: (v: string | null) => void) => (v: string | null) => {
+    set(v)
+    setPage(1)
+  }
 
   return (
     <Page
       variant="list"
       header={
         <PageHeader
-          title="Nhân viên"
-          description="Hồ sơ nhân viên của công ty"
+          title="Hồ sơ nhân viên"
+          description="Hồ sơ nhân viên trong các đơn vị được phân quyền."
           actions={
             <Group gap="xs" wrap={false}>
-              <Button variant="default" leftSection={<IconFileImport {...icon.button} aria-hidden />}>
-                Nhập số dư phép
+              <Button variant="default" leftSection={<IconDownload {...icon.button} aria-hidden />}>
+                Xuất Excel
               </Button>
+              <MoreActions label="Thao tác khác" place="page">
+                <Menu.Item leftSection={<IconFileExport {...icon.text} aria-hidden />}>Xuất kèm thông tin nhạy cảm</Menu.Item>
+                <Menu.Item leftSection={<IconFileImport {...icon.text} aria-hidden />}>Nhập hồ sơ từ Excel</Menu.Item>
+                <Menu.Item leftSection={<IconFileImport {...icon.text} aria-hidden />}>Nhập quỹ phép từ Excel</Menu.Item>
+              </MoreActions>
               <Button leftSection={<IconPlus {...icon.button} aria-hidden />} onClick={() => go({ page: 'new' })}>
-                Thêm nhân viên
+                Tạo nhân viên
               </Button>
             </Group>
           }
@@ -338,8 +355,8 @@ function ListScreen({ go }: { go: (route: Route) => void }) {
           filters={
             <>
               <FilterBar.Search
-                aria-label="Tìm nhân viên"
-                placeholder="Tìm theo tên, mã"
+                aria-label="Tìm kiếm"
+                placeholder="Mã hoặc họ tên, nhấn Enter"
                 value={q}
                 onChange={(e) => {
                   setQ(e.currentTarget.value)
@@ -351,20 +368,28 @@ function ListScreen({ go }: { go: (route: Route) => void }) {
                 icon={<IconCircleDot {...icon.button} aria-hidden />}
                 data={statusOptions}
                 value={status}
-                onChange={(v) => {
-                  setStatus(v)
-                  setPage(1)
-                }}
+                onChange={filter(setStatus)}
                 valueText={(label, value) => `${label}: ${value}`}
                 clearLabel="Bỏ lọc trạng thái"
                 nothingFound="Không có kết quả"
               />
-              {(q || status) && (
+              <FilterChip
+                label="Phòng ban"
+                icon={<IconSitemap {...icon.button} aria-hidden />}
+                data={unitOptions}
+                value={unit}
+                onChange={filter(setUnit)}
+                valueText={(label, value) => `${label}: ${value}`}
+                clearLabel="Bỏ lọc phòng ban"
+                nothingFound="Không có kết quả"
+              />
+              {(q || status || unit) && (
                 <Button
                   variant="default"
                   onClick={() => {
                     setQ('')
                     setStatus(null)
+                    setUnit(null)
                     setPage(1)
                   }}
                 >
@@ -398,7 +423,7 @@ function ListScreen({ go }: { go: (route: Route) => void }) {
         columns={columns}
         rows={rows}
         rowKey={(e) => e.id}
-        label="Nhân viên"
+        label="Hồ sơ nhân viên"
         labels={dataTableLabels}
         renderLink={(row, children) => (
           <a
@@ -411,17 +436,8 @@ function ListScreen({ go }: { go: (route: Route) => void }) {
             {children}
           </a>
         )}
-        selection={{ selected, onChange: setSelected }}
         sort={sort}
         onSort={setSort}
-        menu={() => (
-          <>
-            <Menu.Item leftSection={<IconArrowsExchange {...icon.text} aria-hidden />}>Điều chuyển</Menu.Item>
-            <Menu.Item tone="danger" leftSection={<IconUserOff {...icon.text} aria-hidden />}>
-              Cho nghỉ việc
-            </Menu.Item>
-          </>
-        )}
       />
     </Page>
   )
@@ -429,111 +445,199 @@ function ListScreen({ go }: { go: (route: Route) => void }) {
 
 // ---- record ----------------------------------------------------------------------------------
 
-// MainInfoPanel is the one card of the three that switches to an in-place form on Edit; the other
-// two stay read-only, since the API's "allowed_actions" would decide that for real, not this story.
-function MainInfoPanel({ employee: e }: { employee: Employee }) {
-  const [editing, setEditing] = useState(false)
-  const [unit, setUnit] = useState<string | null>(e.unit)
-  const [hire, setHire] = useState<string | null>(e.hire)
-  return (
-    <Panel
-      title="Thông tin chính"
-      icon={<IconUser {...icon.text} aria-hidden />}
-      actions={
-        !editing && (
-          <Button variant="subtle" leftSection={<IconPencil {...icon.button} aria-hidden />} onClick={() => setEditing(true)}>
-            Sửa
-          </Button>
-        )
-      }
-    >
-      {editing ? (
-        <Stack gap="md">
-          <FormFields>
-            <TextInput label="Họ tên" required maxLength={200} defaultValue={e.name} />
-            <TextInput label="Mã nhân viên" readOnly defaultValue={e.code} />
-            <Combobox label="Phòng ban" required data={units.map((u) => ({ value: u, label: u }))} value={unit} onChange={setUnit} nothingFound="Không có kết quả" />
-            <DateInput label="Ngày vào làm" required value={hire} onChange={setHire} {...dateProps} />
-          </FormFields>
-          <FormBar>
-            <Button variant="subtle" tone="neutral" onClick={() => setEditing(false)}>
-              Hủy
-            </Button>
-            <Button onClick={() => setEditing(false)}>Lưu</Button>
-          </FormBar>
-        </Stack>
-      ) : (
-        <FieldList
-          stacked
-          rows={[
-            ['Họ tên', e.name],
-            ['Mã nhân viên', e.code],
-            ['Phòng ban', e.unit],
-            ['Ngày vào làm', formatDate(e.hire)],
-            ['Quản lý trực tiếp', e.manager ? <Anchor href="#">{e.manager}</Anchor> : <MissingValue />],
-            ['Tài khoản đăng nhập', e.login ?? <MissingValue />],
-          ]}
-        />
-      )}
-    </Panel>
-  )
-}
+const missing = 'Chưa cập nhật'
 
-function MainColumn({ employee: e }: { employee: Employee }) {
-  return (
-    <Stack gap="md">
-      <MainInfoPanel employee={e} />
-      <Panel title="Thông tin cá nhân" icon={<IconAddressBook {...icon.text} aria-hidden />}>
-        <FieldList
-          stacked
-          rows={[
-            ['Ngày sinh', <MissingValue key="birth" />],
-            ['Giới tính', <MissingValue key="gender" />],
-            ['Điện thoại', e.phone ? <Anchor href={`tel:${e.phone.replace(/\s/g, '')}`}>{e.phone}</Anchor> : <MissingValue key="phone" />],
-            ['Email', e.email ? <Anchor href={`mailto:${e.email}`}>{e.email}</Anchor> : <MissingValue key="email" />],
-            ['Địa chỉ', <MissingValue key="address" />, 'wide'],
-          ]}
-        />
-      </Panel>
-      <Panel title="Thông tin bảo mật" icon={<IconLock {...icon.text} aria-hidden />}>
-        <FieldList
-          stacked
-          rows={[
-            ['Số CCCD', '•••• 1234'],
-            ['Số sổ BHXH', '•••• 5678'],
-            ['Mã số thuế', <MissingValue key="tax" />],
-            ['Tài khoản ngân hàng', <MissingValue key="bank" />],
-          ]}
-        />
-      </Panel>
-    </Stack>
-  )
-}
-
-// A plain digest of what the record's other tabs hold; only the three panels' shape matters here.
-function SideColumn() {
+// Editable is one value with the pencil after it and its editor in a popover, as the app's field
+// provider wires them: Lưu or Enter keeps the draft, Hủy or Esc drops it.
+function Editable({
+  label,
+  initial,
+  span,
+  show = (v) => v,
+  editor,
+}: {
+  label: string
+  initial: string | null
+  span?: FieldSpan
+  show?: (value: string) => ReactNode
+  editor: (draft: string | null, set: (v: string | null) => void) => ReactNode
+}) {
+  const [value, setValue] = useState(initial)
+  const [draft, setDraft] = useState<string | null>(initial)
+  const [open, setOpen] = useState(false)
+  const field = useRef<HTMLDivElement>(null)
+  const pencil = useRef<HTMLButtonElement>(null)
+  const cancel = () => {
+    setDraft(value)
+    setOpen(false)
+  }
   return (
     <>
-      <Panel plain title="Hợp đồng hiện hành" actions={<Anchor href="#">Xem tất cả</Anchor>}>
-        <Stack gap="xxs">
-          <Group justify="space-between" wrap={false}>
-            <Text weight={600} render={<span />}>
-              <Anchor href="#">HĐ-2024-0012</Anchor>
-            </Text>
-            <Badge tone="success">Đã ghi sổ</Badge>
-          </Group>
-          <Text size="sm" tone="dimmed">
-            Không xác định thời hạn, từ 01/03/2024
+      <FieldValue ref={field} label={label} span={span} empty={!value} active={open} editLabel={`Sửa ${label}`} editRef={pencil} onEdit={() => setOpen(true)}>
+        {value ? show(value) : missing}
+      </FieldValue>
+      <FieldPopover
+        open={open}
+        anchor={field}
+        finalFocus={pencil}
+        title={`Sửa ${label.toLowerCase()}`}
+        closeLabel="Đóng"
+        onClose={(reason) => (reason === 'escape' ? cancel() : setOpen(false))}
+        onSubmit={() => {
+          setValue(draft)
+          setOpen(false)
+        }}
+        actions={
+          <>
+            <Button variant="default" onClick={cancel}>
+              Hủy
+            </Button>
+            <Button type="submit">Lưu</Button>
+          </>
+        }
+      >
+        {editor(draft, setDraft)}
+      </FieldPopover>
+    </>
+  )
+}
+
+const text = (label: string) => (draft: string | null, set: (v: string | null) => void) => (
+  <TextInput label={label} value={draft ?? ''} onChange={(e) => set(e.currentTarget.value || null)} autoFocus />
+)
+
+const genderOptions = [
+  { value: 'Nam', label: 'Nam' },
+  { value: 'Nữ', label: 'Nữ' },
+  { value: 'Khác', label: 'Khác' },
+]
+
+const shiftOptions = [
+  { value: 'Hành chính', label: 'Hành chính (08:00–17:00)' },
+  { value: 'Ca sáng', label: 'Ca sáng (06:00–14:00)' },
+]
+
+// The overview's values, in the main column: flat sections parted by rules, label over value.
+function Overview({ employee: e }: { employee: Employee }) {
+  const [shown, setShown] = useState(false)
+  const papers: [string, string | null][] = [
+    ['Số CCCD hoặc hộ chiếu', '079090001234'],
+    ['Số sổ BHXH', '7912345678'],
+    ['Mã số thuế cá nhân', null],
+    ['Tài khoản ngân hàng', null],
+  ]
+  return (
+    <SectionStack>
+      <Panel plain title="Công việc" icon={<IconBriefcase {...icon.text} aria-hidden />}>
+        <FieldGrid>
+          <Editable label="Họ tên" initial={e.name} editor={text('Họ tên')} />
+          <FieldValue label="Mã nhân viên">{e.code}</FieldValue>
+          <Editable
+            label="Phòng ban"
+            initial={e.unit}
+            editor={(draft, set) => <Combobox label="Phòng ban" required data={unitOptions} value={draft} onChange={set} nothingFound="Không có kết quả" />}
+          />
+          <Editable label="Ngày vào làm" initial={e.hire} show={formatDate} editor={(draft, set) => <DateInput label="Ngày vào làm" required value={draft} onChange={set} {...dateProps} />} />
+        </FieldGrid>
+      </Panel>
+      <Panel plain title="Cá nhân và liên hệ" icon={<IconAddressBook {...icon.text} aria-hidden />}>
+        <FieldGrid>
+          <Editable label="Ngày sinh" initial={null} show={formatDate} editor={(draft, set) => <DateInput label="Ngày sinh" value={draft} onChange={set} {...dateProps} />} />
+          <Editable label="Giới tính" initial={null} editor={(draft, set) => <Select label="Giới tính" data={genderOptions} value={draft} onChange={set} />} />
+          <Editable label="Điện thoại" initial={e.phone ?? null} show={(v) => <Anchor href={`tel:${v.replace(/\s/g, '')}`}>{v}</Anchor>} editor={text('Điện thoại')} />
+          <Editable label="Email" initial={e.email ?? null} show={(v) => <Anchor href={`mailto:${v}`}>{v}</Anchor>} editor={text('Email')} />
+          <Editable
+            label="Địa chỉ"
+            initial={null}
+            span="full"
+            editor={(draft, set) => <Textarea label="Địa chỉ" value={draft ?? ''} onChange={(ev) => set(ev.currentTarget.value || null)} autoFocus />}
+          />
+        </FieldGrid>
+      </Panel>
+      <Panel plain title="Chấm công" icon={<IconClockHour4 {...icon.text} aria-hidden />}>
+        <FieldGrid>
+          <Editable label="Ca mặc định" initial="Hành chính" editor={(draft, set) => <Select label="Ca mặc định" data={shiftOptions} value={draft} onChange={set} />} />
+          <Editable label="Mã chấm công" initial={null} editor={text('Mã chấm công')} />
+        </FieldGrid>
+      </Panel>
+      <Panel
+        plain
+        title="Giấy tờ và ngân hàng"
+        description="Mỗi lần xem được ghi vào hoạt động."
+        icon={<IconLock {...icon.text} aria-hidden />}
+        actions={
+          <Button variant="subtle" leftSection={<IconEye {...icon.button} aria-hidden />} onClick={() => setShown(!shown)}>
+            {shown ? 'Ẩn tất cả' : 'Hiện tất cả'}
+          </Button>
+        }
+      >
+        <FieldGrid>
+          {papers.map(([label, value]) => (
+            <FieldValue key={label} label={label} empty={!value}>
+              {!value ? missing : shown ? value : `Đã ẩn, kết thúc bằng ${value.slice(-4)}`}
+            </FieldValue>
+          ))}
+        </FieldGrid>
+      </Panel>
+    </SectionStack>
+  )
+}
+
+// Beside the values: who the employee relates to, then how many files and the recent activity,
+// each leading to its tab.
+function Aside({ employee: e, open }: { employee: Employee; open: (tab: string) => void }) {
+  const seeAll = (tab: string) => (
+    <Anchor
+      href={`?tab=${tab}`}
+      size="sm"
+      onClick={(ev) => {
+        ev.preventDefault()
+        open(tab)
+      }}
+    >
+      Xem tất cả
+    </Anchor>
+  )
+  return (
+    <>
+      <Panel plain title="Quan hệ" icon={<IconUsers {...icon.text} aria-hidden />}>
+        <FieldGrid>
+          <Editable
+            label="Quản lý trực tiếp"
+            initial={e.manager ?? null}
+            show={(v) => <RecordLink leading={<PersonAvatar name={v} size={24} />} title={<Anchor href="#">{v}</Anchor>} meta="NV00002" />}
+            editor={(draft, set) => (
+              <Combobox
+                label="Quản lý trực tiếp"
+                data={employees.map((x) => ({ value: x.name, label: `${x.code} · ${x.name}` }))}
+                value={draft}
+                onChange={set}
+                nothingFound="Không có kết quả"
+                clearable
+                clearLabel="Xóa"
+              />
+            )}
+          />
+          <Editable label="Tài khoản đăng nhập" initial={e.login ?? null} show={(v) => <RecordLink leading={<IconUserCircle {...icon.text} aria-hidden />} title={v} />} editor={text('Tài khoản đăng nhập')} />
+          <FieldValue label="Hợp đồng hiện hành">
+            <RecordLink leading={<IconFileText {...icon.text} aria-hidden />} title={<Anchor href="#">Hợp đồng lao động</Anchor>} meta="không thời hạn" />
+          </FieldValue>
+        </FieldGrid>
+      </Panel>
+      <Panel plain title="Đính kèm" actions={seeAll('attachments')}>
+        <Text size="sm">3 file</Text>
+      </Panel>
+      <Panel plain title="Hoạt động gần đây" actions={seeAll('activity')}>
+        <Stack gap="xs">
+          <Text size="sm">Quản trị đã sửa Phòng ban</Text>
+          <Text size="xs" tone="dimmed">
+            Hôm qua, 14:20
+          </Text>
+          <Text size="sm">Quản trị đã tạo hồ sơ</Text>
+          <Text size="xs" tone="dimmed">
+            05/01/2026, 09:02
           </Text>
         </Stack>
-      </Panel>
-      <Panel plain title="Nghỉ phép 2026" actions={<Anchor href="#">Xem tất cả</Anchor>}>
-        <Text weight={600}>Còn 8,5 ngày</Text>
-      </Panel>
-      <Panel plain title="Hoạt động gần đây" actions={<Anchor href="#">Xem tất cả</Anchor>}>
-        <Text size="sm" tone="dimmed">
-          (Hoạt động gần đây sẽ hiện ở đây)
-        </Text>
       </Panel>
     </>
   )
@@ -544,11 +648,11 @@ function DetailScreen({ id, go }: { id: number; go: (route: Route) => void }) {
   const [tab, setTab] = useState('overview')
 
   const tabs = [
-    { value: 'overview', label: 'Tổng quan', content: <RecordColumns main={<MainColumn employee={e} />} side={<SideColumn />} /> },
+    { value: 'overview', label: 'Tổng quan', content: <RecordColumns main={<Overview employee={e} />} side={<Aside employee={e} open={setTab} />} /> },
     { value: 'contracts', label: 'Hợp đồng (2)', content: <Text tone="dimmed">Nội dung hợp đồng sẽ hiện ở đây.</Text> },
-    { value: 'leave', label: 'Nghỉ phép', content: <Text tone="dimmed">Nội dung nghỉ phép sẽ hiện ở đây.</Text> },
+    { value: 'balances', label: 'Nghỉ phép', content: <Text tone="dimmed">Nội dung nghỉ phép sẽ hiện ở đây.</Text> },
     { value: 'dependents', label: 'Người phụ thuộc', content: <Text tone="dimmed">Nội dung người phụ thuộc sẽ hiện ở đây.</Text> },
-    { value: 'files', label: 'Tệp đính kèm', content: <Text tone="dimmed">Nội dung tệp đính kèm sẽ hiện ở đây.</Text> },
+    { value: 'attachments', label: 'Đính kèm', content: <Text tone="dimmed">Nội dung đính kèm sẽ hiện ở đây.</Text> },
     { value: 'activity', label: 'Hoạt động', content: <Text tone="dimmed">Nội dung hoạt động sẽ hiện ở đây.</Text> },
   ]
 
@@ -563,7 +667,7 @@ function DetailScreen({ id, go }: { id: number; go: (route: Route) => void }) {
             breadcrumbsLabel="Đường dẫn"
             breadcrumbs={[
               {
-                label: 'Nhân viên',
+                label: 'Hồ sơ nhân viên',
                 render: (
                   <a
                     href="#"
@@ -575,27 +679,37 @@ function DetailScreen({ id, go }: { id: number; go: (route: Route) => void }) {
                 ),
               },
             ]}
-            back={<PageHeader.BackButton label="Quay lại danh sách nhân viên" onClick={() => go({ page: 'list' })} />}
+            back={<PageHeader.BackButton label="Quay lại hồ sơ nhân viên" onClick={() => go({ page: 'list' })} />}
             leading={<PersonAvatar name={e.name} size={48} />}
             status={<Status status={e.status} />}
-            description={[e.code, e.unit, e.login].filter(Boolean).join(' · ')}
-            actions={
-              <Group gap="xs" wrap={false}>
-                <Button variant="default" leftSection={<IconArrowsExchange {...icon.button} aria-hidden />}>
-                  Điều chuyển
-                </Button>
-                <MoreActions label="Thao tác khác" place="page">
-                  <Menu.Item tone="danger" leftSection={<IconUserOff {...icon.text} aria-hidden />}>
-                    Cho nghỉ việc
-                  </Menu.Item>
-                </MoreActions>
+            // Who the employee is, then a call or an email from here; the values live in the profile.
+            description={
+              <Group gap="xs" render={<span />}>
+                {[e.code, e.unit].join(' · ')}
+                {e.phone && (
+                  <ActionIcon variant="subtle" tone="neutral" size="xs" aria-label={`Gọi ${e.phone}`} render={<a href={`tel:${e.phone.replace(/\s/g, '')}`} />}>
+                    <IconPhone {...icon.text} aria-hidden />
+                  </ActionIcon>
+                )}
+                {e.email && (
+                  <ActionIcon variant="subtle" tone="neutral" size="xs" aria-label={`Gửi email ${e.email}`} render={<a href={`mailto:${e.email}`} />}>
+                    <IconMail {...icon.text} aria-hidden />
+                  </ActionIcon>
+                )}
               </Group>
+            }
+            actions={
+              <MoreActions label="Thao tác khác" place="page">
+                <Menu.Item tone="danger" leftSection={<IconUserOff {...icon.text} aria-hidden />}>
+                  Cho nghỉ việc
+                </Menu.Item>
+              </MoreActions>
             }
             summary={
               <KeyFacts
                 facts={[
                   { label: 'Thâm niên', value: '3 năm 2 tháng' },
-                  { label: 'Phép còn lại 2026', value: '8,5 ngày', link: <a href="#leave" /> },
+                  { label: 'Phép còn lại 2026', value: 'Còn 8,5 ngày', link: <a href="?tab=balances" onClick={(ev) => (ev.preventDefault(), setTab('balances'))} /> },
                 ]}
               />
             }
@@ -623,6 +737,25 @@ function DetailScreen({ id, go }: { id: number; go: (route: Route) => void }) {
 
 // ---- new -------------------------------------------------------------------------------------
 
+const sections = [
+  { id: 'work', label: 'Công việc' },
+  { id: 'contact', label: 'Liên hệ' },
+  { id: 'personal', label: 'Thông tin cá nhân' },
+  { id: 'account', label: 'Tài khoản hệ thống' },
+  { id: 'papers', label: 'Giấy tờ và ngân hàng' },
+]
+
+// A section of the form: focusable, for the section list to move to.
+function FormPart({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <Panel id={id} tabIndex={-1} plain title={title}>
+      {children}
+    </Panel>
+  )
+}
+
+// The page of a new employee, the counterpart of its record: the same sections at a form's width,
+// what creating needs first, the rest under a heading of its own; all saved at once.
 function NewScreen({ go }: { go: (route: Route) => void }) {
   const [name, setName] = useState('')
   const [unit, setUnit] = useState<string | null>(null)
@@ -630,21 +763,23 @@ function NewScreen({ go }: { go: (route: Route) => void }) {
   const [hire, setHire] = useState<string | null>(null)
   const [birth, setBirth] = useState<string | null>(null)
   const [gender, setGender] = useState<string | null>(null)
-  const [sensitiveOpen, setSensitiveOpen] = useState(false)
+  const [papersOpen, setPapersOpen] = useState(false)
   const [tried, setTried] = useState(false)
 
-  const mainErrors = tried ? [name, unit, hire].filter((v) => !v).length : 0
+  const invalid = tried ? [name, unit, hire].filter((v) => !v).length : 0
+  const required = 'Chưa nhập.'
 
   return (
     <Page
       variant="centered"
       header={
         <PageHeader
-          title="Thêm nhân viên"
+          title="Tạo nhân viên"
+          current
           breadcrumbsLabel="Đường dẫn"
           breadcrumbs={[
             {
-              label: 'Nhân viên',
+              label: 'Hồ sơ nhân viên',
               render: (
                 <a
                   href="#"
@@ -656,6 +791,7 @@ function NewScreen({ go }: { go: (route: Route) => void }) {
               ),
             },
           ]}
+          back={<PageHeader.BackButton label="Quay lại hồ sơ nhân viên" onClick={() => go({ page: 'list' })} />}
         />
       }
     >
@@ -666,87 +802,129 @@ function NewScreen({ go }: { go: (route: Route) => void }) {
           setTried(true)
         }}
       >
-        <Stack gap="md">
-          <FormSection
-            title="Thông tin chính"
-            description="Những gì mọi nhân viên cần có"
-            icon={<IconUser {...icon.text} aria-hidden />}
-            badge={mainErrors > 0 && <Badge tone="danger" aria-label={`${mainErrors} trường còn lỗi`}>{mainErrors}</Badge>}
+        <FormColumns
+          nav={
+            <SectionNav
+              aria-label="Các phần của biểu mẫu"
+              items={sections.map((s) => {
+                const count = s.id === 'work' ? invalid : 0
+                return { ...s, invalid: count, invalidLabel: `${count} trường cần sửa` }
+              })}
+            />
+          }
+        >
+          <SectionStack>
+            <FormPart id="work" title="Công việc">
+              <FieldGrid inputs>
+                <FieldCell>
+                  <TextInput label="Họ tên" required maxLength={200} value={name} onChange={(e) => setName(e.currentTarget.value)} error={tried && !name ? required : undefined} />
+                </FieldCell>
+                <FieldCell>
+                  <TextInput label="Mã nhân viên" description="Để trống để hệ thống tự cấp mã." />
+                </FieldCell>
+                <FieldCell>
+                  <Combobox label="Phòng ban" required data={unitOptions} value={unit} onChange={setUnit} nothingFound="Không có kết quả" error={tried && !unit ? required : undefined} />
+                </FieldCell>
+                <FieldCell size="short">
+                  <DateInput label="Ngày vào làm" required value={hire} onChange={setHire} {...dateProps} error={tried && !hire ? required : undefined} />
+                </FieldCell>
+                <FieldCell>
+                  <Combobox
+                    label="Quản lý trực tiếp"
+                    data={employees.map((e) => ({ value: String(e.id), label: `${e.code} · ${e.name}` }))}
+                    value={manager}
+                    onChange={setManager}
+                    nothingFound="Không có kết quả"
+                    clearable
+                    clearLabel="Xóa"
+                  />
+                </FieldCell>
+              </FieldGrid>
+            </FormPart>
+          </SectionStack>
+          {/* The sections that can wait, apart under a heading of their own. */}
+          <Stack gap="lg">
+            <Divider />
+            <Stack gap="xxxs">
+              <Text size="sm" weight={600}>
+                Thông tin bổ sung
+              </Text>
+              <Text size="xs" tone="dimmed">
+                Không bắt buộc lúc tạo, có thể điền sau trên trang của bản ghi.
+              </Text>
+            </Stack>
+            <SectionStack>
+              <FormPart id="contact" title="Liên hệ">
+                <FieldGrid inputs>
+                  <FieldCell size="short">
+                    <TextInput label="Điện thoại" type="tel" placeholder="0903 123 456" />
+                  </FieldCell>
+                  <FieldCell>
+                    <TextInput label="Email" type="email" />
+                  </FieldCell>
+                  <FieldCell span="full">
+                    <Textarea label="Địa chỉ" />
+                  </FieldCell>
+                </FieldGrid>
+              </FormPart>
+              <FormPart id="personal" title="Thông tin cá nhân">
+                <FieldGrid inputs>
+                  <FieldCell size="short">
+                    <DateInput label="Ngày sinh" value={birth} onChange={setBirth} {...dateProps} clearable clearLabel="Xóa" />
+                  </FieldCell>
+                  <FieldCell size="short">
+                    <Select label="Giới tính" data={genderOptions} value={gender} onChange={setGender} clearable clearLabel="Xóa" />
+                  </FieldCell>
+                </FieldGrid>
+              </FormPart>
+              <FormPart id="account" title="Tài khoản hệ thống">
+                <FieldGrid inputs>
+                  <FieldCell>
+                    <TextInput label="Tài khoản đăng nhập" description="Tên đăng nhập của người dùng đã có" />
+                  </FieldCell>
+                </FieldGrid>
+              </FormPart>
+              <FormPart id="papers" title="Giấy tờ và ngân hàng">
+                {papersOpen ? (
+                  <FieldGrid inputs>
+                    <FieldCell>
+                      <TextInput label="Số CCCD hoặc hộ chiếu" autoFocus />
+                    </FieldCell>
+                    <FieldCell>
+                      <TextInput label="Số sổ BHXH" />
+                    </FieldCell>
+                    <FieldCell>
+                      <TextInput label="Mã số thuế cá nhân" />
+                    </FieldCell>
+                    <FieldCell>
+                      <TextInput label="Tài khoản ngân hàng" />
+                    </FieldCell>
+                  </FieldGrid>
+                ) : (
+                  <div>
+                    <Button variant="light" leftSection={<IconPlus {...icon.button} aria-hidden />} onClick={() => setPapersOpen(true)}>
+                      Thêm giấy tờ
+                    </Button>
+                  </div>
+                )}
+              </FormPart>
+            </SectionStack>
+          </Stack>
+          <FormBar
+            status={
+              invalid > 0 && (
+                <Text size="sm" tone="danger" role="alert">
+                  {invalid} trường cần sửa
+                </Text>
+              )
+            }
           >
-            <FormSection.Row>
-              <TextInput label="Họ tên" required maxLength={200} value={name} onChange={(e) => setName(e.currentTarget.value)} error={tried && !name ? 'Bắt buộc nhập' : undefined} />
-            </FormSection.Row>
-            <TextInput label="Mã nhân viên" description="Để trống để hệ thống tự cấp" />
-            <Combobox
-              label="Phòng ban"
-              required
-              data={units.map((u) => ({ value: u, label: u }))}
-              value={unit}
-              onChange={setUnit}
-              nothingFound="Không có kết quả"
-              error={tried && !unit ? 'Bắt buộc chọn' : undefined}
-            />
-            <DateInput label="Ngày vào làm" required value={hire} onChange={setHire} {...dateProps} error={tried && !hire ? 'Bắt buộc nhập' : undefined} />
-            <Combobox
-              label="Quản lý trực tiếp"
-              data={employees.map((e) => ({ value: String(e.id), label: `${e.code} · ${e.name}` }))}
-              value={manager}
-              onChange={setManager}
-              nothingFound="Không có kết quả"
-              clearable
-              clearLabel="Xóa"
-            />
-            <TextInput label="Tài khoản đăng nhập" description="Tên đăng nhập của người dùng đã có" />
-          </FormSection>
-          <FormSection title="Thông tin cá nhân" description="Liên hệ và nhân thân" icon={<IconAddressBook {...icon.text} aria-hidden />}>
-            <FormSection.Short>
-              <DateInput label="Ngày sinh" value={birth} onChange={setBirth} {...dateProps} clearable clearLabel="Xóa" />
-            </FormSection.Short>
-            <FormSection.Short>
-              <Select
-                label="Giới tính"
-                data={[
-                  { value: 'male', label: 'Nam' },
-                  { value: 'female', label: 'Nữ' },
-                  { value: 'other', label: 'Khác' },
-                ]}
-                value={gender}
-                onChange={setGender}
-                clearable
-                clearLabel="Xóa"
-              />
-            </FormSection.Short>
-            <FormSection.Short>
-              <TextInput label="Điện thoại" type="tel" placeholder="0903 123 456" />
-            </FormSection.Short>
-            <TextInput label="Email" type="email" />
-            <FormSection.Row>
-              <TextInput label="Địa chỉ" />
-            </FormSection.Row>
-          </FormSection>
-          <FormSection title="Thông tin bảo mật" description="CCCD, BHXH, thuế, ngân hàng; mỗi lần xem đều được ghi lại" icon={<IconLock {...icon.text} aria-hidden />}>
-            {sensitiveOpen ? (
-              <>
-                <TextInput label="Số CCCD" autoFocus />
-                <TextInput label="Số sổ BHXH" />
-                <TextInput label="Mã số thuế" />
-                <TextInput label="Tài khoản ngân hàng" />
-              </>
-            ) : (
-              <FormSection.Row>
-                <Button variant="light" leftSection={<IconPlus {...icon.button} aria-hidden />} onClick={() => setSensitiveOpen(true)}>
-                  Thêm thông tin bảo mật
-                </Button>
-              </FormSection.Row>
-            )}
-          </FormSection>
-          <FormBar>
             <Button variant="subtle" tone="neutral" onClick={() => go({ page: 'list' })}>
               Hủy
             </Button>
-            <Button type="submit">Thêm nhân viên</Button>
+            <Button type="submit">Tạo nhân viên</Button>
           </FormBar>
-        </Stack>
+        </FormColumns>
       </form>
     </Page>
   )
