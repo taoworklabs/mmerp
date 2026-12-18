@@ -6543,8 +6543,12 @@
             "type": "integer"
           },
           "vat": {
+            "description": "Null until the date and org unit are given",
             "format": "int64",
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -10604,7 +10608,7 @@
             "type": "array"
           },
           "totals": {
-            "$ref": "#/components/schemas/Totals"
+            "$ref": "#/components/schemas/PreviewTotals"
           }
         },
         "required": [
@@ -10642,8 +10646,6 @@
           }
         },
         "required": [
-          "date",
-          "org_unit_id",
           "lines"
         ],
         "type": "object"
@@ -10674,6 +10676,40 @@
           "unit_price",
           "discount_percent",
           "vat_rate"
+        ],
+        "type": "object"
+      },
+      "PreviewTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "discount_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "subtotal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "vat_total": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "subtotal",
+          "discount_total",
+          "vat_total",
+          "total"
         ],
         "type": "object"
       },
@@ -11960,8 +11996,12 @@
             "type": "integer"
           },
           "vat": {
+            "description": "Null until the date and org unit are given",
             "format": "int64",
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -12933,7 +12973,7 @@
             "type": "array"
           },
           "totals": {
-            "$ref": "#/components/schemas/PurchaseTotals"
+            "$ref": "#/components/schemas/PurchasePreviewTotals"
           }
         },
         "required": [
@@ -12971,8 +13011,6 @@
           }
         },
         "required": [
-          "date",
-          "org_unit_id",
           "lines"
         ],
         "type": "object"
@@ -13003,6 +13041,40 @@
           "unit_price",
           "discount_percent",
           "vat_rate"
+        ],
+        "type": "object"
+      },
+      "PurchasePreviewTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "discount_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "subtotal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "vat_total": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "subtotal",
+          "discount_total",
+          "vat_total",
+          "total"
         ],
         "type": "object"
       },

@@ -11,10 +11,11 @@ import classes from './LineCells.module.css'
 
 // What a line's amounts depend on, as the preview endpoints take it.
 export type PreviewLine = { quantity: string; unit_price: number; discount_percent: string; vat_rate: string }
-export type PreviewRequest = { date: string; org_unit_id: number; lines: PreviewLine[] }
+// Without the date and org unit the server prices the nets only: VAT and total come back null.
+export type PreviewRequest = { date?: string; org_unit_id?: number; lines: PreviewLine[] }
 export type PreviewResponse = {
-  lines: { amount: number; discount: number; net: number; vat: number; error?: string }[]
-  totals: { subtotal: number; discount_total: number; vat_total: number; total: number }
+  lines: { amount: number; discount: number; net: number; vat: number | null; error?: string }[]
+  totals: { subtotal: number; discount_total: number; vat_total: number | null; total: number | null }
 }
 
 type FormLine = { item_id?: string | null; quantity?: string; unit_price?: number | null; discount_percent?: string; vat_rate?: string | null }
@@ -67,8 +68,10 @@ export function LinesPreview({
   const all = rows ?? []
   const sent = all.map(toPreviewLine)
   const positions = sent.flatMap((l, i) => (l ? [i] : []))
-  const asked: Asked | null =
-    d && unit && positions.length > 0 ? { body: { date: d, org_unit_id: Number(unit), lines: positions.map((i) => sent[i]!) }, positions, count: all.length } : null
+  const body: PreviewRequest = { lines: positions.map((i) => sent[i]!) }
+  if (d) body.date = d
+  if (unit) body.org_unit_id = Number(unit)
+  const asked: Asked | null = positions.length > 0 ? { body, positions, count: all.length } : null
   const key = JSON.stringify(asked)
   const [settled] = useDebouncedValue(key, delay)
   const ask = JSON.parse(settled) as Asked | null
@@ -81,7 +84,8 @@ export function LinesPreview({
     staleTime: 30_000,
   })
   const waiting = key !== settled || query.isFetching
-  const status: Status = !d || !unit ? 'incomplete' : waiting ? 'pending' : query.isError ? 'failed' : 'calculated'
+  // incomplete: the nets are priced but VAT waits for the date and org unit.
+  const status: Status = waiting ? 'pending' : query.isError ? 'failed' : !d || !unit ? 'incomplete' : 'calculated'
   const data = asked ? query.data : undefined
   const preview: Preview = {
     status,
@@ -132,7 +136,7 @@ export function PreviewTotals({ labels }: { labels: { subtotal: string; discount
   const { t } = useTranslation()
   const preview = useContext(PreviewContext)
   const totals = preview?.status === 'failed' ? undefined : preview?.totals
-  const figure = (v: number | undefined) => (v === undefined ? '—' : formatNumber(v))
+  const figure = (v: number | null | undefined) => (v == null ? '—' : formatNumber(v))
   const note: Record<Status, ReactNode> = {
     incomplete: t('shared.lines.preview_incomplete'),
     pending: t('shared.lines.preview_pending'),

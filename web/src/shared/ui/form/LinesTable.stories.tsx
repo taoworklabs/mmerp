@@ -113,7 +113,7 @@ const vatRates = [
   { value: '10', label: '10%' },
 ]
 
-// Stands in for POST …/preview: whole đồng, half away from zero, VAT per line.
+// Stands in for POST …/preview: whole đồng, half away from zero, VAT per line, none without the header.
 async function fakePreview(body: PreviewRequest): Promise<PreviewResponse> {
   await new Promise((r) => setTimeout(r, 150))
   const lines = body.lines.map((l) => {
@@ -126,14 +126,17 @@ async function fakePreview(body: PreviewRequest): Promise<PreviewResponse> {
   const subtotal = sum((l) => l.amount)
   const discount_total = sum((l) => l.discount)
   const vat_total = sum((l) => l.vat)
+  if (!body.date || !body.org_unit_id) {
+    return { lines: lines.map((l) => ({ ...l, vat: null })), totals: { subtotal, discount_total, vat_total: null, total: null } }
+  }
   return { lines, totals: { subtotal, discount_total, vat_total, total: subtotal - discount_total + vat_total } }
 }
 
 type GridLine = { item_id: string | null; item_code: string; description: string; quantity: string; unit_price: number | null; discount_percent: string; vat_rate: string | null; unit?: string }
 const blank: GridLine = { item_id: null, item_code: '', description: '', quantity: '1', unit_price: null, discount_percent: '0', vat_rate: null }
 
-function Grid({ lines }: { lines: GridLine[] }) {
-  const form = useForm({ defaultValues: { date: '2026-12-18', org_unit_id: '2', lines } })
+function Grid({ lines, header = true }: { lines: GridLine[]; header?: boolean }) {
+  const form = useForm({ defaultValues: { date: header ? '2026-12-18' : null, org_unit_id: header ? '2' : null, lines } })
   const pick = usePickItem(form)
   const columns: LineColumn[] = [
     {
@@ -299,5 +302,16 @@ export const GridPopulated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await waitFor(() => expect(canvas.getByText('21.881.200')).toBeVisible())
+  },
+}
+
+// A new document before its date and org unit: the nets show, VAT and total wait for them.
+export const GridNoHeader: Story = {
+  render: () => <Grid lines={filled} header={false} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() => expect(canvas.getByText('11.700.000')).toBeVisible())
+    await expect(canvas.getByText('19.960.000')).toBeVisible()
+    await expect(canvas.getByText('Chọn ngày và đơn vị để tính thuế.')).toBeVisible()
   },
 }

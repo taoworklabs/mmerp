@@ -121,7 +121,7 @@
   "shared.lines.list_price": "Khác giá danh mục ({{price}} đ).",
   "shared.lines.preview_estimate": "Tạm tính, sẽ tính lại khi lưu.",
   "shared.lines.preview_failed": "Không tính được thành tiền.",
-  "shared.lines.preview_incomplete": "Chọn ngày và đơn vị để tính thành tiền.",
+  "shared.lines.preview_incomplete": "Chọn ngày và đơn vị để tính thuế.",
   "shared.lines.preview_pending": "Đang tính…",
   "shared.lines.preview_retry": "Thử lại",
   "shared.lines.replaced": "Dòng {{n}}: {{fields}} đã sửa được thay theo {{item}}.",

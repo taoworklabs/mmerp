@@ -5549,8 +5549,11 @@ export interface components {
              * @description Amount less discount
              */
             net: number;
-            /** Format: int64 */
-            vat: number;
+            /**
+             * Format: int64
+             * @description Null until the date and org unit are given
+             */
+            vat: number | null;
         };
         ListColumn: {
             hidden: boolean;
@@ -6986,7 +6989,7 @@ export interface components {
              */
             readonly $schema?: string;
             lines: components["schemas"]["LinePreview"][];
-            totals: components["schemas"]["Totals"];
+            totals: components["schemas"]["PreviewTotals"];
         };
         PreviewInput: {
             /**
@@ -6996,10 +6999,10 @@ export interface components {
              */
             readonly $schema?: string;
             /** Format: date */
-            date: string;
+            date?: string;
             lines: components["schemas"]["PreviewLine"][];
             /** Format: int64 */
-            org_unit_id: number;
+            org_unit_id?: number;
         };
         PreviewLine: {
             discount_percent: string;
@@ -7007,6 +7010,16 @@ export interface components {
             /** Format: int64 */
             unit_price: number;
             vat_rate: string;
+        };
+        PreviewTotals: {
+            /** Format: int64 */
+            discount_total: number;
+            /** Format: int64 */
+            subtotal: number;
+            /** Format: int64 */
+            total: number | null;
+            /** Format: int64 */
+            vat_total: number | null;
         };
         PrintBlock: {
             en: string;
@@ -7414,8 +7427,11 @@ export interface components {
              * @description Amount less discount
              */
             net: number;
-            /** Format: int64 */
-            vat: number;
+            /**
+             * Format: int64
+             * @description Null until the date and org unit are given
+             */
+            vat: number | null;
         };
         PurchaseNewGoodsReceipt: {
             /**
@@ -7735,7 +7751,7 @@ export interface components {
              */
             readonly $schema?: string;
             lines: components["schemas"]["PurchaseLinePreview"][];
-            totals: components["schemas"]["PurchaseTotals"];
+            totals: components["schemas"]["PurchasePreviewTotals"];
         };
         PurchasePreviewInput: {
             /**
@@ -7745,10 +7761,10 @@ export interface components {
              */
             readonly $schema?: string;
             /** Format: date */
-            date: string;
+            date?: string;
             lines: components["schemas"]["PurchasePreviewLine"][];
             /** Format: int64 */
-            org_unit_id: number;
+            org_unit_id?: number;
         };
         PurchasePreviewLine: {
             discount_percent: string;
@@ -7756,6 +7772,16 @@ export interface components {
             /** Format: int64 */
             unit_price: number;
             vat_rate: string;
+        };
+        PurchasePreviewTotals: {
+            /** Format: int64 */
+            discount_total: number;
+            /** Format: int64 */
+            subtotal: number;
+            /** Format: int64 */
+            total: number | null;
+            /** Format: int64 */
+            vat_total: number | null;
         };
         PurchaseReceiptLine: {
             description: string;

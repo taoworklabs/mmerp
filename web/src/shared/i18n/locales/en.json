@@ -121,7 +121,7 @@
   "shared.lines.list_price": "Differs from the catalogue price ({{price}}).",
   "shared.lines.preview_estimate": "Estimate; counted again when saved.",
   "shared.lines.preview_failed": "Couldn't price the lines.",
-  "shared.lines.preview_incomplete": "Choose the date and org unit to price the lines.",
+  "shared.lines.preview_incomplete": "Choose the date and org unit to work out VAT.",
   "shared.lines.preview_pending": "Counting…",
   "shared.lines.preview_retry": "Retry",
   "shared.lines.replaced": "Line {{n}}: the {{fields}} you entered now follow {{item}}.",
