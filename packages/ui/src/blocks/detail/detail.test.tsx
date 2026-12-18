@@ -181,15 +181,16 @@ describe('FieldValue and FieldPopover', () => {
     expect(onClose).toHaveBeenLastCalledWith('escape')
     await expect.element(pencil).toHaveFocus()
 
-    await userEvent.click(page.getByText('nhà riêng'))
+    await userEvent.click(pencil)
     await expect.element(page.getByRole('textbox', { name: 'Điện thoại' })).toBeVisible()
     await userEvent.click(page.getByText('NV1'))
     expect(onClose).toHaveBeenLastCalledWith('outside')
   })
 
-  it('leaves a link inside the value to the link', async () => {
+  it('opens only from the pencil, not from a click on the value or a link in it', async () => {
     await page.viewport(1300, 900)
     await render(<Harness onClose={() => {}} onSubmit={() => {}} />)
+    await userEvent.click(page.getByText('nhà riêng'))
     const link = page.getByRole('link', { name: '0912' }).element() as HTMLAnchorElement
     link.addEventListener('click', (e) => e.preventDefault())
     link.click()

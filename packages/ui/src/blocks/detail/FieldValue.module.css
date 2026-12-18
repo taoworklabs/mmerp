@@ -28,14 +28,9 @@
   margin: 0;
 }
 
-/* Padded inside a pulled-back margin: the hover frame grows outward, the text stays put. */
 .value {
   flex: 0 1 auto;
   min-width: 0;
-  padding: var(--mmerp-space-xxs) var(--mmerp-space-xs);
-  margin-inline-start: calc(-1 * var(--mmerp-space-xs) - 1px);
-  border: 1px solid transparent;
-  border-radius: var(--mmerp-radius-md);
   font-size: var(--mmerp-font-size-sm);
   line-height: var(--mmerp-line-height-sm);
   overflow-wrap: anywhere;
@@ -43,21 +38,6 @@
 
 .value[data-empty] {
   color: var(--mmerp-color-placeholder);
-}
-
-.root[data-editable] .value {
-  cursor: text;
-}
-
-.root[data-editable] .value:hover {
-  background: var(--mmerp-color-elevation-surface-sunken);
-  border-color: var(--mmerp-color-border);
-}
-
-.root[data-active] .value,
-.root[data-active] .value:hover {
-  background: var(--mmerp-color-primary-light);
-  border-color: transparent;
 }
 
 /* Faint until the field is pointed at or focused, so a card of values reads as text first. */
