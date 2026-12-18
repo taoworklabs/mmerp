@@ -6,7 +6,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { Form, FormActions, FormSection, MoneyField, TextField } from '@/shared/ui/form'
 import { FormModal } from '@/shared/ui/page'
 
-// CreateInModal adds a small item in a dialog; a record's own values are edited in place instead.
+// CreateInModal adds a small item in a dialog; a record's own values are edited one by one instead.
 function CreateInModal() {
   const [open, setOpen] = useState(false)
   const create = useForm({ defaultValues: { name: '', salary: undefined } })
@@ -35,10 +35,10 @@ const meta = {
     docs: {
       description: {
         component: [
-          'Creating or editing: a small item in a dialog, a record\'s values in place by group.',
+          'Creating or editing: a small item in a dialog, a record\'s values one at a time on its page.',
           '**Use when** adding or changing data.',
           '**Avoid** a separate edit page for a record that already has a page.',
-          "Editing a record's values in place, each group of FieldGroups with its own Save, is shown in App/Detail/DetailView.",
+          "Editing a record's values, each from its pencil in a popover under it and saved alone, is shown in App/Detail/DetailView.",
           '**Built from** Form, FormModal, FieldGroups.',
         ].join('\n\n'),
       },
