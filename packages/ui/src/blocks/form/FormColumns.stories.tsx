@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import { Button } from '../../primitives/input/Button.tsx'
 import { TextInput } from '../../primitives/input/TextInput.tsx'
+import { Page } from '../page/Page.tsx'
+import { PageHeader } from '../page/PageHeader.tsx'
 import { Panel } from '../page/Panel.tsx'
 import { SectionStack } from '../page/SectionStack.tsx'
 import { FieldCell, FieldGrid } from '../detail/FieldGrid.tsx'
@@ -19,6 +21,14 @@ const sections = [
 const meta: Meta<typeof FormColumns> = {
   title: 'Blocks/FormColumns',
   component: FormColumns,
+  // Inside a page, as the app's create page puts it, so it has the page's margins.
+  decorators: [
+    (Story) => (
+      <Page variant="centered" header={<PageHeader title="Tạo nhân viên" />}>
+        <Story />
+      </Page>
+    ),
+  ],
   parameters: { layout: 'fullscreen' },
 }
 
