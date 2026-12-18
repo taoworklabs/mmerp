@@ -31,7 +31,8 @@ type Props<M> = {
 }
 
 // NewRecordView is the page of a new master record, the counterpart of its DetailView: the same
-// header and sections, the fields asked as inputs and saved at once; then the record's own page opens.
+// header, the sections at a form's width, the fields asked as inputs and saved at once; then the
+// record's own page opens.
 export function NewRecordView<M>({ docType, actions, title, breadcrumbs, created, openAt, groups, initial, form, create, errorFields, submitLabel, children }: Props<M>) {
   const onCreated = useOpenCreated(docType, created, openAt)
   const gate = createGate(actions, 'create')
@@ -39,7 +40,7 @@ export function NewRecordView<M>({ docType, actions, title, breadcrumbs, created
   if (gate === 'error' && !Array.isArray(actions)) return <ErrorState queries={[actions]} />
   if (gate !== 'ok') return <ForbiddenPage />
   return (
-    <Page title={title} breadcrumbs={breadcrumbs} withBack>
+    <Page centered title={title} breadcrumbs={breadcrumbs} withBack>
       <FieldForm
         groups={groups}
         initial={initial}

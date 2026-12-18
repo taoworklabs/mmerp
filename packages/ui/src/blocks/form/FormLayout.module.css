@@ -113,7 +113,10 @@
 }
 
 /* A page form's footer stays on screen however long the form. Pinned 1px past the edge so
-   FormBar can tell when the form runs on under it, and lift it off with a shadow. */
+   FormBar can tell when the form runs on under it; then its rule and background run the page's
+   whole width while the buttons keep to the form's edge. Drawn as a border image's outset, which
+   paints past the bar without widening what scrolls and is clipped by the scrolling area. At the
+   form's end (a document's form ends beside its context column) the rule is the form's width. */
 .bar {
   position: sticky;
   bottom: -1px;
@@ -124,7 +127,8 @@
 }
 
 .bar[data-stuck] {
-  box-shadow: var(--mmerp-shadow-footer);
+  border-top: none;
+  border-image: linear-gradient(to bottom, var(--mmerp-color-border) 0 1px, var(--mmerp-color-body) 1px) fill 0 / 0 / 0 100vmax;
 }
 
 .dot {

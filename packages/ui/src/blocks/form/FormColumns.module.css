@@ -1,0 +1,28 @@
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, var(--mmerp-form-width));
+  gap: var(--mmerp-space-xxl);
+  align-items: start;
+}
+
+.main {
+  min-width: 0;
+}
+
+.nav {
+  display: none;
+}
+
+/* 80em: the section list beside the form, held in view under the top of the scrolling area. */
+@media (min-width: 80em) {
+  .root:has(> .nav) {
+    grid-template-columns: minmax(0, var(--mmerp-form-width)) var(--mmerp-form-nav-width);
+  }
+
+  .nav {
+    display: block;
+    position: sticky;
+    top: var(--mmerp-space-lg);
+  }
+}
+

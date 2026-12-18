@@ -59,19 +59,19 @@ export const tokens = {
   // Radius follows role: tags 4; controls, frames and modals 6; menus 8; full for anything round
   // (avatars, dots, pills), a pill when the box is wider than tall.
   radius: { xs: 2, sm: 4, md: 6, lg: 8, full: '9999px' },
-  // Only overlays cast a shadow, and a footer while content scrolls under it.
+  // Only overlays cast a shadow.
   shadow: {
     xs: '0 1px 1px #1E1F2140, 0 0 1px #1E1F214F',
     sm: '0 1px 1px #1E1F2140, 0 0 1px #1E1F214F',
     md: '0 8px 12px #1E1F2126, 0 0 1px #1E1F214F',
-    footer: '0 -6px 8px -6px #1E1F2126',
   },
   controlHeight: { xs: 24, sm: 30, lg: 40 },
   // Table rows per density; the header row is a step shorter than a body row.
   tableRowHeight: { compact: 32, standard: 40, comfortable: 48 },
   tableHeaderHeight: { compact: 28, standard: 36, comfortable: 40 },
+  // form and formNav are a new record's form and the section list beside it.
   // context and contextMax bound a record page's aside (relations, files, activity), which grows with the page.
-  layoutWidth: { content: 1200, side: 360, aside: 480, context: 340, contextMax: 560 },
+  layoutWidth: { content: 1200, form: 840, formNav: 200, side: 360, aside: 480, context: 340, contextMax: 560 },
   filterWidth: { search: 280, searchMin: 160, chip: 320, menu: 240 },
   motionDuration: 150,
   touchTarget: 44,

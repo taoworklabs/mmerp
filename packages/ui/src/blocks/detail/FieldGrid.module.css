@@ -43,3 +43,24 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* Inputs sit on six columns from 520px, as a document's form does: half a row each, a third for a
+   value short whatever it holds (a date, a choice, a phone number), the row for span 2 or full,
+   since a new record's form never grows to three columns. */
+@container (min-width: 32.5rem) {
+  .root[data-inputs] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .root[data-inputs] > .cell {
+    grid-column: span 3;
+  }
+
+  .root[data-inputs] > [data-size='short'] {
+    grid-column: span 2;
+  }
+
+  .root[data-inputs] > :is([data-span='2'], [data-span='full']) {
+    grid-column: 1 / -1;
+  }
+}

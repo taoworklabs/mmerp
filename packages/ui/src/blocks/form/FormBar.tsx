@@ -13,7 +13,8 @@ export interface FormBarProps extends React.ComponentPropsWithRef<'div'> {
 }
 
 // FormBar is a form's footer: its buttons on the right, with status beside them. On a page it
-// sticks to the bottom of the screen, casting a shadow while the form runs on under it.
+// sticks to the bottom of the screen; while the form runs on under it, its rule runs the page's
+// whole width, and at the form's end it is the form's own rule again.
 function FormBarRoot({ children, status, className, ref, ...props }: FormBarProps) {
   const [stuck, setStuck] = useState(false)
   // The bar sits 1px past the screen's edge while pinned, so it is then never fully in view.

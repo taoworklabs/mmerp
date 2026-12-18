@@ -63,13 +63,16 @@ describe('FieldGrid', () => {
     expect(getComputedStyle(narrow.container.querySelector('dl')!).gridTemplateColumns.split(' ')).toHaveLength(1)
   })
 
-  it('holds inputs in the same columns', async () => {
+  it('holds inputs on six columns: half a row, a third when short, the row when full', async () => {
     await page.viewport(1300, 900)
     const { container } = await render(
-      <div style={{ width: 1000 }}>
+      <div style={{ width: 840 }}>
         <FieldGrid inputs>
           <FieldCell>
             <TextInput label="Họ tên" />
+          </FieldCell>
+          <FieldCell size="short">
+            <TextInput label="Ngày sinh" />
           </FieldCell>
           <FieldCell span="full">
             <TextInput label="Địa chỉ" />
@@ -79,9 +82,24 @@ describe('FieldGrid', () => {
     )
     const grid = container.querySelector('[data-inputs]') as HTMLElement
     expect(grid.tagName).toBe('DIV')
-    expect(getComputedStyle(grid).gridTemplateColumns.split(' ')).toHaveLength(3)
-    const cells = grid.children
-    expect(cells[1]!.getBoundingClientRect().width).toBeGreaterThan(cells[0]!.getBoundingClientRect().width * 2.9)
+    expect(getComputedStyle(grid).gridTemplateColumns.split(' ')).toHaveLength(6)
+    const [half, short, full] = [...grid.children].map((c) => c.getBoundingClientRect().width)
+    expect(short!).toBeLessThan(half!)
+    expect(full!).toBeCloseTo(840, 0)
+  })
+
+  it('stacks inputs in one column below 520px', async () => {
+    const { container } = await render(
+      <div style={{ width: 400 }}>
+        <FieldGrid inputs>
+          <FieldCell size="short">
+            <TextInput label="Ngày sinh" />
+          </FieldCell>
+        </FieldGrid>
+      </div>,
+    )
+    const grid = container.querySelector('[data-inputs]') as HTMLElement
+    expect(getComputedStyle(grid).gridTemplateColumns.split(' ')).toHaveLength(1)
   })
 })
 

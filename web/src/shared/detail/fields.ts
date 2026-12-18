@@ -45,6 +45,8 @@ export type FieldKind<V> = {
   width?: number
   // Columns a value of this kind takes by default: long text the whole row.
   span?: FieldSpan
+  // Creating, its input takes a third of the row: a value short whatever it holds (a date, a choice).
+  short?: boolean
 }
 
 export function defineKind<V>(kind: FieldKind<V>): FieldKind<V> {
@@ -60,6 +62,8 @@ export type Field<M> = {
   required?: boolean
   // Columns of its section's grid it takes beyond one: two, or the whole row (an address).
   span?: FieldSpan
+  // Creating, a third of the row for its input instead of half.
+  short?: boolean
   // Shown under the input while editing: what to enter, where it is used.
   hint?: string
   kind: FieldKind<unknown>
@@ -90,6 +94,9 @@ export type FieldGroup<M> = {
   // Creating, a group usually filled later (sensitive details) shows only this "Add …" button
   // until asked for.
   later?: string
+  // Creating, the first group not needed to create the record, and those after it, stand apart
+  // under a heading saying they can wait.
+  optional?: boolean
 }
 
 type Options<M, V> = {
@@ -126,6 +133,7 @@ export function defineFields<M>() {
       access: opts.access,
       required: opts.required,
       span: spanOf(opts, kind),
+      short: kind.short,
       hint: opts.hint,
       kind: kind as FieldKind<unknown>,
       read: (m) => m[key],
@@ -171,6 +179,7 @@ export function defineFields<M>() {
       label: opts.label,
       access: opts.access,
       span: spanOf(opts, kind),
+      short: kind.short,
       required: opts.required,
       hint: opts.hint,
       kind: kind as FieldKind<unknown>,

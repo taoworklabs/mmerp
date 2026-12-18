@@ -214,8 +214,8 @@ export function InputRow({ children }: { children: ReactNode }) {
 // FormActions is a form's footer: its buttons on the right. The submit button shows its busy
 // state only after 300ms, so quick saves do not flicker. After a failed submit a line beside
 // the buttons counts the fields still to fix and steps through them. On a page (no onCancel,
-// which only modals pass) the footer sticks to the bottom of the screen, casting a shadow while
-// the form runs on under it. Editing a record, it shows only once something is edited or a
+// which only modals pass) the footer sticks to the bottom of the screen, its rule across the
+// page. Editing a record, it shows only once something is edited or a
 // submit failed, says so and offers to discard the changes; creating one (cancelTo, the list to
 // go back to) it shows from the start, with Cancel.
 export function FormActions({ submitLabel, onCancel, cancelLabel, cancelTo }: { submitLabel: string; onCancel?: () => void; cancelLabel?: string; cancelTo?: string }) {

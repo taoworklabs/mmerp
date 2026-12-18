@@ -18,7 +18,7 @@ Run every item against the change before calling it done. An item that does not 
 - [ ] Status through `DocumentStatus` (documents) or `StatusBadge` (everything else).
 - [ ] Comments and history through `ActivityFeed` (`activity` on `DocumentPage`; on a `RecordPage` the "Hoạt động" tab, and `recent` in the overview's digest), never a history or discussion panel of their own.
 - [ ] Selection shown by the primary tint and primary text only.
-- [ ] Shadows only on overlays and a pinned form footer (`--mmerp-shadow-footer`); cards are `Paper withBorder`.
+- [ ] Shadows only on overlays; cards are `Paper withBorder`.
 
 ## Layout (`layout.md`)
 

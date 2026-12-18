@@ -92,6 +92,8 @@ export const Sticky: Story = {
 
     await waitFor(() => expect(bar).toHaveAttribute('data-stuck'))
     expect(Math.abs(bar.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1)
+    // Pinned, its rule runs past the bar, but nothing scrolls sideways for it.
+    expect(box.scrollWidth).toBe(box.clientWidth)
 
     box.scrollTop = box.scrollHeight
     await waitFor(() => expect(bar).not.toHaveAttribute('data-stuck'))
