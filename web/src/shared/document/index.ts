@@ -10,3 +10,7 @@ export { DocumentStatus, useStatusLabel, type DocStatus } from './DocumentStatus
 export { DocumentStatusFilter } from './DocumentStatusFilter'
 export { documentKeys } from './keys'
 export { useDocumentMutation } from './useDocumentMutation'
+export { type CatalogueItem, type ItemLine, replaceItem } from './lineItem'
+export { LinesPreview, PreviewNet, PreviewTotals, type PreviewRequest, type PreviewResponse } from './LinesPreview'
+export { usePickItem } from './usePickItem'
+export { LinePrice, LineUnit } from './LineCells'

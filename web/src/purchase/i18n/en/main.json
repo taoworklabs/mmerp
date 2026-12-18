@@ -11,7 +11,7 @@
   "purchase.doc.search": "Search documents",
   "purchase.doc.search_hint": "Number, supplier code or name",
   "purchase.doc.section.lines": "Lines",
-  "purchase.doc.section.lines_hint": "Price, discount and VAT rate come from the catalogue and can be changed on each line",
+  "purchase.doc.section.lines_hint": "Price and VAT rate come from the catalogue and can be changed on each line",
   "purchase.doc.section.lines_hint_ro": "Goods, services and the amounts settled",
   "purchase.doc.section.terms": "Terms",
   "purchase.doc.section.terms_hint": "Printed on the purchase order",

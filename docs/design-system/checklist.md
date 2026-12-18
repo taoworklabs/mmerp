@@ -49,7 +49,7 @@ Run every item against the change before calling it done. An item that does not 
 - [ ] Labels above, `*` on required, `mode: 'onBlur'`, server field errors through `errorFields`, others as the form banner.
 - [ ] `FormActions` without `onCancel` on a page, with it in a modal; a create page passes `cancelTo` (its list); submit never disabled to signal errors.
 - [ ] Same data, same field (`MonthField`, `IntegerField`, `MoneyField`…).
-- [ ] Lines in `LinesTable` inside `FormSection wide`; totals only from the server, with their note.
+- [ ] Lines in `LinesTable` inside `FormSection wide`; totals only from the server (stored, or `LinesPreview` while a draft is typed), with their note.
 
 ## Actions (`actions.md`)
 

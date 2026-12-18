@@ -120,49 +120,75 @@ The same data uses the same field everywhere (a month is never a text input chec
 
 ## Document lines
 
-A document with lines (quotation, order) edits them in `LinesTable`, inside a `FormSection wide`, in the main column of a `DocumentPage`, beside the context column like every document; a table wider than the column scrolls sideways inside itself:
+A document with lines (quotation, order) edits them in `LinesTable`, inside a `FormSection wide`, in the main column of a `DocumentPage`, beside the context column like every document; a table wider than the column scrolls sideways inside itself, its first column kept in view:
 
 ```
-# │ Item *        │ Description *   │ Qty * │ Unit price * │ Disc. % │ VAT *  │
-1 │ [MIN-LZ · …▾] │ [Máy in laser ] │ [  3] │ [ 3.900.000] │ [    0] │ [10%▾] │ 🗑
-2 │ [          ▾] │ [            ]  │ [  1] │ [         0] │ [    0] │ [   ▾] │ 🗑
+#  │ Item *            │ Description *        │ Qty *       │ Unit price * │ Disc. % │ VAT *   │ Net (đ)    │
+1  │ [MIN-LZ · Máy …▾] │ [Máy in laser HP M211] │ [   3] cái │ [ 3.900.000] │ [    0] │ [10% ▾] │ 11.700.000 │ 🗑
+⚠2 │ [GIAY-A4 · Gi…▾]  │ [Giấy A4 Double A    ] │ ⟦   0⟧ ram │ [    68.000] │ [    5] │ [10% ▾] │          — │ 🗑
 + Add line
-                                    Amounts as of the last save; save to recompute.
-                                                      Subtotal (đ)     19.200.000
-                                                      VAT (đ)           1.920.000
-                                                      Total (đ)        21.120.000
+                                                      Estimate; counted again when saved.
+                                                      Subtotal (đ)          11.700.000
+                                                      Discount (đ)                   0
+                                                      VAT (đ)                1.170.000
+                                                      Total (đ)             12.870.000
 ```
 
 ```tsx
 const lineColumns: LineColumn[] = [
-  { key: 'item', header: t('sales.line.item_col'), required: true, width: 200,
-    cell: (i, bare, line) => <ItemField name={`lines.${i}.item_id`} label={t('sales.line.item', { n: i + 1 })} bare={bare} onPicked={…} /> },
-  { key: 'quantity', header: t('sales.line.quantity_col'), numeric: true, required: true, width: 96,
-    cell: (i, bare) => <DecimalField name={`lines.${i}.quantity`} label={t('sales.line.quantity', { n: i + 1 })} bare={bare} required scale={3} min={0} /> },
+  { key: 'item', header: t('sales.line.item_col'), required: true, width: 220, field: 'item_id',
+    cell: (i, bare) => <ItemField name={`lines.${i}.item_id`} label={t('sales.line.item', { n: i + 1 })} bare={bare} onPicked={(it, previous) => pick(i, it, previous)} /> },
+  { key: 'quantity', header: t('sales.line.quantity_col'), numeric: true, required: true, width: 128, field: 'quantity',
+    cell: (i, bare) => <CellAside aside={<LineUnit index={i} />}><DecimalField name={`lines.${i}.quantity`} label={t('sales.line.quantity', { n: i + 1 })} bare={bare} required scale={3} min={0} /></CellAside> },
+  { key: 'net', header: t('sales.line.net_col'), numeric: true, width: 128, value: (l) => formatNumber(l.amount - l.discount),
+    cell: (i, bare) => <PreviewNet index={i} label={bare ? undefined : t('sales.line.net_col')} /> },
   …
 ]
 <FormSection title={t('sales.doc.section.lines')} description={…} icon={IconListDetails} wide>
   <FormRow>
-    <LinesTable
-      name="lines" label={t('sales.doc.section.lines')} columns={lineColumns}
-      newLine={() => ({ ...emptyLine })} addLabel={t('sales.line.add')}
-      lineLabel={(n) => t('sales.line.title', { n })} removeLabel={(n) => t('sales.line.remove', { n })}
-      minLines={1}
-      footer={doc && <LinesTotals note={t('sales.doc.totals_saved')} rows={[[t('sales.doc.subtotal'), formatNumber(doc.subtotal)], …, [t('sales.doc.total'), formatNumber(doc.total)]]} />}
-    />
+    <LinesPreview queryKey={salesKeys.docs.preview(kind)} fetch={(body, signal) => unwrap(api.POST('/sales/quotes/preview', { body, signal }))}>
+      <LinesTable
+        name="lines" label={t('sales.doc.section.lines')} columns={lineColumns} interaction="grid"
+        newLine={() => ({ ...emptyLine })} addLabel={t('sales.line.add')}
+        lineLabel={(n) => t('sales.line.title', { n })} removeLabel={(n) => t('sales.line.remove', { n })}
+        minLines={1}
+        footer={<PreviewTotals labels={{ subtotal: t('sales.doc.subtotal'), … }} />}
+      />
+    </LinesPreview>
   </FormRow>
 </FormSection>
 ```
 
-- A column's `width` is kept as the frame grows; exactly one column, the widest text (description, item, name), has no width and takes the rest (200px at least). A frame too narrow scrolls sideways. Amounts go last, next to the remove button and the totals. The header marks required columns with `*`, unless every column is required.
+- A column's `width` is kept as the frame grows; exactly one column, the widest text (description, item, name), has no width and takes the rest (200px at least). A frame too narrow scrolls sideways. Amounts go last, next to the remove button and the totals. The header marks required columns with `*`, never each cell, unless every column is required. A column required only under a condition (a lot for a lot-tracked item) has no `*`; its error shows at the cell when the condition holds.
 - One row per line, `#` first, a grey remove button last (no confirmation: Discard covers mistakes; hidden at `minLines`). "Add line" appends an empty line at the end.
-- Cells use the normal fields with `bare`; their `aria-label` names the line ("Số lượng (1)"). Numeric cells are right-aligned without spin buttons.
-- Keyboard: Tab moves cell by cell; Enter moves to the next cell instead of submitting (an open dropdown keeps Enter to pick).
-- **Totals are the server's.** Rounding happens only on the server, so the footer shows the stored totals with a note that they are as of the last save; a new document shows none. Never multiply, divide, apply a percentage or round money in the screen. Adding or subtracting stored amounts of one document (net = amount − discount) is exact and allowed only when the API sends no field for it.
+- Cells use the normal fields with `bare`; their `aria-label` names the line ("Số lượng (1)"). Numeric cells are right-aligned without spin buttons. A short text after an input (the unit after a quantity, a mark after a price) goes in `CellAside`.
 - Line errors from the server map in `errorFields` to `lines.*.<field>`: `Form` puts the error on the line the server's `line` parameter names (1-based); without it the error is the form's banner.
-- Below 1024px each line is a card with labelled fields.
+- Below 1024px each line is a card with labelled fields, and errors sit under the input as in any form.
 - Rows saved on their own, apart from the document's form (a payroll's adjustments), sit in a `Section` holding its own `Form`, `LinesTable` and page `FormActions`; see `hrm/components/AdjustmentsSection.tsx`. A table never goes into a `FormModal`.
-- A read-only document (no `edit` in `allowed_actions`) shows its lines with `LinesTable readOnly lines={…}`: the same columns, each column's `value` as text (a column without `cell`, such as the net amount, shows only there; one without `value` only while editing), all from the stored line; then `LinesTotals` without the note. It needs no form, so a document's card can show it too.
+- A read-only document (no `edit` in `allowed_actions`) shows its lines with `LinesTable readOnly lines={…}`: the same columns, each column's `value` as text, all from the stored line; then `LinesTotals` without the note. It needs no form, so a document's card can show it too.
+
+### Grid entry
+
+`interaction="grid"` is the way lines are entered: a quotation, a sales order and a purchase order use it. The other lines tables keep `basic` (Tab, and Enter to the next cell) until each is checked with it; then `basic` goes. In a grid every editable column names its `field`.
+
+| Key | In a text or number cell | In a closed picker (item, VAT rate) | In an open list |
+| --- | --- | --- | --- |
+| Enter | Next cell; past the line's end, the next line's first; past the last line's end, a new line (unless the last has no item) | Same | Picks |
+| Up / Down | Same column, line above / below (a number does not step) | Opens the list | Moves in the list |
+| Left / Right | Next cell once the caret is at the text's edge | — | — |
+| Space | Types | Opens a select | — |
+| Tab, Shift+Tab | The browser's order | Same | Closes the list, next cell |
+
+- Picking an item moves focus to the quantity with its value selected, to type over (to the description first while it is empty). A new line focuses its item; removing a line focuses the remove button that took its place, else the add button. A focused cell scrolls clear of the sticky footer.
+- **Changing a line's item** (`usePickItem`, `replaceItem`): price, VAT rate, unit and code follow the new item, and so does the description, which is printed for the customer. Quantity and discount are the user's and stay, the quantity also when the unit changes. When that replaces what the user typed, or the unit under the quantity changes, an Undo toast says so (`notifyUndo`); Undo restores the whole line. Never a confirmation dialog.
+- **Errors in cells** do not grow the line: the input takes the error border, the message stays linked by `aria-describedby` for screen readers (the kit's `CellErrors`) and shows beside the cell while it has focus or the pointer, and the line's `#` gets a danger icon (not colour alone) whose tooltip lists the line's messages. A failed save focuses the first invalid cell; the footer's count and "next" step through the rest. Forms elsewhere keep the message under the input.
+- The item picker's options read "code · name" with the unit and catalogue price under it; a unit price that differs from the catalogue's (known for an item picked in the form) shows an info mark, since a lower price counts as discount for approval.
+
+### Amounts while typing
+
+**Money is the server's.** Rounding happens only on the server: never multiply, divide, apply a percentage or round money in the screen. Adding or subtracting stored amounts of one document (net = amount − discount) is exact and allowed only when the API sends no field for it.
+
+While a draft is edited, `LinesPreview` asks the document's preview endpoint (`POST …/preview`, the save's own computation, writing nothing) for the lines that have an item, quantity, price and VAT rate, 400ms after the last change; the whole document at once, since VAT rounded over the document ties the lines together. `PreviewNet` shows each line's net and `PreviewTotals` the totals, with a one-line note: "Estimate; counted again when saved", "Counting…" (the last figures dimmed), "Choose the date and org unit…", or "Couldn't price the lines · Retry". A line a save would refuse shows "—" and the reason. A newer request cancels an older one and only the answer to the latest request shows. Nothing here blocks typing or saving, and the save always computes again. A read-only document shows its stored totals.
 
 ## Editing a record's values
 

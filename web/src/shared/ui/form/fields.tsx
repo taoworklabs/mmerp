@@ -177,7 +177,21 @@ export function useClearing(clearable: boolean | undefined, label: string): { cl
 
 // SelectField can be typed into when there are more than seven options, or when onSearch looks
 // them up as the user types. onChange runs after the user picks, e.g. to fill other fields from the choice.
-export function SelectField(props: Base & { data: Option[]; clearable?: boolean; onSearch?: (q: string) => void; onChange?: (v: string | null) => void }) {
+// The searchable form also takes renderOption (an option of more than its label), loading and
+// nothingFound (what an empty list says).
+export function SelectField(
+  props: Base & {
+    data: Option[]
+    clearable?: boolean
+    onSearch?: (q: string) => void
+    // previous is the value before this pick.
+    onChange?: (v: string | null, previous: string | null) => void
+    renderOption?: (o: Option) => ReactNode
+    loading?: boolean
+    nothingFound?: ReactNode
+  },
+) {
+  const { t } = useTranslation()
   const clearing = useClearing(props.clearable, props.label)
   const { field, common, place, text } = useField(props)
   if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{optionLabel(props.data, field.value)}</ReadValue>)
@@ -186,11 +200,23 @@ export function SelectField(props: Base & { data: Option[]; clearable?: boolean;
     data: props.data,
     value: field.value ?? null,
     onChange: (v: string | null) => {
+      const previous = field.value as string | null
       field.onChange(v)
-      props.onChange?.(v)
+      props.onChange?.(v, previous)
     },
   }
-  if (props.data.length > 7 || props.onSearch) return place(<Combobox {...shared} {...clearing} onSearchChange={props.onSearch} nothingFound="—" />)
+  if (props.data.length > 7 || props.onSearch)
+    return place(
+      <Combobox
+        {...shared}
+        {...clearing}
+        onSearchChange={props.onSearch}
+        renderOption={props.renderOption}
+        loading={props.loading}
+        loadingLabel={props.loading ? t('shared.form.searching') : undefined}
+        nothingFound={props.nothingFound ?? '—'}
+      />,
+    )
   return place(<Select {...shared} {...clearing} />)
 }
 

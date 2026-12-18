@@ -1,0 +1,4 @@
+/* An icon in a line's cell sits on the text's line. */
+.mark {
+  display: inline-flex;
+}

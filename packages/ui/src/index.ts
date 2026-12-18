@@ -32,7 +32,7 @@ export { toast, Toaster, type ToastOptions, type ToasterProps } from './primitiv
 export { Indicator, type IndicatorProps } from './primitives/feedback/Indicator.tsx'
 export { ThemeIcon, type ThemeIconProps } from './primitives/data-display/ThemeIcon.tsx'
 export { Avatar, type AvatarProps } from './primitives/data-display/Avatar.tsx'
-export { Field, type FieldProps } from './primitives/input/Field.tsx'
+export { CellErrors, Field, type FieldProps } from './primitives/input/Field.tsx'
 export { TextInput, type TextInputProps } from './primitives/input/TextInput.tsx'
 export { PasswordInput, type PasswordInputProps } from './primitives/input/PasswordInput.tsx'
 export { Textarea, type TextareaProps } from './primitives/input/Textarea.tsx'

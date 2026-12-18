@@ -3,11 +3,11 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Order, type OrderFields, type LineInput } from '@/shared/api/purchase'
-import { useDocumentMutation } from '@/shared/document'
+import { LinePrice, LinesPreview, LineUnit, PreviewNet, PreviewTotals, useDocumentMutation, usePickItem, type CatalogueItem } from '@/shared/document'
 import { formatDecimal, formatNumber } from '@/shared/i18n'
-import { DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, LinesTotals, MoneyField, OrgUnitField, SelectField, TextField, type ErrorFields, type LineColumn } from '@/shared/ui/form'
+import { CellAside, DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, LinesTotals, MoneyField, OrgUnitField, SelectField, TextField, type ErrorFields, type LineColumn } from '@/shared/ui/form'
 import { useVatRates } from '@/shared/master'
-import { orderDocType } from '../keys'
+import { orderDocType, purchaseKeys } from '../keys'
 import { SupplierField, ItemField } from './pickers'
 
 type LineValues = {
@@ -18,6 +18,9 @@ type LineValues = {
   unit_price: number | null
   discount_percent: string
   vat_rate: string | null
+  // Shown, never sent: the item's unit, and the item as picked in this form.
+  unit?: string
+  catalogue?: CatalogueItem
 }
 
 type Values = {
@@ -49,6 +52,7 @@ function defaults(doc?: Order): Values {
           unit_price: l.unit_price,
           discount_percent: l.discount_percent,
           vat_rate: l.vat_rate,
+          unit: l.unit,
         }))
       : [{ ...emptyLine }],
   }
@@ -87,6 +91,7 @@ export function DocForm({ doc, onCreated }: Props) {
   const date = form.watch('date')
   const editable = doc ? doc.allowed_actions.includes('edit') : true
   const ro = !editable
+  const pick = usePickItem(form)
 
   async function save(v: Values) {
     const body: OrderFields = {
@@ -115,14 +120,16 @@ export function DocForm({ doc, onCreated }: Props) {
     await onCreated?.(id)
   }
 
-  // The item cell fills description, price and VAT from the catalogue; each stays editable.
-  // Read-only lines show the stored amounts: the discount and the net instead of the percentage.
+  // The item cell fills description, price, VAT and unit from the catalogue; each but the unit
+  // stays editable. Read-only lines show the stored amounts: the discount and the net instead of
+  // the percentage. While editing, the net is the server's preview.
   const lineColumns: LineColumn<Line>[] = [
     {
       key: 'item',
       header: t('purchase.line.item_col'),
       required: true,
-      width: 200,
+      width: 220,
+      field: 'item_id',
       cell: (i, bare, line) => (
         <ItemField
           name={`lines.${i}.item_id`}
@@ -131,11 +138,7 @@ export function DocForm({ doc, onCreated }: Props) {
           current={
             doc?.lines[i] && String(doc.lines[i].item_id) === line.item_id ? { id: doc.lines[i].item_id, code: doc.lines[i].item_code, name: doc.lines[i].description } : undefined
           }
-          onPicked={(it) => {
-            form.setValue(`lines.${i}.description`, it.name, { shouldDirty: true })
-            form.setValue(`lines.${i}.unit_price`, it.price, { shouldDirty: true })
-            form.setValue(`lines.${i}.vat_rate`, it.vat_rate, { shouldDirty: true })
-          }}
+          onPicked={(it, previous) => pick(i, it, previous)}
         />
       ),
     },
@@ -143,6 +146,7 @@ export function DocForm({ doc, onCreated }: Props) {
       key: 'description',
       header: t('purchase.line.description_col'),
       required: true,
+      field: 'description',
       value: (l) => l.description,
       cell: (i, bare) => <TextField name={`lines.${i}.description`} label={t('purchase.line.description', { n: i + 1 })} bare={bare} required maxLength={500} />,
     },
@@ -151,9 +155,14 @@ export function DocForm({ doc, onCreated }: Props) {
       header: t('purchase.line.quantity_col'),
       numeric: true,
       required: true,
-      width: 96,
+      width: 128,
+      field: 'quantity',
       value: (l) => `${formatDecimal(l.quantity, 3)} ${l.unit}`,
-      cell: (i, bare) => <DecimalField name={`lines.${i}.quantity`} label={t('purchase.line.quantity', { n: i + 1 })} bare={bare} required scale={3} min={0} />,
+      cell: (i, bare) => (
+        <CellAside aside={<LineUnit index={i} />}>
+          <DecimalField name={`lines.${i}.quantity`} label={t('purchase.line.quantity', { n: i + 1 })} bare={bare} required scale={3} min={0} />
+        </CellAside>
+      ),
     },
     {
       key: 'unit_price',
@@ -161,14 +170,20 @@ export function DocForm({ doc, onCreated }: Props) {
       numeric: true,
       required: true,
       width: 128,
+      field: 'unit_price',
       value: (l) => formatNumber(l.unit_price),
-      cell: (i, bare) => <MoneyField name={`lines.${i}.unit_price`} label={t('purchase.line.unit_price', { n: i + 1 })} bare={bare} required />,
+      cell: (i, bare) => (
+        <CellAside aside={<LinePrice index={i} />}>
+          <MoneyField name={`lines.${i}.unit_price`} label={t('purchase.line.unit_price', { n: i + 1 })} bare={bare} required />
+        </CellAside>
+      ),
     },
     {
       key: 'discount',
       header: t(ro ? 'purchase.line.discount_col' : 'purchase.line.discount_percent_col'),
       numeric: true,
       width: 88,
+      field: 'discount_percent',
       value: (l) => (l.discount ? formatNumber(l.discount) : ''),
       cell: (i, bare) => <DecimalField name={`lines.${i}.discount_percent`} label={t('purchase.line.discount', { n: i + 1 })} bare={bare} scale={2} min={0} />,
     },
@@ -176,11 +191,19 @@ export function DocForm({ doc, onCreated }: Props) {
       key: 'vat_rate',
       header: t('purchase.line.vat_rate_col'),
       required: true,
-      width: 112,
+      width: 96,
+      field: 'vat_rate',
       value: (l) => vat.label(l.vat_rate),
       cell: (i, bare) => <SelectField name={`lines.${i}.vat_rate`} label={t('purchase.line.vat_rate', { n: i + 1 })} bare={bare} required data={vat.options(date)} />,
     },
-    { key: 'net', header: t('purchase.line.net_col'), numeric: true, value: (l) => formatNumber(l.amount - l.discount) },
+    {
+      key: 'net',
+      header: t('purchase.line.net_col'),
+      numeric: true,
+      width: 128,
+      value: (l) => formatNumber(l.amount - l.discount),
+      cell: (i, bare) => <PreviewNet index={i} label={bare ? undefined : t('purchase.line.net_col')} />,
+    },
     // Only stock lines carry what was received.
     ...(ro && doc?.status === 'posted' ? [{ key: 'received', header: t('purchase.line.received_col'), numeric: true, value: (l: Line) => l.received && formatDecimal(l.received, 3) }] : []),
     ...(ro && doc?.status === 'posted' ? [{ key: 'invoiced', header: t('purchase.line.invoiced_col'), numeric: true, value: (l: Line) => l.invoiced && formatDecimal(l.invoiced, 3) }] : []),
@@ -223,20 +246,32 @@ export function DocForm({ doc, onCreated }: Props) {
               columns={lineColumns}
               lines={doc.lines}
               lineLabel={(n) => t('purchase.line.title', { n })}
-              footer={<Totals doc={doc} saved={false} />}
+              footer={<Totals doc={doc} />}
             />
           ) : (
-            <LinesTable
-              name="lines"
-              label={t('purchase.doc.section.lines')}
-              columns={lineColumns}
-              newLine={() => ({ ...emptyLine })}
-              addLabel={t('purchase.line.add')}
-              lineLabel={(n) => t('purchase.line.title', { n })}
-              removeLabel={(n) => t('purchase.line.remove', { n })}
-              minLines={1}
-              footer={doc && <Totals doc={doc} saved />}
-            />
+            <LinesPreview queryKey={purchaseKeys.orders.preview()} fetch={(body, signal) => unwrap(api.POST('/purchase/orders/preview', { body, signal }))}>
+              <LinesTable
+                name="lines"
+                label={t('purchase.doc.section.lines')}
+                columns={lineColumns}
+                newLine={() => ({ ...emptyLine })}
+                addLabel={t('purchase.line.add')}
+                lineLabel={(n) => t('purchase.line.title', { n })}
+                removeLabel={(n) => t('purchase.line.remove', { n })}
+                minLines={1}
+                interaction="grid"
+                footer={
+                  <PreviewTotals
+                    labels={{
+                      subtotal: t('purchase.doc.subtotal'),
+                      discount_total: t('purchase.doc.discount_total'),
+                      vat_total: t('purchase.doc.vat_total'),
+                      total: t('purchase.doc.total'),
+                    }}
+                  />
+                }
+              />
+            </LinesPreview>
           )}
         </FormRow>
       </FormSection>
@@ -250,12 +285,11 @@ export function DocForm({ doc, onCreated }: Props) {
   )
 }
 
-// Totals are the stored amounts; on a draft being edited they are those of the last save.
-function Totals({ doc, saved }: { doc: Order; saved: boolean }) {
+// Totals are the stored amounts of an order no longer edited.
+function Totals({ doc }: { doc: Order }) {
   const { t } = useTranslation()
   return (
     <LinesTotals
-      note={saved ? t('purchase.doc.totals_saved') : undefined}
       rows={[
         [t('purchase.doc.subtotal'), formatNumber(doc.subtotal)],
         [t('purchase.doc.discount_total'), formatNumber(doc.discount_total)],

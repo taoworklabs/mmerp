@@ -69,7 +69,7 @@
   "sales.doc.search": "Search documents",
   "sales.doc.search_hint": "Number, customer code or name",
   "sales.doc.section.lines": "Lines",
-  "sales.doc.section.lines_hint": "Price, discount and VAT rate come from the catalogue and can be changed on each line",
+  "sales.doc.section.lines_hint": "Price and VAT rate come from the catalogue and can be changed on each line",
   "sales.doc.section.lines_hint_ro": "Goods, services and the amounts settled",
   "sales.doc.section.terms": "Terms",
   "sales.doc.section.terms_hint": "Printed on quotations and orders",
