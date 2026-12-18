@@ -46,6 +46,7 @@ import {
   Combobox,
   DataTable,
   DateInput,
+  Divider,
   FieldCell,
   FieldGrid,
   FieldPopover,
@@ -747,7 +748,7 @@ const sections = [
 // A section of the form: focusable, for the section list to move to.
 function FormPart({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <Panel id={id} tabIndex={-1} plain title={title} style={{ scrollMarginTop: 'var(--mmerp-space-lg)', outline: 'none' }}>
+    <Panel id={id} tabIndex={-1} plain title={title}>
       {children}
     </Panel>
   )
@@ -841,7 +842,9 @@ function NewScreen({ go }: { go: (route: Route) => void }) {
               </FieldGrid>
             </FormPart>
           </SectionStack>
-          <Stack gap="lg" style={{ marginTop: 'var(--mmerp-space-md)', paddingTop: 'var(--mmerp-space-lg)', borderTop: '1px solid var(--mmerp-color-border)' }}>
+          {/* The sections that can wait, apart under a heading of their own. */}
+          <Stack gap="lg">
+            <Divider />
             <Stack gap="xxxs">
               <Text size="sm" weight={600}>
                 Thông tin bổ sung
