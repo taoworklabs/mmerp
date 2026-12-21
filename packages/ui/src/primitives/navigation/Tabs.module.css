@@ -44,6 +44,11 @@
   padding-inline: var(--mmerp-section-padding);
 }
 
+/* A list that scrolls sideways clips an outer ring, and the pixel the tab lays over the rule. */
+.tab:focus-visible {
+  outline-offset: -3px;
+}
+
 .tab[data-active] {
   color: var(--mmerp-color-text);
   border-bottom-color: var(--mmerp-color-primary-6);

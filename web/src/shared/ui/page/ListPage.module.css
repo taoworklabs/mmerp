@@ -32,4 +32,13 @@
   .content > :not(:global([data-table])) {
     margin-inline: var(--mmerp-list-inset);
   }
+
+  /* Room for the focus ring of a control at the very top or bottom, which the scroll would clip. */
+  .content > :first-child:not(:global([data-table])) {
+    margin-top: var(--mmerp-space-xxs);
+  }
+
+  .content > :last-child:not(:global([data-table])) {
+    margin-bottom: var(--mmerp-space-xxs);
+  }
 }

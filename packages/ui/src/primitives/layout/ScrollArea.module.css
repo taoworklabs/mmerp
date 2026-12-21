@@ -17,6 +17,11 @@
   overscroll-behavior: contain;
 }
 
+/* The root clips everything past the viewport, an outer ring included. */
+.viewport:focus-visible {
+  outline-offset: -2px;
+}
+
 .scrollbar {
   display: flex;
   touch-action: none;

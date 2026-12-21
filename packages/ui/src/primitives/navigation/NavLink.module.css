@@ -28,6 +28,12 @@
   background: var(--mmerp-color-gray-light);
 }
 
+/* A row fills its list, which usually scrolls and so clips whatever runs past it: the ring goes
+   inside the row. */
+.root:focus-visible {
+  outline-offset: -2px;
+}
+
 .root[data-active] {
   background: var(--mmerp-color-primary-light);
   color: var(--mmerp-color-primary-light-color);

@@ -38,6 +38,12 @@
   outline-offset: 2px;
 }
 
+/* Tabbing scrolls the next control just into view; the margin brings its ring along, or the edge of
+   the scrolling area would cut it. */
+:where(a, button, input, select, textarea, [tabindex]) {
+  scroll-margin: var(--mmerp-space-xs);
+}
+
 /* Composite inputs draw their focus ring around the whole control, including its adornments. */
 [data-mmerp-control]:has(input:focus-visible, button:focus-visible),
 /* A select is a button, but its box looks like an input: it keeps an input's ring when clicked, and
