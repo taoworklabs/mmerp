@@ -24,6 +24,8 @@
   border: 1px solid var(--mmerp-color-border);
   border-radius: var(--mmerp-radius-md);
   overflow: auto;
+  /* Hidden text ("unread") scrolls with the rows instead of stretching the page. */
+  position: relative;
   scrollbar-width: thin;
 }
 

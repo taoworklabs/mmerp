@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { Burger } from '../navigation/Burger.tsx'
 import { AppShell } from './AppShell.tsx'
+import { Group } from './Group.tsx'
+import { VisuallyHidden } from './VisuallyHidden.tsx'
 
 const meta: Meta<typeof AppShell> = {
   title: 'Layout/AppShell',
@@ -59,6 +61,28 @@ export const CollapsedRail: Story = {
 
     await userEvent.click(canvas.getByRole('button', { name: 'Thu gọn/mở rộng thanh bên' }))
     await waitFor(() => expect(navbar.getBoundingClientRect().width).toBe(240))
+  },
+}
+
+// Only main scrolls: text hidden far down a long page must not make the window scroll as well.
+export const HiddenTextBelowFold: Story = {
+  tags: ['!dev', '!autodocs'],
+  render: () => (
+    <AppShell header={<div>Thanh đầu trang</div>}>
+      <div style={{ flex: 'none', height: 3000 }}>Nội dung dài</div>
+      <Group gap="sm" wrap={false}>
+        <span aria-hidden>••••••</span>
+        <VisuallyHidden>Đã ẩn</VisuallyHidden>
+        <button type="button">Hiện</button>
+      </Group>
+    </AppShell>
+  ),
+  play: async ({ canvasElement }) => {
+    const main = canvasElement.querySelector('main')!
+    expect(main.scrollHeight).toBeGreaterThan(main.clientHeight)
+    const page = canvasElement.ownerDocument.documentElement
+    // The story's own frame may add a margin; the hidden text sits 3000px down.
+    expect(page.scrollHeight).toBeLessThan(page.clientHeight + 100)
   },
 }
 

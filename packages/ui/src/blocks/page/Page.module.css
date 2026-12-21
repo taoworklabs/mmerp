@@ -50,6 +50,8 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  /* As on AppShell's main: hidden text scrolls with the content instead of stretching main. */
+  position: relative;
   scrollbar-width: thin;
 }
 

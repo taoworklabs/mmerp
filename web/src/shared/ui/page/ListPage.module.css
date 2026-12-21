@@ -23,6 +23,8 @@
   .content {
     min-height: 0;
     overflow: auto;
+    /* Hidden text scrolls with the content instead of stretching the page. */
+    position: relative;
     scrollbar-width: thin;
   }
 

@@ -75,4 +75,7 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  /* Holds absolutely placed content (visually hidden text): anchored to the page instead, it would
+     not scroll with main and would make the window scroll past it. */
+  position: relative;
 }
