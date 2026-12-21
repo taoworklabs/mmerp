@@ -29,7 +29,8 @@
     scrollbar-width: thin;
   }
 
-  .content > :not(:global([data-table])) {
+  /* A section brings its own padding. */
+  .content > :not(:global([data-table]), :global([data-mmerp-surface='section'])) {
     margin-inline: var(--mmerp-list-inset);
   }
 
