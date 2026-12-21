@@ -11,7 +11,10 @@
 }
 
 /* Composite inputs draw their focus ring around the whole control, including its adornments. */
-[data-mmerp-control]:has(input:focus-visible, button:focus-visible) {
+[data-mmerp-control]:has(input:focus-visible, button:focus-visible),
+/* A select is a button, but its box looks like an input: it keeps an input's ring when clicked, and
+   while its list holds the focus. */
+[data-mmerp-control]:has(button[role='combobox']:is(:focus, [aria-expanded='true'])) {
   outline: 2px solid var(--mmerp-color-primary-6);
   outline-offset: 2px;
 }

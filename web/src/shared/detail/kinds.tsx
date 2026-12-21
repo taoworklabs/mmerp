@@ -4,7 +4,7 @@ import type { ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
 import { calendarLocale, formatDate, formatMoney, formatNumber } from '@/shared/i18n'
 import { OrgUnitSelect, SensitiveValue, type Option } from '@/shared/ui/form'
-import { parseDate, useClearing } from '@/shared/ui/form/fields'
+import { parseDate, useClearing, useNothingFound } from '@/shared/ui/form/fields'
 import { icon } from '@/shared/ui/theme'
 import type { EditorProps, FieldKind } from './fields'
 
@@ -85,6 +85,7 @@ function DateEditor({ id, label, value, onChange, error, required, description, 
 function SelectEditor({ id, label, value, onChange, error, required, description, options, autoFocus, readOnly, onBlur }: EditorProps<Text | Num | Flag>) {
   const clearing = useClearing(!required, label)
   const data = options.choices as Option[]
+  const nothingFound = useNothingFound(data)
   // Choices are strings; a kind over ids or a flag turns them back.
   const back = (v: string) => (options.numeric ? Number(v) : options.flag ? v === 'true' : v)
   const shared = {
@@ -94,6 +95,7 @@ function SelectEditor({ id, label, value, onChange, error, required, description
     required,
     error,
     data,
+    nothingFound,
     value: value === null || value === undefined ? null : String(value),
     onChange: (v: string | null) => onChange(v === null ? v : back(v)),
     autoFocus,
@@ -101,7 +103,7 @@ function SelectEditor({ id, label, value, onChange, error, required, description
     onBlur,
   }
   // Typed into when the list is long, like the form's SelectField.
-  if (data.length > 7) return <Combobox {...shared} {...clearing} nothingFound="—" />
+  if (data.length > 7) return <Combobox {...shared} {...clearing} />
   return <Select {...shared} {...clearing} />
 }
 

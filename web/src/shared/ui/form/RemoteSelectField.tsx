@@ -129,6 +129,7 @@ export function RemoteSelect<T extends RemoteRow>({
   value: number | null
   onChange: (value: number | null) => void
 }) {
+  const { t } = useTranslation()
   const [text, setText] = useState('')
   const [q] = useDebouncedValue(text, 300)
   const [picked, setPicked] = useState<T>()
@@ -145,7 +146,7 @@ export function RemoteSelect<T extends RemoteRow>({
       autoFocus={autoFocus}
       data={options}
       value={value === null ? null : String(value)}
-      nothingFound="—"
+      nothingFound={found.isError ? t('shared.form.search_failed') : t('shared.form.nothing_found')}
       {...clearing}
       onSearchChange={(s) => setText(options.some((o) => o.label === s) ? '' : s)}
       onChange={(v) => {

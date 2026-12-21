@@ -25,6 +25,8 @@ export type SelectProps = FieldProps &
     value?: string | null
     defaultValue?: string | null
     onChange?(value: string | null): void
+    // What the list says when data is empty; needed wherever the options are not fixed.
+    nothingFound?: React.ReactNode
     placeholder?: string
   }
 
@@ -61,6 +63,7 @@ export function Select({
   value: valueProp,
   defaultValue = null,
   onChange: onChangeProp,
+  nothingFound,
   placeholder,
   clearable,
   clearLabel,
@@ -115,8 +118,14 @@ export function Select({
             )}
           </BaseSelect.Trigger>
           <BaseSelect.Portal>
-            <BaseSelect.Positioner sideOffset={4} className={optionStyles.positioner}>
+            {/* Below the field like every other list, not over it. */}
+            <BaseSelect.Positioner sideOffset={4} alignItemWithTrigger={false} className={optionStyles.positioner}>
               <BaseSelect.Popup className={optionStyles.popup}>
+                {data.length === 0 && (
+                  <div role="status" className={optionStyles.empty}>
+                    {nothingFound}
+                  </div>
+                )}
                 <BaseSelect.List>
                   {data.map((item) => (
                     <BaseSelect.Item key={item.value} value={item.value} disabled={item.disabled} className={optionStyles.option}>

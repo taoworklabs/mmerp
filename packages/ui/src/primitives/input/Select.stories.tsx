@@ -42,6 +42,38 @@ export const Default: Story = {
   render: (args) => <Controlled {...args} />,
 }
 
+// Without options the list says so, below the field, instead of opening as an empty box over it.
+export const Empty: Story = {
+  args: { value: null, data: [], placeholder: 'Chọn nhân viên', nothingFound: 'Không có lựa chọn nào.' },
+  render: (args) => <Controlled {...args} />,
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('combobox', { name: 'Người phụ trách' })
+    await userEvent.click(trigger)
+    const message = await within(canvasElement.ownerDocument.body).findByText('Không có lựa chọn nào.')
+    await waitFor(() => expect(message).toBeVisible())
+    await waitFor(() => expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(trigger.getBoundingClientRect().bottom))
+  },
+}
+
+// The box carries the same ring as a text input, open or closed, and the list opens below it.
+export const FocusRing: Story = {
+  tags: ['!dev', '!autodocs'],
+  args: { value: 'b' },
+  render: (args) => <Controlled {...args} />,
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('combobox', { name: 'Người phụ trách' })
+    const box = trigger.closest<HTMLElement>('[data-mmerp-control]')!
+    const ringed = () => expect(getComputedStyle(box).outlineStyle).toBe('solid')
+    await userEvent.click(trigger)
+    const option = await within(canvasElement.ownerDocument.body).findByRole('option', { name: data[0]!.label })
+    await waitFor(ringed)
+    await waitFor(() => expect(option.getBoundingClientRect().top).toBeGreaterThanOrEqual(box.getBoundingClientRect().bottom))
+    await userEvent.click(option)
+    await waitFor(() => expect(trigger).toHaveFocus())
+    ringed()
+  },
+}
+
 export const WithValue: Story = {
   args: { value: 'a' },
   render: (args) => <Controlled {...args} />,

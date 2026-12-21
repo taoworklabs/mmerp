@@ -175,10 +175,16 @@ export function useClearing(clearable: boolean | undefined, label: string): { cl
   return clearable ? { clearable: true, clearLabel: t('shared.form.clear', { field: label }) } : {}
 }
 
+// useNothingFound is what a list with nothing to pick says: it has no options at all, or none match.
+export function useNothingFound(data: Option[]) {
+  const { t } = useTranslation()
+  return data.length === 0 ? t('shared.form.no_options') : t('shared.form.nothing_found')
+}
+
 // SelectField can be typed into when there are more than seven options, or when onSearch looks
 // them up as the user types. onChange runs after the user picks, e.g. to fill other fields from the choice.
-// The searchable form also takes renderOption (an option of more than its label), loading and
-// nothingFound (what an empty list says).
+// nothingFound replaces what an empty list says, e.g. that it failed to load. The searchable form
+// also takes renderOption (an option of more than its label) and loading.
 export function SelectField(
   props: Base & {
     data: Option[]
@@ -193,11 +199,13 @@ export function SelectField(
 ) {
   const { t } = useTranslation()
   const clearing = useClearing(props.clearable, props.label)
+  const emptyText = useNothingFound(props.data)
   const { field, common, place, text } = useField(props)
   if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{optionLabel(props.data, field.value)}</ReadValue>)
   const shared = {
     ...common,
     data: props.data,
+    nothingFound: props.nothingFound ?? emptyText,
     value: field.value ?? null,
     onChange: (v: string | null) => {
       const previous = field.value as string | null
@@ -214,7 +222,6 @@ export function SelectField(
         renderOption={props.renderOption}
         loading={props.loading}
         loadingLabel={props.loading ? t('shared.form.searching') : undefined}
-        nothingFound={props.nothingFound ?? '—'}
       />,
     )
   return place(<Select {...shared} {...clearing} />)
@@ -226,6 +233,7 @@ const optionLabel = (data: Option[], value: string | null | undefined): ReactNod
 // MultiSelectField holds several values from a list (e.g. several approvers), typed into to narrow it.
 export function MultiSelectField(props: Base & { data: Option[]; max?: number }) {
   const { t } = useTranslation()
+  const nothingFound = useNothingFound(props.data)
   const { field, common, place, text } = useField(props)
   if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{((field.value ?? []) as string[]).map((v) => optionLabel(props.data, v)).join(', ')}</ReadValue>)
   return place(
@@ -235,7 +243,7 @@ export function MultiSelectField(props: Base & { data: Option[]; max?: number })
       value={field.value ?? []}
       // Past max a pick is ignored.
       onChange={(v) => (props.max !== undefined && v.length > props.max ? undefined : field.onChange(v))}
-      nothingFound="—"
+      nothingFound={nothingFound}
       removeLabel={(item) => t('shared.form.remove_item', { item })}
     />,
   )
