@@ -123,7 +123,7 @@
   position: absolute;
   inset-inline: 0;
   bottom: 0;
-  border-bottom: var(--mmerp-table-row-rule);
+  border-bottom: var(--mmerp-table-header-rule, var(--mmerp-table-row-rule));
   pointer-events: none;
 }
 

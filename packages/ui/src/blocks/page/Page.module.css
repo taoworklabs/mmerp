@@ -83,6 +83,12 @@
   padding-inline: var(--mmerp-page-inline);
   /* The column headers sit on the page's surface, part of the header block. */
   --mmerp-color-table-header: var(--mmerp-color-body);
+  /* With no tone of its own, the header is set off from the rows by a heavier rule. */
+  --mmerp-table-header-rule: 2px solid var(--mmerp-color-border);
+}
+
+.listBody [data-table] tbody {
+  --mmerp-table-row-rule: 1px solid var(--mmerp-color-border-subtle);
 }
 
 .listBody > [data-table] {

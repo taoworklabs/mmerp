@@ -157,9 +157,14 @@ export const List: Story = {
       const rule = getComputedStyle(cell, '::after')
       expect(rule.position).toBe('absolute')
       expect(rule.bottom).toBe('0px')
-      expect(rule.borderBottomWidth).toBe('1px')
+      expect(rule.borderBottomWidth).toBe('2px')
       expect(rule.borderBottomStyle).toBe('solid')
     }
+    // The rows below step back from the header: a thinner, lighter rule.
+    const headerColor = getComputedStyle(th, '::after').borderBottomColor
+    const row = getComputedStyle(table.querySelector('tbody td')!)
+    expect(row.borderBottomWidth).toBe('1px')
+    expect(row.borderBottomColor).not.toBe(headerColor)
   },
 }
 

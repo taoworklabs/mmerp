@@ -95,13 +95,14 @@
   --mmerp-color-dimmed: #505258;
   --mmerp-color-placeholder: #6B6E76;
   --mmerp-color-disabled: #F0F1F2;
-  --mmerp-color-border: #0B120E24;
+  --mmerp-color-border: #0000001A;
+  --mmerp-color-border-subtle: #0000000F;
   --mmerp-color-body: #FFFFFF;
   --mmerp-color-error: #AE2E24;
   --mmerp-color-elevation-surface: #FFFFFF;
   --mmerp-color-elevation-surface-sunken: #F8F8F8;
   --mmerp-color-table-header: #F4F5F6;
-  --mmerp-color-input-border: #0B120E33;
+  --mmerp-color-input-border: #00000026;
   --mmerp-color-overlay-backdrop: #1E1F2166;
   --mmerp-color-blue-light: #E7F5FF;
   --mmerp-color-blue-light-color: #1864AB;
