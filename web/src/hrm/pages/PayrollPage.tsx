@@ -1,20 +1,23 @@
 import { Button, Loader, Stack, Text } from '@mmerp/ui'
 import { IconCalculator, IconPrinter } from '@tabler/icons-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router'
 import { api, unwrap, type Payroll, type PayrollLine } from '@/shared/api/hrm'
 import { DocumentScreen, useDocumentMutation } from '@/shared/document'
-import { errorText, formatDateTime, formatMonth } from '@/shared/i18n'
+import { errorText, formatDateTime, formatMonth, formatNumber } from '@/shared/i18n'
 import { ExportButton, finished, jobError, useJobStatus } from '@/shared/jobs'
 import { useMe } from '@/shared/auth/me'
 import { Notice } from '@/shared/ui/Notice'
+import { useUnsaved } from '@/shared/ui/form'
 import { FormModal } from '@/shared/ui/page'
+import { Section } from '@/shared/ui/Section'
 import { icon } from '@/shared/ui/theme'
 import { AdjustmentsSection } from '../components/AdjustmentsSection'
 import { loaded } from '@/shared/ui/loaded'
 import { ModalFooter } from '@/shared/ui/ModalFooter'
 import { PayrollTable } from '../components/PayrollTable'
+import type { Facts } from '@/shared/detail'
 import { usePayroll } from '../hooks/usePayroll'
 import { payrollDocType } from '../keys'
 
@@ -23,6 +26,7 @@ const payslipTemplate = 'printing.hrm.payslip'
 
 export function PayrollPage() {
   const { t } = useTranslation()
+  const me = useMe()
   const id = Number(useParams().id)
   const [search, setSearch] = useSearchParams()
   const job = Number(search.get('job')) || null
@@ -36,7 +40,18 @@ export function PayrollPage() {
   if (!state.ok) return state.fallback
   const p = state.data
   const can = (a: string) => p.allowed_actions.includes(a)
+  const adjustments = p.adjustments?.length ?? 0
   const computing = job !== null && !finished(status.data) && !status.isError
+  // What an approver reads first: what is paid out, what it costs, and for how many.
+  const totals = (x: Payroll): Facts => {
+    const of = (k: 'net' | 'cost' | 'income_tax' | 'employees') => formatNumber(x.totals.reduce((n, r) => n + r[k], 0))
+    return [
+      { label: t('hrm.payroll.col.net'), value: of('net') },
+      { label: t('hrm.payroll.col.cost'), value: of('cost') },
+      { label: t('hrm.payroll.col.income_tax'), value: of('income_tax') },
+      { label: t('hrm.payroll.employees'), value: of('employees') },
+    ]
+  }
   return (
     <DocumentScreen
       docType={payrollDocType}
@@ -52,12 +67,29 @@ export function PayrollPage() {
       actions={computing ? [] : p.allowed_actions}
       printLabel={t('hrm.payroll.print_payslips')}
       printKind={payslipTemplate}
+      facts={p.computed_at ? totals(p) : []}
+      notice={<PayrollState payroll={p} computing={computing} failed={status.data?.state === 'failed' ? jobError(t, status.data) : status.isError ? errorText(t, status.error) : null} />}
+      tabs={[
+        {
+          value: 'lines',
+          label: t('hrm.payroll.tab.lines'),
+          content: (
+            <Section description={p.computed_at ? t('hrm.payroll.computed_at', { at: formatDateTime(p.computed_at, me.timezone) }) : t('hrm.payroll.no_lines')}>
+              {p.computed_at && <PayrollTable payroll={p} onPrint={can('print') ? setPayslipOf : undefined} />}
+            </Section>
+          ),
+        },
+        ...(can('adjust') || adjustments > 0
+          ? [
+              {
+                value: 'adjustments',
+                label: adjustments ? `${t('hrm.payroll.adjustments')} (${adjustments})` : t('hrm.payroll.adjustments'),
+                content: <AdjustmentsSection payroll={p} editable={can('adjust') && !computing} onQueued={follow} />,
+              },
+            ]
+          : []),
+      ]}
     >
-      <Stack gap="md">
-        <PayrollState payroll={p} computing={computing} failed={status.data?.state === 'failed' ? jobError(t, status.data) : status.isError ? errorText(t, status.error) : null} />
-        {p.computed_at && <PayrollTable payroll={p} onPrint={can('print') ? setPayslipOf : undefined} />}
-        <AdjustmentsSection payroll={p} editable={can('adjust') && !computing} onQueued={follow} />
-      </Stack>
       {payslipOf && (
         <FormModal open title={t('hrm.payroll.print_payslip')} onOpenChange={() => setPayslipOf(null)}>
           <Stack gap="md">
@@ -72,12 +104,25 @@ export function PayrollPage() {
   )
 }
 
-// ComputeButton queues a computation from the current sources, at the version on screen.
+// ComputeButton queues a computation from the current sources, at the version on screen. It reloads
+// the payroll, so adjustments not yet saved must be saved first.
 function ComputeButton({ payroll, busy, onQueued, onError }: { payroll: Payroll; busy: boolean; onQueued: (job: number) => void; onError: (e: string | null) => void }) {
   const { t } = useTranslation()
   const mutation = useDocumentMutation(payrollDocType, payroll.id, payroll.version)
   const [starting, setStarting] = useState(false)
+  const unsaved = useUnsaved()
+  // Refused over unsaved edits: the message goes once they are saved or dropped.
+  const [refused, setRefused] = useState(false)
+  useEffect(() => {
+    if (!refused || unsaved) return
+    setRefused(false)
+    onError(null)
+  }, [refused, unsaved, onError])
   async function compute() {
+    if (unsaved) {
+      setRefused(true)
+      return onError(t('hrm.payroll.save_first'))
+    }
     setStarting(true)
     onError(null)
     try {
@@ -103,7 +148,6 @@ function ComputeButton({ payroll, busy, onQueued, onError }: { payroll: Payroll;
 // done with overtime past the tax-free limits.
 function PayrollState({ payroll: p, computing, failed }: { payroll: Payroll; computing: boolean; failed: string | null }) {
   const { t } = useTranslation()
-  const me = useMe()
   if (computing)
     return (
       <Notice tone="info" icon={<Loader size="sm" label={t('shared.state.loading')} />} announce="polite">
@@ -130,11 +174,6 @@ function PayrollState({ payroll: p, computing, failed }: { payroll: Payroll; com
         <Notice tone="warning" title={t('hrm.payroll.warnings')}>
           {warned.map((l) => `${l.employee_code} · ${l.employee_name}: ${l.warnings.map((w) => t(`hrm.payroll.warning.${w}`)).join(', ')}`).join('; ')}
         </Notice>
-      )}
-      {p.computed_at && (
-        <Text size="sm" tone="dimmed">
-          {t('hrm.payroll.computed_at', { at: formatDateTime(p.computed_at, me.timezone) })}
-        </Text>
       )}
     </>
   )

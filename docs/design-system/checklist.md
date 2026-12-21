@@ -29,9 +29,9 @@ Run every item against the change before calling it done. An item that does not 
 - [ ] A record's own lists are full-width `RecordPage` tabs (first tab the overview, the tab on the URL; the tab body in `TabContent`; full `DataTable`s, not cards); its overview's context column is unframed sections (relations, digests, files, activity), and a document's context column is the same, growing with the page from 340px to 560px and unframed.
 - [ ] On a record's page: the subtitle holds code and identifiers only (phone and email as `contact`); `KeyFacts` are figures that lead to action, derived or from other records, never the record's own editable values nor a count a tab label already shows; relations go in `aside`; a value is shown in one place only.
 - [ ] A master record's status changes from `more` through `useStatusChange`, never as a field: confirmed with its consequence when it holds back other documents, with Undo when it does not.
-- [ ] On a document page, Approve / Reject are in the header (`ApprovalDecision`) and `ApprovalPanel` gets `decideElsewhere`; "Rút lại" confirms.
+- [ ] On a document page, Approve / Reject are in the header (`ApprovalDecision`) and the steps open from the status badge (`ApprovalStatus`), not a section of the page; "Rút lại" confirms.
 - [ ] People link to their profile (`EmployeeLink`); a phone is `tel:`, an email `mailto:`.
-- [ ] Every document keeps its context column, a wide table (lines, grid, payroll) scrolling sideways in the main column; the approval rule editor takes the whole width; form pages rely on the 1200px cap and record and document pages take the whole width, none setting its own.
+- [ ] Every document keeps its context column, a wide table (lines, grid) scrolling sideways in the main column, except a sheet (`tabs` on `DocumentScreen`: a payroll); the approval rule editor takes the whole width; form pages rely on the 1200px cap and record and document pages take the whole width, none setting its own.
 - [ ] Breadcrumb points to the record's own list.
 
 ## Tables (`tables.md`)

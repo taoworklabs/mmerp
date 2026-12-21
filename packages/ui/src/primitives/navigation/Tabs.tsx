@@ -28,15 +28,18 @@ export interface TabsListProps extends React.ComponentPropsWithRef<'div'> {
   onRule?: boolean
   // Few tabs on a narrow screen: they share the width evenly.
   grow?: boolean
+  // Focusing a tab opens it (the default); off where opening one may be refused, or the focus
+  // coming back from the question would ask it again.
+  activateOnFocus?: boolean
 }
 
-function List({ scroll, onRule, grow, tabIndex, className, ...props }: TabsListProps) {
+function List({ scroll, onRule, grow, activateOnFocus = true, tabIndex, className, ...props }: TabsListProps) {
   // Automatic activation on arrow focus: a user browsing tabs expects the panel to follow immediately.
   // scroll makes the list itself the scrollable region, so it needs its own tab stop for the a11y
   // rule that every scrollable region must be reachable by keyboard; callers may still override it.
   return (
     <BaseTabs.List
-      activateOnFocus
+      activateOnFocus={activateOnFocus}
       className={cx(styles.list, className)}
       data-scroll={scroll ? '' : undefined}
       data-on-rule={onRule ? '' : undefined}

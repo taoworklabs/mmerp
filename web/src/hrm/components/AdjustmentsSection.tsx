@@ -18,8 +18,10 @@ export function AdjustmentsSection({ payroll, editable, onQueued }: { payroll: P
   const { t } = useTranslation()
   const current = payroll.adjustments ?? []
   if (!editable)
-    return current.length === 0 ? null : (
-      <Section title={t('hrm.payroll.adjustments')}>
+    return current.length === 0 ? (
+      <Section description={t('hrm.payroll.no_adjustments')} />
+    ) : (
+      <Section>
         <DataTable
           label={t('hrm.payroll.adjustments')}
           rows={current}
@@ -54,7 +56,7 @@ function AdjustmentsForm({ payroll, onQueued }: { payroll: Payroll; onQueued: (j
   }
 
   return (
-    <Section title={t('hrm.payroll.adjustments')} description={t('hrm.payroll.adjustments_hint')}>
+    <Section description={t('hrm.payroll.adjustments_hint')}>
       <Form form={form} onSubmit={save}>
         <LinesTable
           name="items"
