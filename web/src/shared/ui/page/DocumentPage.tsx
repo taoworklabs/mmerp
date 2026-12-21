@@ -23,17 +23,17 @@ type Props = Omit<PageHeaderProps, 'actions' | 'leading' | 'tabs'> & {
   sections?: DocumentSection[]
   // Its files, before the activity.
   files?: DocumentSection | null
-  // Its values fill the page and more (a payroll): files and activity stay in the side
-  // column, not a long scroll away under them.
-  tall?: boolean
+  // A document of a few values, no lines of goods: its files and activity follow them in the main
+  // column, which they would leave empty, and the side column keeps what the approver weighs.
+  short?: boolean
   // Nothing on it is edited any more: its forms only read.
   locked?: boolean
   children: ReactNode
 }
 
 // DocumentPage: one document. Header with number, status and actions; the document's values in
-// the main column, then its files and activity; the approval and the sections, what an approver
-// weighs, in the side column (DetailPage). Below 1024px it is one column, the approval before the files, where the actions become a bar at the bottom. A wide lines table
+// the main column; approval, the sections, its files and activity in the side column (DetailPage), the
+// last two under the values of a `short` one. Below 1024px it is one column, the approval before the files, where the actions become a bar at the bottom. A wide lines table
 // scrolls inside the main column rather than taking the side column's place, so every document
 // reads the same way.
 // The page knows whether its form holds unsaved edits, so its actions can ask to save first; its
@@ -48,12 +48,12 @@ export function DocumentPage({ locked, ...props }: Props) {
   )
 }
 
-function DocumentLayout({ actions, error, approval, activity, sections = [], files, tall, children, ...header }: Omit<Props, 'locked'>) {
+function DocumentLayout({ actions, error, approval, activity, sections = [], files, short, children, ...header }: Omit<Props, 'locked'>) {
   const { t } = useTranslation()
   const wide = useMediaQuery(`(min-width: ${breakpoint.md})`, true)
   const record: DocumentSection[] = [...(files ? [files] : []), { key: 'activity', title: t('shared.document.tab.activity'), content: activity }]
   // In one column the approval still comes before the files and the activity.
-  const under = !tall && wide
+  const under = short && wide
   const side: DocumentSection[] = [{ key: 'approval', title: t('shared.document.tab.approval'), content: approval }, ...sections, ...(under ? [] : record)]
   return (
     <DetailPage
