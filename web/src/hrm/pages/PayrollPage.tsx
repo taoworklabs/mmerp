@@ -41,6 +41,7 @@ export function PayrollPage() {
     <DocumentScreen
       docType={payrollDocType}
       doc={p}
+      tall
       list={{ label: t('hrm.payrolls.title'), to: '/hrm/payrolls' }}
       subtitle={[p.legal_entity_name, formatMonth(p.period_start.slice(0, 7))]}
       extraActions={(onError) => (

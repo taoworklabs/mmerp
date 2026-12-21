@@ -68,14 +68,16 @@ export type DocumentViewProps = Header & {
   content?: ReactNode
   // A document-level error from its last action.
   error?: string | null
-  // The side column, in this order: approval, the page's own sections, attachments, activity.
+  // The side column: approval, then the page's own sections; attachments and activity follow the values.
   approval: ReactNode
   // What the document relates to (who else is away over a leave's days).
   aside?: DocumentSection[]
   attachments?: DocRef
   activity: DocRef
-  // A few values only: files and activity go under them instead of in the side column.
-  short?: boolean
+  // Values longer than the page (a payroll): files and activity stay in the side column.
+  tall?: boolean
+  // It only reads: no value is edited any more.
+  locked?: boolean
 }
 
 export type DetailViewProps = RecordViewProps | DocumentViewProps
@@ -146,7 +148,8 @@ function Frame(props: DetailViewProps & { files: Files }) {
         approval={props.approval}
         sections={props.aside}
         files={files}
-        short={props.short}
+        tall={props.tall}
+        locked={props.locked}
         activity={<ActivityFeed docType={props.activity.docType} id={props.activity.id} />}
       >
         {/* The document's column spaces its parts itself. */}

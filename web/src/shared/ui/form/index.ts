@@ -1,6 +1,6 @@
 export type { ErrorFields } from './errorFields'
 export { Form, FormActions, FormRow, FormSection, InputRow, UnsavedProvider, fieldId, useInvalidBadge, useLeaveGuard, useUnsaved } from './Form'
-export { DocumentForms, ReadValue, useDocumentForms } from './DocumentForms'
+export { DocumentForms, ReadValue, useDocumentForms, useLockedForm } from './DocumentForms'
 export { CheckboxField, CodeField, DateField, DecimalField, FileField, IntegerField, MoneyField, MonthField, MultiSelectField, PasswordField, SelectField, TextField, type Option } from './fields'
 export { CellAside, LinesTable, LinesTotals, type LineColumn } from './LinesTable'
 export { YearFilter } from './YearFilter'

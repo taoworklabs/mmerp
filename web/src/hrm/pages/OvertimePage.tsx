@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
-import { formatDate } from '@/shared/i18n'
 import { EmployeeLink } from '../components/EmployeeLink'
 import { OvertimeForm } from '../components/OvertimeForm'
 import { loaded } from '@/shared/ui/loaded'
@@ -27,7 +26,6 @@ export function OvertimePage() {
         <EmployeeLink key="employee" id={o.employee_id}>
           {o.employee_name}
         </EmployeeLink>,
-        formatDate(o.date),
       ]}
       subject={o.employee_name}
       attachments

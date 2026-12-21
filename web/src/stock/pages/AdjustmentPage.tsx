@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
-import { formatDate } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { AdjustmentForm } from '../components/AdjustmentForm'
 import { useAdjustment } from '../hooks/useStock'
@@ -21,7 +20,7 @@ export function AdjustmentPage() {
       docType={adjustmentDocType}
       doc={d}
       list={{ label: t('stock.adjustments.title'), to: list }}
-      subtitle={[`${d.warehouse_code} · ${d.warehouse_name}`, formatDate(d.date), d.reason]}
+      subtitle={[`${d.warehouse_code} · ${d.warehouse_name}`]}
       attachments
       printLabel={t('stock.adjustment.print')}
     >

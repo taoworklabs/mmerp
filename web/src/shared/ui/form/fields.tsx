@@ -5,7 +5,7 @@ import { useController, useFormContext, type RegisterOptions } from 'react-hook-
 import { useTranslation } from 'react-i18next'
 import { calendarLocale, formatDate, formatDecimal, formatMonthShort, formatNumber } from '@/shared/i18n'
 import { icon } from '../theme'
-import { ReadValue, useDocumentForms } from './DocumentForms'
+import { ReadValue, useDocumentForms, useLockedForm } from './DocumentForms'
 import { fieldId } from './Form'
 import classes from './Form.module.css'
 
@@ -52,6 +52,8 @@ export function TextField(
     maxLength?: number
     multiline?: boolean
     wide?: boolean
+    // Long text a locked document shows as "—" when empty, where having none says something.
+    showEmpty?: boolean
     autoComplete?: string
     // An example of the format ("VD: 0912 345 678"), only where the label does not make it plain.
     placeholder?: string
@@ -59,6 +61,7 @@ export function TextField(
   },
 ) {
   const { field, common, place, text } = useField(props, props.rules)
+  const locked = useLockedForm()
   const shared = {
     ...common,
     maxLength: props.maxLength,
@@ -68,6 +71,8 @@ export function TextField(
   }
   // Long text spans the whole row of a form grid through the kit's [data-full-row] hook.
   const row = (el: ReactElement) => (props.wide || props.multiline ? <div data-full-row="">{el}</div> : place(el))
+  // A locked document leaves out a note nobody wrote.
+  if (text && locked && props.multiline && !props.showEmpty && !field.value && !common.error) return null
   if (text) return row(<ReadValue id={common.id} label={props.label} error={common.error}>{field.value}</ReadValue>)
   if (props.multiline) return row(<Textarea {...shared} autosize minRows={2} onChange={(e) => field.onChange(e.currentTarget.value)} />)
   return row(<TextInput {...shared} type={props.type} autoComplete={props.autoComplete} onChange={(e) => field.onChange(e.currentTarget.value)} />)

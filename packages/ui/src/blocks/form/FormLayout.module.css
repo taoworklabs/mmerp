@@ -53,7 +53,7 @@
 
 /* A section's field grid: one column below 80em; from there six for "side" and "top" (a field
    takes half a row, a short one a third, a wide one the whole row), two from 48em and four from 80em for
-   "compact"; "wide" stays one column. Data entry gets taller fields than toolbars and filters. */
+   "compact"; "wide" and "list" stay one column. Data entry gets taller fields than toolbars and filters. */
 .fields {
   --mmerp-control-height: var(--mmerp-control-height-lg);
   display: grid;
@@ -86,6 +86,11 @@
   .fields[data-layout='compact'] {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+
+/* Rows of text, not inputs: as close as a FieldList's. */
+.fields[data-layout='list'] {
+  gap: var(--mmerp-space-xs);
 }
 
 /* After the spans above, so it wins over them; [data-full-row] is the same hook for a wrapper

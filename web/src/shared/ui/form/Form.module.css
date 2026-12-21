@@ -27,3 +27,8 @@
 .read > * {
   padding-inline: 0;
 }
+
+/* A locked document's value: one label width, so the values of all its sections line up. */
+.listed {
+  --field-list-label: min(10rem, 40%);
+}

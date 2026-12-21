@@ -111,7 +111,7 @@ export function TerminationForm({ doc, employeeId, onCreated }: Props) {
     ),
     handover: (
       <>
-        <TextField name="handover" label={t('hrm.termination.handover')} description={t('hrm.termination.handover_hint')} multiline wide maxLength={4000} readOnly={ro} />
+        <TextField name="handover" label={t('hrm.termination.handover')} description={t('hrm.termination.handover_hint')} multiline wide showEmpty maxLength={4000} readOnly={ro} />
         <TextField name="note" label={t('hrm.termination.note')} multiline wide maxLength={1000} readOnly={ro} />
       </>
     ),

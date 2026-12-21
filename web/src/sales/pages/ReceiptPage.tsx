@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
-import { formatDate, formatNumber } from '@/shared/i18n'
+import { formatNumber } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { ReceiptForm } from '../components/ReceiptForm'
 import { useReceipt } from '../hooks/useSales'
@@ -21,7 +21,7 @@ export function ReceiptPage() {
       docType={receiptDocType}
       doc={d}
       list={{ label: t('sales.receipts.title'), to: list }}
-      subtitle={[d.customer_name, d.org_unit_name, formatDate(d.date), t(`sales.receipt.method_${d.method}`), `${formatNumber(d.amount)} đ`]}
+      subtitle={[d.customer_name, `${formatNumber(d.amount)} đ`]}
       attachments
       printLabel={t('sales.receipt.print')}
     >

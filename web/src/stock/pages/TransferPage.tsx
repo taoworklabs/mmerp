@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
-import { formatDate } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { TransferForm } from '../components/TransferForm'
 import { useTransfer } from '../hooks/useStock'
@@ -21,7 +20,7 @@ export function TransferPage() {
       docType={transferDocType}
       doc={d}
       list={{ label: t('stock.transfers.title'), to: list }}
-      subtitle={[`${d.from_warehouse_code} → ${d.to_warehouse_code}`, formatDate(d.date)]}
+      subtitle={[`${d.from_warehouse_code} → ${d.to_warehouse_code}`]}
       attachments
       printLabel={t('stock.transfer.print')}
     >

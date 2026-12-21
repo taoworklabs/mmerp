@@ -66,7 +66,6 @@ export function LeavePage() {
       }
       aside={department ? [{ key: 'away', title: t('hrm.leave.overlapping'), content: <ColleaguesAway employee={employee} overlapping={overlapping} /> }] : []}
       attachments
-      short
     >
       {l.allowed_actions.includes('edit') ? (
         // Keyed by version: a reload after a conflict starts from the saved data.

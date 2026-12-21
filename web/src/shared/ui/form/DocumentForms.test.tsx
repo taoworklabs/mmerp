@@ -32,3 +32,24 @@ test("on a document's page a read-only field reads as its value, not an input", 
   expect(html).toContain('Hai')
   expect(html).toContain('—')
 })
+
+test('locked, a value sits beside its label and a note nobody wrote is left out', () => {
+  function Notes() {
+    const form = useForm({ defaultValues: { written: 'Giao buổi sáng', none: '', handover: '' } })
+    return (
+      <FormProvider {...form}>
+        <TextField name="written" label="Ghi chú" multiline readOnly />
+        <TextField name="none" label="Không ghi" multiline readOnly />
+        <TextField name="handover" label="Bàn giao" multiline showEmpty readOnly />
+      </FormProvider>
+    )
+  }
+  const html = render(
+    <DocumentForms locked>
+      <Notes />
+    </DocumentForms>,
+  )
+  expect(html).toContain('Giao buổi sáng')
+  expect(html).not.toContain('Không ghi')
+  expect(html).toMatch(/Bàn giao.*—/)
+})
