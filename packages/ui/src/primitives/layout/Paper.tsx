@@ -22,6 +22,7 @@ export function Paper({ withBorder, padding = 0, shadow, className, style, rende
     props: {
       className: cx(styles.root, className),
       style: vars,
+      'data-mmerp-surface': 'card',
       'data-with-border': withBorder ? '' : undefined,
       'data-shadow': shadow,
       ...props,

@@ -56,6 +56,9 @@ function sizeLines(): string[] {
   for (const [key, value] of Object.entries(tokens.radius)) {
     lines.push(`--mmerp-radius-${key}: ${typeof value === 'number' ? rem(value) : value};`)
   }
+  for (const [key, value] of Object.entries(tokens.section)) {
+    lines.push(`--mmerp-section-${key}: ${typeof value === 'number' ? rem(value) : value};`)
+  }
   for (const [key, value] of Object.entries(tokens.shadow)) {
     lines.push(`--mmerp-shadow-${key}: ${value};`)
   }

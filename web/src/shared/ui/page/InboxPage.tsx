@@ -39,7 +39,7 @@ export function InboxPage({ list, detail, onBack, ...header }: Props) {
     )
   return (
     <Page {...header}>
-      <Group align="stretch" gap={0} wrap={false}>
+      <Group align="stretch" gap={0} wrap={false} data-mmerp-surface="section" className={classes.columns}>
         <Box className={classes.list}>{list}</Box>
         <Box className={classes.detail}>
           {detail ?? (
@@ -57,7 +57,7 @@ export function InboxPage({ list, detail, onBack, ...header }: Props) {
 // (notifications), they sit in one frame ruled apart, like a table inside a page.
 export function InboxList({ label, framed = false, children }: { label: string; framed?: boolean; children: ReactNode }) {
   return (
-    <Stack gap={framed ? 0 : 'xxxs'} render={<ul />} className={framed ? `${classes.items} ${classes.framed}` : classes.items} aria-label={label}>
+    <Stack gap={framed ? 0 : 'xxxs'} render={<ul />} data-mmerp-surface={framed ? 'card' : undefined} className={framed ? `${classes.items} ${classes.framed}` : classes.items} aria-label={label}>
       {children}
     </Stack>
   )

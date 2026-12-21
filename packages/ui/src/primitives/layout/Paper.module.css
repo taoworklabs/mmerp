@@ -1,5 +1,5 @@
 .root {
-  background-color: var(--mmerp-color-elevation-surface);
+  background-color: var(--mmerp-surface);
   border-radius: var(--mmerp-radius-md);
   padding: var(--mmerp-padding);
 }

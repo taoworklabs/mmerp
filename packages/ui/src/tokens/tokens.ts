@@ -26,9 +26,14 @@ export const tokens = {
       border: '#0000001A',
       'border-subtle': '#0000000F',
       body: '#FFFFFF',
+      // Text and icons on a filled control, apart from body so a theme can tint the page alone.
+      'on-fill': '#FFFFFF',
       error: danger[7],
       'elevation-surface': '#FFFFFF',
       'elevation-surface-sunken': gray[0],
+      // A framed card and a flat section of a page; a theme fills either by giving it its own colour.
+      card: 'var(--mmerp-color-elevation-surface)',
+      section: 'var(--mmerp-color-body)',
       'table-header': '#F4F5F6',
       'input-border': '#00000026',
       'overlay-backdrop': '#1E1F2166',
@@ -60,6 +65,9 @@ export const tokens = {
   // Radius follows role: tags 4; controls, frames and modals 6; menus 8; full for anything round
   // (avatars, dots, pills), a pill when the box is wider than tall.
   radius: { xs: 2, sm: 4, md: 6, lg: 8, full: '9999px' },
+  // A page's sections are flat, parted by a rule; their text sits in from the page's edge, level with
+  // the first tab's. A theme that fills them gives them a gap and a radius, and drops the rule.
+  section: { padding: 16, gap: 0, radius: 0, rule: '1px solid var(--mmerp-color-border)' },
   // Only overlays cast a shadow.
   shadow: {
     xs: '0 1px 1px #1E1F2140, 0 0 1px #1E1F214F',

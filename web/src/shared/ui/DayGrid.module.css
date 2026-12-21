@@ -5,6 +5,7 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   border-top: 1px solid var(--mmerp-color-border);
   border-left: 1px solid var(--mmerp-color-border);
+  background: var(--mmerp-surface);
   font-size: var(--mmerp-font-size-sm);
 }
 

@@ -38,6 +38,12 @@ One-line description: what the list holds, or the record's key facts
 - On one record's or document's page the breadcrumb ends with the page's own title (weight 500, not a link). A `DocumentPage` (built on `DetailPage`, which passes `withBack` to `Page`) also has a round back button (←) leading the title: back in history to the list as the user left it, or to the last crumb when opened directly. A `RecordPage` has one too. Areas pass only the crumbs above.
 - Below 768px the actions wrap under the title at full width.
 
+## Sections and the text line
+
+A page is a stack of sections: the header (with its key facts and tabs; on a list page, its filters), then a list's table with its paging, a record's parts, a form's sections, the inbox. They are flat and parted by rules; a theme may fill them, turning each into a card (`tokens.md`, "Filling cards and sections").
+
+Rules and a section's edges sit at the page's side margin. What a section holds sits 16px in from there (`--mmerp-section-padding`), filled or not: the breadcrumb and title, the key facts, the first tab's text, a table's first column, field labels, a form's buttons. A screen adds no side padding of its own. Below 1024px a list's cards are as wide as the header.
+
 ## Widths
 
 | Region | Width |

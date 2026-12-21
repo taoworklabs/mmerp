@@ -3,7 +3,7 @@
   padding: var(--mmerp-space-xxs) var(--mmerp-space-xs);
   border-radius: var(--mmerp-radius-sm);
   background: var(--mmerp-color-gray-9);
-  color: var(--mmerp-color-body);
+  color: var(--mmerp-color-on-fill);
   font-size: var(--mmerp-font-size-xs);
   outline: 0;
   transition: opacity var(--mmerp-motion-duration) ease;

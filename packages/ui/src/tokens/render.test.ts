@@ -15,6 +15,12 @@ describe('renderTokensCss', () => {
     expect(css).toContain('--mmerp-color-danger-light-color: #AE2E24;')
     expect(css).toContain('--mmerp-color-gray-light: #F0F1F2;') // neutral tint starts one step darker
   })
+  it('gives cards and sections colours of their own, following the page until a theme sets them', () => {
+    expect(css).toContain('--mmerp-color-card: var(--mmerp-color-elevation-surface);')
+    expect(css).toContain('--mmerp-color-section: var(--mmerp-color-body);')
+    expect(css).toContain('--mmerp-section-padding: 1rem;')
+    expect(css).toContain('--mmerp-section-rule: 1px solid var(--mmerp-color-border);')
+  })
   it('emits decorative colours', () => {
     expect(css).toContain('--mmerp-color-teal-light: #E6FCF5;')
     expect(css).toContain('--mmerp-color-teal-light-color: #087F5B;')

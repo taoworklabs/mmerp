@@ -23,7 +23,7 @@ export type ListBody<T> = {
 // ListPage: title and the create button, optional view tabs on the header's rule, a filter bar, the table, then paging. The filter bar's
 // chips wrap onto more lines when they do not fit; tools (saved views, columns) sit at its right end
 // from 1024px; bulk, while rows are selected, takes the whole bar's place. From 1024px the page fills
-// the window and only its content scrolls, the table edge to edge under the header block. Given list, it shows loading, error, empty or the table and pages it;
+// the window and only its content scrolls, the table in a section of its own under the header's. Given list, it shows loading, error, empty or the table and pages it;
 // children (an alert above the table, a side panel, a modal) come first.
 export function ListPage<T>({
   action,

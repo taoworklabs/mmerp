@@ -18,7 +18,7 @@ export function buttonToneVars(variant: ButtonVariant, tone: ButtonTone): StyleV
       return {
         '--mmerp-btn-bg': `var(--mmerp-color-${color}-6)`,
         '--mmerp-btn-bg-hover': `var(--mmerp-color-${color}-7)`,
-        '--mmerp-btn-color': 'var(--mmerp-color-body)',
+        '--mmerp-btn-color': 'var(--mmerp-color-on-fill)',
         '--mmerp-btn-border': 'transparent',
       }
     case 'light':

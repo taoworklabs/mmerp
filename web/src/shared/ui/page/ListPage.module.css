@@ -8,6 +8,7 @@
 
 /* The list's own table is the page's content: it fills the page and needs no frame of its own. */
 .content > :global([data-table]) {
+  --mmerp-surface: var(--mmerp-list-surface);
   border: 0;
   border-radius: 0;
 }
@@ -17,8 +18,8 @@
   border-bottom: var(--mmerp-table-row-rule);
 }
 
-/* From 64em the table runs edge to edge and only the content scrolls, under the table's own
-   header; anything else in it (an alert, a tree, an empty state) keeps the page's margins. */
+/* From 64em the table fills its section and only the content scrolls, under the table's own
+   header; anything else in it (an alert, a tree, an empty state) sits in from the edge. */
 @media (min-width: 64em) {
   .content {
     min-height: 0;
@@ -29,6 +30,6 @@
   }
 
   .content > :not(:global([data-table])) {
-    margin-inline: var(--mmerp-page-inline);
+    margin-inline: var(--mmerp-list-inset);
   }
 }

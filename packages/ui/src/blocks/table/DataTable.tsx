@@ -143,7 +143,7 @@ export function DataTable<T>({
 
   return (
     // data-table: ListPage looks for this to drop its own frame when the table is a page's whole content.
-    <div ref={ref} data-table="" className={cx(styles.root, selection && styles.selectable, className)} style={vars} data-scrolled={scrolled ? '' : undefined} {...rest}>
+    <div ref={ref} data-table="" data-mmerp-surface="card" className={cx(styles.root, selection && styles.selectable, className)} style={vars} data-scrolled={scrolled ? '' : undefined} {...rest}>
       {/* Without maxHeight the table takes the room its parent gives it, e.g. a list page's frame. */}
       <ScrollArea viewportRef={onViewport} style={{ maxHeight: maxHeight ?? '100%' }}>
         <Table appearance={{ ...appearance, withBorder: false }} highlightOnHover stickyHeader scrolled={scrolled} aria-label={label}>

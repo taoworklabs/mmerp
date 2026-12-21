@@ -17,7 +17,7 @@ export function ThemeIcon({ tone = 'primary', variant = 'light', size = 30, circ
     ...style,
     '--mmerp-theme-icon-size': `${size}px`,
     '--mmerp-theme-icon-bg': variant === 'filled' ? `var(--mmerp-color-${color}-6)` : `var(--mmerp-color-${color}-light)`,
-    '--mmerp-theme-icon-color': variant === 'filled' ? 'var(--mmerp-color-body)' : `var(--mmerp-color-${color}-light-color)`,
+    '--mmerp-theme-icon-color': variant === 'filled' ? 'var(--mmerp-color-on-fill)' : `var(--mmerp-color-${color}-light-color)`,
   }
   return (
     <div className={cx(styles.root, className)} style={vars} data-circle={circle ? '' : undefined} {...props}>

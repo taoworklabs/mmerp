@@ -9,7 +9,7 @@ export interface PanelProps extends React.ComponentPropsWithRef<'section'> {
   description?: React.ReactNode
   icon?: React.ReactNode
   actions?: React.ReactNode
-  // Drops the frame for a full-width history feed; keeps the gap, loses the border and inline padding.
+  // Drops the frame for a section of a page or a full-width history feed: flat, unless the theme fills sections.
   plain?: boolean
   children: React.ReactNode
 }
@@ -19,7 +19,7 @@ export interface PanelProps extends React.ComponentPropsWithRef<'section'> {
 // actions sit on its line, dropping under it on a narrow card rather than squeezing the title.
 export function Panel({ title, description, icon, actions, plain, children, className, ...props }: PanelProps) {
   return (
-    <section aria-label={title} className={cx(styles.root, className)} data-plain={plain ? '' : undefined} {...props}>
+    <section aria-label={title} className={cx(styles.root, className)} data-mmerp-surface={plain ? 'section' : 'card'} data-plain={plain ? '' : undefined} {...props}>
       <div className={styles.titleRow}>
         <div className={styles.titleGroup}>
           {icon}

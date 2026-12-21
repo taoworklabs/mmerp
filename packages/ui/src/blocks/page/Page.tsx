@@ -16,18 +16,20 @@ export interface PageProps extends React.ComponentPropsWithRef<'div'> {
 // The frame every page builds on: header, then content, with the padding and gap shared by every
 // product screen. "full" takes the whole width (a list's or a record's page); "centered" stops at
 // the form width so the header and content share a left edge; "fill" fills the AppShell main, its
-// content scrolling in Page.Content while the header stays put. "list" fills it too: header and filters at the page's margins, then the
-// table edge to edge (the only part that scrolls), then the footer pinned at the bottom.
+// content scrolling in Page.Content while the header stays put. "list" fills it too: a section of header and filters, then
+// one of the table (the only part that scrolls) and the footer pinned at the bottom.
 function PageRoot({ variant = 'full', header, filters, footer, children, className, ...props }: PageProps) {
   if (variant === 'list') {
     return (
       <div className={cx(styles.list, className)} {...props}>
-        <div className={styles.listHead}>
+        <div className={styles.listHead} data-mmerp-surface="section">
           {header}
           {filters}
         </div>
-        <div className={styles.listBody}>{children}</div>
-        {footer && <div className={styles.listFoot}>{footer}</div>}
+        <div className={styles.listCard} data-mmerp-surface="section">
+          <div className={styles.listBody}>{children}</div>
+          {footer && <div className={styles.listFoot}>{footer}</div>}
+        </div>
       </div>
     )
   }

@@ -18,7 +18,7 @@ export function Badge({ tone = 'primary', variant = 'light', className, style, .
     ...style,
     '--mmerp-badge-bg':
       variant === 'filled' ? `var(--mmerp-color-${color}-6)` : variant === 'outline' ? 'transparent' : `var(--mmerp-color-${color}-${lightBgStep})`,
-    '--mmerp-badge-color': variant === 'filled' ? 'var(--mmerp-color-body)' : variant === 'outline' ? `var(--mmerp-color-${color}-6)` : `var(--mmerp-color-${color}-8)`,
+    '--mmerp-badge-color': variant === 'filled' ? 'var(--mmerp-color-on-fill)' : variant === 'outline' ? `var(--mmerp-color-${color}-6)` : `var(--mmerp-color-${color}-8)`,
     '--mmerp-badge-border': variant === 'outline' ? `var(--mmerp-color-${color}-6)` : 'transparent',
   }
   return <span className={cx(styles.root, className)} style={vars} data-variant={variant} {...props} />

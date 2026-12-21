@@ -5,11 +5,13 @@
   padding: var(--mmerp-space-md);
   border: 1px solid var(--mmerp-color-border);
   border-radius: var(--mmerp-radius-md);
+  background: var(--mmerp-surface);
 }
 
 .root[data-plain] {
   border: none;
-  padding-inline: 0;
+  border-radius: var(--mmerp-section-radius);
+  padding-inline: var(--mmerp-section-padding);
 }
 
 /* On a narrow card the actions drop under the title rather than squeezing it. */

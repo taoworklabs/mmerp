@@ -70,7 +70,7 @@
   padding: var(--mmerp-space-xs) var(--mmerp-space-sm);
   border: 1px solid var(--mmerp-color-border);
   border-radius: var(--mmerp-radius-md);
-  background: var(--mmerp-color-elevation-surface);
+  background: var(--mmerp-color-card);
   text-align: center;
   position: relative;
 }

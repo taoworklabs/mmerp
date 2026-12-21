@@ -101,8 +101,8 @@ function ListDemo() {
   )
 }
 
-// A list page: the header and filters keep the page's margins with no rule of their own; the table
-// runs edge to edge, its column-header row's bottom border being the separator, and only it scrolls,
+// A list page: the header and filters draw no rule of their own; the table is as wide as they
+// are, its column-header row's bottom border being the separator, and only it scrolls,
 // between the header and a footer pinned at the bottom.
 export const List: Story = {
   render: () => <ListDemo />,
@@ -120,10 +120,11 @@ export const List: Story = {
     // No rule under the header: the column headers' border is the only separator.
     expect(getComputedStyle(title.closest('[data-page-header]')!).borderBottomWidth).toBe('0px')
 
-    // The table runs edge to edge, unframed, its text lined up with the title.
+    // The table runs the header's whole width, unframed, its text lined up with the title.
     const tableRect = table.getBoundingClientRect()
-    expect(tableRect.left).toBeCloseTo(main.left, 0)
-    expect(tableRect.right).toBeCloseTo(main.right, 0)
+    const headerRect = title.closest('[data-page-header]')!.getBoundingClientRect()
+    expect(tableRect.left).toBeCloseTo(headerRect.left, 0)
+    expect(tableRect.right).toBeCloseTo(headerRect.right, 0)
     expect(getComputedStyle(table).borderLeftWidth).toBe('0px')
     expect(th.getBoundingClientRect().left + parseFloat(getComputedStyle(th).paddingLeft)).toBeCloseTo(titleLeft, 0)
     // The column headers sit on the page's own surface, part of the header block above them.
@@ -133,10 +134,10 @@ export const List: Story = {
     expect(getComputedStyle(th.closest('thead')!).backgroundColor).toBe(getComputedStyle(probe).backgroundColor)
     probe.remove()
 
-    // The footer is pinned to the bottom, its rule edge to edge, its content at the page margin.
+    // The footer is pinned to the bottom, its rule as wide as the table, its content under the title.
     const footerRect = footerBar.getBoundingClientRect()
     expect(footerRect.bottom).toBeCloseTo(main.bottom, 0)
-    expect(footerRect.left).toBeCloseTo(main.left, 0)
+    expect(footerRect.left).toBeCloseTo(headerRect.left, 0)
     expect(getComputedStyle(footerBar).borderTopWidth).toBe('1px')
     expect(footer.getBoundingClientRect().left).toBeCloseTo(titleLeft, 0)
 
@@ -177,9 +178,9 @@ export const ListBelowDrawerBreakpoint: Story = {
     const main = canvasElement.querySelector('main')!
     await waitFor(() => expect(main.scrollHeight).toBeGreaterThan(main.clientHeight))
     expect(within(canvasElement).getByTestId('footer').getBoundingClientRect().top).toBeGreaterThan(main.getBoundingClientRect().bottom)
-    // Cards keep the page's margins: only a table runs edge to edge.
-    const title = within(canvasElement).getByRole('heading', { name: 'Nhân viên' })
+    // The cards are as wide as the header; its text sits in from that edge, as theirs does.
+    const header = canvasElement.querySelector('[data-page-header]')!
     const firstCard = within(canvasElement).getAllByRole('listitem')[0]!
-    expect(firstCard.getBoundingClientRect().left).toBeCloseTo(title.getBoundingClientRect().left, 0)
+    expect(firstCard.getBoundingClientRect().left).toBeCloseTo(header.getBoundingClientRect().left, 0)
   },
 }

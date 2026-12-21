@@ -84,7 +84,7 @@
   position: sticky;
   left: var(--mmerp-table-sticky-left, 0);
   white-space: nowrap;
-  background: var(--mmerp-color-elevation-surface);
+  background: var(--mmerp-surface);
 }
 
 /* Above the other header cells, so columns sliding sideways pass under the corner cell. */

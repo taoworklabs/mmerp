@@ -16,7 +16,7 @@ export type DayCell = {
 // days stack in one column.
 export function DayGrid({ label, weekdays, cells }: { label: string; weekdays: string[]; cells: (DayCell | null)[] }) {
   return (
-    <div className={classes.grid} role="group" aria-label={label}>
+    <div data-mmerp-surface="card" className={classes.grid} role="group" aria-label={label}>
       {weekdays.map((w) => (
         <div key={w} className={classes.head} aria-hidden>
           {w}

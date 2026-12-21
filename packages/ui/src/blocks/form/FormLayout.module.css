@@ -4,12 +4,16 @@
   max-width: var(--mmerp-content-width);
   border: 0;
   margin: 0;
-  padding: 0 0 var(--mmerp-space-lg);
+  /* Flat on a card or in a dialog, the first section has no room above it; on a page, as much as the next ones. */
+  padding: min(var(--mmerp-space-lg), 2 * var(--mmerp-section-padding)) var(--mmerp-section-padding) var(--mmerp-space-lg);
   min-width: 0;
+  border-radius: var(--mmerp-section-radius);
+  background: var(--mmerp-surface);
 }
 
 .section + .section {
-  border-top: 1px solid var(--mmerp-color-border);
+  margin-top: var(--mmerp-section-gap);
+  border-top: var(--mmerp-section-rule);
   padding-top: var(--mmerp-space-lg);
 }
 
@@ -121,7 +125,8 @@
   position: sticky;
   bottom: -1px;
   z-index: 1;
-  padding: var(--mmerp-space-sm) 0;
+  /* The buttons end where the fields do. */
+  padding: var(--mmerp-space-sm) var(--mmerp-section-padding);
   background: var(--mmerp-color-body);
   border-top: 1px solid var(--mmerp-color-border);
 }

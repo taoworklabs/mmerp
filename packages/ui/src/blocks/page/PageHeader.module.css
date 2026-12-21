@@ -1,9 +1,12 @@
+/* The header is a section like those under it: flat over a rule, unless the theme fills sections. */
 .root {
   display: flex;
   flex-direction: column;
   gap: var(--mmerp-space-xs);
-  padding-bottom: var(--mmerp-space-md);
-  border-bottom: 1px solid var(--mmerp-color-border);
+  padding: var(--mmerp-section-padding) var(--mmerp-section-padding) var(--mmerp-space-md);
+  border-bottom: var(--mmerp-section-rule);
+  border-radius: var(--mmerp-section-radius);
+  background: var(--mmerp-surface);
 }
 
 .root[data-plain] {
@@ -17,8 +20,7 @@
 }
 
 .tabs {
-  margin-top: var(--mmerp-space-xs);
-  margin-bottom: -1px;
+  margin: var(--mmerp-space-xs) calc(-1 * var(--mmerp-section-padding)) -1px;
 }
 
 /* Narrow screens stack the actions under the title instead of squeezing them. */

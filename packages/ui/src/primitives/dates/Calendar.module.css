@@ -65,7 +65,7 @@ button.cell:hover:not(:disabled) {
 .cell[aria-selected='true'],
 button.cell[aria-selected='true']:hover {
   background: var(--mmerp-color-primary-6);
-  color: var(--mmerp-color-body);
+  color: var(--mmerp-color-on-fill);
 }
 
 .cell:disabled {

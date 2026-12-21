@@ -39,7 +39,7 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--mmerp-color-elevation-surface);
+  background: var(--mmerp-surface);
   box-shadow: var(--mmerp-shadow-md);
   outline: 0;
   overflow: hidden;

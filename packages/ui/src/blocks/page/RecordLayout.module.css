@@ -22,8 +22,9 @@
    The [data-plain] arm outranks the plain Panel's own `border: none`. */
 .side > * + *,
 .side > [data-plain]:not(:first-child) {
-  border-top: 1px solid var(--mmerp-color-border);
-  border-radius: 0;
+  margin-top: var(--mmerp-section-gap);
+  border-top: var(--mmerp-section-rule);
+  border-radius: var(--mmerp-section-radius);
 }
 
 /* Below 64em the actions stay reachable at the bottom of the screen instead of in the header. */
