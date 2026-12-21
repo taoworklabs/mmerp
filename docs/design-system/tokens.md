@@ -29,9 +29,10 @@ Each colour is a ten-step scale, palest (0) to darkest (9). Components read it b
 | text | default, `var(--mmerp-color-text)` | `#292A2E` | Body text, values, identifiers (14.3:1) |
 | text subtle | `tone="dimmed"`, `var(--mmerp-color-dimmed)` | `#505258` | Labels, captions, descriptions, column headers (7.8:1) |
 | placeholder | automatic | `#6B6E76` | Input placeholders only (5.1:1) |
-| border | `withBorder`, `var(--mmerp-color-border)` | `#0B120E24` (translucent) | Dividers, table rules, frames, outlined buttons. Translucent so it reads on white and on the sunken tone alike |
+| border | `withBorder`, `var(--mmerp-color-border)` | `#0000001A` (translucent) | Dividers, table rules, frames, outlined buttons. Translucent so it reads on white and on the sunken tone alike |
+| border subtle | `var(--mmerp-color-border-subtle)` | `#0000000F` (translucent) | Rules between the rows of a list page's table, a step lighter than `border` |
 | frame border | automatic on `Paper withBorder` and table rules (`gray-3`) | `#DDDEE1` | Same tone as `border`, drawn solid |
-| input border | automatic on fields, `var(--mmerp-color-input-border)` | `#0B120E33` (translucent) | Edges of text fields and inline edit, a step stronger than `border`; the filter bar's search box uses `border`, like the chips and tool buttons beside it (`tables.md`) |
+| input border | automatic on fields, `var(--mmerp-color-input-border)` | `#00000026` (translucent) | Edges of text fields and inline edit, a step stronger than `border`; the filter bar's search box uses `border`, like the chips and tool buttons beside it (`tables.md`) |
 | control border | automatic (`gray-4`) | `#B4B7BD` | Edges of checkboxes and radios: small, so they keep the stronger edge |
 | surface | `var(--mmerp-color-elevation-surface)`, default `Paper` background | `#FFFFFF` | Tables, forms, cards, the page |
 | surface sunken | `var(--mmerp-color-elevation-surface-sunken)` | `#F8F8F8` | Group and total rows, tile hover, grid cells that take no value |

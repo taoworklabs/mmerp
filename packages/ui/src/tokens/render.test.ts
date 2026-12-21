@@ -9,7 +9,7 @@ describe('renderTokensCss', () => {
     expect(css).toContain('--mmerp-color-gray-0: #F8F8F8;')
     expect(css).toContain('--mmerp-color-text: #292A2E;')
     expect(css).toContain('--mmerp-color-dimmed: #505258;')
-    expect(css).toContain('--mmerp-color-border: #0B120E24;')
+    expect(css).toContain('--mmerp-color-border: #0000001A;')
     expect(css).toContain('--mmerp-color-error: #AE2E24;')
     expect(css).toContain('--mmerp-color-danger-light: #FFECEB;')
     expect(css).toContain('--mmerp-color-danger-light-color: #AE2E24;')
