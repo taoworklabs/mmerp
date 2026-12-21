@@ -48,6 +48,7 @@
   "shared.form.show_password": "Hiện mật khẩu",
   "shared.form.hide_password": "Ẩn mật khẩu",
   "shared.form.clear": "Xóa {{field}}",
+  "shared.form.no_options": "Không có lựa chọn nào.",
   "shared.form.nothing_found": "Không tìm thấy.",
   "shared.form.search_failed": "Không tải được danh sách.",
   "shared.form.searching": "Đang tìm…",

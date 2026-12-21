@@ -218,7 +218,7 @@ Use the fields of `shared/ui/form`, already wired to React Hook Form.
 | Whole number | `IntegerField` | No digit grouping (port, year, levels) |
 | Money | `MoneyField` | Integer, with thousands separators, no decimals for VND |
 | Fractional quantity | `DecimalField` | Number of decimals declared by the field (e.g. workdays: 1) |
-| Pick one from a list | `SelectField` | Has a search box when there are more than 7 options. Lists only valid options: what cannot be chosen is not shown. The selected option only gets a background, no check mark. The dropdown opens below the field's error message, never covering it |
+| Pick one from a list | `SelectField` | Has a search box when there are more than 7 options. With nothing to pick, the list says so (`nothingFound`), never an empty box. Lists only valid options: what cannot be chosen is not shown. The selected option only gets a background, no check mark. The dropdown opens below the field's error message, never covering it |
 | Pick several from a list | `MultiSelectField` | Wired to a `string[]`; same look as `SelectField` (search past 7 options, no check mark); `max` caps the selection |
 | Org unit | `OrgUnitField` | Tree; shows only the units within the user's permission scope |
 | Legal entity | `LegalEntityField` | Only the legal entities within the user's permission scope; the only one is picked already |

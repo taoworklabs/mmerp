@@ -9,7 +9,7 @@ import { OrgUnitIcon, OrgUnitName } from '../OrgUnitName'
 import { ReadValue, useDocumentForms } from './DocumentForms'
 import { FilterChip } from './FilterChip'
 import { fieldId } from './Form'
-import { useClearing, type Option } from './fields'
+import { useClearing, useNothingFound, type Option } from './fields'
 
 // Without a permission it lists the whole tree (administrators only).
 type Scope = { product?: string; permission?: string }
@@ -103,6 +103,7 @@ export function OrgUnitSelect({ product, permission, label, required, clearable,
   const tree = useTreeSelect(data)
   const chosen = tree.unitOf(input.value)
   const clearing = useClearing(clearable, label)
+  const nothingFound = useNothingFound(tree.data)
   return (
     <Combobox
       {...input}
@@ -113,7 +114,7 @@ export function OrgUnitSelect({ product, permission, label, required, clearable,
       label={label}
       required={required && !readOnly}
       error={error}
-      nothingFound="—"
+      nothingFound={nothingFound}
       {...clearing}
       readOnly={readOnly}
     />

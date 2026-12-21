@@ -8,6 +8,8 @@
   border-radius: var(--mmerp-radius-lg);
   box-shadow: var(--mmerp-shadow-md);
   background: var(--mmerp-color-elevation-surface);
+  /* The field keeps the focus ring while its list is open; the option at hand is tinted. */
+  outline: 0;
 }
 
 .option {
@@ -21,6 +23,7 @@
   cursor: default;
   overflow-wrap: anywhere;
   padding-block: var(--mmerp-space-xxs);
+  outline: 0;
 }
 
 /* An option built of parts (an indent, an icon, a name) shrinks to the popup, so a truncating

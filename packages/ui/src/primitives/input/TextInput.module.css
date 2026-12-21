@@ -10,7 +10,8 @@
   transition: border-color var(--mmerp-motion-duration) ease;
 }
 
-.wrapper:focus-within {
+.wrapper:focus-within,
+.wrapper:has(> button[aria-expanded='true']) {
   border-color: var(--mmerp-color-primary-6);
 }
 

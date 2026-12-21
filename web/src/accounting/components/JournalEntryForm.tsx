@@ -88,7 +88,9 @@ export function JournalEntryForm({ doc, onCreated }: Props) {
   const [requestId] = useState(() => crypto.randomUUID())
   const form = useForm<Values>({ mode: 'onBlur', defaultValues: defaults(doc) })
   const ro = doc ? !doc.allowed_actions.includes('edit') : false
-  const accounts = useAccounts().data
+  const { data: accounts, isError: accountsFailed, isPending: accountsPending } = useAccounts()
+  // An empty list must not read as "no accounts" while they load or when they failed to.
+  const noAccounts = accountsFailed ? t('shared.form.search_failed') : accountsPending ? t('shared.state.loading') : undefined
   const entities = useLegalEntities({}).options
   const units = useOrgUnits({}).data ?? []
   // Only postable accounts take lines; a saved line's account still shows.
@@ -152,7 +154,7 @@ export function JournalEntryForm({ doc, onCreated }: Props) {
       required: true,
       width: 240,
       value: (l) => accountLabel({ code: l.account_code, name: l.account_name }),
-      cell: (i, bare) => <SelectField name={`lines.${i}.account_id`} label={t('accounting.line.account', { n: i + 1 })} bare={bare} required data={accountChoices} />,
+      cell: (i, bare) => <SelectField name={`lines.${i}.account_id`} label={t('accounting.line.account', { n: i + 1 })} bare={bare} required data={accountChoices} nothingFound={noAccounts} />,
     },
     {
       key: 'partner',

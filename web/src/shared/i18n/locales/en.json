@@ -48,6 +48,7 @@
   "shared.form.show_password": "Show password",
   "shared.form.hide_password": "Hide password",
   "shared.form.clear": "Clear {{field}}",
+  "shared.form.no_options": "No options.",
   "shared.form.nothing_found": "Nothing found.",
   "shared.form.search_failed": "Couldn't load the list.",
   "shared.form.searching": "Searching…",
