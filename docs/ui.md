@@ -52,8 +52,9 @@ All of them live in the `@mmerp/ui` tokens. Area code uses only token names or `
 | `text` | `#292A2E` | Main text |
 | `text-secondary` (`dimmed`) | `#505258` | Secondary labels, captions, column headers |
 | `placeholder` | `#6B6E76` | Placeholders only |
-| `border` | `#0B120E24` (translucent) | Table borders, frames, dividers, outlined buttons |
-| input border | `#0B120E33` (translucent) | Edges of text fields and inline edit: a step stronger than `border`; a list's search box uses `border` like the filter chips and tool buttons beside it |
+| `border` | `#0000001A` (translucent) | Table borders, frames, dividers, outlined buttons |
+| `border-subtle` | `#0000000F` (translucent) | Rules between the rows of a list page's table |
+| input border | `#00000026` (translucent) | Edges of text fields and inline edit: a step stronger than `border`; a list's search box uses `border` like the filter chips and tool buttons beside it |
 | control border | `#B4B7BD` | Edges of checkboxes and radios, which are small and need the stronger edge |
 | `background` | `#FFFFFF` | App background and content area |
 | `surface` | `#FFFFFF` | Background of tables, forms, cards |
@@ -156,7 +157,7 @@ General rules:
 
 Use `<DataTable>` from `shared/ui`, not the kit's `Table` directly.
 
-- Rows are 40px tall. A table that is part of a page (a record's tab, a section, a document, a modal) sits in a frame: a 1px `border` edge with 6px corners, like a document's lines. The table that is a list page's whole content fills the page and has no frame of its own. The column header row sits on the table header tone (`#F4F5F6`, a step deeper than the sunken group and total rows), except in a list page's table, whose header sits on the page's body colour as part of the header block (`ListPage` sets `--mmerp-color-table-header` to `--mmerp-color-body`): 12px text, weight 600, in `text-secondary` over a rule. From 1024px a list page is exactly as tall as the window: its header, filter bar and paging bar stay in place and only the content below the filters scrolls; a table that is the whole content scrolls inside itself, under its column headers, which stick. Scrollbars are thin (8px); a table's vertical scrollbar runs between its sticky header and footer, never behind them.
+- Rows are 40px tall. A table that is part of a page (a record's tab, a section, a document, a modal) sits in a frame: a 1px `border` edge with 6px corners, like a document's lines. The table that is a list page's whole content fills the page and has no frame of its own. The column header row sits on the table header tone (`#F4F5F6`, a step deeper than the sunken group and total rows), except in a list page's table, whose header sits on the page's body colour as part of the header block (`ListPage` sets `--mmerp-color-table-header` to `--mmerp-color-body`): 12px text, weight 600, in `text-secondary` over a rule. In a list page's table that rule is 2px in `border`, and the rows below are divided by 1px in the lighter `border-subtle`. From 1024px a list page is exactly as tall as the window: its header, filter bar and paging bar stay in place and only the content below the filters scrolls; a table that is the whole content scrolls inside itself, under its column headers, which stick. Scrollbars are thin (8px); a table's vertical scrollbar runs between its sticky header and footer, never behind them.
 - The first column is the identifier (document number, full name with avatar), weight 500 in the main text colour, underlined on hover. The whole row is clickable; the link is a real `<a>` tag, so middle-click or Ctrl+click opens a new tab.
 - Numbers and money are right-aligned and use `tabular-nums`. Text is left-aligned. Dates are left-aligned.
 - The status column uses `<DocumentStatus>` for documents and `<StatusBadge>` (tinted badge, 4px radius, sentence case) for master data, e.g. employees who are active or have left.

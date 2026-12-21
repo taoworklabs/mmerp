@@ -58,6 +58,8 @@
 
 .bandLabel {
   text-align: center;
+  /* Only the header's bottom edge takes the heavier rule, not the line under a band's name. */
+  --mmerp-table-header-rule: var(--mmerp-table-row-rule);
 }
 
 /* The identifier reads as the row's name, linked or not. */
