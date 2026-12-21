@@ -8,7 +8,7 @@ type Props = Omit<PageHeaderProps, 'tabs' | 'withBack' | 'plain'> & {
   more?: ReactNode
   // Under the header, over both columns: a page-level error.
   banner?: ReactNode
-  // The side column: status and approval, attachments, then the activity, each a Panel.
+  // The side column: what the document relates to, attachments, then the activity, each a Panel.
   side: ReactNode
   // Below 1024px, where the header's actions go instead (a bar at the bottom of the screen).
   narrowActions?: ReactNode

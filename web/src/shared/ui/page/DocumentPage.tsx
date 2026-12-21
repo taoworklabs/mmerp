@@ -16,10 +16,9 @@ type Props = Omit<PageHeaderProps, 'actions' | 'leading' | 'tabs'> & {
   actions?: ReactNode
   // A document-level error, e.g. period_locked, shown as a banner at the top.
   error?: string | null
-  approval: ReactNode
   // The document's activity feed (comments and history, ActivityFeed), last.
   activity: ReactNode
-  // Shown after the approval: what the document relates to.
+  // What the document relates to, first in the side column.
   sections?: DocumentSection[]
   // Its files, before the activity.
   files?: DocumentSection | null
@@ -30,7 +29,7 @@ type Props = Omit<PageHeaderProps, 'actions' | 'leading' | 'tabs'> & {
 }
 
 // DocumentPage: one document. Header with number, status and actions; the document's values in
-// the main column; approval, the sections and the activity in the side column (DetailPage), under
+// the main column; the sections and the activity in the side column (DetailPage), under
 // the main one below 1024px, where the actions become a bar at the bottom. A wide lines table
 // scrolls inside the main column rather than taking the side column's place, so every document
 // reads the same way.
@@ -46,13 +45,13 @@ export function DocumentPage(props: Props) {
   )
 }
 
-function DocumentLayout({ actions, error, approval, activity, sections = [], files, short, children, ...header }: Props) {
+function DocumentLayout({ actions, error, activity, sections = [], files, short, children, ...header }: Props) {
   const { t } = useTranslation()
   const wide = useMediaQuery(`(min-width: ${breakpoint.md})`, true)
   const record: DocumentSection[] = [...(files ? [files] : []), { key: 'activity', title: t('shared.document.tab.activity'), content: activity }]
-  // In one column the approval still comes before the files and the activity.
-  const under = short && wide
-  const side: DocumentSection[] = [{ key: 'approval', title: t('shared.document.tab.approval'), content: approval }, ...sections, ...(under ? [] : record)]
+  // With no section of its own, the side column would be left empty instead.
+  const under = short && wide && sections.length > 0
+  const side: DocumentSection[] = [...sections, ...(under ? [] : record)]
   return (
     <DetailPage
       {...header}

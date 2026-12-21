@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { created, createUser, employee, password, signedInApi, runId, toFlow } from './api'
-import { admin, as } from './helpers'
+import { admin, as, openApproval } from './helpers'
 
 // One run: an employee whose manager is away, and a colleague of HR who approves in the
 // manager's place. The leave request's rule is tenant-wide, so this file runs alone and puts back
@@ -78,8 +78,9 @@ test('an absent manager’s delegate approves a leave request', async ({ browser
   await c.getByRole('button', { name: 'Duyệt', exact: true }).click()
   await expect(c.getByText('Đã duyệt.')).toBeVisible()
 
-  // The panel, in the leave page's side column, says who voted and in whose place.
+  // The steps, behind the leave's status badge, say who voted and in whose place.
   const e = await as(browser, login.e, `/me/requests/leave/${leave}`)
+  await openApproval(e)
   await expect(e.getByText(`${login.colleague} thay ${login.manager}`)).toBeVisible()
 })
 

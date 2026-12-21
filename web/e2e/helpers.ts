@@ -44,4 +44,7 @@ export async function as(browser: Browser, login: string, url: string, viewport?
 // status reads the badge in the page header: the activity below still lists earlier statuses.
 export const status = (page: Page, text: string) => expect(page.getByRole('main').locator('[data-page-header]').getByText(text, { exact: true })).toBeVisible()
 
+// openApproval shows the approval's steps, behind the status badge of a document's page.
+export const openApproval = (page: Page) => page.getByRole('main').locator('[data-page-header] button[aria-haspopup]').first().hover()
+
 export const fixture = (name: string) => new URL(`fixtures/${name}`, import.meta.url).pathname

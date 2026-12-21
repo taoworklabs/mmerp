@@ -9,3 +9,8 @@
   border-top: var(--mmerp-section-rule);
   padding-top: var(--mmerp-space-lg);
 }
+
+/* Under a tab, which already sets it off, only a filled (rounded) section needs room at its top. */
+.untitled {
+  padding-top: min(var(--mmerp-section-padding), 100 * var(--mmerp-section-radius));
+}

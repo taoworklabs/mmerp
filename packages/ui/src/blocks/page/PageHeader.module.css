@@ -65,14 +65,15 @@
 .titleColumn {
   display: flex;
   flex-direction: column;
+  gap: var(--mmerp-space-xxs);
   min-width: 0;
 }
 
 /* The status drops under a long title rather than squeezing it. */
 .titleRow {
   display: flex;
-  align-items: baseline;
-  gap: var(--mmerp-space-xs);
+  align-items: center;
+  gap: var(--mmerp-space-xxs) var(--mmerp-space-md);
   flex-wrap: wrap;
   min-width: 0;
 }

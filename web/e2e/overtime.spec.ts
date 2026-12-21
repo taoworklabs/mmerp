@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { created, createUser, employee, signedInApi, runId, toFlow } from './api'
-import { admin, as, status } from './helpers'
+import { admin, as, openApproval, status } from './helpers'
 
 // One run: department Q with manager M; employees E and E2 report to M, only E has an account.
 // hr is HR of Q; dir approves holiday overtime after the manager.
@@ -59,6 +59,7 @@ test.describe('overtime', () => {
     await status(m, 'Nháp')
 
     await e.reload()
+    await openApproval(e)
     await expect(e.getByText('Lý do: Chưa có kế hoạch tăng ca')).toBeVisible()
     // The draft is edited as a whole, in the form that created it, then sent again.
     await e.getByRole('textbox', { name: /^Giờ ca đêm/ }).fill('1,5')
