@@ -1,4 +1,5 @@
 export { AuthPage } from './AuthPage'
+export { ColumnsPage } from './ColumnsPage'
 export { DocumentPage, type DocumentSection } from './DocumentPage'
 export { FormModal } from './FormModal'
 export { InboxGroup, InboxIcon, InboxList, InboxPage, InboxRow } from './InboxPage'
