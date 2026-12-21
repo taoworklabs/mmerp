@@ -29,7 +29,6 @@ export function OvertimePage() {
       ]}
       subject={o.employee_name}
       attachments
-      short
     >
       {/* Keyed by version: a reload after a conflict starts from the saved data. */}
       <OvertimeForm key={`${o.id}-${o.version}`} doc={o} />

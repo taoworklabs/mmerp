@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { created, createUser, employee, password, signedInApi, runId } from './api'
-import { admin, as } from './helpers'
+import { admin, as, openApproval } from './helpers'
 
 // One run: an employee whose manager approves leave within a due time. The leave rule is
 // tenant-wide, so this file runs alone and puts back what it found.
@@ -73,6 +73,7 @@ test('a waiting step shows when it is due', async ({ baseURL, browser }) => {
   expect(sent.status(), await sent.text()).toBe(200)
 
   const m = await as(browser, login.manager, `/me/requests/leave/${leave}`)
+  await openApproval(m)
   await expect(m.getByText(/^Hạn: /)).toBeVisible()
   await expect(m.getByText('Quá hạn', { exact: true })).toHaveCount(0)
 })

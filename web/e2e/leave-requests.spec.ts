@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { created, createUser, employee, password, signedInApi, runId, toFlow } from './api'
-import { admin, signInAs, status } from './helpers'
+import { admin, openApproval, signInAs, status } from './helpers'
 
 // One run: department P with manager M and employees E and E2 (both reporting to M), E3
 // reporting to B, an HR user of P, all with accounts. Every leave request needs the direct manager.
@@ -108,6 +108,7 @@ test('an employee sends, withdraws and sends again; the manager approves one req
   await m.getByRole('dialog').getByRole('textbox', { name: /^Lý do/ }).fill('Trùng lịch dự án')
   await m.getByRole('dialog').getByRole('button', { name: 'Từ chối' }).click()
   await status(m, 'Nháp')
+  await openApproval(m)
   await expect(m.getByText('Lý do: Trùng lịch dự án')).toBeVisible()
 })
 

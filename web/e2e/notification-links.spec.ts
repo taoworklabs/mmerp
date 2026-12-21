@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { created, createUser, employee, password, signedInApi, runId, toFlow } from './api'
-import { as, signedIn } from './helpers'
+import { as, openApproval, signedIn } from './helpers'
 
 // Covers the parts of notifications and the approval inbox the other specs leave out: the
 // notification and job links staying in the area, a notification opening its own document
@@ -141,8 +141,10 @@ test('the same refusal seen from the document page', async ({ browser, baseURL }
   expect((await asStaff.post(`/api/documents/hrm.leave_request/${id}/transitions`, { data: { to: 'draft', version: now.version } })).status()).toBe(200)
 
   await approve.click()
-  await expect(boss.getByText('Người gửi đã rút lại lần duyệt này.')).toBeVisible()
+  await expect(boss.getByRole('alert').filter({ hasText: 'Bước duyệt này đã được xử lý hoặc lần duyệt đã đóng' })).toBeVisible()
   await expect(boss.getByRole('main').getByText('Nháp').first()).toBeVisible()
+  await openApproval(boss)
+  await expect(boss.getByText('Người gửi đã rút lại lần duyệt này.')).toBeVisible()
 })
 
 // A notification opens the document it names, and whether the user may still view it

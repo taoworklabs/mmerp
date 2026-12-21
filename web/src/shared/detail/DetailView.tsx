@@ -5,9 +5,11 @@ import { Link, useSearchParams } from 'react-router'
 // Not the index: DocumentScreen, in it, is built on DetailView.
 import { ActivityFeed } from '@/shared/document/ActivityFeed'
 import { useAttachmentSection } from '@/shared/document/AttachmentPanel'
-import { DocumentPage, RecordPage, SeeAll, type Crumb, type RecordTab } from '@/shared/ui/page'
+import { useDiscussion } from '@/shared/document/DiscussionPanel'
+import { DocumentPage, RecordPage, SeeAll, SheetPage, type Crumb, type RecordTab } from '@/shared/ui/page'
 import type { DocumentSection } from '@/shared/ui/page'
 import { ContactActions } from '@/shared/ui/ContactActions'
+import { Section } from '@/shared/ui/Section'
 
 // How many comments and changes the activity shows until it is opened in full.
 const digestSize = 5
@@ -68,8 +70,7 @@ export type DocumentViewProps = Header & {
   content?: ReactNode
   // A document-level error from its last action.
   error?: string | null
-  // The side column, in this order: approval, the page's own sections, attachments, activity.
-  approval: ReactNode
+  // The side column: the page's own sections, then attachments and activity.
   // What the document relates to (who else is away over a leave's days).
   aside?: DocumentSection[]
   attachments?: DocRef
@@ -78,6 +79,12 @@ export type DocumentViewProps = Header & {
   short?: boolean
   // It only reads: no value is edited any more.
   locked?: boolean
+  // A sheet (a payroll): the document's parts as tabs over the full width, for a table read across
+  // many columns. The side column's parts go in tabs after these, and the
+  // overview holds only what sits outside the tabs (a dialog).
+  tabs?: RecordTab[]
+  // With tabs: what must be read whichever tab is open.
+  notice?: ReactNode
 }
 
 export type DetailViewProps = RecordViewProps | DocumentViewProps
@@ -85,7 +92,7 @@ export type DetailViewProps = RecordViewProps | DocumentViewProps
 // DetailView is the frame of every record's and document's page. The header always reads back,
 // title and status, subtitle, warning, key facts; the parts come in a fixed order, so a page only
 // says what it has. A record shows its overview then its parts as tabs on the URL (none when it has
-// no parts of its own); a document its values beside approval, related, attachments and activity.
+// no parts of its own); a document its values beside related, attachments and activity.
 export function DetailView(props: DetailViewProps) {
   if (props.attachments) return <WithAttachments {...props} attachments={props.attachments} />
   return <Frame {...props} files={null} />
@@ -141,11 +148,11 @@ function Frame(props: DetailViewProps & { files: Files }) {
     actions,
   }
   if (isDocument(props)) {
+    if (props.tabs) return <Sheet {...props} tabs={props.tabs} sections={[...(props.aside ?? []), ...(files ? [files] : [])]} header={header} />
     return (
       <DocumentPage
         {...header}
         error={props.error}
-        approval={props.approval}
         sections={props.aside}
         files={files}
         short={props.short}
@@ -182,6 +189,37 @@ function Frame(props: DetailViewProps & { files: Files }) {
     <RecordPage {...header} leading={props.leading} more={props.more} tabs={tabs} aliases={props.aliases}>
       {children}
     </RecordPage>
+  )
+}
+
+// Sheet: the activity's tab counts the comments, which would otherwise go unseen beside the table.
+function Sheet({ tabs, sections, header, error, notice, activity, overview, content, children }: DocumentViewProps & { tabs: RecordTab[]; sections: DocumentSection[]; header: Omit<Parameters<typeof SheetPage>[0], 'tabs'> }) {
+  const { t } = useTranslation()
+  const comments = useDiscussion(activity.docType, activity.id).data?.items.length
+  const label = t('shared.document.tab.activity')
+  return (
+    <SheetPage
+      {...header}
+      error={error}
+      notice={notice}
+      tabs={[
+        ...tabs,
+        ...sections.map((s) => ({ value: s.key, label: s.title, content: <Section>{s.content}</Section> })),
+        {
+          value: 'activity',
+          label: comments ? `${label} (${comments})` : label,
+          content: (
+            <Section>
+              <ActivityFeed docType={activity.docType} id={activity.id} />
+            </Section>
+          ),
+        },
+      ]}
+    >
+      {overview}
+      {content}
+      {children}
+    </SheetPage>
   )
 }
 

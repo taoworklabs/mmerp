@@ -13,3 +13,22 @@
   padding-inline-start: var(--mmerp-space-sm);
   border-inline-start: 1px solid var(--mmerp-color-border);
 }
+
+/* The status badge as a button: the chevron says it opens. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mmerp-space-xs);
+  padding: 0;
+  border: 0;
+  border-radius: var(--mmerp-radius-sm);
+  background: none;
+  color: var(--mmerp-color-dimmed);
+  cursor: pointer;
+}
+
+.popup {
+  max-width: calc(100vw - 2 * var(--mmerp-space-md));
+  max-height: 60dvh;
+  overflow-y: auto;
+}

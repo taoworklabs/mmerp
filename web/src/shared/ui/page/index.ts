@@ -6,4 +6,5 @@ export { InboxGroup, InboxIcon, InboxList, InboxPage, InboxRow } from './InboxPa
 export { ListPage } from './ListPage'
 export { Page, type Crumb } from './Page'
 export { RecordPage, SeeAll, TabContent, type RecordTab } from './RecordPage'
+export { SheetPage } from './SheetPage'
 export { TabTable } from './TabTable'

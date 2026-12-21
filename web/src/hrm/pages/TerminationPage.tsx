@@ -29,7 +29,6 @@ export function TerminationPage() {
       ]}
       subject={x.employee_name}
       attachments
-      short
       printLabel={t('hrm.termination.print')}
     >
       {x.warnings.length > 0 && (

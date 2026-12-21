@@ -1,8 +1,8 @@
 import { Group } from '@mmerp/ui'
 import { Fragment, useState, type ReactNode } from 'react'
 import { DetailView, type Fact, type Facts } from '@/shared/detail'
-import type { Crumb, DocumentSection } from '@/shared/ui/page'
-import { ApprovalDecision, ApprovalPanel, useApprovalFact } from './ApprovalPanel'
+import type { Crumb, DocumentSection, RecordTab } from '@/shared/ui/page'
+import { ApprovalDecision, ApprovalStatus, useApprovalFact } from './ApprovalPanel'
 import { DocumentActions } from './DocumentActions'
 import { DocumentStatus, type DocStatus } from './DocumentStatus'
 
@@ -33,17 +33,22 @@ type Props = {
   actions?: string[]
   printLabel?: string
   printKind?: string
-  children: ReactNode
+  // A sheet: the document's parts as tabs over the full width; the children then sit outside the tabs (a dialog).
+  tabs?: RecordTab[]
+  // With tabs: what must be read whichever tab is open.
+  notice?: ReactNode
+  children?: ReactNode
 }
 
 // DocumentScreen is a document's DetailView with its lifecycle: number and status in the header,
 // approval decision and lifecycle buttons from allowed_actions, whom an open approval waits on as
-// the first key fact, then approval, the page's sections, attachments and activity in the side column.
-// Without the edit action its forms only read.
-export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts = [], aside, subject, attachments, short, extraActions, actions, printLabel, printKind, children }: Props) {
+// the first key fact, its steps behind the status badge, then the page's sections, attachments and
+// activity in the side column. Without the edit action its forms only read.
+export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts = [], aside, subject, attachments, short, extraActions, actions, printLabel, printKind, tabs, notice, children }: Props) {
   const [error, setError] = useState<string | null>(null)
   const waiting = useApprovalFact(docType, d.id)
-  const shown = [...(waiting ? [waiting] : []), ...facts].slice(0, 4) as Facts
+  // A sheet keeps whom it waits on behind its status badge.
+  const shown = [...(waiting && !tabs ? [waiting] : []), ...facts].slice(0, 4) as Facts
   return (
     <DetailView
       variant="document"
@@ -51,7 +56,9 @@ export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts 
       breadcrumbs={[list]}
       status={
         <Group gap="xs" wrap={false}>
-          <DocumentStatus docType={docType} status={d.status} />
+          <ApprovalStatus docType={docType} id={d.id} subject={subject} status={d.status}>
+            <DocumentStatus docType={docType} status={d.status} />
+          </ApprovalStatus>
           {badges}
         </Group>
       }
@@ -86,7 +93,8 @@ export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts 
           />
         </Group>
       }
-      approval={<ApprovalPanel docType={docType} id={d.id} subject={subject} decideElsewhere />}
+      tabs={tabs}
+      notice={notice}
       aside={aside}
       attachments={attachments ? { docType, id: d.id } : undefined}
       activity={{ docType, id: d.id }}

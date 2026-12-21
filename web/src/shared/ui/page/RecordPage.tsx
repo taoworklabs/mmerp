@@ -2,6 +2,7 @@ import { Anchor, Group, Stack, Tabs } from '@mmerp/ui'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
+import { useUnsaved } from '../form'
 import { MoreActions } from '../MoreActions'
 import { Notice } from '../Notice'
 import { Page, type PageHeaderProps } from './Page'
@@ -58,6 +59,7 @@ function Tabbed({
   children: ReactNode
 }) {
   const [search, setSearch] = useSearchParams()
+  const unsaved = useUnsaved()
   const first = tabs[0]?.value ?? ''
   const asked = search.get('tab') ?? ''
   const wanted = aliases?.[asked] ?? asked
@@ -78,7 +80,7 @@ function Tabbed({
         withBack
         actions={all}
         tabs={
-          <Tabs.List scroll onRule>
+          <Tabs.List scroll onRule activateOnFocus={!unsaved}>
             {tabs.map((x) => (
               <Tabs.Tab key={x.value} value={x.value}>
                 {x.label}

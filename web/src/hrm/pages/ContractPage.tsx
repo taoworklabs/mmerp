@@ -28,7 +28,6 @@ export function ContractPage() {
       ]}
       subject={c.employee_name}
       attachments
-      short
       printLabel={t('hrm.contract.print')}
     >
       {/* Keyed by version: a reload after a conflict starts from the saved data. */}
