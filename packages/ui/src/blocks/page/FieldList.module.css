@@ -1,7 +1,8 @@
 .root {
   display: grid;
   /* A container may fix the label width, so lists stacked in it line their values up. */
-  grid-template-columns: var(--field-list-label, minmax(8rem, max-content)) minmax(0, 1fr);
+  /* Labels are as wide as the longest, up to 40%: a long one wraps rather than squeeze the values. */
+  grid-template-columns: var(--field-list-label, fit-content(40%)) minmax(0, 1fr);
   gap: var(--mmerp-space-xs) var(--mmerp-space-lg);
   margin: 0;
 }
@@ -11,8 +12,19 @@
   display: contents;
 }
 
+/* On a phone the values need the room more. */
+@media (min-width: 48em) {
+  .row dt {
+    min-width: 8rem;
+  }
+}
+
+/* A long text keeps its line breaks and stops at a readable width. */
 .row dd {
   margin: 0;
+  max-width: 75ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 /* Stacked: each pair a cell, label over value, two cells to a row from 48em. */
@@ -25,6 +37,10 @@
   .root[data-stacked] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.root[data-stacked] .row dt {
+  min-width: 0;
 }
 
 .root[data-stacked] .row {

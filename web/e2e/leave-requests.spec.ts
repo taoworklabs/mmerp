@@ -83,6 +83,8 @@ test('an employee sends, withdraws and sends again; the manager approves one req
   await status(e, 'Chờ duyệt')
   // Whom the request waits on is read first, in the header.
   await expect(e.locator('dt:text-is("Đang chờ") + dd')).toHaveText(login.m)
+  // Locked, it reads as a list, the dates and their count in one row.
+  await expect(e.locator('dt:text-is("Thời gian nghỉ") + dd')).toHaveText('10/03/2026 – 11/03/2026 · 2 ngày')
   await e.getByRole('button', { name: 'Rút lại' }).click()
   // Withdrawing undoes the approvals so far, so it asks first.
   await e.getByRole('dialog').getByRole('button', { name: 'Rút lại' }).click()

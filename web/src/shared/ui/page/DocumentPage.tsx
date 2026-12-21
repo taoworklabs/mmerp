@@ -1,9 +1,11 @@
-import { Panel } from '@mmerp/ui'
+import { breakpoint, Panel, useMediaQuery } from '@mmerp/ui'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DocumentForms, UnsavedProvider } from '../form'
 import { Notice } from '../Notice'
+import { Section } from '../Section'
 import { DetailPage } from './DetailPage'
+import classes from './DocumentPage.module.css'
 import type { PageHeaderProps } from './Page'
 
 // DocumentSection is one more part of a document's side column (attachments, a leave's impact).
@@ -17,8 +19,13 @@ type Props = Omit<PageHeaderProps, 'actions' | 'leading' | 'tabs'> & {
   approval: ReactNode
   // The document's activity feed (comments and history, ActivityFeed), last.
   activity: ReactNode
-  // Shown between approval and the activity (attachments).
+  // Shown after the approval: what the document relates to.
   sections?: DocumentSection[]
+  // Its files, before the activity.
+  files?: DocumentSection | null
+  // A document of a few values: its files and activity follow them in the main column, which they
+  // would leave empty, and the side column keeps what the approver weighs.
+  short?: boolean
   children: ReactNode
 }
 
@@ -39,13 +46,13 @@ export function DocumentPage(props: Props) {
   )
 }
 
-function DocumentLayout({ actions, error, approval, activity, sections = [], children, ...header }: Props) {
+function DocumentLayout({ actions, error, approval, activity, sections = [], files, short, children, ...header }: Props) {
   const { t } = useTranslation()
-  const side: DocumentSection[] = [
-    { key: 'approval', title: t('shared.document.tab.approval'), content: approval },
-    ...sections,
-    { key: 'activity', title: t('shared.document.tab.activity'), content: activity },
-  ]
+  const wide = useMediaQuery(`(min-width: ${breakpoint.md})`, true)
+  const record: DocumentSection[] = [...(files ? [files] : []), { key: 'activity', title: t('shared.document.tab.activity'), content: activity }]
+  // In one column the approval still comes before the files and the activity.
+  const under = short && wide
+  const side: DocumentSection[] = [{ key: 'approval', title: t('shared.document.tab.approval'), content: approval }, ...sections, ...(under ? [] : record)]
   return (
     <DetailPage
       {...header}
@@ -64,7 +71,18 @@ function DocumentLayout({ actions, error, approval, activity, sections = [], chi
         </Panel>
       ))}
     >
-      {children}
+      {under ? (
+        <div className={classes.parts}>
+          {children}
+          {record.map((p) => (
+            <Section key={p.key} title={p.title}>
+              {p.content}
+            </Section>
+          ))}
+        </div>
+      ) : (
+        children
+      )}
     </DetailPage>
   )
 }

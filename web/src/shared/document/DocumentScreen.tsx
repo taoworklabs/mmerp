@@ -25,6 +25,8 @@ type Props = {
   subject?: string
   // The record type takes attachments.
   attachments?: boolean
+  // A document of a few values: files and activity go under them, not in the side column.
+  short?: boolean
   // The document's own buttons, before the lifecycle ones; a failure goes to the page's banner.
   extraActions?: (onError: (message: string | null) => void) => ReactNode
   // The lifecycle actions to draw; allowed_actions by default.
@@ -37,7 +39,7 @@ type Props = {
 // DocumentScreen is a document's DetailView with its lifecycle: number and status in the header,
 // approval decision and lifecycle buttons from allowed_actions, whom an open approval waits on as
 // the first key fact, then approval, the page's sections, attachments and activity in the side column.
-export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts = [], aside, subject, attachments, extraActions, actions, printLabel, printKind, children }: Props) {
+export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts = [], aside, subject, attachments, short, extraActions, actions, printLabel, printKind, children }: Props) {
   const [error, setError] = useState<string | null>(null)
   const waiting = useApprovalFact(docType, d.id)
   const shown = [...(waiting ? [waiting] : []), ...facts].slice(0, 4) as Facts
@@ -87,6 +89,7 @@ export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts 
       aside={aside}
       attachments={attachments ? { docType, id: d.id } : undefined}
       activity={{ docType, id: d.id }}
+      short={short}
       overview={children}
     />
   )

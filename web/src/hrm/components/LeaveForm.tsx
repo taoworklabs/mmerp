@@ -38,7 +38,7 @@ const errorFields: ErrorFields<Values> = {
 }
 
 type Props = {
-  // The saved request: a draft the user may edit is edited here, otherwise it shows read-only.
+  // The saved draft, which the user may edit.
   doc?: Leave
   // Who a new request is for. Without chooseEmployee it is the user's own.
   self?: { id: number; name: string } | null
@@ -51,7 +51,6 @@ type Props = {
 export function LeaveForm({ doc, self, chooseEmployee, onCreated }: Props) {
   const { t } = useTranslation()
   const paths = useRequestPaths('leave')
-  const ro = doc ? !doc.allowed_actions.includes('edit') : false
   const mutation = useDocumentMutation(leaveDocType, doc?.id ?? 0, doc?.version ?? 0)
   // One id per opened form: sending it twice returns the document made the first time.
   const [requestId] = useState(() => crypto.randomUUID())
@@ -70,16 +69,16 @@ export function LeaveForm({ doc, self, chooseEmployee, onCreated }: Props) {
     },
   })
   // The day count comes from the calendar: the working days of the range less the half days,
-  // shown as soon as both dates are known; a request no longer edited keeps the count it has.
+  // shown as soon as both dates are known.
   const [start, end, chosen, typeID, startHalf, endHalf] = form.watch(['start_date', 'end_date', 'employee_id', 'leave_type_id', 'start_half', 'end_half'])
   const forEmployee = doc ? doc.employee_id : chosen && Number(chosen) !== self?.id ? Number(chosen) : undefined
-  const working = useLeaveWorkingDays(ro ? null : start, ro ? null : end, forEmployee)
+  const working = useLeaveWorkingDays(start, end, forEmployee)
   const oneDay = !!start && start === end
   const computed = working.data ? leaveDays(working.data.working_days, startHalf, !oneDay && endHalf) : null
   useEffect(() => {
     // Cleared with a date; kept while a count loads, so a saved count does not blink away.
-    if (!ro && (computed !== null || !start || !end)) form.setValue('days', computed ?? '')
-  }, [form, computed, ro, start, end])
+    if (computed !== null || !start || !end) form.setValue('days', computed ?? '')
+  }, [form, computed, start, end])
   // The chosen kind's own rules, shown before they refuse anything.
   const kind = types.data?.find((x) => String(x.id) === typeID)
   const daysHint = [
@@ -122,16 +121,14 @@ export function LeaveForm({ doc, self, chooseEmployee, onCreated }: Props) {
         label={t('hrm.leave.type')}
         description={kind?.requires_attachment ? t('hrm.leave.type_needs_attachment') : undefined}
         required
-        readOnly={ro}
         data={options}
       />
-      <DateField name="start_date" label={t('hrm.leave.start_date')} required readOnly={ro} />
-      <DateField name="end_date" label={t('hrm.leave.end_date')} description={daysHint} required readOnly={ro} />
-      {/* Read only, a half day shows only where one was taken. */}
-      {(!ro || startHalf) && <CheckboxField name="start_half" label={oneDay ? t('hrm.leave.half_day') : t('hrm.leave.start_half')} readOnly={ro} />}
-      {!oneDay && (!ro || endHalf) && <CheckboxField name="end_half" label={t('hrm.leave.end_half')} readOnly={ro} />}
+      <DateField name="start_date" label={t('hrm.leave.start_date')} required />
+      <DateField name="end_date" label={t('hrm.leave.end_date')} description={daysHint} required />
+      <CheckboxField name="start_half" label={oneDay ? t('hrm.leave.half_day') : t('hrm.leave.start_half')} />
+      {!oneDay && <CheckboxField name="end_half" label={t('hrm.leave.end_half')} />}
       <DecimalField name="days" label={t('hrm.leave.days')} readOnly scale={1} />
-      <TextField name="reason" label={t('hrm.leave.reason')} description={t('hrm.leave.reason_hint')} multiline maxLength={1000} readOnly={ro} />
+      <TextField name="reason" label={t('hrm.leave.reason')} description={t('hrm.leave.reason_hint')} multiline maxLength={1000} />
     </>
   )
 
@@ -140,7 +137,7 @@ export function LeaveForm({ doc, self, chooseEmployee, onCreated }: Props) {
       <FormSection title={t('hrm.leave.section')} description={t('hrm.leave.section_hint')} icon={IconCalendarEvent} compact>
         {inputs}
       </FormSection>
-      {!ro && <FormActions submitLabel={t(doc ? 'hrm.common.save' : 'hrm.common.create_draft')} cancelTo={doc ? undefined : paths.list} />}
+      <FormActions submitLabel={t(doc ? 'hrm.common.save' : 'hrm.common.create_draft')} cancelTo={doc ? undefined : paths.list} />
       {mutation.dialog}
     </Form>
   )
