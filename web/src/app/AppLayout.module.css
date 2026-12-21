@@ -57,3 +57,8 @@
   padding-inline: var(--mmerp-space-xs);
   margin-block: var(--mmerp-space-sm) var(--mmerp-space-xxs);
 }
+
+/* As on the nav links under it: the navbar scrolls and would clip an outer ring. */
+.groupHead:focus-visible {
+  outline-offset: -2px;
+}
