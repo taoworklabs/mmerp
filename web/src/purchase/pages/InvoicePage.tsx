@@ -3,7 +3,7 @@ import { IconCash } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { DocumentScreen, DocumentStatus } from '@/shared/document'
-import { formatDate, formatMoney, formatNumber } from '@/shared/i18n'
+import { formatMoney, formatNumber } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
@@ -33,7 +33,6 @@ export function InvoicePage() {
         <Anchor key="order" render={<Link to={`/purchase/orders/${d.order_id}`} />} size="sm">
           {t('purchase.goods_receipt.order_link', { number: d.order_number })}
         </Anchor>,
-        formatDate(d.date),
         d.payments.length > 0 && (
           <Group gap="xs" render={<span />}>
             {d.payments.map((r) => (

@@ -22,9 +22,11 @@ type Props = Omit<PageHeaderProps, 'actions' | 'leading' | 'tabs'> & {
   sections?: DocumentSection[]
   // Its files, before the activity.
   files?: DocumentSection | null
-  // A document of a few values: its files and activity follow them in the main column, which they
-  // would leave empty, and the side column keeps what the approver weighs.
+  // A document of a few values, no lines of goods: its files and activity follow them in the main
+  // column, which they would leave empty, and the side column keeps what the approver weighs.
   short?: boolean
+  // Nothing on it is edited any more: its forms only read.
+  locked?: boolean
   children: ReactNode
 }
 
@@ -35,17 +37,17 @@ type Props = Omit<PageHeaderProps, 'actions' | 'leading' | 'tabs'> & {
 // reads the same way.
 // The page knows whether its form holds unsaved edits, so its actions can ask to save first; its
 // forms read like a record's values (DocumentForms).
-export function DocumentPage(props: Props) {
+export function DocumentPage({ locked, ...props }: Props) {
   return (
     <UnsavedProvider>
-      <DocumentForms>
+      <DocumentForms locked={locked}>
         <DocumentLayout {...props} />
       </DocumentForms>
     </UnsavedProvider>
   )
 }
 
-function DocumentLayout({ actions, error, activity, sections = [], files, short, children, ...header }: Props) {
+function DocumentLayout({ actions, error, activity, sections = [], files, short, children, ...header }: Omit<Props, 'locked'>) {
   const { t } = useTranslation()
   const wide = useMediaQuery(`(min-width: ${breakpoint.md})`, true)
   const record: DocumentSection[] = [...(files ? [files] : []), { key: 'activity', title: t('shared.document.tab.activity'), content: activity }]

@@ -5,7 +5,7 @@ import { Group } from '../../primitives/layout/Group.tsx'
 import { Text } from '../../primitives/typography/Text.tsx'
 import styles from './FormLayout.module.css'
 
-export type FormSectionLayout = 'side' | 'top' | 'wide' | 'compact'
+export type FormSectionLayout = 'side' | 'top' | 'wide' | 'compact' | 'list'
 
 export interface FormSectionProps extends Omit<React.ComponentPropsWithRef<'fieldset'>, 'title'> {
   title: string
@@ -15,7 +15,8 @@ export interface FormSectionProps extends Omit<React.ComponentPropsWithRef<'fiel
   badge?: React.ReactNode
   // 'side' (default) puts the title in a left column and the fields on the right from 80em; 'top'
   // keeps the title over the same fields, for a page that reads like a record's values;
-  // 'wide'/'compact' keep the title on top at every width, the fields in their own grids.
+  // 'wide'/'compact' keep the title on top at every width, the fields in their own grids;
+  // 'list' stacks values only read, a row each.
   layout?: FormSectionLayout
   children: React.ReactNode
 }

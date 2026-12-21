@@ -26,7 +26,6 @@ export function TerminationPage() {
         <EmployeeLink key="employee" id={x.employee_id}>
           {x.employee_name}
         </EmployeeLink>,
-        formatDate(x.termination_date),
       ]}
       subject={x.employee_name}
       attachments

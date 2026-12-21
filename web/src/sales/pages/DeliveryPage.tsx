@@ -2,7 +2,6 @@ import { Anchor } from '@mmerp/ui'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
-import { formatDate } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { DeliveryForm } from '../components/DeliveryForm'
 import { useDelivery } from '../hooks/useSales'
@@ -27,7 +26,6 @@ export function DeliveryPage() {
           {t('sales.delivery.order_link', { number: d.order_number })}
         </Anchor>,
         `${d.warehouse_code} · ${d.warehouse_name}`,
-        formatDate(d.date),
       ]}
       attachments
     >

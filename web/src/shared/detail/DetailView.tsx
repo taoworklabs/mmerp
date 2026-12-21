@@ -77,6 +77,8 @@ export type DocumentViewProps = Header & {
   activity: DocRef
   // A few values only: files and activity go under them instead of in the side column.
   short?: boolean
+  // It only reads: no value is edited any more.
+  locked?: boolean
   // A sheet (a payroll): the document's parts as tabs over the full width, for a table read across
   // many columns. The side column's parts go in tabs after these, and the
   // overview holds only what sits outside the tabs (a dialog).
@@ -154,6 +156,7 @@ function Frame(props: DetailViewProps & { files: Files }) {
         sections={props.aside}
         files={files}
         short={props.short}
+        locked={props.locked}
         activity={<ActivityFeed docType={props.activity.docType} id={props.activity.id} />}
       >
         {/* The document's column spaces its parts itself. */}

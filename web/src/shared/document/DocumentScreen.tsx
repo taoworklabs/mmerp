@@ -19,7 +19,7 @@ type Props = {
   badges?: ReactNode
   // Figures read from other documents (received so far), after whom the approval waits on.
   facts?: Fact[]
-  // Beside the values, before the attachments: what the document relates to.
+  // Beside the values, after the approval: what the document relates to.
   aside?: DocumentSection[]
   // Whom the approval is about, when it is a person.
   subject?: string
@@ -43,7 +43,7 @@ type Props = {
 // DocumentScreen is a document's DetailView with its lifecycle: number and status in the header,
 // approval decision and lifecycle buttons from allowed_actions, whom an open approval waits on as
 // the first key fact, its steps behind the status badge, then the page's sections, attachments and
-// activity in the side column.
+// activity in the side column. Without the edit action its forms only read.
 export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts = [], aside, subject, attachments, short, extraActions, actions, printLabel, printKind, tabs, notice, children }: Props) {
   const [error, setError] = useState<string | null>(null)
   const waiting = useApprovalFact(docType, d.id)
@@ -99,6 +99,7 @@ export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts 
       attachments={attachments ? { docType, id: d.id } : undefined}
       activity={{ docType, id: d.id }}
       short={short}
+      locked={!d.allowed_actions.includes('edit')}
       overview={children}
     />
   )

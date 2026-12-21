@@ -10,7 +10,7 @@ import { useConfirm } from '../confirm'
 import { ModalFooter } from '../ModalFooter'
 import { Notice } from '../Notice'
 import { icon } from '../theme'
-import { useDocumentForms } from './DocumentForms'
+import { useDocumentForms, useLockedForm } from './DocumentForms'
 import { fieldOfError, type ErrorFields } from './errorFields'
 import classes from './Form.module.css'
 
@@ -180,19 +180,22 @@ export function useInvalidBadge(within: RefObject<HTMLElement | null>): ReactNod
 // compact puts the title on top too, with four fields to a row, for a short request of a few fields.
 // On a document's page (DocumentForms) the title is always on top, two fields to a row however
 // short the request: the column beside the context column has no room for four.
+// Once the document is locked the fields are one list, label left, without the icon and the hint on
+// filling them in; a wide section keeps its own.
 // After a failed submit its title carries the number of its fields still to fix.
 export function FormSection({ title, description, icon: Icon, wide, compact, children }: { title: string; description?: string; icon?: TablerIcon; wide?: boolean; compact?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLFieldSetElement>(null)
   const badge = useInvalidBadge(ref)
   // A document's page reads like a record's: the title over the fields, no column beside them.
   const onDocument = useDocumentForms()
+  const locked = useLockedForm()
   return (
     <KitFormSection
       ref={ref}
       title={title}
-      description={description}
-      layout={wide ? 'wide' : onDocument ? 'top' : compact ? 'compact' : 'side'}
-      icon={Icon && <Icon {...icon.text} aria-hidden />}
+      description={locked && !wide ? undefined : description}
+      layout={wide ? 'wide' : locked ? 'list' : onDocument ? 'top' : compact ? 'compact' : 'side'}
+      icon={Icon && !locked && <Icon {...icon.text} aria-hidden />}
       badge={badge}
     >
       {children}

@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
-import { formatDate } from '@/shared/i18n'
 import { useLegalEntities } from '@/shared/ui/form'
 import { loaded } from '@/shared/ui/loaded'
 import { ClosingForm } from '../components/ClosingForm'
@@ -23,7 +22,7 @@ export function ClosingPage() {
       docType={closingDocType}
       doc={d}
       list={{ label: t('accounting.closings.title'), to: list }}
-      subtitle={[entities.find((o) => o.value === String(d.legal_entity_id))?.label, formatDate(d.date), d.description]}
+      subtitle={[entities.find((o) => o.value === String(d.legal_entity_id))?.label]}
       attachments
     >
       <ClosingForm key={d.version} doc={d} />
