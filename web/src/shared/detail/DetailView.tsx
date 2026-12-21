@@ -74,6 +74,8 @@ export type DocumentViewProps = Header & {
   aside?: DocumentSection[]
   attachments?: DocRef
   activity: DocRef
+  // A few values only: files and activity go under them instead of in the side column.
+  short?: boolean
 }
 
 export type DetailViewProps = RecordViewProps | DocumentViewProps
@@ -137,13 +139,14 @@ function Frame(props: DetailViewProps & { files: Files }) {
     actions,
   }
   if (isDocument(props)) {
-    const sections = [...(props.aside ?? []), ...(files ? [files] : [])]
     return (
       <DocumentPage
         {...header}
         error={props.error}
         approval={props.approval}
-        sections={sections}
+        sections={props.aside}
+        files={files}
+        short={props.short}
         activity={<ActivityFeed docType={props.activity.docType} id={props.activity.id} />}
       >
         {/* The document's column spaces its parts itself. */}

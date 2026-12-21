@@ -1,0 +1,6 @@
+/* The values (a form or a section), then the files and the activity, parted by rules. */
+.parts > * + * {
+  margin-top: var(--mmerp-section-gap);
+  border-top: var(--mmerp-section-rule);
+  padding-top: var(--mmerp-space-lg);
+}

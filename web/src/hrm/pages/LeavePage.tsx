@@ -1,16 +1,19 @@
+import { FieldList } from '@mmerp/ui'
 import { useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
-import { api, unwrap, type Leave } from '@/shared/api/hrm'
-import { DocumentScreen } from '@/shared/document'
+import { api, ApiError, unwrap, type Leave } from '@/shared/api/hrm'
+import { DocumentScreen, previewRows } from '@/shared/document'
 import { formatDecimal } from '@/shared/i18n'
+import { ColleaguesAway } from '../components/ColleaguesAway'
 import { EmployeeLink } from '../components/EmployeeLink'
 import { LeaveForm } from '../components/LeaveForm'
-import { LeaveImpact } from '../components/LeaveImpact'
 import { loaded } from '@/shared/ui/loaded'
+import { Section } from '@/shared/ui/Section'
 import { useLeave, useLeaveTypes, useOverlappingLeaves } from '../hooks/useLeave'
 import { hrmKeys, leaveDocType } from '../keys'
+import { leaveRows } from '../leaveRows'
 import { useRequestPaths } from '../requestPaths'
 
 export function LeavePage() {
@@ -34,6 +37,9 @@ export function LeavePage() {
   const l = state.data
   const deducts = types.data?.find((x) => x.id === l.leave_type_id)?.deducts_balance
   const balance = balanceFact(t, l, deducts)
+  // Left out for who may not see the profile (the employee's own request), and without a department.
+  const refused = employee.error instanceof ApiError && [403, 404].includes(employee.error.status)
+  const department = !refused && !(employee.data && !employee.data.org_unit_id)
   return (
     <DocumentScreen
       docType={leaveDocType}
@@ -44,7 +50,6 @@ export function LeavePage() {
           {l.employee_name}
         </EmployeeLink>,
         employee.data?.org_unit_name,
-        l.leave_type_name,
       ]}
       subject={l.employee_name}
       facts={
@@ -59,11 +64,18 @@ export function LeavePage() {
             ]
           : []
       }
-      aside={[{ key: 'impact', title: t('hrm.leave.impact'), content: <LeaveImpact overlapping={overlapping.data} /> }]}
+      aside={department ? [{ key: 'away', title: t('hrm.leave.overlapping'), content: <ColleaguesAway employee={employee} overlapping={overlapping} /> }] : []}
       attachments
+      short
     >
-      {/* Keyed by version: a reload after a conflict starts from the saved data. */}
-      <LeaveForm key={`${l.id}-${l.version}`} doc={l} />
+      {l.allowed_actions.includes('edit') ? (
+        // Keyed by version: a reload after a conflict starts from the saved data.
+        <LeaveForm key={`${l.id}-${l.version}`} doc={l} />
+      ) : (
+        <Section title={t('hrm.leave.section')}>
+          <FieldList rows={previewRows(leaveRows(t, l))} />
+        </Section>
+      )}
     </DocumentScreen>
   )
 }
