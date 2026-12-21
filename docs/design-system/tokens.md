@@ -35,8 +35,11 @@ Each colour is a ten-step scale, palest (0) to darkest (9). Components read it b
 | input border | automatic on fields, `var(--mmerp-color-input-border)` | `#00000026` (translucent) | Edges of text fields and inline edit, a step stronger than `border`; the filter bar's search box uses `border`, like the chips and tool buttons beside it (`tables.md`) |
 | control border | automatic (`gray-4`) | `#B4B7BD` | Edges of checkboxes and radios: small, so they keep the stronger edge |
 | surface | `var(--mmerp-color-elevation-surface)`, default `Paper` background | `#FFFFFF` | Tables, forms, cards, the page |
+| card | `var(--mmerp-color-card)`, automatic on `Paper`, a framed `Panel`, `DataTable`, `DayGrid`, a framed feed | the surface | Every framed card; a theme fills them all here |
+| section | `var(--mmerp-color-section)`, automatic on `Panel plain`, `FormSection`, `Section`, the page header, a list page's table, the inbox | the page's colour | A page's flat sections; see [Filling cards and sections](#filling-cards-and-sections) |
+| on fill | automatic, `var(--mmerp-color-on-fill)` | `#FFFFFF` | Text and icons on a filled button, badge or checkbox, and on a tooltip |
 | surface sunken | `var(--mmerp-color-elevation-surface-sunken)` | `#F8F8F8` | Group and total rows, tile hover, grid cells that take no value |
-| table header | `var(--mmerp-color-table-header)` | `#F4F5F6` | A table's column header row (`DataTable`, `LinesTable`, `CellGrid`): a step deeper than the sunken rows. A list page's table (`ListPage`) sets it to the body colour, so its header reads as part of the page header |
+| table header | `var(--mmerp-color-table-header)` | `#F4F5F6` | A table's column header row (`DataTable`, `LinesTable`, `CellGrid`): a step deeper than the sunken rows. A list page's table (`ListPage`) sets it to its section's colour, so its header reads as part of the page |
 | disabled | automatic | `#F0F1F2` | Disabled input background |
 | neutral | `tone="neutral"` | tint `#F0F1F2`, text `#505258` (badges: `#DDDEE1`, `#3B3D42`) | Neutral badges, quiet icon buttons, empty-state icon |
 
@@ -106,7 +109,7 @@ Numbers and money use `font-variant-numeric: tabular-nums` (`DataTable` `number`
 | `md` | 16 | Between fields, around card content, header to divider |
 | `lg` | 24 | Between page regions (the page template's gap), between form sections |
 | `xl` | 32 | Page side padding from 1024px, empty-state padding |
-| `xxl` | 48 | Page side padding from 1280px; a record page's tabs and tab content, in from the frame's edge |
+| `xxl` | 48 | Page side padding from 1280px |
 
 The scale is closed: if a gap seems to need 6, 10 or 20, the layout needs another level instead (a `Stack` inside a `Stack`).
 
@@ -139,6 +142,24 @@ Components already carry their radius through theme defaults; set `radius` only 
 | Overlay | surface | `md` (`0 8px 12px #1E1F2126, 0 0 1px #1E1F214F`) | Menus, popovers, modals, toasts: the kit applies it |
 
 A card on the page is `Paper withBorder`, never a shadow.
+
+### Filling cards and sections
+
+Everything that holds information has a background it reads from a token, so a theme fills it without touching a component. By default cards are white and sections take the page's colour, so nothing looks filled. A theme is a CSS file in `packages/ui/src/tokens/` (the only place for colour values), imported in `styles/index.css` after `tokens.css`, that sets these on `:root[data-theme='<name>']`:
+
+| Token | Default | Sets |
+| --- | --- | --- |
+| `--mmerp-color-body` | `#FFFFFF` | The page behind the cards |
+| `--mmerp-color-card` | the surface | Framed cards |
+| `--mmerp-color-section` | the page's colour | Flat sections |
+| `--mmerp-section-padding` | 16px | Room at the sides of a section, of the page header's text and the first tab over it and of a page form's footer, so their text lines up |
+| `--mmerp-section-gap` | `0` | Space between two sections |
+| `--mmerp-section-radius` | `0` | A section's corners |
+| `--mmerp-section-rule` | 1px `border` | The rule between two sections; `none` when they are filled |
+
+Set them on `:root`, not on an element inside the page: tokens that follow another one are resolved there. `KeyFacts` tiles keep the sunken surface. The page header, a list page's table with its paging, and the inbox are sections too. Sections inside a card, a dialog or a drawer stay flat on it.
+
+A new card or section carries `data-mmerp-surface` (`card`, `section` or `overlay`) and paints `background: var(--mmerp-surface)`. What must cover something under it (a sticky cell or bar, a timeline bullet) paints `var(--mmerp-surface)` too, which is always the colour it sits on.
 
 ## Sizes
 

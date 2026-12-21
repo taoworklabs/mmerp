@@ -11,6 +11,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--mmerp-space-xxxs);
+  padding-inline: var(--mmerp-section-padding);
 }
 
 /* Jumped to from the section list: clear of the top edge, and no focus ring on the whole section. */

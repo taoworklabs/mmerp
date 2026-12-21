@@ -55,7 +55,7 @@ function PageHeaderRoot({
 }: PageHeaderProps) {
   return (
     // data-page-header: a list page drops the header's rule, its table's column headers taking over.
-    <div className={cx(styles.root, className)} data-page-header="" data-plain={plain ? '' : undefined} data-tabs={tabs ? '' : undefined} {...props}>
+    <div className={cx(styles.root, className)} data-page-header="" data-mmerp-surface="section" data-plain={plain ? '' : undefined} data-tabs={tabs ? '' : undefined} {...props}>
       {breadcrumbs && breadcrumbs.length > 0 && (
         <Breadcrumbs aria-label={breadcrumbsLabel} currentLast={Boolean(current)} separator={<ChevronRightIcon />}>
           {breadcrumbs.map((crumb, index) => (

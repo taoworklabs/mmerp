@@ -1,3 +1,31 @@
+/* The colour a part of the page sits on, for whatever must cover what scrolls or runs under it
+   (a sticky cell, a bullet on its line). Every card, section and overlay names its own. */
+:root {
+  --mmerp-surface: var(--mmerp-color-body);
+}
+
+[data-mmerp-surface='card'] {
+  --mmerp-surface: var(--mmerp-color-card);
+}
+
+[data-mmerp-surface='overlay'] {
+  --mmerp-surface: var(--mmerp-color-elevation-surface);
+}
+
+[data-mmerp-surface='section'] {
+  --mmerp-surface: var(--mmerp-color-section);
+}
+
+/* Sections in a card or an overlay stay flat on it, whatever a theme does to a page's sections. */
+[data-mmerp-surface='card'],
+[data-mmerp-surface='overlay'] {
+  --mmerp-color-section: var(--mmerp-surface);
+  --mmerp-section-padding: 0rem;
+  --mmerp-section-gap: 0rem;
+  --mmerp-section-radius: 0rem;
+  --mmerp-section-rule: 1px solid var(--mmerp-color-border);
+}
+
 /* Zero-specificity so a primitive's own module class (e.g. Button xs) wins when it differs. */
 :where([data-mmerp-control]:not([data-mmerp-control='multiline'])) {
   height: var(--mmerp-control-height);

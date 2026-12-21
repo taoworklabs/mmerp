@@ -25,7 +25,7 @@
   max-height: calc(100dvh - var(--mmerp-space-lg) * 2);
   border-radius: var(--mmerp-radius-md);
   box-shadow: var(--mmerp-shadow-md);
-  background: var(--mmerp-color-elevation-surface);
+  background: var(--mmerp-surface);
   outline: 0;
   overflow: hidden;
   transform: translate(-50%, -50%);

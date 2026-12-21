@@ -51,7 +51,7 @@
 
 .indicator {
   display: inline-flex;
-  color: var(--mmerp-color-body);
+  color: var(--mmerp-color-on-fill);
 }
 
 .text {

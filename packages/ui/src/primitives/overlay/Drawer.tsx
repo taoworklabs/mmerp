@@ -54,6 +54,7 @@ export function Drawer({
         {modal && <BaseDrawer.Backdrop className={styles.backdrop} />}
         <BaseDrawer.Viewport className={styles.viewport} data-position={position}>
           <BaseDrawer.Popup
+            data-mmerp-surface="overlay"
             className={cx(styles.popup, className)}
             finalFocus={finalFocus}
             style={{ ...style, [position === 'bottom' ? 'height' : 'width']: length }}

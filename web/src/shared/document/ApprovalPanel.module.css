@@ -4,7 +4,7 @@
   bottom: 0;
   z-index: 1;
   padding-block: var(--mmerp-space-sm);
-  background: var(--mmerp-color-body);
+  background: var(--mmerp-surface);
   border-top: 1px solid var(--mmerp-color-border);
 }
 

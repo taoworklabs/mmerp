@@ -23,7 +23,7 @@ export function tableAppearanceVars(appearance: TableAppearance = {}, framed = f
     '--mmerp-table-row-rule': borders === 'rows' || borders === 'grid' ? border : 'none',
     '--mmerp-table-column-rule': borders === 'columns' || borders === 'grid' ? border : 'none',
     '--mmerp-table-rule-color': borders === 'none' ? 'transparent' : borderColor ? `var(--mmerp-color-${borderColor}-3)` : 'var(--mmerp-color-border)',
-    '--mmerp-table-header-bg': headerColor === 'neutral' ? 'var(--mmerp-color-table-header)' : headerColor === 'plain' ? 'var(--mmerp-color-body)' : `var(--mmerp-color-${headerColor}-light)`,
+    '--mmerp-table-header-bg': headerColor === 'neutral' ? 'var(--mmerp-color-table-header)' : headerColor === 'plain' ? 'var(--mmerp-surface)' : `var(--mmerp-color-${headerColor}-light)`,
     '--mmerp-table-header-text': headerColor === 'neutral' || headerColor === 'plain' ? 'var(--mmerp-color-dimmed)' : `var(--mmerp-color-${headerColor}-light-color)`,
     '--mmerp-table-stripe-bg': `var(--mmerp-color-${stripeColor}-0)`,
     '--mmerp-table-hover-bg': hoverColor ? `var(--mmerp-color-${hoverColor}-1)` : 'var(--mmerp-color-elevation-surface-sunken)',

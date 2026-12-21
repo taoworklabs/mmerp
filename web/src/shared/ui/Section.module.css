@@ -1,5 +1,11 @@
-/* Sections follow each other separated by a rule, not boxed. */
+/* Sections follow each other separated by a rule, not boxed, unless the theme fills them. */
+.section {
+  padding: min(var(--mmerp-space-lg), 2 * var(--mmerp-section-padding)) var(--mmerp-section-padding) var(--mmerp-section-padding);
+  border-radius: var(--mmerp-section-radius);
+  background: var(--mmerp-surface);
+}
+
 .section + .section {
-  border-top: 1px solid var(--mmerp-color-border);
+  border-top: var(--mmerp-section-rule);
   padding-top: var(--mmerp-space-lg);
 }

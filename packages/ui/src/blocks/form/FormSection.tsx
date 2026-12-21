@@ -25,7 +25,7 @@ function FormSectionRoot({ title, description, icon, badge, layout = 'side', chi
   // accessible name browsers would otherwise compute from it automatically: name it explicitly.
   const legendId = useId()
   return (
-    <fieldset className={cx(styles.section, className)} aria-labelledby={legendId} {...props}>
+    <fieldset className={cx(styles.section, className)} data-mmerp-surface="section" aria-labelledby={legendId} {...props}>
       <div className={styles.layout} data-layout={layout}>
         <div className={styles.titleColumn}>
           <Group gap="xs" wrap={false}>

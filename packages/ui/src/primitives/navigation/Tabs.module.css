@@ -39,6 +39,11 @@
   transition: color var(--mmerp-motion-duration) ease, border-color var(--mmerp-motion-duration) ease;
 }
 
+/* On a page's header, the first tab's text lines up with the sections under it. */
+.list[data-on-rule] .tab {
+  padding-inline: var(--mmerp-section-padding);
+}
+
 .tab[data-active] {
   color: var(--mmerp-color-text);
   border-bottom-color: var(--mmerp-color-primary-6);

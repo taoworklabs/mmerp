@@ -9,6 +9,7 @@
   min-height: 0;
   border: var(--mmerp-table-frame);
   border-radius: var(--mmerp-radius-md);
+  background: var(--mmerp-surface);
   overflow: hidden;
 }
 
@@ -95,7 +96,7 @@
 }
 
 .totalRow td[data-sticky] {
-  background: var(--mmerp-color-elevation-surface);
+  background: var(--mmerp-surface);
 }
 
 /* In a scroll area of capped height the grand total stays at its bottom. */
@@ -103,8 +104,7 @@
   position: sticky;
   bottom: 0;
   z-index: 1;
-  background: var(--mmerp-color-elevation-surface);
-
+  background: var(--mmerp-surface);
 }
 
 .root tfoot td[data-sticky] {

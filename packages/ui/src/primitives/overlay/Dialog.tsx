@@ -54,7 +54,7 @@ function DialogRoot({
     >
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className={styles.backdrop} />
-        <BaseDialog.Popup initialFocus={initialFocus} className={cx(styles.popup, className)} style={vars} {...props}>
+        <BaseDialog.Popup data-mmerp-surface="overlay" initialFocus={initialFocus} className={cx(styles.popup, className)} style={vars} {...props}>
           <div className={styles.header}>
             <BaseDialog.Title className={styles.title}>{title}</BaseDialog.Title>
             {withCloseButton && (

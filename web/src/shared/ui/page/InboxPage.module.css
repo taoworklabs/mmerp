@@ -1,3 +1,9 @@
+/* One section for both columns, filled when the theme fills sections. */
+.columns {
+  border-radius: var(--mmerp-section-radius);
+  background: var(--mmerp-surface);
+}
+
 /* The list column is set off from the detail by a single rule, not a box. */
 .list {
   flex: 0 0 360px;
@@ -23,6 +29,7 @@
   min-height: 0;
   border: 1px solid var(--mmerp-color-border);
   border-radius: var(--mmerp-radius-md);
+  background: var(--mmerp-surface);
   overflow: auto;
   /* Hidden text ("unread") scrolls with the rows instead of stretching the page. */
   position: relative;
@@ -69,7 +76,7 @@
 .detail {
   flex: 1;
   min-width: 0;
-  padding-left: var(--mmerp-space-xl);
+  padding: var(--mmerp-section-padding) var(--mmerp-section-padding) var(--mmerp-section-padding) var(--mmerp-space-xl);
 }
 
 .pick {

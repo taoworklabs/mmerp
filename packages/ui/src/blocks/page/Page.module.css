@@ -1,6 +1,6 @@
 .root,
 .list {
-  /* The page's side margin; a list page's edge-to-edge parts pad their content by it. */
+  /* The page's side margin. */
   --mmerp-page-inline: var(--mmerp-space-md);
 }
 
@@ -9,7 +9,7 @@
   flex-direction: column;
   gap: var(--mmerp-space-lg);
   padding-inline: var(--mmerp-page-inline);
-  padding-block: var(--mmerp-space-lg);
+  padding-block: var(--mmerp-space-md) var(--mmerp-space-lg);
 }
 
 @media (min-width: 64em) {
@@ -55,20 +55,28 @@
   scrollbar-width: thin;
 }
 
-/* A list page: the header block keeps the margins and draws no rule; the column headers' bottom
-   border, running edge to edge, is the separator. From 64em only the table scrolls; below, the
-   page scrolls as a whole. */
+/* A list page: two sections, the header with its filters and the table with its paging, at the page's
+   margins. The header draws no rule; the column headers' bottom border is the separator. From 64em
+   only the table scrolls; below, the page scrolls as a whole. */
 .list {
   display: flex;
   flex-direction: column;
   flex: 1;
+  gap: var(--mmerp-section-gap);
+  padding: var(--mmerp-space-md) var(--mmerp-page-inline) var(--mmerp-section-gap);
 }
 
 .listHead {
   display: flex;
   flex-direction: column;
   gap: var(--mmerp-space-md);
-  padding: var(--mmerp-space-lg) var(--mmerp-page-inline) var(--mmerp-space-md);
+  padding-bottom: var(--mmerp-space-md);
+  border-radius: var(--mmerp-section-radius);
+  background: var(--mmerp-surface);
+}
+
+.listHead > :not([data-page-header]) {
+  margin-inline: var(--mmerp-section-padding);
 }
 
 /* Tabs keep the rule they sit on. */
@@ -77,14 +85,21 @@
   border-bottom: 0;
 }
 
+.listCard {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  /* The table names itself a card; here it is the section's own content, with its colour and padding. */
+  --mmerp-list-surface: var(--mmerp-surface);
+  --mmerp-list-inset: var(--mmerp-section-padding);
+}
+
 .listBody {
   display: flex;
   flex-direction: column;
   flex: 1;
-  /* Below 64em the table shows as cards, which keep the page's margins. */
-  padding-inline: var(--mmerp-page-inline);
-  /* The column headers sit on the page's surface, part of the header block. */
-  --mmerp-color-table-header: var(--mmerp-color-body);
+  /* The column headers sit on the section's own surface. */
+  --mmerp-color-table-header: var(--mmerp-surface);
   /* With no tone of its own, the header is set off from the rows by a heavier rule. */
   --mmerp-table-header-rule: 2px solid var(--mmerp-color-border);
 }
@@ -94,6 +109,7 @@
 }
 
 .listBody > [data-table] {
+  --mmerp-surface: var(--mmerp-list-surface);
   border: 0;
   border-radius: 0;
 }
@@ -104,26 +120,29 @@
 }
 
 .listBody [data-table] :is(th, td):first-child {
-  padding-inline-start: var(--mmerp-page-inline);
+  padding-inline-start: var(--mmerp-list-inset);
 }
 
 .listBody [data-table] :is(th, td):last-child {
-  padding-inline-end: var(--mmerp-page-inline);
+  padding-inline-end: var(--mmerp-list-inset);
 }
 
 .listFoot {
-  padding: var(--mmerp-space-xs) var(--mmerp-page-inline);
+  padding: var(--mmerp-space-xs) var(--mmerp-section-padding);
   border-top: 1px solid var(--mmerp-color-border);
-  background: var(--mmerp-color-body);
 }
 
 @media (min-width: 64em) {
   .list,
+  .listCard,
   .listBody {
     min-height: 0;
   }
 
-  .listBody {
-    padding-inline: 0;
+  /* Below, the rows are cards of their own and need nothing behind them. */
+  .listCard {
+    border-radius: var(--mmerp-section-radius);
+    background: var(--mmerp-surface);
+    overflow: hidden;
   }
 }

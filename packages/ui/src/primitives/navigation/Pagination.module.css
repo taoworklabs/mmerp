@@ -32,7 +32,7 @@
 
 .control[data-active] {
   background: var(--mmerp-color-primary-6);
-  color: var(--mmerp-color-body);
+  color: var(--mmerp-color-on-fill);
 }
 
 .control:is(:disabled, [aria-disabled='true']) {

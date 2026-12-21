@@ -98,9 +98,12 @@
   --mmerp-color-border: #0000001A;
   --mmerp-color-border-subtle: #0000000F;
   --mmerp-color-body: #FFFFFF;
+  --mmerp-color-on-fill: #FFFFFF;
   --mmerp-color-error: #AE2E24;
   --mmerp-color-elevation-surface: #FFFFFF;
   --mmerp-color-elevation-surface-sunken: #F8F8F8;
+  --mmerp-color-card: var(--mmerp-color-elevation-surface);
+  --mmerp-color-section: var(--mmerp-color-body);
   --mmerp-color-table-header: #F4F5F6;
   --mmerp-color-input-border: #00000026;
   --mmerp-color-overlay-backdrop: #1E1F2166;
@@ -154,6 +157,10 @@
   --mmerp-radius-md: 0.375rem;
   --mmerp-radius-lg: 0.5rem;
   --mmerp-radius-full: 9999px;
+  --mmerp-section-padding: 1rem;
+  --mmerp-section-gap: 0rem;
+  --mmerp-section-radius: 0rem;
+  --mmerp-section-rule: 1px solid var(--mmerp-color-border);
   --mmerp-shadow-xs: 0 1px 1px #1E1F2140, 0 0 1px #1E1F214F;
   --mmerp-shadow-sm: 0 1px 1px #1E1F2140, 0 0 1px #1E1F214F;
   --mmerp-shadow-md: 0 8px 12px #1E1F2126, 0 0 1px #1E1F214F;

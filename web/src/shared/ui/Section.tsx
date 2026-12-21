@@ -7,7 +7,7 @@ import classes from './Section.module.css'
 export function Section({ title, description, actions, children }: { title: string; description?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   const id = useId()
   return (
-    <Stack render={<section />} gap="sm" className={classes.section} aria-labelledby={id}>
+    <Stack render={<section />} gap="sm" data-mmerp-surface="section" className={classes.section} aria-labelledby={id}>
       <Group justify="space-between" align="start" wrap={false} gap="md">
         <Stack gap="xxxs" shrink>
           <Title order={2} id={id}>

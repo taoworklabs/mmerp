@@ -16,7 +16,7 @@
   padding: 0 4px;
   border-radius: var(--mmerp-radius-full);
   background: var(--mmerp-indicator-bg);
-  color: var(--mmerp-color-body);
+  color: var(--mmerp-color-on-fill);
   font-size: var(--mmerp-font-size-xs);
   line-height: 1;
 }
