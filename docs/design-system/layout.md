@@ -51,7 +51,7 @@ Rules and a section's edges sit at the page's side margin. What a section holds 
 | Lists, a record's or document's page (`RecordPage`, `DocumentPage`, header included), reports, the approval rule editor (diagram and side panel; below 1280px the panel is a drawer, its own small-screen layout) | Full width of the content area |
 | Form pages (`FormSection`, `Page centered`) | At most 1200px (`--mmerp-content-width`), the header centred with the content so both share a left edge |
 | A new master record's form (`NewRecordView`, `FormColumns`) | At most 840px (`--mmerp-form-width`) inside a `Page centered`; from 1280px its section list beside it, 200px (`--mmerp-form-nav-width`) |
-| A record's or document's context column | From 1024px it grows with the page: 30% of it, at least 340px (`--mmerp-context-width`) and at most 560px (`--mmerp-context-width-max`); the main column takes the rest; one column below 1024px |
+| A record's or document's context column, the side column of a `ColumnsPage` | From 1024px it grows with the page: 30% of it, at least 340px (`--mmerp-context-width`) and at most 560px (`--mmerp-context-width-max`); the main column takes the rest; one column below 1024px |
 | Inbox list | 360px (`--mmerp-side-width`) |
 | Side panel (`SidePanel`), side-column content shown as a tab | 480px (`--mmerp-aside-width`, `readingWidth`) |
 | Modal (`FormModal`) | 440px (`md`), 620px with `wide` (`lg`), fullscreen below 1024px |
@@ -71,6 +71,7 @@ Pick the type first; the template follows.
 | A form that creates a document | Create page | `CreatePage` + `Form` |
 | A short create/edit form (≤ 6 fields) | Create/edit modal | `FormModal` on its list |
 | Small configuration lists | Settings | `ListPage` + `FormModal` |
+| A long configuration list and a short one read with it (holidays, weekly days off) | Settings | `ColumnsPage` + `Section` + `FormModal` |
 | Counts and entry points | Dashboard | `Page` + `TileGrid` |
 | Figures read across many rows, no editing | Report | `ListPage` (filters, no paging) + reconciliation `DataTable` |
 | A queue to work through | Inbox | `InboxPage` |
@@ -91,6 +92,8 @@ Description
 ```
 
 From 1024px the page is as tall as the window: the header, the filter bar and the paging bar stay put and only the content scrolls; a table that is the whole content scrolls inside itself under its sticky column headers (`ListPage` and `DataTable` do it). Below 1024px the page scrolls as a whole.
+
+A `ColumnsPage` always scrolls as a whole. Its header holds only the filters of the whole page; a filter or an add button of one part sits on that part's title line. The short part is the side column from 1024px and comes first below.
 
 With rows selected, the filter bar row becomes `BulkBar`: `☑ 12 selected  [Action] [Action]  ✕ Clear selection`. Clicking a row outside its link may open the side panel on the right (480px, the list stays usable). Details in `tables.md`.
 

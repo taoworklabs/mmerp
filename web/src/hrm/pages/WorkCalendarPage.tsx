@@ -1,4 +1,4 @@
-import { Button, Stack, Text } from '@mmerp/ui'
+import { Button, Group, Text } from '@mmerp/ui'
 import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -6,12 +6,12 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Holiday, type WorkWeek } from '@/shared/api/hrm'
 import { useMe } from '@/shared/auth/me'
-import { currentYear, formatDate } from '@/shared/i18n'
+import { currentYear, formatDate, today } from '@/shared/i18n'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { CheckboxField, DateField, Form, FormActions, LegalEntityFilter, TextField, useLegalEntities, YearFilter } from '@/shared/ui/form'
 import { MenuAction } from '@/shared/ui/MenuAction'
 import { notifySuccess } from '@/shared/ui/notify'
-import { FormModal, ListPage } from '@/shared/ui/page'
+import { ColumnsPage, FormModal } from '@/shared/ui/page'
 import { ContentSkeleton, EmptyState, ErrorState } from '@/shared/ui/states'
 import { Section } from '@/shared/ui/Section'
 import { icon } from '@/shared/ui/theme'
@@ -22,6 +22,8 @@ import { hrmKeys } from '../keys'
 const defaults = { filters: { legal_entity: '', year: '' }, sort: '', sorts: [], pageSize: 50 }
 // Monday first, as the week is shown everywhere else.
 const weekdays = [1, 2, 3, 4, 5, 6, 0]
+// What the server goes by before a legal entity's first version.
+const defaultOffDays = [6, 0]
 
 // WorkCalendarPage: a legal entity's weekly days off, by the date each version starts, and its holidays of a year.
 export function WorkCalendarPage() {
@@ -31,7 +33,7 @@ export function WorkCalendarPage() {
   const [params, set] = useListParams(defaults)
   const [editingWeek, setEditingWeek] = useState<WorkWeek | 'new' | null>(null)
   const [editingHoliday, setEditingHoliday] = useState<Holiday | 'new' | null>(null)
-  // A failed delete stays above the tables until the next attempt.
+  // A failed delete stays above the columns until the next attempt.
   const action = useAction()
   const units = useLegalEntities({ product: 'hrm', permission: 'hrm.calendar.manage' }, params.filters.legal_entity)
   const entity = units.chosen
@@ -43,7 +45,7 @@ export function WorkCalendarPage() {
     enabled: entity !== undefined,
   })
   const manage = cal.data?.allowed_actions.includes('manage') ?? false
-  const days = (w: WorkWeek) => weekdays.filter((d) => w.off_days.includes(d)).map((d) => t(`hrm.calendar.day.${d}`)).join(', ') || t('hrm.calendar.no_days_off')
+  const days = (off: number[]) => weekdays.filter((d) => off.includes(d)).map((d) => t(`hrm.calendar.day.${d}`)).join(', ') || t('hrm.calendar.no_days_off')
 
   const remove = (path: () => Promise<unknown>, message: string) =>
     action.run(
@@ -56,7 +58,7 @@ export function WorkCalendarPage() {
 
   const weekColumns: Column<WorkWeek>[] = [
     { key: 'from', header: t('hrm.calendar.effective_from'), role: 'title', kind: 'date', render: (w) => formatDate(w.effective_from) },
-    { key: 'off', header: t('hrm.calendar.off_days'), role: 'meta', render: days },
+    { key: 'off', header: t('hrm.calendar.off_days'), role: 'meta', render: (w) => days(w.off_days) },
   ]
   const holidayColumns: Column<Holiday>[] = [
     { key: 'date', header: t('hrm.calendar.date'), role: 'title', kind: 'date', render: (h) => formatDate(h.date) },
@@ -102,79 +104,85 @@ export function WorkCalendarPage() {
     </>
   )
 
-  let body
-  if (units.isPending || (entity !== undefined && cal.isPending)) body = <ContentSkeleton />
-  else if (units.isError || cal.isError) body = <ErrorState queries={[units, cal]} />
-  else if (entity === undefined || !cal.data) body = <EmptyState title={t('hrm.calendar.no_entities')} />
-  else
-    body = (
-      <Stack gap="lg">
-        <Section
-          title={t('hrm.calendar.weeks')}
-          actions={
-            manage && (
-              <Button variant="default" leftSection={<IconPlus {...icon.button} />} onClick={() => setEditingWeek('new')}>
-                {t('hrm.calendar.add_week')}
+  const weeks = cal.data?.work_weeks ?? []
+  const now = today(me.timezone)
+  const inForce = weeks.filter((w) => w.effective_from <= now).sort((a, b) => b.effective_from.localeCompare(a.effective_from))[0]
+
+  let holidays
+  let week
+  if (units.isPending || (entity !== undefined && cal.isPending)) holidays = <ContentSkeleton />
+  else if (units.isError || cal.isError) holidays = <ErrorState queries={[units, cal]} />
+  else if (entity === undefined || !cal.data) holidays = <EmptyState title={t('hrm.calendar.no_entities')} />
+  else {
+    holidays = (
+      <Section
+        title={t('hrm.calendar.holidays', { year })}
+        actions={
+          <Group gap="xs">
+            <YearFilter label={t('hrm.calendar.year')} value={year} years={[thisYear - 1, thisYear, thisYear + 1]} onChange={(y) => set({ filters: { year: String(y) } })} />
+            {manage && (
+              <Button leftSection={<IconPlus {...icon.button} />} onClick={() => setEditingHoliday('new')}>
+                {t('hrm.calendar.add_holiday')}
               </Button>
-            )
-          }
-        >
-          {cal.data.work_weeks.length === 0 ? (
-            <EmptyState title={t('hrm.calendar.default_week')} />
-          ) : (
-            <DataTable
-              label={t('hrm.calendar.weeks')}
-              columns={weekColumns}
-              rows={cal.data.work_weeks}
-              rowKey={(w) => w.effective_from}
-              onRowClick={manage ? (w) => setEditingWeek(w) : undefined}
-              menu={manage ? weekMenu : undefined}
-            />
-          )}
-        </Section>
-        <Section title={t('hrm.calendar.holidays', { year })}>
-          {cal.data.holidays.length === 0 ? (
-            <EmptyState title={t('hrm.calendar.no_holidays')} />
-          ) : (
-            <DataTable
-              label={t('hrm.calendar.holidays', { year })}
-              columns={holidayColumns}
-              rows={cal.data.holidays}
-              rowKey={(h) => h.date}
-              onRowClick={manage ? (h) => setEditingHoliday(h) : undefined}
-              menu={manage ? holidayMenu : undefined}
-            />
-          )}
-        </Section>
-      </Stack>
+            )}
+          </Group>
+        }
+      >
+        {cal.data.holidays.length === 0 ? (
+          <EmptyState title={t('hrm.calendar.no_holidays')} />
+        ) : (
+          <DataTable
+            label={t('hrm.calendar.holidays', { year })}
+            columns={holidayColumns}
+            rows={cal.data.holidays}
+            rowKey={(h) => h.date}
+            onRowClick={manage ? (h) => setEditingHoliday(h) : undefined}
+            menu={manage ? holidayMenu : undefined}
+          />
+        )}
+      </Section>
     )
+    week = (
+      <Section
+        title={t('hrm.calendar.weeks')}
+        actions={
+          manage && (
+            <Button variant="default" leftSection={<IconPlus {...icon.button} />} onClick={() => setEditingWeek('new')}>
+              {t('hrm.calendar.add_week')}
+            </Button>
+          )
+        }
+      >
+        <Text>{inForce ? t('hrm.calendar.in_force', { days: days(inForce.off_days) }) : t('hrm.calendar.in_force_default', { days: days(defaultOffDays) })}</Text>
+        {weeks.length > 0 && (
+          <DataTable
+            label={t('hrm.calendar.weeks')}
+            columns={weekColumns}
+            rows={weeks}
+            rowKey={(w) => w.effective_from}
+            onRowClick={manage ? (w) => setEditingWeek(w) : undefined}
+            menu={manage ? weekMenu : undefined}
+          />
+        )}
+      </Section>
+    )
+  }
 
   return (
-    <ListPage
+    <ColumnsPage
       title={t('hrm.calendar.title')}
       description={t('hrm.calendar.description')}
-      action={
-        manage && (
-          <Button leftSection={<IconPlus {...icon.button} />} onClick={() => setEditingHoliday('new')}>
-            {t('hrm.calendar.add_holiday')}
-          </Button>
-        )
-      }
-      filters={
-        <>
-          <LegalEntityFilter label={t('hrm.calendar.legal_entity')} options={units.options} value={entity} onChange={(v) => set({ filters: { legal_entity: v } })} />
-          <YearFilter label={t('hrm.calendar.year')} value={year} years={[thisYear - 1, thisYear, thisYear + 1]} onChange={(y) => set({ filters: { year: String(y) } })} />
-        </>
-      }
+      filters={<LegalEntityFilter label={t('hrm.calendar.legal_entity')} options={units.options} value={entity} onChange={(v) => set({ filters: { legal_entity: v } })} />}
+      banner={action.error && <ErrorState message={action.error} />}
+      side={week}
     >
-      {action.error && <ErrorState message={action.error} />}
-      {body}
+      {holidays}
       {entity !== undefined && editingWeek && <WeekModal entity={entity} week={editingWeek === 'new' ? null : editingWeek} onClose={() => setEditingWeek(null)} />}
       {entity !== undefined && editingHoliday && (
         <HolidayModal entity={entity} holiday={editingHoliday === 'new' ? null : editingHoliday} onClose={() => setEditingHoliday(null)} />
       )}
       {action.dialog}
-    </ListPage>
+    </ColumnsPage>
   )
 }
 
@@ -183,7 +191,7 @@ type WeekForm = { effective_from: string | null } & Record<`d${number}`, boolean
 function WeekModal({ entity, week, onClose }: { entity: number; week: WorkWeek | null; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const off = week?.off_days ?? [0, 6]
+  const off = week?.off_days ?? defaultOffDays
   const form = useForm<WeekForm>({
     mode: 'onBlur',
     defaultValues: { effective_from: week?.effective_from ?? null, ...Object.fromEntries(weekdays.map((d) => [`d${d}`, off.includes(d)])) },
