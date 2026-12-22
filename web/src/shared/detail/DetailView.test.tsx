@@ -26,13 +26,13 @@ vi.mock('@mmerp/ui', async (original) => {
 vi.mock('../../../../packages/ui/src/primitives/overlay/Tooltip.tsx', () => ({ Tooltip: ({ children }: { children: ReactNode }) => children }))
 // The feed and the files read the server; here they only say where they are.
 vi.mock('@/shared/document/ActivityFeed', () => ({ ActivityFeed: ({ recent }: { recent?: number }) => <p>{`feed of ${recent ?? 'all'}`}</p> }))
-const files = vi.hoisted(() => ({ count: 2 as number | undefined }))
+const files = vi.hoisted(() => ({ blank: false }))
 vi.mock('@/shared/document/AttachmentPanel', () => ({
-  useAttachmentSection: () => ({ key: 'attachments', title: 'Files', content: <p>{'file list'}</p>, count: files.count }),
+  useAttachmentSection: () => ({ key: 'attachments', title: 'Files', content: <p>{'file list'}</p>, blank: files.blank }),
 }))
 
 beforeEach(() => {
-  files.count = 2
+  files.blank = false
 })
 
 const doc = { docType: 'hrm.employee', id: 7 }
@@ -53,22 +53,22 @@ const render = (props: { aside?: ReactNode; attachments?: boolean; activity?: bo
     </MemoryRouter>,
   )
 
-test('the aside holds the page own sections, then the file count, then the recent activity, each leading to its tab', () => {
+test('the aside holds the page own sections, then the files in place, then the recent activity leading to its tab', () => {
   const html = render({ aside: <p>{'relations'}</p>, attachments: true, activity: true })
   const at = (text: string) => html.indexOf(text)
   expect(at('values')).toBeGreaterThan(-1)
   expect(at('relations')).toBeGreaterThan(at('values'))
-  expect(at('shared.attachments.count')).toBeGreaterThan(at('relations'))
-  expect(at('feed of 5')).toBeGreaterThan(at('shared.attachments.count'))
-  expect(html).toContain('href="/?tab=attachments"')
+  expect(at('file list')).toBeGreaterThan(at('relations'))
+  expect(at('feed of 5')).toBeGreaterThan(at('file list'))
+  expect(html).not.toContain('?tab=attachments')
   expect(html).toContain('href="/?tab=activity"')
   expect(html).toContain('shared.record.recent_activity')
 })
 
-test('a record without files leaves their count out, and with nothing beside them the values take the width', () => {
-  files.count = 0
-  expect(render({ aside: <p>{'relations'}</p>, attachments: true, activity: true })).not.toContain('shared.attachments.count')
-  const alone = render({})
+test('files the reader can neither see nor add are left out, and with nothing beside them the values take the width', () => {
+  files.blank = true
+  expect(render({ aside: <p>{'relations'}</p>, attachments: true, activity: true })).not.toContain('file list')
+  const alone = render({ attachments: true })
   expect(alone).toContain('values')
   expect(alone).not.toContain('data-columns')
 })
