@@ -174,6 +174,7 @@
   "hrm.termination.reason.probation_failed": "Probation not passed (Art 34.13)",
   "hrm.import.place_via_transfer": "The department, job title or manager of employee {code} changes only through a transfer",
   "hrm.import.hire_after_transfer": "The hire date of employee {code} must be before their first transfer",
+  "hrm.import.rehire_before_left": "The hire date of employee {code} must be after the last day on their previous profile ({date})",
   "hrm.import.termination_via_document": "The termination date of employee {code} changes only through a termination",
   "hrm.export.payroll.severance": "Severance/job-loss allowance",
   "hrm.print.payslip.severance": "Severance/job-loss allowance",

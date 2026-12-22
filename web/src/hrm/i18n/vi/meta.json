@@ -229,5 +229,9 @@
   "hrm.error.transfer_after_termination": "Ngày hiệu lực không được sau ngày nghỉ việc.",
   "hrm.error.transfer_legal_entity": "Chỉ điều chuyển được trong cùng pháp nhân.",
   "hrm.error.transfer_not_last": "Nhân viên đã có lần điều chuyển sau đó. Hủy lần gần nhất trước.",
-  "hrm.error.hire_after_transfer": "Ngày vào làm phải trước lần điều chuyển đầu tiên."
+  "hrm.error.hire_after_transfer": "Ngày vào làm phải trước lần điều chuyển đầu tiên.",
+  "hrm.error.rehire_not_left": "Nhân viên chưa có ngày nghỉ việc. Lập quyết định nghỉ việc trước.",
+  "hrm.error.rehire_before_left": "Ngày vào làm phải sau ngày nghỉ việc trên hồ sơ trước ({{date}}).",
+  "hrm.error.employee_rehired": "Nhân viên này đã có hồ sơ mới tiếp nối.",
+  "hrm.error.termination_rehired": "Nhân viên đã có hồ sơ mới tiếp nối, nên ngày nghỉ việc phải trước ngày vào làm trên hồ sơ mới và không thể hủy."
 }

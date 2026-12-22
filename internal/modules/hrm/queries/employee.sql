@@ -34,9 +34,9 @@ INSERT INTO hrm.employees (code, full_name, date_of_birth, gender, phone, email,
                            manager_id, user_id, hire_date, termination_date,
                            national_id, social_insurance_no, tax_code, bank_account, shift_type_id, attendance_code,
                            job_title_id, national_id_issued_on, national_id_issued_by, national_id_expires_on,
-                           bank_name, emergency_name, emergency_relation, emergency_phone)
+                           bank_name, emergency_name, emergency_relation, emergency_phone, previous_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-        $20, $21, $22, $23, $24, $25, $26)
+        $20, $21, $22, $23, $24, $25, $26, $27)
 RETURNING id;
 
 -- name: UpdateEmployee :exec
@@ -48,6 +48,10 @@ UPDATE hrm.employees SET full_name = $2, date_of_birth = $3, gender = $4, phone 
     emergency_name = $24, emergency_relation = $25, emergency_phone = $26,
     version = version + 1
 WHERE id = $1;
+
+-- name: FollowingEmployee :one
+-- The profile that follows this one, of the same person.
+SELECT id, hire_date FROM hrm.employees WHERE previous_id = $1;
 
 -- name: EmployeeCodeTaken :one
 SELECT EXISTS (SELECT 1 FROM hrm.employees WHERE lower(code) = lower($1));

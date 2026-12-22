@@ -229,5 +229,9 @@
   "hrm.error.transfer_after_termination": "The effective date must not be after the termination date.",
   "hrm.error.transfer_legal_entity": "Transfers stay within one legal entity.",
   "hrm.error.transfer_not_last": "The employee has moved again since. Cancel the latest transfer first.",
-  "hrm.error.hire_after_transfer": "The hire date must be before the first transfer."
+  "hrm.error.hire_after_transfer": "The hire date must be before the first transfer.",
+  "hrm.error.rehire_not_left": "The employee has no termination date yet. Record a termination first.",
+  "hrm.error.rehire_before_left": "The hire date must be after the last day on the previous profile ({{date}}).",
+  "hrm.error.employee_rehired": "A new profile already follows this one.",
+  "hrm.error.termination_rehired": "A new profile follows this one, so the termination must end before its hire date and cannot be cancelled."
 }

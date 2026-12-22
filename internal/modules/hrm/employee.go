@@ -153,6 +153,10 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 			return Employee{}, err
 		}
 	}
+	previous, next, actions, err := s.otherProfiles(ctx, e, actions)
+	if err != nil {
+		return Employee{}, err
+	}
 	var current *CurrentContract
 	if slices.Contains(actions, "view_contracts") {
 		sc, err := s.d.IAM.Scope(ctx, "hrm", PermContractView)
@@ -186,6 +190,8 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 		CurrentContract: current,
 		Termination:     termination,
 		Transfer:        transfer,
+		Previous:        previous,
+		Next:            next,
 		AllowedActions:  actions,
 	}, nil
 }
@@ -227,6 +233,11 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 		if err != nil {
 			return err
 		}
+		if in.PreviousID != nil {
+			if err := s.follow(ctx, &row, in.EmployeeInput, *in.PreviousID); err != nil {
+				return err
+			}
+		}
 		if row.Code, err = s.d.Numbering.Code(ctx, employeeType, in.Code, employeeCodeTaken); err != nil {
 			return err
 		}
@@ -237,6 +248,7 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 			SocialInsuranceNo: row.SocialInsuranceNo, TaxCode: row.TaxCode, BankAccount: row.BankAccount,
 			ShiftTypeID: row.ShiftTypeID, AttendanceCode: row.AttendanceCode, JobTitleID: row.JobTitleID,
 			NationalIDIssuedOn: row.NationalIDIssuedOn, NationalIDIssuedBy: row.NationalIDIssuedBy, NationalIDExpiresOn: row.NationalIDExpiresOn, BankName: row.BankName, EmergencyName: row.EmergencyName, EmergencyRelation: row.EmergencyRelation, EmergencyPhone: row.EmergencyPhone,
+			PreviousID: row.PreviousID,
 		})
 		if err != nil {
 			return writeErr(err)
@@ -245,7 +257,10 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 		if err := store.StartWorkHistory.Run(ctx, store.StartWorkHistoryParams{EmployeeID: id, OrgUnitID: row.OrgUnitID, JobTitleID: row.JobTitleID, ManagerID: row.ManagerID}); err != nil {
 			return err
 		}
-		return s.recordChanges(ctx, "hrm.employee_created", id, store.HrmEmployee{}, row)
+		if err := s.recordChanges(ctx, "hrm.employee_created", id, store.HrmEmployee{}, row); err != nil || in.PreviousID == nil {
+			return err
+		}
+		return s.copyDependents(ctx, *in.PreviousID, id)
 	})
 	return id, err
 }
@@ -336,6 +351,9 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store
 			if moved.Valid && !row.HireDate.Time.Before(moved.Time) {
 				return ErrHireAfterTransfer
 			}
+			if err := checkRehireDate(ctx, row); err != nil {
+				return err
+			}
 		}
 		if err := store.UpdateEmployee.Run(ctx, store.UpdateEmployeeParams{
 			ID: row.ID, FullName: row.FullName, DateOfBirth: row.DateOfBirth, Gender: row.Gender, Phone: row.Phone, Email: row.Email,
@@ -366,7 +384,7 @@ func (s *Service) prepare(ctx context.Context, old store.HrmEmployee, in Employe
 		return old, ErrPlaceViaTransfer
 	}
 	row := store.HrmEmployee{
-		ID: old.ID, Code: old.Code, FullName: in.FullName, DateOfBirth: platform.NullDate(in.DateOfBirth), Gender: platform.NullText(in.Gender),
+		ID: old.ID, Code: old.Code, PreviousID: old.PreviousID, FullName: in.FullName, DateOfBirth: platform.NullDate(in.DateOfBirth), Gender: platform.NullText(in.Gender),
 		Phone: platform.NullText(in.Phone), Email: platform.NullText(in.Email), Address: platform.NullText(in.Address), OrgUnitID: in.OrgUnitID,
 		ManagerID: platform.NullInt8(in.ManagerID), HireDate: platform.NullDate(&in.HireDate), TerminationDate: platform.NullDate(in.TerminationDate),
 		NationalID: old.NationalID, SocialInsuranceNo: old.SocialInsuranceNo, TaxCode: old.TaxCode, BankAccount: old.BankAccount,
@@ -445,6 +463,13 @@ func (s *Service) recordChanges(ctx context.Context, action string, id int64, ol
 			return err
 		}
 		changes = append(changes, audit.Change{Field: "job_title", Old: o, New: n})
+	}
+	if old.PreviousID != row.PreviousID {
+		p, err := store.GetEmployee.Run(ctx, row.PreviousID.Int64)
+		if err != nil {
+			return err
+		}
+		changes = append(changes, audit.Change{Field: "previous", Old: nil, New: p.Code})
 	}
 	before, after := sealedOf(old), sealedOf(row)
 	for _, f := range sensitiveFields {
@@ -527,6 +552,8 @@ func writeErr(err error) error {
 		return errors.Join(ErrCodeTaken, err)
 	case "employees_user_id_key":
 		return errors.Join(ErrUserAlreadyLinked, err)
+	case "employees_previous_id_key":
+		return errors.Join(ErrRehired, err)
 	case "employees_manager_id_fkey", "employees_check":
 		return errors.Join(ErrManagerNotFound, err)
 	case "employees_attendance_code_key":

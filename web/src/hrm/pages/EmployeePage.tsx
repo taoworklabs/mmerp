@@ -1,4 +1,4 @@
-import { IconArrowsExchange, IconUserOff } from '@tabler/icons-react'
+import { IconArrowsExchange, IconUserOff, IconUserPlus } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
@@ -39,6 +39,7 @@ function EmployeeView({ employee: e }: { employee: Employee }) {
   const contractCount = contracts.data?.length
   const canTransfer = e.allowed_actions.includes('create_transfer')
   const canTerminate = e.allowed_actions.includes('create_termination')
+  const canRehire = e.allowed_actions.includes('rehire')
   return (
     <FieldEditProvider model={overview.model} save={overview.save} reload={overview.reload}>
       <DetailView
@@ -52,11 +53,16 @@ function EmployeeView({ employee: e }: { employee: Employee }) {
         facts={facts}
         more={
           // Moving and leaving are documents; the profile only links to them.
-          (canTransfer || canTerminate) && (
+          (canTransfer || canTerminate || canRehire) && (
             <>
               {canTransfer && (
                 <MenuAction icon={IconArrowsExchange} onClick={() => void navigate(`/hrm/transfers/new?employee=${e.id}`)}>
                   {t('hrm.employee.transfer')}
+                </MenuAction>
+              )}
+              {canRehire && (
+                <MenuAction icon={IconUserPlus} onClick={() => void navigate(`/hrm/employees/new?previous=${e.id}`)}>
+                  {t('hrm.employee.rehire')}
                 </MenuAction>
               )}
               {canTerminate && (

@@ -3610,6 +3610,9 @@
               "null"
             ]
           },
+          "next": {
+            "$ref": "#/components/schemas/EmployeeRef"
+          },
           "org_unit_id": {
             "format": "int64",
             "type": "integer"
@@ -3623,6 +3626,9 @@
               "string",
               "null"
             ]
+          },
+          "previous": {
+            "$ref": "#/components/schemas/EmployeeRef"
           },
           "sensitive": {
             "$ref": "#/components/schemas/SensitivePresence"
@@ -3687,6 +3693,8 @@
           "current_contract",
           "termination",
           "transfer",
+          "previous",
+          "next",
           "allowed_actions",
           "full_name",
           "date_of_birth",
@@ -3980,6 +3988,27 @@
         },
         "required": [
           "version"
+        ],
+        "type": "object"
+      },
+      "EmployeeRef": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "org_unit_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "org_unit_name"
         ],
         "type": "object"
       },
@@ -8272,6 +8301,11 @@
               "string",
               "null"
             ]
+          },
+          "previous_id": {
+            "description": "The profile the same person left: its sensitive values not sent here and its dependants are copied",
+            "format": "int64",
+            "type": "integer"
           },
           "sensitive": {
             "$ref": "#/components/schemas/SensitiveValues"

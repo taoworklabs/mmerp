@@ -4663,10 +4663,12 @@ export interface components {
             national_id_issued_by: string | null;
             /** Format: date */
             national_id_issued_on: string | null;
+            next: components["schemas"]["EmployeeRef"];
             /** Format: int64 */
             org_unit_id: number;
             org_unit_name: string;
             phone: string | null;
+            previous: components["schemas"]["EmployeeRef"];
             sensitive: components["schemas"]["SensitivePresence"];
             sensitive_tail: components["schemas"]["SensitiveTails"];
             /**
@@ -4768,6 +4770,12 @@ export interface components {
              * @description The employee's version the edit was made on; another is version_conflict
              */
             version: number;
+        };
+        EmployeeRef: {
+            code: string;
+            /** Format: int64 */
+            id: number;
+            org_unit_name: string;
         };
         EmployeeTransfer: {
             /**
@@ -6179,6 +6187,11 @@ export interface components {
             /** Format: int64 */
             org_unit_id: number;
             phone: string | null;
+            /**
+             * Format: int64
+             * @description The profile the same person left: its sensitive values not sent here and its dependants are copied
+             */
+            previous_id?: number;
             sensitive?: components["schemas"]["SensitiveValues"];
             /** Format: date */
             termination_date: string | null;

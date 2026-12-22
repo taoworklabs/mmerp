@@ -367,6 +367,9 @@ func (s *Service) terminationTransition(ctx context.Context, d record.Doc, from 
 			return err
 		}
 	}
+	if err := checkNotRehired(ctx, e.ID, next); err != nil {
+		return err
+	}
 	if err := store.SetEmployeeTerminationDate.Run(ctx, store.SetEmployeeTerminationDateParams{ID: e.ID, TerminationDate: next}); err != nil {
 		return err
 	}
