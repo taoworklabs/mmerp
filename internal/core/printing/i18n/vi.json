@@ -2,5 +2,8 @@
   "printing.watermark.draft": "BẢN NHÁP",
   "printing.watermark.cancelled": "ĐÃ HỦY",
   "printing.legal_entity.tax_code": "Mã số thuế",
-  "printing.legal_entity.address": "Địa chỉ"
+  "printing.legal_entity.address": "Địa chỉ",
+  "printing.signature.date": "............, ngày ..... tháng ..... năm ........",
+  "printing.signature.sign": "(Ký, ghi rõ họ tên)",
+  "printing.signature.sign_seal": "(Ký, ghi rõ họ tên, đóng dấu)"
 }
