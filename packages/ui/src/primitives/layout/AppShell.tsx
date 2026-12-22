@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts'
 import { cx } from '../../internal/cx.ts'
-import { breakpoint } from '../../tokens/tokens.ts'
+import { breakpoint, tokens } from '../../tokens/tokens.ts'
 import type { StyleVars } from '../../internal/style.ts'
 import styles from './AppShell.module.css'
 
@@ -26,7 +26,7 @@ const mobileQuery = `not all and (min-width: ${breakpoint.md})`
 
 export function AppShell({
   header,
-  headerHeight = 48,
+  headerHeight = tokens.headerHeight,
   navbar,
   navbarWidth = 240,
   navbarOpen,
