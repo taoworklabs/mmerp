@@ -276,6 +276,13 @@ test('seed the Demo demo company', async ({ baseURL }) => {
       user_login: login ?? null,
       hire_date: hire,
       termination_date: end ?? null,
+      national_id_issued_on: `2021-${pad((n % 12) + 1, 2)}-15`,
+      national_id_issued_by: 'Cục Cảnh sát quản lý hành chính về trật tự xã hội',
+      national_id_expires_on: null,
+      bank_name: ['Vietcombank', 'Techcombank', 'BIDV', 'MB Bank'][n % 4],
+      emergency_name: n % 3 === 0 ? null : `Người nhà ${words.at(-1)}`,
+      emergency_relation: n % 3 === 0 ? null : 'Vợ/chồng',
+      emergency_phone: n % 3 === 0 ? null : `09${pad((n * 3_456_789) % 100_000_000, 8)}`,
       ...(code === 'NV0021'
         ? {}
         : {
@@ -283,7 +290,7 @@ test('seed the Demo demo company', async ({ baseURL }) => {
               national_id: `001${gender === 'male' ? 0 : 1}${dob.slice(2, 4)}${pad(n * 1_237, 6)}`,
               social_insurance_no: `01${pad(n * 2_345_671, 8).slice(-8)}`,
               tax_code: `80${pad(n * 3_456_789, 8).slice(-8)}`,
-              bank_account: `${['Vietcombank', 'Techcombank', 'BIDV', 'MB Bank'][n % 4]} – ${pad(n * 98_765_432, 13)}`,
+              bank_account: pad(n * 98_765_432, 13),
             },
           }),
     }

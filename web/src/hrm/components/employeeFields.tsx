@@ -1,5 +1,5 @@
 import { Anchor, Button, RecordLink } from '@mmerp/ui'
-import { IconAddressBook, IconBriefcase, IconClockHour4, IconEye, IconEyeOff, IconFileText, IconFileX, IconLock, IconUserCircle, IconUsers } from '@tabler/icons-react'
+import { IconAddressBook, IconBriefcase, IconClockHour4, IconEye, IconEyeOff, IconFileText, IconFileX, IconLock, IconUrgent, IconUserCircle, IconUsers } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type Employee, type EmployeePatch } from '@/shared/api/hrm'
@@ -39,6 +39,13 @@ export const blank: EmployeeEdit = {
   phone: null,
   email: null,
   address: null,
+  national_id_issued_on: null,
+  national_id_issued_by: null,
+  national_id_expires_on: null,
+  bank_name: null,
+  emergency_name: null,
+  emergency_relation: null,
+  emergency_phone: null,
   job_title_id: null,
   manager_id: null,
   user_login: null,
@@ -56,6 +63,13 @@ export function editModel(e: Employee): EmployeeEdit {
     email: e.email ?? null,
     address: e.address ?? null,
     org_unit_id: e.org_unit_id,
+    national_id_issued_on: e.national_id_issued_on ?? null,
+    national_id_issued_by: e.national_id_issued_by ?? null,
+    national_id_expires_on: e.national_id_expires_on ?? null,
+    bank_name: e.bank_name ?? null,
+    emergency_name: e.emergency_name ?? null,
+    emergency_relation: e.emergency_relation ?? null,
+    emergency_phone: e.emergency_phone ?? null,
     job_title_id: e.job_title_id ?? null,
     manager_id: e.manager_id ?? null,
     user_login: e.user_login ?? null,
@@ -100,7 +114,7 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
   const { edit, attendance, canSensitive, all = false, setAll } = ctx
   const now = today(me.timezone)
   const manager = e?.manager_id && e.manager_code && e.manager_name ? { id: e.manager_id, code: e.manager_code, name: e.manager_name } : undefined
-  const sensitive = sensitiveFields.map((name) => {
+  const [nationalId, socialInsurance, taxCode, bankAccount] = sensitiveFields.map((name) => {
     const label = t(`hrm.employee.${name}`)
     return f.custom(
       name,
@@ -231,6 +245,17 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
       ],
     },
     {
+      key: 'emergency',
+      title: t('hrm.employee.section.emergency'),
+      icon: IconUrgent,
+      // Filled in on the employee's page, once HR has it.
+      fields: [
+        f.field('emergency_name', kinds.text({ maxLength: 200 }), { label: t('hrm.employee.emergency_name'), access: edit, create: false }),
+        f.field('emergency_relation', kinds.text({ maxLength: 100 }), { label: t('hrm.employee.emergency_relation'), access: edit, create: false }),
+        f.field('emergency_phone', kinds.phone(), { label: t('hrm.employee.emergency_phone'), access: edit, create: false }),
+      ],
+    },
+    {
       key: 'attendance',
       title: t('hrm.employee.section.attendance'),
       icon: IconClockHour4,
@@ -249,7 +274,17 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
       // Each value shown is a read recorded in the activity.
       description: e && canSensitive ? t('hrm.employee.section.papers_audited') : undefined,
       icon: IconLock,
-      fields: sensitive,
+      // Each number with what goes with it, which is not sensitive.
+      fields: [
+        nationalId!,
+        f.field('national_id_issued_on', kinds.date(), { label: t('hrm.employee.national_id_issued_on'), access: edit }),
+        f.field('national_id_issued_by', kinds.text({ maxLength: 200 }), { label: t('hrm.employee.national_id_issued_by'), access: edit }),
+        f.field('national_id_expires_on', kinds.date(), { label: t('hrm.employee.national_id_expires_on'), access: edit }),
+        socialInsurance!,
+        taxCode!,
+        f.field('bank_name', kinds.text({ maxLength: 200 }), { label: t('hrm.employee.bank_name'), access: edit }),
+        bankAccount!,
+      ],
       // They usually come later, with the papers.
       later: t('hrm.employee.add_sensitive'),
       actions: canSensitive && setAll && e && sensitiveFields.some((x) => e.sensitive[x]) && (
@@ -293,6 +328,13 @@ export function useNewEmployeeFields(actions: string[] = []) {
       email: v.email ?? null,
       address: v.address ?? null,
       org_unit_id: v.org_unit_id!,
+      national_id_issued_on: v.national_id_issued_on ?? null,
+      national_id_issued_by: v.national_id_issued_by ?? null,
+      national_id_expires_on: v.national_id_expires_on ?? null,
+      bank_name: v.bank_name ?? null,
+      emergency_name: v.emergency_name ?? null,
+      emergency_relation: v.emergency_relation ?? null,
+      emergency_phone: v.emergency_phone ?? null,
       job_title_id: v.job_title_id ?? null,
       manager_id: v.manager_id ?? null,
       user_login: v.user_login ?? null,

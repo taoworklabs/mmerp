@@ -16,27 +16,34 @@ type HrmContractType struct {
 }
 
 type HrmEmployee struct {
-	ID                int64
-	Code              string
-	FullName          string
-	DateOfBirth       pgtype.Date
-	Gender            pgtype.Text
-	Phone             pgtype.Text
-	Email             pgtype.Text
-	Address           pgtype.Text
-	OrgUnitID         int64
-	ManagerID         pgtype.Int8
-	UserID            pgtype.Int8
-	HireDate          pgtype.Date
-	TerminationDate   pgtype.Date
-	NationalID        []byte
-	SocialInsuranceNo []byte
-	TaxCode           []byte
-	BankAccount       []byte
-	ShiftTypeID       pgtype.Int8
-	AttendanceCode    pgtype.Text
-	Version           int32
-	JobTitleID        pgtype.Int8
+	ID                  int64
+	Code                string
+	FullName            string
+	DateOfBirth         pgtype.Date
+	Gender              pgtype.Text
+	Phone               pgtype.Text
+	Email               pgtype.Text
+	Address             pgtype.Text
+	OrgUnitID           int64
+	ManagerID           pgtype.Int8
+	UserID              pgtype.Int8
+	HireDate            pgtype.Date
+	TerminationDate     pgtype.Date
+	NationalID          []byte
+	SocialInsuranceNo   []byte
+	TaxCode             []byte
+	BankAccount         []byte
+	ShiftTypeID         pgtype.Int8
+	AttendanceCode      pgtype.Text
+	Version             int32
+	JobTitleID          pgtype.Int8
+	NationalIDIssuedOn  pgtype.Date
+	NationalIDIssuedBy  pgtype.Text
+	NationalIDExpiresOn pgtype.Date
+	BankName            pgtype.Text
+	EmergencyName       pgtype.Text
+	EmergencyRelation   pgtype.Text
+	EmergencyPhone      pgtype.Text
 }
 
 type HrmJobTitle struct {

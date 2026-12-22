@@ -73,7 +73,8 @@ func TestEmployeeExportColumns(t *testing.T) {
 
 	rows := f.exportEmployees(hr, `{"q":"E1"}`)
 	want := []string{"Mã NV", "Họ tên", "Ngày sinh", "Giới tính", "SĐT", "Email", "Địa chỉ", "Phòng ban", "Mã người quản lý trực tiếp",
-		"Ngày vào làm", "Ngày nghỉ việc", "CCCD/Hộ chiếu", "Số sổ BHXH", "Mã số thuế", "Số tài khoản", "Chức danh"}
+		"Ngày vào làm", "Ngày nghỉ việc", "CCCD/Hộ chiếu", "Số sổ BHXH", "Mã số thuế", "Số tài khoản", "Chức danh",
+		"Ngày cấp giấy tờ", "Nơi cấp giấy tờ", "Ngày hết hạn giấy tờ", "Ngân hàng", "Người liên hệ khẩn cấp", "Quan hệ với người liên hệ khẩn cấp", "Điện thoại khẩn cấp"}
 	if !slices.Equal(rows[0], want) {
 		t.Fatalf("header %v", rows[0])
 	}
@@ -81,7 +82,7 @@ func TestEmployeeExportColumns(t *testing.T) {
 	for len(got) < len(want) {
 		got = append(got, "")
 	}
-	exp := []string{"E1", "Nhân viên E1", "03/02/1990", "Nữ", "", "", "", "A", "E0", "05/01/2026", "", "", "", "", "", ""}
+	exp := []string{"E1", "Nhân viên E1", "03/02/1990", "Nữ", "", "", "", "A", "E0", "05/01/2026", "", "", "", "", "", "", "", "", "", "", "", "", ""}
 	if !slices.Equal(got, exp) {
 		t.Fatalf("row %q, want %q", got, exp)
 	}
@@ -98,13 +99,13 @@ func TestEmployeeSheetTextColumns(t *testing.T) {
 	tx, err := excelize.OpenReader(bytes.NewReader(tmpl))
 	f.check(err)
 	for name, x := range map[string]*excelize.File{"export": f.exportEmployeesFile(hr, `{}`), "template": tx} {
-		for c := 1; c <= 16; c++ {
+		for c := 1; c <= 23; c++ {
 			col, _ := excelize.ColumnNumberToName(c)
 			id, err := x.GetColStyle("Sheet1", col)
 			f.check(err)
 			st, err := x.GetStyle(id)
 			f.check(err)
-			if want := slices.Contains([]int{1, 5, 9, 12, 13, 14, 15}, c); (st.NumFmt == 49) != want {
+			if want := slices.Contains([]int{1, 5, 9, 12, 13, 14, 15, 23}, c); (st.NumFmt == 49) != want {
 				t.Errorf("%s column %s: format %d", name, col, st.NumFmt)
 			}
 		}
@@ -316,11 +317,12 @@ func TestEmployeeImportNotFoundMessage(t *testing.T) {
 }
 
 var employeeHeader = []any{"Mã NV", "Họ tên", "Ngày sinh", "Giới tính", "SĐT", "Email", "Địa chỉ", "Phòng ban", "Mã người quản lý trực tiếp",
-	"Ngày vào làm", "Ngày nghỉ việc", "CCCD/Hộ chiếu", "Số sổ BHXH", "Mã số thuế", "Số tài khoản", "Chức danh"}
+	"Ngày vào làm", "Ngày nghỉ việc", "CCCD/Hộ chiếu", "Số sổ BHXH", "Mã số thuế", "Số tài khoản", "Chức danh",
+	"Ngày cấp giấy tờ", "Nơi cấp giấy tờ", "Ngày hết hạn giấy tờ", "Ngân hàng", "Người liên hệ khẩn cấp", "Quan hệ với người liên hệ khẩn cấp", "Điện thoại khẩn cấp"}
 
 // eRow is an import row with the code and the given cells, by column index.
 func eRow(code string, cells map[int]any) []any {
-	r := make([]any, 16)
+	r := make([]any, 23)
 	r[0] = code
 	for i, v := range cells {
 		r[i] = v

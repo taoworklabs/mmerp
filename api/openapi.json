@@ -3485,6 +3485,13 @@
               "null"
             ]
           },
+          "bank_name": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "code": {
             "type": "string"
           },
@@ -3500,6 +3507,27 @@
           },
           "email": {
             "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency_name": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency_phone": {
+            "maxLength": 50,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency_relation": {
+            "maxLength": 100,
             "type": [
               "string",
               "null"
@@ -3556,6 +3584,27 @@
             ]
           },
           "manager_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "national_id_expires_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "national_id_issued_by": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "national_id_issued_on": {
+            "format": "date",
             "type": [
               "string",
               "null"
@@ -3646,7 +3695,14 @@
           "manager_id",
           "user_login",
           "hire_date",
-          "termination_date"
+          "termination_date",
+          "national_id_issued_on",
+          "national_id_issued_by",
+          "national_id_expires_on",
+          "bank_name",
+          "emergency_name",
+          "emergency_relation",
+          "emergency_phone"
         ],
         "type": "object"
       },
@@ -3811,6 +3867,13 @@
               "null"
             ]
           },
+          "bank_name": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "date_of_birth": {
             "format": "date",
             "type": [
@@ -3820,6 +3883,27 @@
           },
           "email": {
             "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency_name": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency_phone": {
+            "maxLength": 50,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency_relation": {
+            "maxLength": 100,
             "type": [
               "string",
               "null"
@@ -3856,6 +3940,27 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "national_id_expires_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "national_id_issued_by": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "national_id_issued_on": {
+            "format": "date",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -3911,6 +4016,13 @@
               "null"
             ]
           },
+          "bank_name": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "date_of_birth": {
             "format": "date",
             "type": [
@@ -3920,6 +4032,27 @@
           },
           "email": {
             "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency_name": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency_phone": {
+            "maxLength": 50,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency_relation": {
+            "maxLength": 100,
             "type": [
               "string",
               "null"
@@ -3956,6 +4089,27 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "national_id_expires_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "national_id_issued_by": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "national_id_issued_on": {
+            "format": "date",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -4007,7 +4161,14 @@
           "manager_id",
           "user_login",
           "hire_date",
-          "termination_date"
+          "termination_date",
+          "national_id_issued_on",
+          "national_id_issued_by",
+          "national_id_expires_on",
+          "bank_name",
+          "emergency_name",
+          "emergency_relation",
+          "emergency_phone"
         ],
         "type": "object"
       },
@@ -7738,6 +7899,13 @@
               "null"
             ]
           },
+          "bank_name": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "code": {
             "description": "Empty or absent: issued from the hrm.employee code series",
             "maxLength": 50,
@@ -7752,6 +7920,27 @@
           },
           "email": {
             "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency_name": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency_phone": {
+            "maxLength": 50,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency_relation": {
+            "maxLength": 100,
             "type": [
               "string",
               "null"
@@ -7788,6 +7977,27 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "national_id_expires_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "national_id_issued_by": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "national_id_issued_on": {
+            "format": "date",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -7833,7 +8043,14 @@
           "manager_id",
           "user_login",
           "hire_date",
-          "termination_date"
+          "termination_date",
+          "national_id_issued_on",
+          "national_id_issued_by",
+          "national_id_expires_on",
+          "bank_name",
+          "emergency_name",
+          "emergency_relation",
+          "emergency_phone"
         ],
         "type": "object"
       },

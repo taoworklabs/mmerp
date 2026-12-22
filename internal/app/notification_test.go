@@ -101,7 +101,9 @@ func newLeaveFixture(t *testing.T, rule string) *leaveFixture {
 	f.id(f.admin, "/api/users/4/roles", `{"product":"hrm","role":"hr","org_unit_id":null}`)
 	employee := func(code, login, manager string) int64 {
 		return f.id(f.admin, "/api/hrm/employees", fmt.Sprintf(`{"code":%q,"full_name":%q,"date_of_birth":null,"gender":null,"phone":null,
-			"email":null,"address":null,"org_unit_id":%d,"job_title_id":null,"manager_id":%s,"user_login":%q,"hire_date":"2026-01-05","termination_date":null}`, code, login, dept, manager, login))
+			"email":null,"address":null,"org_unit_id":%d,"job_title_id":null,
+			"national_id_issued_on":null,"national_id_issued_by":null,"national_id_expires_on":null,"bank_name":null,"emergency_name":null,"emergency_relation":null,"emergency_phone":null,
+			"manager_id":%s,"user_login":%q,"hire_date":"2026-01-05","termination_date":null}`, code, login, dept, manager, login))
 	}
 	f.bossEm = employee("E1", "boss", "null")
 	f.staffEmp = employee("E2", "staff", fmt.Sprint(f.bossEm))
@@ -188,7 +190,9 @@ func TestApprovalRequestedNotifications(t *testing.T) {
 	var staff struct{ Version int32 }
 	_ = json.Unmarshal(f.ok(f.admin, "GET", fmt.Sprintf("/api/hrm/employees/%d", f.staffEmp), "", 200), &staff)
 	f.ok(f.admin, "PUT", fmt.Sprintf("/api/hrm/employees/%d", f.staffEmp), fmt.Sprintf(`{"full_name":"staff","date_of_birth":null,"gender":null,"phone":null,
-		"email":null,"address":null,"org_unit_id":%d,"job_title_id":null,"manager_id":null,"user_login":"staff","hire_date":"2026-01-05","termination_date":null,"version":%d}`, f.dept, staff.Version), 204)
+		"email":null,"address":null,"org_unit_id":%d,"job_title_id":null,
+			"national_id_issued_on":null,"national_id_issued_by":null,"national_id_expires_on":null,"bank_name":null,"emergency_name":null,"emergency_relation":null,"emergency_phone":null,
+			"manager_id":null,"user_login":"staff","hire_date":"2026-01-05","termination_date":null,"version":%d}`, f.dept, staff.Version), 204)
 	p = notifications(f.boss)
 	if len(p.Items) != 1 || p.Items[0].RecordID != nil || p.Items[0].Label != nil || p.Items[0].ActorName != nil || *p.Items[0].RecordType != "hrm.leave_request" {
 		t.Fatalf("hidden: %+v", p)

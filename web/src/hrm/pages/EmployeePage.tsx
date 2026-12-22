@@ -55,7 +55,7 @@ function EmployeeView({ employee: e }: { employee: Employee }) {
             </MenuAction>
           )
         }
-        overview={<FieldGroups groups={overview.groups} keys={['work', 'personal', 'attendance', 'papers']} />}
+        overview={<FieldGroups groups={overview.groups} keys={['work', 'personal', 'emergency', 'attendance', 'papers']} />}
         aside={<FieldGroups groups={overview.groups} keys={['relations']} />}
         tabs={[
           ...(e.allowed_actions.includes('view_contracts')

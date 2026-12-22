@@ -167,7 +167,8 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 			FullName: e.FullName, DateOfBirth: platform.DatePtr(e.DateOfBirth), Gender: platform.TextPtr(e.Gender),
 			Phone: platform.TextPtr(e.Phone), Email: platform.TextPtr(e.Email), Address: platform.TextPtr(e.Address), OrgUnitID: e.OrgUnitID,
 			JobTitleID: platform.Int8Ptr(e.JobTitleID), ManagerID: platform.Int8Ptr(e.ManagerID), UserLogin: platform.TextPtr(e.UserLogin), HireDate: *platform.DatePtr(e.HireDate),
-			TerminationDate: platform.DatePtr(e.TerminationDate),
+			TerminationDate:    platform.DatePtr(e.TerminationDate),
+			NationalIDIssuedOn: platform.DatePtr(e.NationalIDIssuedOn), NationalIDIssuedBy: platform.TextPtr(e.NationalIDIssuedBy), NationalIDExpiresOn: platform.DatePtr(e.NationalIDExpiresOn), BankName: platform.TextPtr(e.BankName), EmergencyName: platform.TextPtr(e.EmergencyName), EmergencyRelation: platform.TextPtr(e.EmergencyRelation), EmergencyPhone: platform.TextPtr(e.EmergencyPhone),
 		},
 		ShiftTypeID: platform.Int8Ptr(e.ShiftTypeID), AttendanceCode: platform.TextPtr(e.AttendanceCode),
 		OrgUnitName: e.OrgUnitName, JobTitleName: platform.TextPtr(e.JobTitleName), ManagerCode: platform.TextPtr(e.ManagerCode), ManagerName: platform.TextPtr(e.ManagerName), Status: status(e.TerminationDate, today),
@@ -228,6 +229,7 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 			HireDate: row.HireDate, TerminationDate: row.TerminationDate, NationalID: row.NationalID,
 			SocialInsuranceNo: row.SocialInsuranceNo, TaxCode: row.TaxCode, BankAccount: row.BankAccount,
 			ShiftTypeID: row.ShiftTypeID, AttendanceCode: row.AttendanceCode, JobTitleID: row.JobTitleID,
+			NationalIDIssuedOn: row.NationalIDIssuedOn, NationalIDIssuedBy: row.NationalIDIssuedBy, NationalIDExpiresOn: row.NationalIDExpiresOn, BankName: row.BankName, EmergencyName: row.EmergencyName, EmergencyRelation: row.EmergencyRelation, EmergencyPhone: row.EmergencyPhone,
 		})
 		if err != nil {
 			return writeErr(err)
@@ -254,6 +256,7 @@ func (s *Service) PatchEmployee(ctx context.Context, id int64, p EmployeePatch, 
 			Phone: platform.TextPtr(cur.Phone), Email: platform.TextPtr(cur.Email), Address: platform.TextPtr(cur.Address),
 			OrgUnitID: cur.OrgUnitID, JobTitleID: platform.Int8Ptr(cur.JobTitleID), ManagerID: platform.Int8Ptr(cur.ManagerID), UserLogin: platform.TextPtr(cur.UserLogin),
 			HireDate: *platform.DatePtr(cur.HireDate), TerminationDate: platform.DatePtr(cur.TerminationDate),
+			NationalIDIssuedOn: platform.DatePtr(cur.NationalIDIssuedOn), NationalIDIssuedBy: platform.TextPtr(cur.NationalIDIssuedBy), NationalIDExpiresOn: platform.DatePtr(cur.NationalIDExpiresOn), BankName: platform.TextPtr(cur.BankName), EmergencyName: platform.TextPtr(cur.EmergencyName), EmergencyRelation: platform.TextPtr(cur.EmergencyRelation), EmergencyPhone: platform.TextPtr(cur.EmergencyPhone),
 		}, Sensitive: p.Sensitive}
 		f := &in.EmployeeFields
 		set := func(key string, apply func()) {
@@ -277,6 +280,13 @@ func (s *Service) PatchEmployee(ctx context.Context, id int64, p EmployeePatch, 
 		set("email", func() { f.Email = p.Email })
 		set("address", func() { f.Address = p.Address })
 		set("job_title_id", func() { f.JobTitleID = p.JobTitleID })
+		set("national_id_issued_on", func() { f.NationalIDIssuedOn = p.NationalIDIssuedOn })
+		set("national_id_issued_by", func() { f.NationalIDIssuedBy = p.NationalIDIssuedBy })
+		set("national_id_expires_on", func() { f.NationalIDExpiresOn = p.NationalIDExpiresOn })
+		set("bank_name", func() { f.BankName = p.BankName })
+		set("emergency_name", func() { f.EmergencyName = p.EmergencyName })
+		set("emergency_relation", func() { f.EmergencyRelation = p.EmergencyRelation })
+		set("emergency_phone", func() { f.EmergencyPhone = p.EmergencyPhone })
 		set("manager_id", func() { f.ManagerID = p.ManagerID })
 		set("user_login", func() { f.UserLogin = p.UserLogin })
 		return in
@@ -341,6 +351,7 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store
 			Address: row.Address, OrgUnitID: row.OrgUnitID, ManagerID: row.ManagerID, UserID: row.UserID, HireDate: row.HireDate,
 			TerminationDate: row.TerminationDate, NationalID: row.NationalID, SocialInsuranceNo: row.SocialInsuranceNo, TaxCode: row.TaxCode,
 			BankAccount: row.BankAccount, ShiftTypeID: row.ShiftTypeID, AttendanceCode: row.AttendanceCode, JobTitleID: row.JobTitleID,
+			NationalIDIssuedOn: row.NationalIDIssuedOn, NationalIDIssuedBy: row.NationalIDIssuedBy, NationalIDExpiresOn: row.NationalIDExpiresOn, BankName: row.BankName, EmergencyName: row.EmergencyName, EmergencyRelation: row.EmergencyRelation, EmergencyPhone: row.EmergencyPhone,
 		}); err != nil {
 			return writeErr(err)
 		}
@@ -366,6 +377,7 @@ func (s *Service) prepare(ctx context.Context, old store.HrmEmployee, in Employe
 		ManagerID: platform.NullInt8(in.ManagerID), HireDate: platform.NullDate(&in.HireDate), TerminationDate: platform.NullDate(in.TerminationDate),
 		NationalID: old.NationalID, SocialInsuranceNo: old.SocialInsuranceNo, TaxCode: old.TaxCode, BankAccount: old.BankAccount,
 		ShiftTypeID: old.ShiftTypeID, AttendanceCode: old.AttendanceCode, JobTitleID: platform.NullInt8(in.JobTitleID),
+		NationalIDIssuedOn: platform.NullDate(in.NationalIDIssuedOn), NationalIDIssuedBy: platform.NullText(in.NationalIDIssuedBy), NationalIDExpiresOn: platform.NullDate(in.NationalIDExpiresOn), BankName: platform.NullText(in.BankName), EmergencyName: platform.NullText(in.EmergencyName), EmergencyRelation: platform.NullText(in.EmergencyRelation), EmergencyPhone: platform.NullText(in.EmergencyPhone),
 	}
 	if err := checkJobTitle(ctx, old.JobTitleID, in.JobTitleID); err != nil {
 		return old, err
@@ -438,6 +450,13 @@ func (s *Service) recordChanges(ctx context.Context, action string, id int64, ol
 		{Field: "termination_date", Old: platform.DatePtr(old.TerminationDate), New: platform.DatePtr(row.TerminationDate)},
 		{Field: "shift_type_id", Old: platform.Int8Ptr(old.ShiftTypeID), New: platform.Int8Ptr(row.ShiftTypeID)},
 		{Field: "attendance_code", Old: platform.TextPtr(old.AttendanceCode), New: platform.TextPtr(row.AttendanceCode)},
+		{Field: "national_id_issued_on", Old: platform.DatePtr(old.NationalIDIssuedOn), New: platform.DatePtr(row.NationalIDIssuedOn)},
+		{Field: "national_id_issued_by", Old: platform.TextPtr(old.NationalIDIssuedBy), New: platform.TextPtr(row.NationalIDIssuedBy)},
+		{Field: "national_id_expires_on", Old: platform.DatePtr(old.NationalIDExpiresOn), New: platform.DatePtr(row.NationalIDExpiresOn)},
+		{Field: "bank_name", Old: platform.TextPtr(old.BankName), New: platform.TextPtr(row.BankName)},
+		{Field: "emergency_name", Old: platform.TextPtr(old.EmergencyName), New: platform.TextPtr(row.EmergencyName)},
+		{Field: "emergency_relation", Old: platform.TextPtr(old.EmergencyRelation), New: platform.TextPtr(row.EmergencyRelation)},
+		{Field: "emergency_phone", Old: platform.TextPtr(old.EmergencyPhone), New: platform.TextPtr(row.EmergencyPhone)},
 	}
 	if old.JobTitleID != row.JobTitleID {
 		o, err := jobTitleName(ctx, old.JobTitleID)
