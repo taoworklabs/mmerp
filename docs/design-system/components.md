@@ -11,7 +11,7 @@ Areas take from `@mmerp/ui` only the layout and text primitives `Anchor`, `Butto
 | Primary | `<Button>` (filled, primary) | The single main action of a view: Save, Create, Approve |
 | Default | `variant="default"` (white, thin border) | Every other action: Discard changes, Export, Retry, Clear filters |
 | Danger | `tone="danger"` (filled) | Only the confirm button of a destructive confirmation dialog |
-| Danger text | `variant="subtle" tone="danger"` | Every destructive action that asks first: Delete draft, Cancel document, Revoke |
+| Danger text | `variant="subtle" tone="danger"` | A section's destructive action that asks first: Revoke. A page's own (Delete draft, Cancel document) are `MenuAction danger` in its "…" menu |
 | Danger outline | `variant="outline" tone="danger"` | Only Reject (`ApprovalDecision`, the inbox's `ApprovalPanel`), paired with Approve |
 | Subtle | `variant="subtle"` | Low-emphasis action in content: Add row, Change approver; `tone="neutral"` for the way out beside a primary button (Cancel, "Quay lại") |
 | Light | `variant="light"` | Adding to a form from inside it, with `IconPlus`: "Add line" under lines (`LinesTable`), "Add case" / "Add branch" in an approval rule's split panel (steps are inserted with the diagram's ⊕), "Add sensitive details"; the selected state of a toggle-like button (header icons on their own page) |
@@ -56,7 +56,7 @@ Where each one goes, and how many per place: `actions.md`.
 
 ## More actions
 
-`MoreActions` (`@/shared/ui/MoreActions`) is the "…" menu: children are `MenuAction`s (`@/shared/ui/MenuAction`: `icon`, `danger` for an action that loses something, `onClick`). `place="row"` (default) is quiet, for a table row's `menu`; `place="page"` is outlined and 30px, for page actions beyond three. Renders nothing without children.
+`MoreActions` (`@/shared/ui/MoreActions`) is the "…" menu: children are `MenuAction`s (`@/shared/ui/MenuAction`: `icon`, `danger` for an action that loses something, `disabled`, `onClick`). `place="row"` (default) is quiet, for a table row's `menu`; `place="page"` is outlined and 30px, for page actions beyond three. Renders nothing without children.
 
 ```tsx
 <MoreActions place="page">

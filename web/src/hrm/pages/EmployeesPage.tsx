@@ -72,6 +72,11 @@ export function EmployeesPage() {
       action={
         <>
           <ExportButton kind="hrm.employees" params={exportParams} label={t('hrm.employees.export')} />
+          {canCreate && (
+            <Button render={<Link to="/hrm/employees/new" />} leftSection={<IconPlus {...icon.button} />}>
+              {t('hrm.employees.create')}
+            </Button>
+          )}
           {(actions.includes('view_sensitive') || actions.includes('import_employees') || actions.includes('import_leave_balances')) && (
             <MoreActions place="page">
               {actions.includes('view_sensitive') && (
@@ -90,11 +95,6 @@ export function EmployeesPage() {
                 </MenuAction>
               )}
             </MoreActions>
-          )}
-          {canCreate && (
-            <Button render={<Link to="/hrm/employees/new" />} leftSection={<IconPlus {...icon.button} />}>
-              {t('hrm.employees.create')}
-            </Button>
           )}
         </>
       }

@@ -3,11 +3,15 @@ import { defineConfig, devices } from '@playwright/test'
 // These files change approval rules other files rely on, or check tenant-wide counts.
 const exclusive = /\/(payroll|hrm-overview|navigation|product-disabled|personal-space|approval-flows|approval-actions|approval-lines|approval-delegation|approval-overdue|accounting|closing|sales-to-cash|purchasing)\.spec\.ts$/
 
+// make e2e file=<name> runs only the files matching it, one at a time and without the rest first.
+const picked = !!process.env.E2E_FILE
+
 export default defineConfig({
   testDir: 'e2e',
   // Files run in parallel; each creates its own data under a unique suffix. Tests inside a
   // file share that data, so they stay in order. More workers starve the one server.
-  workers: 4,
+  // Off CI the browsers share the machine with whoever is working on it.
+  workers: picked ? 1 : process.env.CI ? 4 : 2,
   // Some tests are a whole user journey; sharing the server, they outgrow the 30 s default.
   timeout: 60_000,
   forbidOnly: !!process.env.CI,
@@ -16,14 +20,15 @@ export default defineConfig({
     // E2E_BASE_URL points at another server, e.g. make dev on :8080 for make seed.
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:8090',
     locale: 'vi-VN',
-    trace: 'retain-on-failure',
+    // Recording costs CPU in every test; a whole run off CI goes without.
+    trace: process.env.CI || picked ? 'retain-on-failure' : 'off',
     ...devices['Desktop Chrome'],
   },
   projects: [
     { name: 'setup', testMatch: /\.setup\.ts$/ },
     { name: 'chromium', dependencies: ['setup'], testIgnore: exclusive },
     // Files that change or count tenant-wide state run alone, after the rest.
-    { name: 'exclusive', testMatch: exclusive, dependencies: ['chromium'], workers: 1 },
+    { name: 'exclusive', testMatch: exclusive, dependencies: [picked ? 'setup' : 'chromium'], workers: 1 },
     // Sample data for a dev database; only with E2E_SEED, so the e2e run never adds it.
     // Sales needs the org units and accounts the HRM seed creates; Purchasing reuses Sales' items and
     // partners; Accounting needs the payrolls.

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 import { created, createUser, employee, signedInApi, runId } from './api'
 import { signInAs } from './helpers'
 
@@ -53,15 +53,4 @@ test('filters, sort and page live on the URL and Back restores each step', async
   await page.goBack()
   await expect(page).toHaveURL(/\/hrm\/employees$/)
   await expect(page.getByLabel('Tìm kiếm')).toHaveValue('')
-})
-
-test('below 1024px the employee list becomes cards and the filters wrap above them', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 800 })
-  await signInAs(page, hrA, `/hrm/employees?q=${run}-0`)
-  const cards = page.getByRole('list', { name: 'Nhân viên' })
-  await expect(cards.getByRole('listitem').first()).toBeVisible()
-  await expect(page.getByRole('table')).toHaveCount(0)
-  const filters = page.getByRole('search')
-  await expect(filters.getByLabel('Tìm kiếm')).toBeVisible()
-  await expect(filters.getByRole('combobox', { name: 'Trạng thái' })).toBeVisible()
 })

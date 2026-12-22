@@ -74,7 +74,7 @@ Every choice below must satisfy these three constraints:
 | Backend lint | golangci-lint + `depguard` + `forbidigo` | Layering and isolation rules ([backend.md](./backend.md#isolation)) |
 | Frontend lint | [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) + ESLint (`@eslint/js`, `typescript-eslint`, `eslint-plugin-i18next`, `globals` for browser and Node globals; `style` banned with the built-in `no-restricted-syntax`) + TypeScript strict | dependency-cruiser checks area boundaries on the resolved dependency graph: it catches relative paths, aliases, re-exports and dynamic imports. Both configurations are verified by `web/lint-fixtures` ([frontend.md](./frontend.md#isolation)) |
 | Frontend tests | Vitest | Logic does not live in components; no snapshot tests |
-| Frontend–API end-to-end tests | Playwright, run against the real backend and Postgres | Only for flows where a bug has serious consequences: sign-in and per-unit permissions (users do not see data outside their scope); submitting, withdrawing, approving and rejecting requests; timesheet import from Excel; `version` conflicts when two tabs edit at once. Not used to test individual screens. Runs only in CI and on dev machines, not in the image |
+| Frontend–API end-to-end tests | Playwright, run against the real backend and Postgres | Only for flows where a bug has serious consequences: sign-in and per-unit permissions (users do not see data outside their scope); submitting, withdrawing, approving and rejecting requests; timesheet import from Excel; `version` conflicts when two tabs edit at once. Not used to test individual screens. The whole suite runs in CI on every push; on a dev machine run only the file being debugged. Not in the image |
 
 ## Development tools
 
@@ -87,7 +87,7 @@ CI runs `make gen` and fails if the generated code differs from the committed co
 | `make gen` | sqlc (one `sqlc.yaml` entry per module), the OpenAPI spec from Huma (`api/openapi.json`) and the TypeScript types (`web/src/shared/api/schema.gen.ts`); never edit generated files |
 | `make lint` | The checks above |
 | `make test` | `go test ./...` and Vitest. Run one Go test with `go test ./internal/<path> -run <Name>` after `make db` |
-| `make e2e` | Playwright (`web/e2e`) on a fresh `mmerp_e2e` database: `:8090` with `PRODUCTS=hrm,sales,accounting,purchase`, `:8091` with none (`scripts/e2e-server.sh`) |
+| `make e2e` | Playwright (`web/e2e`) on a fresh `mmerp_e2e` database: `:8090` with `PRODUCTS=hrm,sales,accounting,purchase`, `:8091` with none (`scripts/e2e-server.sh`). `make e2e file=payroll` runs only the files whose name matches |
 | `make db` | Postgres from compose on `localhost:5433` |
 | `make dev` | Postgres, the backend on `:8080` and the Vite dev server |
 | `make storybook` | Storybook on `:6006`: the app's components (`web/src/**/*.stories.tsx`) and the kit's primitives, with i18n, the router, a query cache and every API call answered in the browser |

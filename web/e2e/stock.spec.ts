@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 import { created, createUser, ok, runId, signedInApi } from './api'
-import { as, status } from './helpers'
+import { as, cancelDocument, status } from './helpers'
 
 // One run: a company with its main warehouse and a second one, a quantity item with 10 on hand
 // and a serial item with two serials, entered by an adjustment. One account keeps the stock.
@@ -106,8 +106,7 @@ test('a transfer moves goods between warehouses, a stocktake posts the counted d
 
   // The water the transfer brought has left the second warehouse, so the transfer stands.
   await page.goto(transfer)
-  await page.getByRole('button', { name: 'Hủy chứng từ' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Hủy chứng từ' }).click()
+  await cancelDocument(page)
   await expect(page.getByText(/không đủ hàng trong kho/)).toBeVisible()
   await page.reload()
   await status(page, 'Đã ghi sổ')

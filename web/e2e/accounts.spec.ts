@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test'
 import { createUser, password, runId, signedInApi } from './api'
 import { admin, signedIn } from './helpers'
 

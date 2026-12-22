@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 import { created, createUser, ok, password, runId, signedInApi } from './api'
-import { as, status } from './helpers'
+import { as, cancelDocument, status } from './helpers'
 
 // One run: a company with a sales department and the main warehouse it comes with, a lot-tracked
 // item, and a confirmed order for four of it. One account sells and keeps the stock.
@@ -108,8 +108,7 @@ test('opening stock in a new lot, delivered from the order, leaves the rest on h
   // Fully delivered; cancelling the order is refused while the delivery stands.
   await page.goto(`/sales/orders/${orderId}`)
   await expect(page.getByText('Đã giao đủ').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Hủy chứng từ' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Hủy chứng từ' }).click()
+  await cancelDocument(page)
   await expect(page.getByText('Đơn bán hàng đã có phiếu giao hàng. Hủy phiếu giao hàng trước.')).toBeVisible()
   await page.reload()
   await status(page, 'Đã xác nhận')

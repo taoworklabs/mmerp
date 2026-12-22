@@ -44,7 +44,15 @@ export async function as(browser: Browser, login: string, url: string, viewport?
 // status reads the badge in the page header: the activity below still lists earlier statuses.
 export const status = (page: Page, text: string) => expect(page.getByRole('main').locator('[data-page-header]').getByText(text, { exact: true })).toBeVisible()
 
-// openApproval shows the approval's steps, behind the status badge of a document's page.
-export const openApproval = (page: Page) => page.getByRole('main').locator('[data-page-header] button[aria-haspopup]').first().hover()
+// openApproval shows the approval's steps, behind the status badge of a document's page; the "…" menu
+// beside it is a popup too, and shows first while the approval loads.
+export const openApproval = (page: Page) => page.getByRole('main').locator('[data-page-header] button[aria-haspopup="dialog"]').first().hover()
+
+// cancelDocument cancels the document from its page's "…" menu, and confirms.
+export async function cancelDocument(page: Page) {
+  await page.getByRole('main').getByRole('button', { name: 'Thao tác khác' }).click()
+  await page.getByRole('menuitem', { name: 'Hủy chứng từ' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Hủy chứng từ' }).click()
+}
 
 export const fixture = (name: string) => new URL(`fixtures/${name}`, import.meta.url).pathname

@@ -53,9 +53,9 @@ Run every item against the change before calling it done. An item that does not 
 
 ## Actions (`actions.md`)
 
-- [ ] One primary per place, rightmost; at most three header buttons, the rest in `MoreActions place="page"`.
+- [ ] One primary per place, the last button; at most three header buttons, the rest in `MoreActions place="page"` after it.
 - [ ] Buttons come from `allowed_actions` (records) or the list's `/actions` (create, import, export); nothing derived from status or role.
-- [ ] Destructive actions are red text and confirm; what the server cannot take back confirms; reversible side-effect-free actions use `notifyUndo`; lifecycle actions never undo.
+- [ ] Destructive actions are red and confirm, a page's own in its "…" menu; what the server cannot take back confirms; reversible side-effect-free actions use `notifyUndo`; lifecycle actions never undo.
 - [ ] Optimistic updates only for reversible, side-effect-free actions and display settings; failures roll back and show a banner.
 - [ ] Only the listed shortcuts; every action reachable with Tab and Enter.
 

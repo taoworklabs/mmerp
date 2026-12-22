@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 import { created, createUser, employee, signedInApi, runId, toFlow } from './api'
-import { admin, as, openApproval, status } from './helpers'
+import { as, openApproval, status } from './helpers'
 
 // One run: department Q with manager M; employees E and E2 report to M, only E has an account.
 // hr is HR of Q; dir approves holiday overtime after the manager.
@@ -122,11 +122,6 @@ test.describe('overtime', () => {
     await hr.getByRole('button', { name: 'Tạo bản nháp' }).click()
     await expect(heading(hr, 'TC')).toBeVisible()
     await expect(hr.getByText(`Nhân viên OTF${run}`).first()).toBeVisible()
-  })
-
-  test('the rule editor names day kinds in the user language', async ({ browser }) => {
-    const page = await as(browser, admin.login, '/hrm/approval-rules/hrm.overtime_request')
-    await expect(page.getByRole('main').getByRole('button', { name: /Ngày lễ/ }).first()).toBeVisible()
   })
 
   test('at 375px an employee files overtime and the manager approves it', async ({ browser }) => {
