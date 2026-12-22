@@ -201,7 +201,7 @@ The kit blocks under them (`SectionStack`, `FieldGrid` with `FieldCell` (`size="
 | `ModalFooter` | A modal's buttons, right-aligned in a band across the modal under a rule; every modal's buttons sit in it: `FormActions` in a modal, `useConfirm`, and modals with their own buttons |
 | `useConfirm` | Before deleting, cancelling a posted document, rejecting; the confirm button repeats the verb; `danger: true` for destructive steps |
 | `useAction` | A region's own action: `run(fn, { confirm, success })` asks first (`useConfirm`), keeps the failure as `error` for the region (`TabContent`'s `error`, or an `ErrorState` at the top), toasts `success`; render `dialog` once |
-| `notifySuccess` | After a save: bottom right, closes after 3 seconds |
+| `notifySuccess` | After a save: top centre under the header, closes after 3 seconds. Every toast is a white overlay as wide as its text (at most 480px), with the same icon and colour for its tone as `Notice` |
 | `notifyUndo(message, undoLabel, onUndo)` | A reversible action that already took effect, with Undo, 5 seconds (`actions.md`): a success toast whose action button (`undoLabel`) calls `onUndo` |
 | `notifyError` | A background job failed: stays until closed. Errors of the current action go next to their cause, not here |
 | `QueryView` | A region fed by one query: `ContentSkeleton` while loading, `ErrorState` with Retry, `empty` when there is nothing, else `children(data)`. `select` shapes the data first (sort, flatten pages, filter); `noResults` shows when a filter empties a non-empty result; `notFound` answers a 404 |

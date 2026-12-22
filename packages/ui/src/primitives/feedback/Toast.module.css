@@ -1,35 +1,33 @@
+/* Under the app header, so a sticky toast never hides what is in it. */
 .viewport {
   position: fixed;
-  right: var(--mmerp-space-lg);
-  bottom: var(--mmerp-space-lg);
+  top: calc(var(--mmerp-header-height) + var(--mmerp-space-xs));
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
-  flex-direction: column-reverse;
-  gap: var(--mmerp-space-sm);
-  width: 320px;
-  max-width: calc(100vw - var(--mmerp-space-lg) * 2);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mmerp-space-xs);
+  width: 480px;
+  max-width: calc(100vw - var(--mmerp-space-md) * 2);
+  /* Wider than most toasts: the page beside one stays clickable. */
+  pointer-events: none;
   /* Over dialogs and the narrow-screen action bar. */
   z-index: var(--mmerp-z-index-popup);
-}
-
-.viewport[data-position='top-center'] {
-  top: var(--mmerp-space-lg);
-  bottom: auto;
-  right: 50%;
-  transform: translateX(50%);
-  flex-direction: column;
 }
 
 .root {
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: var(--mmerp-space-sm);
-  padding: var(--mmerp-space-sm) var(--mmerp-space-md);
-  border-left: 4px solid var(--mmerp-toast-bar);
-  border-radius: var(--mmerp-radius-md);
-  background: var(--mmerp-color-elevation-surface);
+  gap: var(--mmerp-space-xs);
+  max-width: 100%;
+  padding: var(--mmerp-space-xs) var(--mmerp-space-xs) var(--mmerp-space-xs) var(--mmerp-space-sm);
+  border-radius: var(--mmerp-radius-lg);
+  background: var(--mmerp-surface);
   box-shadow: var(--mmerp-shadow-md);
   outline: 0;
+  pointer-events: auto;
   transition:
     transform var(--mmerp-motion-duration) ease,
     opacity var(--mmerp-motion-duration) ease;
@@ -38,7 +36,12 @@
 .root[data-starting-style],
 .root[data-ending-style] {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(-8px);
+}
+
+.icon {
+  flex: none;
+  color: var(--mmerp-toast-icon);
 }
 
 .description {
@@ -46,5 +49,7 @@
   min-width: 0;
   margin: 0;
   font-size: var(--mmerp-font-size-sm);
+  line-height: var(--mmerp-line-height-sm);
   color: var(--mmerp-color-text);
+  overflow-wrap: anywhere;
 }

@@ -1,4 +1,6 @@
 import {
+  IconAlertCircle,
+  IconAlertTriangle,
   IconArrowDown,
   IconArrowLeft,
   IconArrowUp,
@@ -6,9 +8,11 @@ import {
   IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
+  IconCircleCheck,
   IconDots,
   IconEye,
   IconEyeOff,
+  IconInfoCircle,
   IconPencil,
   IconSearch,
   IconX,
@@ -36,3 +40,7 @@ export const DotsIcon = kitIcon(IconDots)
 export const EyeIcon = kitIcon(IconEye)
 export const EyeOffIcon = kitIcon(IconEyeOff)
 export const PencilIcon = kitIcon(IconPencil)
+export const AlertCircleIcon = kitIcon(IconAlertCircle)
+export const AlertTriangleIcon = kitIcon(IconAlertTriangle)
+export const CircleCheckIcon = kitIcon(IconCircleCheck)
+export const InfoCircleIcon = kitIcon(IconInfoCircle)

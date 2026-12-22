@@ -127,7 +127,7 @@ The scale is closed: if a gap seems to need 6, 10 or 20, the layout needs anothe
 | `xs` | 2 | Not assigned to any component yet |
 | `sm` | 4 | Badges, tooltips, small icon tiles (`ThemeIcon` up to 28px) |
 | `md` | 6 | Default: buttons, inputs, navigation items, alerts, `Paper` (cards, tiles), table and feed frames, the activity feed's detail well, modals |
-| `lg` | 8 | Menus, popovers, dropdowns |
+| `lg` | 8 | Menus, popovers, dropdowns, toasts |
 | `full` | `9999px` | Anything round: avatars, page numbers in the paging bar, dots, count badges, pills (a box wider than tall becomes a pill) |
 
 Components already carry their radius through theme defaults; set `radius` only on a new component, by this table.
@@ -168,7 +168,7 @@ A new card or section carries `data-mmerp-surface` (`card`, `section` or `overla
 | Control (button, input, select, pagination, `ActionIcon`), wherever it sits | 30px, `size="sm"` (default); 40px among a form section's fields and in a modal's body (a lines table and `ModalFooter` keep 30px) | `--mmerp-control-height`, raised to `--mmerp-control-height-lg` by the kit's form layout and dialog body |
 | Small control (`Button`, `ActionIcon` with `size="xs"`) | 24px | `--mmerp-control-height-xs` |
 | Touch target below 1024px | 44px | `--mmerp-touch-target`, the kit's `styles/global.css` |
-| Header | 48px | `app/AppLayout.tsx` |
+| Header | 48px | `--mmerp-header-height`, the kit's `AppShell` |
 | Navigation | 240px, 56px collapsed; items 32px | `app/AppLayout.tsx`, `AppLayout.module.css` |
 | Table row / header row | 40px / 36px; `density="compact"` 32 / 28, `"comfortable"` 48 / 40 | `--mmerp-table-row-height[-compact\|-comfortable]`, `--mmerp-table-header-height[-compact\|-comfortable]`; the kit's `Table`, `LinesTable` |
 | Grid cell (timesheet) | 30px | `CellGrid.module.css` |

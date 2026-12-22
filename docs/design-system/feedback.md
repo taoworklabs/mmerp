@@ -12,7 +12,7 @@ How a screen tells the user what is happening: loading, empty, errors, results. 
 | A region failed to load | `ErrorState` in place of the region, with Retry | Until retried |
 | The data on screen needs attention (sources changed since compute, overtime over the limit) | `Notice tone="warning"` at the top of the region it is about | While true |
 | The whole area cannot be changed (product off) | `ReadOnlyBanner`, shown by the app shell | While true |
-| A save or action succeeded | `notifySuccess`: toast bottom right (top centre below 1024px), 3 seconds | 3 s |
+| A save or action succeeded | `notifySuccess`: toast top centre under the header, 3 seconds | 3 s |
 | A reversible action took effect (a line's item changed over typed values) | `notifyUndo`: toast with Undo, 5 seconds | 5 s |
 | A background job failed while the user was elsewhere | `notifyError`: toast that stays until closed | Until closed |
 | The record changed under the user | "Data has changed · Reload" dialog (`useDocumentMutation`) | Until answered |

@@ -10,7 +10,7 @@ const meta: Meta<typeof Toaster> = {
   decorators: [
     (Story, { args }) => (
       <>
-        <Toaster closeLabel={args.closeLabel} position={args.position} />
+        <Toaster closeLabel={args.closeLabel} />
         <Story />
       </>
     ),
@@ -105,18 +105,17 @@ export const Colours: Story = {
 
     for (const color of ['success', 'danger', 'info', 'warning'] as const) {
       const probe = document.createElement('div')
-      probe.style.borderColor = `var(--mmerp-color-${color}-6)`
+      probe.style.color = `var(--mmerp-color-${color}-light-color)`
       canvasElement.appendChild(probe)
 
       const item = items.find((el) => el.textContent?.includes(colourMessages[color]))
-      expect(getComputedStyle(item as Element).borderLeftColor).toBe(getComputedStyle(probe).borderColor)
+      expect(getComputedStyle(item!.querySelector('svg')!).color).toBe(getComputedStyle(probe).color)
       probe.remove()
     }
   },
 }
 
 export const TopCenter: Story = {
-  args: { position: 'top-center' },
   render: () => <Button onClick={() => toast.show({ message: 'Đã gửi đơn nghỉ phép', timeout: null })}>Hiện thông báo phía trên</Button>,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -125,6 +124,8 @@ export const TopCenter: Story = {
     const body = within(canvasElement.ownerDocument.body)
     const item = await body.findByRole('status')
     const box = item.getBoundingClientRect()
+    // Clear of the 48px app header.
+    expect(box.top).toBeGreaterThanOrEqual(48)
     expect(box.top).toBeLessThan(window.innerHeight / 2)
     expect(Math.abs(box.left + box.width / 2 - window.innerWidth / 2)).toBeLessThan(2)
     await userEvent.click(body.getByRole('button', { name: 'Đóng' }))
