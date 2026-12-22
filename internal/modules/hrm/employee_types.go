@@ -89,6 +89,8 @@ type EmployeePatch struct {
 
 type NewEmployee struct {
 	Code string `json:"code,omitempty" maxLength:"50" doc:"Empty or absent: issued from the hrm.employee code series"`
+	// The profile this one follows; needs edit and hrm.employee.sensitive at both units.
+	PreviousID *int64 `json:"previous_id,omitempty" doc:"The profile the same person left: its sensitive values not sent here and its dependants are copied"`
 	EmployeeInput
 }
 
@@ -114,8 +116,11 @@ type Employee struct {
 	Termination *TerminationRef `json:"termination"`
 	// The transfer not yet posted; null without one or without hrm.transfer.view.
 	Transfer *EmployeeTransferRef `json:"transfer"`
+	// The same person's profile before and after this one; null without one or without the right to view it.
+	Previous *EmployeeRef `json:"previous"`
+	Next     *EmployeeRef `json:"next"`
 	// view, edit, view_sensitive, adjust_leave_balance, view_contracts, create_contract, create_termination,
-	// create_transfer, edit_attendance.
+	// create_transfer, edit_attendance, rehire.
 	AllowedActions []string `json:"allowed_actions" nullable:"false"`
 }
 

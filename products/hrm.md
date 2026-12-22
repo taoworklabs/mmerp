@@ -289,11 +289,21 @@ An employee transfer (`hrm.transfer`) changes an employee's org unit, job title 
 - Drafting, sending and cancelling each need, of whoever does it, `hrm.transfer.edit` at the unit the employee leaves and at the one they go to (cancelling goes back), and an actor who sees sensitive values at the unit they go to must also see them at the one they leave. An approver needs neither: the approval rule decides. A transfer is filed under the unit the employee was in when it was drafted.
 - One transfer not yet posted per employee (`transfer_exists`). Its date is after the employee's last move (`transfer_before_last`) and not after their termination date (`transfer_after_termination`); it must change something (`transfer_unchanged`) and may not close a loop of managers on its date or after any later move (`manager_cycle`).
 - **From the hire date**, a transfer rewrites the first entry instead of adding one: this is how a mistake made when creating the employee is corrected. The hire date itself stays before the first later move (`hire_after_transfer`).
-- **Within one legal entity** (`transfer_legal_entity`). Moving to another legal entity is not built.
+- **Within one legal entity** (`transfer_legal_entity`). To another legal entity, the employee leaves and is taken on there (see [Rehire](#rehire-and-moving-to-another-legal-entity)).
 - Posting writes the work history. The profile changes at once when the date is today or past; for a date ahead, the system job `hrm.placement` (hourly and at start) changes it when the date comes. Timesheets and payrolls already go by the work history, so they need not wait for it.
 - Posting and cancelling check the payroll periods from the date on. Cancelling takes the entry out and is refused once the employee has moved again (`transfer_not_last`) or while another transfer of theirs is not yet posted (`transfer_exists`).
 - The profile's "Điều chuyển" opens a new transfer (`create_transfer` in the employee's actions); the profile links to the one not yet posted.
 - The decision prints (`hrm.transfer`): employer, employee, date, reason, the old place and the new one; its grounds, articles and footer are text blocks administrators may edit.
+
+## Rehire and moving to another legal entity
+
+Two legal entities are two employers, so moving between them is a termination at the first and a new profile at the second; coming back after leaving is the same. "Tiếp nhận lại hoặc sang pháp nhân khác" on the profile left (`rehire` in the employee's actions, `previous_id` when creating) makes the new profile and links the two; each shows the other to who may view it.
+
+- Needs `hrm.employee.edit` and `hrm.employee.sensitive` at both units: the new profile takes the sensitive values not typed in and the dependants along.
+- The profile left must have a termination date (`rehire_not_left`), the new hire date is after it (`rehire_before_left`; `rehire_overlaps`, without the date, for who may not view that profile), and only one profile follows another (`employee_rehired`). A termination may not then be cancelled or end on or after the new hire date (`termination_rehired`).
+- Everything counted from the hire date starts again: annual leave, seniority, severance. Unused leave is paid out by the entity left.
+- The new profile has its own code. The linked account and the time clock code stay on the old profile until HR moves them by hand.
+- Not built: knowing the two as one person for PIT. In a month worked at both entities each payroll takes the full personal deduction, and both profiles may authorise a finalisation for the same year.
 
 ## Termination
 
