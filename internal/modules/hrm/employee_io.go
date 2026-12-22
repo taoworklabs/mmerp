@@ -27,7 +27,7 @@ const (
 )
 
 var employeeHeaderKeys = []string{"code", "name", "date_of_birth", "gender", "phone", "email", "address", "org_unit", "manager",
-	"hire_date", "termination_date", "national_id", "social_insurance_no", "tax_code", "bank_account"}
+	"hire_date", "termination_date", "national_id", "social_insurance_no", "tax_code", "bank_account", "job_title"}
 
 // employeeMaxLen holds the form's maxLength per column, read from the input types' tags.
 var employeeMaxLen = func() (out []struct{ col, max int }) {
@@ -272,6 +272,7 @@ func (s *Service) exportEmployees(ctx context.Context, params json.RawMessage) (
 		if e.TerminationDate.Valid {
 			row[10] = e.TerminationDate.Time.Format(dateLayout)
 		}
+		row[15] = e.JobTitleName.String
 		if p.IncludeSensitive {
 			var fields []string
 			sealed := sealedOf(store.HrmEmployee{NationalID: e.NationalID, SocialInsuranceNo: e.SocialInsuranceNo, TaxCode: e.TaxCode, BankAccount: e.BankAccount})
@@ -319,6 +320,14 @@ func (s *Service) importEmployees(ctx context.Context, _ json.RawMessage, rows [
 		return nil, err
 	}
 	unitIdx := unitIndex(units)
+	titles, err := store.ListJobTitles.Run(ctx)
+	if err != nil {
+		return nil, err
+	}
+	titleIdx := make(map[string]int64, len(titles))
+	for _, t := range titles {
+		titleIdx[strings.ToLower(strings.TrimSpace(t.Name))] = t.ID
+	}
 	view, err := s.d.IAM.Scope(ctx, "hrm", PermView)
 	if err != nil {
 		return nil, err
@@ -387,7 +396,7 @@ func (s *Service) importEmployees(ctx context.Context, _ json.RawMessage, rows [
 			in.EmployeeFields = EmployeeFields{
 				FullName: old.FullName, DateOfBirth: platform.DatePtr(old.DateOfBirth), Gender: platform.TextPtr(old.Gender),
 				Phone: platform.TextPtr(old.Phone), Email: platform.TextPtr(old.Email), Address: platform.TextPtr(old.Address), OrgUnitID: old.OrgUnitID,
-				ManagerID: platform.Int8Ptr(old.ManagerID), UserLogin: platform.TextPtr(old.UserLogin), HireDate: *platform.DatePtr(old.HireDate),
+				JobTitleID: platform.Int8Ptr(old.JobTitleID), ManagerID: platform.Int8Ptr(old.ManagerID), UserLogin: platform.TextPtr(old.UserLogin), HireDate: *platform.DatePtr(old.HireDate),
 				TerminationDate: platform.DatePtr(old.TerminationDate),
 			}
 		}
@@ -424,6 +433,14 @@ func (s *Service) importEmployees(ctx context.Context, _ json.RawMessage, rows [
 				fail("ambiguous_org_unit", map[string]any{"value": v})
 			case id != in.OrgUnitID:
 				in.OrgUnitID, changed = id, true
+			}
+		}
+		if v := strings.TrimSpace(r[15]); v != "" {
+			switch id, ok := titleIdx[strings.ToLower(v)]; {
+			case !ok:
+				fail("unknown_job_title", map[string]any{"value": v})
+			case in.JobTitleID == nil || *in.JobTitleID != id:
+				in.JobTitleID, changed = &id, true
 			}
 		}
 		manager := strings.TrimSpace(r[8])

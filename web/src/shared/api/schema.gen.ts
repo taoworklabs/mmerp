@@ -1112,6 +1112,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/job-titles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list-job-titles"];
+        put?: never;
+        post: operations["create-job-title"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/job-titles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update-job-title"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/leave-types": {
         parameters: {
             query?: never;
@@ -4567,6 +4599,9 @@ export interface components {
             hire_date: string;
             /** Format: int64 */
             id: number;
+            /** Format: int64 */
+            job_title_id: number | null;
+            job_title_name: string | null;
             manager_code: string | null;
             /** Format: int64 */
             manager_id: number | null;
@@ -4631,6 +4666,7 @@ export interface components {
             hire_date: string;
             /** Format: int64 */
             id: number;
+            job_title_name: string | null;
             /** Format: int64 */
             org_unit_id: number;
             org_unit_name: string;
@@ -4656,6 +4692,8 @@ export interface components {
             gender?: "male" | "female" | "other" | null;
             /** Format: date */
             hire_date?: string;
+            /** Format: int64 */
+            job_title_id?: number | null;
             /** Format: int64 */
             manager_id?: number | null;
             /** Format: int64 */
@@ -4686,6 +4724,8 @@ export interface components {
             gender: "male" | "female" | "other" | null;
             /** Format: date */
             hire_date: string;
+            /** Format: int64 */
+            job_title_id: number | null;
             /** Format: int64 */
             manager_id: number | null;
             /** Format: int64 */
@@ -5159,6 +5199,22 @@ export interface components {
             readonly $schema?: string;
             /** Format: int64 */
             job_id: number;
+        };
+        JobTitle: {
+            active: boolean;
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        JobTitleInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/JobTitleInput.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            name: string;
         };
         JournalEntry: {
             /**
@@ -5947,6 +6003,8 @@ export interface components {
             gender: "male" | "female" | "other" | null;
             /** Format: date */
             hire_date: string;
+            /** Format: int64 */
+            job_title_id: number | null;
             /** Format: int64 */
             manager_id: number | null;
             /** Format: int64 */
@@ -12106,6 +12164,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SensitiveOutputBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-job-titles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobTitle"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-job-title": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobTitleInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-job-title": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobTitleInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

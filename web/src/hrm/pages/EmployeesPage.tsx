@@ -59,6 +59,7 @@ export function EmployeesPage() {
     { key: 'full_name', header: t('hrm.employee.full_name'), role: 'title', kind: 'person', sortable: true, render: (e) => <PersonName name={e.full_name} /> },
     { key: 'code', header: t('hrm.employee.code'), role: 'meta', kind: 'code', sortable: true, render: (e) => e.code },
     { key: 'org_unit', header: t('hrm.employee.org_unit'), role: 'meta', render: (e) => e.org_unit_name },
+    { key: 'job_title', header: t('hrm.employee.job_title'), role: 'meta', render: (e) => e.job_title_name ?? '–' },
     { key: 'hire_date', header: t('hrm.employee.hire_date'), role: 'hidden', kind: 'date', sortable: true, render: (e) => formatDate(e.hire_date) },
     { key: 'status', header: t('hrm.employee.status'), role: 'status', kind: 'status', render: (e) => <EmployeeStatus status={e.status} /> },
   ]

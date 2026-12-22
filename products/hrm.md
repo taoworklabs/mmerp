@@ -27,6 +27,7 @@ A single module `internal/modules/hrm`, schema `hrm`, belonging to the `hrm` pro
 | Table | Meaning |
 | --- | --- |
 | `hrm.employees` | Employee profile. Optional link to `iam.users.id`: an employee with an account submits their own requests; one without has HR enter them on their behalf. `org_unit_id` is the department; `manager_id` is the direct manager |
+| `hrm.job_titles` | Job titles, tenant-wide; `hrm.employees.job_title_id` is an employee's, optional. Managed with tenant-wide `hrm.job_title.manage` (role `hr`); a retired one cannot be given again, and who has it keeps it |
 | `hrm.dependents` | Dependants for the family deduction (giảm trừ gia cảnh) |
 | `hrm.contract_types` | Contract types, with a fixed-term flag |
 | `hrm.contracts` | Employment contracts and addenda: type, term, salary, allowances |
@@ -62,7 +63,7 @@ Departments and branches are nodes in the `iam` permission-scope tree, with `kin
 | `hrm.payroll` | document | Payroll closed | `period_end` | Close the pay period; `posting.Record` (cancelling runs `posting.Void` and reopens the period) | — |
 | `hrm.termination` | document | Termination in force | Termination date | Payroll period check from the earlier of the new and replaced dates on; set the employee's termination date (cancelling restores the one it replaced) | `reason` |
 
-- Every document type uses approval and audit. Employee profiles use audit. Excel import/export through `dataio` currently covers: employee profile export and import (`hrm.employees`: the export's 15 columns are the import template; the employee code is the key, an empty cell keeps the current value, a changed termination date on an existing employee is a row error (only a termination changes it), sensitive columns are exported only on request and need `hrm.employee.sensitive`), timesheet import and export, payroll export, leave balance adjustment import, punch import from a time clock's file (`hrm.punch`).
+- Every document type uses approval and audit. Employee profiles use audit. Excel import/export through `dataio` currently covers: employee profile export and import (`hrm.employees`: the export's 16 columns are the import template; the employee code is the key, an empty cell keeps the current value, the job title is matched by name, ignoring case, and must already exist, a changed termination date on an existing employee is a row error (only a termination changes it), sensitive columns are exported only on request and need `hrm.employee.sensitive`), timesheet import and export, payroll export, leave balance adjustment import, punch import from a time clock's file (`hrm.punch`).
 - Discussion is available on every record type. Attachments are only on contracts, leave and overtime requests, terminations (any viewer of the termination; it holds no amount) and employee profiles:
 
   | Type | View attachments | Add attachments |

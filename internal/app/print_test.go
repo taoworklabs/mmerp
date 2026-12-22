@@ -61,7 +61,7 @@ func (f *jobsFixture) printed(c *client, template string, params string) []strin
 func (f *jobsFixture) draftContract(c *client) (contract int64, number string) {
 	f.t.Helper()
 	emp := f.id(f.head, "/api/hrm/employees", fmt.Sprintf(`{"code":"E9","full_name":"Nguyễn Thị Ánh Tuyết","date_of_birth":"1990-04-02","gender":null,
-		"phone":null,"email":null,"address":"12 Lê Lợi, Huế","org_unit_id":%d,"manager_id":null,"user_login":null,"hire_date":"2026-01-05","termination_date":null}`, f.p))
+		"phone":null,"email":null,"address":"12 Lê Lợi, Huế","org_unit_id":%d,"job_title_id":null,"manager_id":null,"user_login":null,"hire_date":"2026-01-05","termination_date":null}`, f.p))
 	kind := f.id(f.head, "/api/hrm/contract-types", `{"name":"Xác định thời hạn","fixed_term":true,"active":true}`)
 	contract = f.id(c, "/api/hrm/contracts", fmt.Sprintf(`{"employee_id":%d,"contract_type_id":%d,"start_date":"2026-02-01","end_date":"2027-01-31",
 		"terms":{"salary":12345678,"lines":[{"kind":"support","name":"Hỗ trợ ăn trưa","amount":730000,"taxable":false}]}}`, emp, kind))

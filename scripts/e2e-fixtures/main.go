@@ -64,9 +64,9 @@ func run() error {
 // The bad file names a department that does not exist.
 func employees() error {
 	header := []any{"Mã NV", "Họ tên", "Ngày sinh", "Giới tính", "SĐT", "Email", "Địa chỉ", "Phòng ban", "Mã người quản lý trực tiếp",
-		"Ngày vào làm", "Ngày nghỉ việc", "CCCD/Hộ chiếu", "Số sổ BHXH", "Mã số thuế", "Số tài khoản"}
+		"Ngày vào làm", "Ngày nghỉ việc", "CCCD/Hộ chiếu", "Số sổ BHXH", "Mã số thuế", "Số tài khoản", "Chức danh"}
 	row := func(code, name, phone, unit string) []any {
-		return []any{code, name, "", "", phone, "", "", unit, "", "05/01/2026", "", "", "", "", ""}
+		return []any{code, name, "", "", phone, "", "", unit, "", "05/01/2026", "", "", "", "", "", ""}
 	}
 	good := [][]any{header, row("EI01", "Nhân viên EI01", "0900000001", "Phòng EI"), row("EI02", "Nhân viên EI02", "0900000002", "Phòng EI")}
 	bad := [][]any{header, row("EI01", "Nhân viên EI01", "0900000001", "Phòng Không Có")}

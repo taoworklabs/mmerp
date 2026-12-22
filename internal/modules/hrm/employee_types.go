@@ -12,6 +12,7 @@ type EmployeeFields struct {
 	Email           *string `json:"email" maxLength:"200"`
 	Address         *string `json:"address" maxLength:"500"`
 	OrgUnitID       int64   `json:"org_unit_id"`
+	JobTitleID      *int64  `json:"job_title_id"`
 	ManagerID       *int64  `json:"manager_id"`
 	UserLogin       *string `json:"user_login" maxLength:"200" doc:"Login of the linked account"`
 	HireDate        string  `json:"hire_date" format:"date"`
@@ -67,6 +68,7 @@ type EmployeePatch struct {
 	Email       *string          `json:"email,omitempty" nullable:"true" maxLength:"200"`
 	Address     *string          `json:"address,omitempty" nullable:"true" maxLength:"500"`
 	OrgUnitID   *int64           `json:"org_unit_id,omitempty" nullable:"false"`
+	JobTitleID  *int64           `json:"job_title_id,omitempty" nullable:"true"`
 	ManagerID   *int64           `json:"manager_id,omitempty" nullable:"true"`
 	UserLogin   *string          `json:"user_login,omitempty" nullable:"true" maxLength:"200" doc:"Login of the linked account"`
 	HireDate    *string          `json:"hire_date,omitempty" format:"date" nullable:"false"`
@@ -88,6 +90,7 @@ type Employee struct {
 	ShiftTypeID    *int64            `json:"shift_type_id" doc:"The default shift; without one, attendance gives no days worked"`
 	AttendanceCode *string           `json:"attendance_code" doc:"The employee's ID on the time clock"`
 	OrgUnitName    string            `json:"org_unit_name"`
+	JobTitleName   *string           `json:"job_title_name"`
 	ManagerCode    *string           `json:"manager_code"`
 	ManagerName    *string           `json:"manager_name"`
 	Status         string            `json:"status" enum:"active,terminated"`
@@ -116,11 +119,23 @@ type EmployeeListItem struct {
 	FullName        string  `json:"full_name"`
 	OrgUnitID       int64   `json:"org_unit_id"`
 	OrgUnitName     string  `json:"org_unit_name"`
+	JobTitleName    *string `json:"job_title_name"`
 	Email           *string `json:"email"`
 	Phone           *string `json:"phone"`
 	HireDate        string  `json:"hire_date" format:"date"`
 	TerminationDate *string `json:"termination_date" format:"date"`
 	Status          string  `json:"status" enum:"active,terminated"`
+}
+
+// JobTitle is what a position is called; one no longer in use stays on who has it.
+type JobTitleInput struct {
+	Name   string `json:"name" minLength:"1" maxLength:"200"`
+	Active bool   `json:"active"`
+}
+
+type JobTitle struct {
+	ID int64 `json:"id"`
+	JobTitleInput
 }
 
 type EmployeeList struct {

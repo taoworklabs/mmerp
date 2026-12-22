@@ -1,6 +1,7 @@
 -- name: ReportEmployees :many
-SELECT id, code, full_name, date_of_birth, org_unit_id, hire_date, termination_date, national_id, social_insurance_no, tax_code
-FROM hrm.employees WHERE id = ANY(@ids::bigint[]);
+SELECT e.id, e.code, e.full_name, e.date_of_birth, e.org_unit_id, e.hire_date, e.termination_date, e.national_id,
+       e.social_insurance_no, e.tax_code, j.name AS job_title_name
+FROM hrm.employees e LEFT JOIN hrm.job_titles j ON j.id = e.job_title_id WHERE e.id = ANY(@ids::bigint[]);
 
 -- name: ReportContracts :many
 -- Posted contracts and addenda of the employees with the legal entity; an addendum runs to its

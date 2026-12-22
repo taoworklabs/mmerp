@@ -42,7 +42,7 @@ test('with HRM disabled, no screen offers to create, import or edit', async ({ b
 
   const page = await (await browser.newContext()).newPage()
   await signedIn(page, 'http://localhost:8091/hrm/employees')
-  for (const path of ['employees', 'leaves', 'overtimes', 'contracts', 'timesheets', 'payrolls', 'leave-types', 'contract-types', 'work-calendar', 'legal-params']) {
+  for (const path of ['employees', 'leaves', 'overtimes', 'contracts', 'timesheets', 'payrolls', 'leave-types', 'contract-types', 'job-titles', 'work-calendar', 'legal-params']) {
     await page.goto(`http://localhost:8091/hrm/${path}`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('main').getByRole('button', { name: writes }), path).toHaveCount(0)
