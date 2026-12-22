@@ -107,6 +107,7 @@ var GetOvertimeRequest = data.OneArg("hrm.GetOvertimeRequest", newQ, (*Queries).
 var CreateOvertimeRequest = data.ExecArg("hrm.CreateOvertimeRequest", newQ, (*Queries).CreateOvertimeRequest)
 var UpdateOvertimeRequest = data.ExecArg("hrm.UpdateOvertimeRequest", newQ, (*Queries).UpdateOvertimeRequest)
 var DeleteOvertimeRequest = data.ExecArg("hrm.DeleteOvertimeRequest", newQ, (*Queries).DeleteOvertimeRequest)
+var OvertimeHoursBeside = data.OneArg("hrm.OvertimeHoursBeside", newQ, (*Queries).OvertimeHoursBeside)
 var OvertimeListBase = data.NewBase("hrm.OvertimeListBase", overtimeListBase, []string{"id", "number", "status", "org_unit_id", "employee_id", "employee_code", "employee_name", "date", "day_kind", "day_hours", "night_hours"}, (*Queries).OvertimeListBase)
 var OpenTimesheetUnits = data.ManyArg("hrm.OpenTimesheetUnits", newQ, (*Queries).OpenTimesheetUnits)
 var OpenPayrollEntities = data.ManyArg("hrm.OpenPayrollEntities", newQ, (*Queries).OpenPayrollEntities)

@@ -36,6 +36,23 @@ type Overtime struct {
 	AllowedActions []string `json:"allowed_actions" nullable:"false"`
 }
 
+// OvertimeHours are the employee's overtime hours around a request's date, day and night
+// shift together, against the tax-free limits.
+type OvertimeHours struct {
+	Month OvertimeTotal `json:"month"`
+	Year  OvertimeTotal `json:"year"`
+	// Hours of the employee's other requests of the month still waiting for approval.
+	MonthWaiting string `json:"month_waiting"`
+}
+
+type OvertimeTotal struct {
+	Approved string `json:"approved"`
+	// Null once the request is approved (its hours are in approved) or cancelled.
+	WithRequest *string `json:"with_request" doc:"The approved hours and this request's"`
+	Limit       *string `json:"limit" doc:"Tax-free hours by the legal parameters; null when none is in force"`
+	Over        bool    `json:"over" doc:"Past the limit, this request counted unless it is cancelled"`
+}
+
 type OvertimeListItem struct {
 	ID           int64  `json:"id"`
 	Number       string `json:"number"`

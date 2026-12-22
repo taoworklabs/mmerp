@@ -205,3 +205,54 @@ func TestCreateForOthersRefusedAsNotFound(t *testing.T) {
 		}
 	}
 }
+
+// The totals count each request once, by its status, and only the employee's own of the same
+// month and year.
+func TestOvertimeHours(t *testing.T) {
+	f := newLeaveFixture(t)
+	post := func(date, day, night string) int64 {
+		t.Helper()
+		id := must(t)(f.hrm.CreateOvertime(f.e, hrm.NewOvertime{OvertimeFields: overtime(date, day, night)}))
+		f.check(errOf(f.rec.Transition(f.e, record.Ref{Type: "hrm.overtime_request", ID: id}, 1, record.Posted)))
+		return id
+	}
+	want := func(ctx context.Context, id int64, month, monthWith, waiting, year string, monthOver, yearOver bool) {
+		t.Helper()
+		h, err := f.hrm.OvertimeHours(ctx, id)
+		f.check(err)
+		with := ""
+		if h.Month.WithRequest != nil {
+			with = *h.Month.WithRequest
+		}
+		if h.Month.Approved != month || with != monthWith || h.MonthWaiting != waiting || h.Year.Approved != year || h.Month.Over != monthOver || h.Year.Over != yearOver {
+			t.Fatalf("month %+v (with %q), waiting %s, year %+v", h.Month, with, h.MonthWaiting, h.Year)
+		}
+		if h.Month.Limit == nil || *h.Month.Limit != "40" || h.Year.Limit == nil || *h.Year.Limit != "200" {
+			t.Fatalf("limits %v %v", h.Month.Limit, h.Year.Limit)
+		}
+	}
+	post("2025-12-31", "9", "0")
+	post("2026-02-27", "3", "0")
+	post("2026-03-02", "20", "1.5")
+	last := post("2026-03-31", "10", "0")
+	// Someone else's hours stay out.
+	colleague := must(t)(f.hrm.CreateEmployee(f.hr, employee("E2", f.a)))
+	other := must(t)(f.hrm.CreateOvertime(f.hr, hrm.NewOvertime{EmployeeID: &colleague, OvertimeFields: overtime("2026-03-10", "7", "0")}))
+	f.check(errOf(f.rec.Transition(f.hr, record.Ref{Type: "hrm.overtime_request", ID: other}, 1, record.Posted)))
+
+	id := must(t)(f.hrm.CreateOvertime(f.e, hrm.NewOvertime{OvertimeFields: overtime("2026-03-11", "8", "0.5")}))
+	// Exactly at the limit is within it.
+	want(f.e, id, "31.5", "40", "0", "34.5", false, false)
+	want(f.m, id, "31.5", "40", "0", "34.5", false, false)
+	if _, err := f.hrm.OvertimeHours(f.ctxFor("other"), id); errCode(err) != "not_found" {
+		t.Fatalf("other: %v", err)
+	}
+	want(f.e, last, "31.5", "", "0", "34.5", false, false)
+
+	f.check(f.appr.SaveRule(f.admin, "hrm.overtime_request", record.Post, approval.RuleInput{
+		Flow: approval.Flow{{Step: &approval.StepDef{Approver: approval.Approver{Kind: "module"}}}}, MaxLevels: 3, FallbackProduct: "hrm", FallbackRole: "hr",
+	}))
+	f.check(errOf(f.rec.Transition(f.e, record.Ref{Type: "hrm.overtime_request", ID: id}, 1, record.Posted)))
+	next := must(t)(f.hrm.CreateOvertime(f.e, hrm.NewOvertime{OvertimeFields: overtime("2026-03-12", "9", "0")}))
+	want(f.m, next, "31.5", "40.5", "8.5", "34.5", true, false)
+}

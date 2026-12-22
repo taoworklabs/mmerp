@@ -17,3 +17,8 @@ export function useOvertimeSelf() {
 export function useOvertime(id: number) {
   return useQuery({ queryKey: hrmKeys.overtimes.detail(id), queryFn: () => unwrap(api.GET('/hrm/overtimes/{id}', { params: { path: { id } } })) })
 }
+
+// useOvertimeHours: the employee's overtime in the month and year of a request.
+export function useOvertimeHours(id: number) {
+  return useQuery({ queryKey: hrmKeys.overtimes.hours(id), queryFn: () => unwrap(api.GET('/hrm/overtimes/{id}/hours', { params: { path: { id } } })) })
+}

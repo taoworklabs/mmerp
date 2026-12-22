@@ -53,6 +53,11 @@ test.describe('overtime', () => {
 
     const m = await as(browser, login.m, '/me/team/overtimes')
     await m.getByRole('link', { name: number }).click()
+    // What the manager weighs: the month's hours with this request, against the tax-free limit.
+    const month = m.getByRole('region', { name: 'Giờ tăng ca tháng 09/2026' })
+    await expect(month.getByText('Nếu duyệt đơn này')).toBeVisible()
+    await expect(month.getByText('3,5 giờ')).toBeVisible()
+    await expect(month.getByText('40 giờ')).toBeVisible()
     await m.getByRole('button', { name: 'Từ chối' }).click()
     await m.getByRole('dialog').getByRole('textbox', { name: /^Lý do/ }).fill('Chưa có kế hoạch tăng ca')
     await m.getByRole('dialog').getByRole('button', { name: 'Từ chối' }).click()

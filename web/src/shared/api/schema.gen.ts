@@ -1377,6 +1377,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/overtimes/{id}/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The employee's overtime hours in the month and year of the request, for whoever may view it. */
+        get: operations["get-overtime-hours"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/overview/month-close": {
         parameters: {
             query?: never;
@@ -6398,6 +6415,17 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        OvertimeHours: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/OvertimeHours.json
+             */
+            readonly $schema?: string;
+            month: components["schemas"]["OvertimeTotal"];
+            month_waiting: string;
+            year: components["schemas"]["OvertimeTotal"];
+        };
         OvertimeList: {
             /**
              * Format: uri
@@ -6425,6 +6453,15 @@ export interface components {
             number: string;
             /** @enum {string} */
             status: "draft" | "pending_approval" | "posted" | "cancelled";
+        };
+        OvertimeTotal: {
+            approved: string;
+            /** @description Tax-free hours by the legal parameters; null when none is in force */
+            limit: string | null;
+            /** @description Past the limit, this request counted unless it is cancelled */
+            over: boolean;
+            /** @description The approved hours and this request's */
+            with_request: string | null;
         };
         OvertimeUpdate: {
             /**
@@ -12749,6 +12786,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-overtime-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OvertimeHours"];
+                };
             };
             /** @description Error */
             default: {
