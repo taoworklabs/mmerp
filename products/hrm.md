@@ -292,7 +292,7 @@ An employee transfer (`hrm.transfer`) changes an employee's org unit, job title 
 - Posting writes the work history. The profile changes at once when the date is today or past; for a date ahead, the system job `hrm.placement` (hourly and at start) changes it when the date comes. Timesheets and payrolls already go by the work history, so they need not wait for it.
 - Posting and cancelling check the payroll periods from the date on. Cancelling takes the entry out and is refused once the employee has moved again (`transfer_not_last`) or while another transfer of theirs is not yet posted (`transfer_exists`).
 - The profile's "Điều chuyển" opens a new transfer (`create_transfer` in the employee's actions); the profile links to the one not yet posted.
-- Not built: a printed decision.
+- The decision prints (`hrm.transfer`): employer, employee, date, reason, the old place and the new one; its grounds, articles and footer are text blocks administrators may edit.
 
 ## Termination
 

@@ -2,6 +2,7 @@ package hrm_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"sync"
@@ -292,4 +293,33 @@ func TestTransferRightsOfEveryActor(t *testing.T) {
 	wantErr(t, f.cancelTransfer(id), "transfer_exists")
 	f.check(f.rec.Delete(f.hr, transferRef(next), 1))
 	f.check(f.cancelTransfer(id))
+}
+
+// The decision prints both places, and keeps those it was posted with.
+func TestTransferPrint(t *testing.T) {
+	f := newLeaveFixture(t)
+	title := must(t)(f.hrm.SaveJobTitle(f.hr, 0, hrm.JobTitleInput{Name: "Kế toán", Active: true}))
+	in := moveTo("2026-03-10", f.b, &title, nil)
+	in.Reason = str("Mở phòng mới")
+	id := must(t)(f.hrm.CreateTransfer(f.hr, hrm.NewEmployeeTransfer{EmployeeID: f.emp, EmployeeTransferFields: in}))
+	f.check(f.postTransfer(id))
+	parts, err := f.hrm.TransferPrint(f.hr, id)
+	f.check(err)
+	var got struct {
+		Number        string        `json:"number"`
+		EmployeeName  string        `json:"employee_name"`
+		EffectiveDate string        `json:"effective_date"`
+		Previous      hrm.WorkPlace `json:"previous"`
+		Next          hrm.WorkPlace `json:"next"`
+		Reason        string        `json:"reason"`
+	}
+	f.check(json.Unmarshal(parts[0].Data, &got))
+	if got.Number != "LC-2026-00001" || got.EmployeeName != "Nhân viên E" || got.EffectiveDate != "2026-03-10" || got.Reason != "Mở phòng mới" ||
+		got.Previous.OrgUnitName != "A" || got.Previous.JobTitleName != nil || got.Previous.ManagerName == nil ||
+		got.Next.OrgUnitName != "B" || got.Next.JobTitleName == nil || *got.Next.JobTitleName != "Kế toán" || got.Next.ManagerName != nil {
+		t.Fatalf("print data %+v", got)
+	}
+	job, err := f.core.DataIO.StartExport(f.hr, "printing.hrm.transfer", fmt.Appendf(nil, `{"id":%d}`, id))
+	f.check(err)
+	f.wantJob(job, "completed")
 }

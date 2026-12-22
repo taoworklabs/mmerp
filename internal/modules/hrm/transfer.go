@@ -55,13 +55,20 @@ func (s *Service) Transfer(ctx context.Context, id int64) (EmployeeTransfer, err
 		return EmployeeTransfer{}, err
 	}
 	actions, err := s.d.Record.Actions(ctx, d)
+	previous, next := transferPlaces(r)
 	return EmployeeTransfer{
 		ID: id, Number: d.Number, Status: string(d.Status), Version: d.Version, EmployeeID: r.EmployeeID,
 		EmployeeCode: r.EmployeeCode, EmployeeName: r.EmployeeName, EmployeeTransferFields: transferFields(r), AllowedActions: actions,
-		Next: WorkPlace{OrgUnitName: r.OrgUnitName, JobTitleName: platform.TextPtr(r.JobTitleName), ManagerCode: platform.TextPtr(r.ManagerCode), ManagerName: platform.TextPtr(r.ManagerName)},
-		Previous: WorkPlace{OrgUnitName: r.PreviousOrgUnitName, JobTitleName: platform.TextPtr(r.PreviousJobTitleName),
-			ManagerCode: platform.TextPtr(r.PreviousManagerCode), ManagerName: platform.TextPtr(r.PreviousManagerName)},
+		Next: next, Previous: previous,
 	}, err
+}
+
+// transferPlaces names the place a transfer moves from and the one it moves to.
+func transferPlaces(r store.GetTransferRow) (previous, next WorkPlace) {
+	return WorkPlace{OrgUnitName: r.PreviousOrgUnitName, JobTitleName: platform.TextPtr(r.PreviousJobTitleName),
+			ManagerCode: platform.TextPtr(r.PreviousManagerCode), ManagerName: platform.TextPtr(r.PreviousManagerName)},
+		WorkPlace{OrgUnitName: r.OrgUnitName, JobTitleName: platform.TextPtr(r.JobTitleName),
+			ManagerCode: platform.TextPtr(r.ManagerCode), ManagerName: platform.TextPtr(r.ManagerName)}
 }
 
 // CreateTransfer adds a draft transfer of an employee.
