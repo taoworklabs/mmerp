@@ -77,7 +77,7 @@ export const PickFromCalendar: Story = {
     await userEvent.keyboard('{ArrowRight}{Enter}')
     expect(args.onChange).toHaveBeenCalledWith('2026-01-06')
     await waitFor(() => expect(body.queryByRole('grid')).not.toBeInTheDocument())
-    expect(input).toHaveFocus()
+    await waitFor(() => expect(input).toHaveFocus())
     expect(input).toHaveValue('06/01/2026')
   },
 }
