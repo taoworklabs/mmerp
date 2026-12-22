@@ -90,8 +90,9 @@ export const WithForm: Story = {
     await userEvent.click(trigger)
 
     const body = within(canvasElement.ownerDocument.body)
-    const dialog = body.getByRole('dialog', { name: 'Sửa hồ sơ nhân viên' })
-    expect(dialog.contains(document.activeElement)).toBe(true)
+    const dialog = await body.findByRole('dialog', { name: 'Sửa hồ sơ nhân viên' })
+    // Focus moves into the popup a frame after it opens.
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
 
     const input = body.getByRole('textbox', { name: 'Họ và tên' })
     expect(getComputedStyle(input.closest('[data-mmerp-control]') as Element).height).toBe('40px')
