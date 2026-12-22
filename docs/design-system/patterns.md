@@ -150,7 +150,7 @@ const groups: FieldGroup<EmployeeEdit>[] = [
     facts={useEmployeeFacts(e)}                             // 0–4, derived or from other records
     more={/* MenuAction children; the destructive one `danger`, confirmed */}
     overview={<FieldGroups groups={groups} keys={['work', 'personal', 'attendance', 'papers']} />}
-    aside={<FieldGroups groups={groups} keys={['relations']} />}   // then attachments count and recent activity
+    aside={<FieldGroups groups={groups} keys={['relations']} />}   // then files and recent activity
     tabs={[{ value: 'contracts', label: …, content: <ContractsTab … /> }, …]}   // full-width DataTables
     attachments={{ docType: employeeDocType, id: e.id }}
     activity={{ docType: employeeDocType, id: e.id }}

@@ -374,8 +374,6 @@
   "shared.activity.day_count_one": "{{count}} mục",
   "shared.activity.day_count_other": "{{count}} mục",
   "shared.record.recent_activity": "Hoạt động gần đây",
-  "shared.attachments.count_one": "{{count}} file",
-  "shared.attachments.count_other": "{{count}} file",
   "shared.contact.call": "Gọi {{phone}}",
   "shared.contact.email": "Gửi email tới {{email}}",
   "shared.approval.approve_step": "Duyệt bước {{n}}",

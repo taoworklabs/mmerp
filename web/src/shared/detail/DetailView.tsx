@@ -1,17 +1,17 @@
-import { Anchor, Group, KeyFacts, Panel, RecordColumns, Stack, Text } from '@mmerp/ui'
+import { Anchor, Group, KeyFacts, Panel, RecordColumns, Stack } from '@mmerp/ui'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 // Not the index: DocumentScreen, in it, is built on DetailView.
 import { ActivityFeed } from '@/shared/document/ActivityFeed'
-import { useAttachmentSection } from '@/shared/document/AttachmentPanel'
+import { useAttachmentSection, type AttachmentSection } from '@/shared/document/AttachmentPanel'
 import { useDiscussion } from '@/shared/document/DiscussionPanel'
 import { DocumentPage, RecordPage, SeeAll, SheetPage, type Crumb, type RecordTab } from '@/shared/ui/page'
 import type { DocumentSection } from '@/shared/ui/page'
 import { ContactActions } from '@/shared/ui/ContactActions'
 import { Section } from '@/shared/ui/Section'
 
-// How many comments and changes the activity shows until it is opened in full.
+// How many files, or comments and changes, a record's aside shows until opened in full.
 const digestSize = 5
 
 // A figure that leads to action or a decision (left to receive, stock available, leave left), never
@@ -39,9 +39,8 @@ type Header = {
 
 // A record's values go as sections in the main column, and beside them an aside growing with the page:
 // the page's own sections (who or what the record relates to, usually its FieldGroups of
-// relations, then digests of related records), then a count of the files and the recent activity,
-// each opening its tab. Without tabs of its own the record has no tab bar: the files are listed in
-// the aside and the activity opens in place.
+// relations, then digests of related records), then its files, read and added there, and the recent
+// activity, opening its tab. Without tabs of its own the record has no tab bar and the activity opens in place.
 export type RecordViewProps = Header & {
   aside?: ReactNode
   variant?: 'record'
@@ -99,7 +98,7 @@ export function DetailView(props: DetailViewProps) {
 }
 
 function WithAttachments(props: DetailViewProps & { attachments: DocRef }) {
-  const files = useAttachmentSection(props.attachments.docType, props.attachments.id)
+  const files = useAttachmentSection(props.attachments.docType, props.attachments.id, isDocument(props) ? undefined : digestSize)
   return <Frame {...props} files={files} />
 }
 
@@ -134,7 +133,7 @@ function description(subtitle: ReactNode, contact: RecordViewProps['contact']) {
   )
 }
 
-type Files = (DocumentSection & { count?: number }) | null
+type Files = AttachmentSection | null
 
 function Frame(props: DetailViewProps & { files: Files }) {
   const { t } = useTranslation()
@@ -179,10 +178,9 @@ function Frame(props: DetailViewProps & { files: Files }) {
     {
       value: 'overview',
       label: t('shared.record.overview'),
-      content: <ContextOverview body={body} own={props.aside} files={files} activity={props.activity} tabbed />,
+      content: <ContextOverview body={body} own={props.aside} files={files} activity={props.activity} tabbed aliases={props.aliases} />,
     },
     ...(props.tabs ?? []),
-    ...(files ? [{ value: files.key, label: files.title, content: files.content }] : []),
     ...(props.activity ? [{ value: 'activity', label: t('shared.document.tab.activity'), content: <ActivityFeed docType={props.activity.docType} id={props.activity.id} /> }] : []),
   ]
   return (
@@ -226,32 +224,34 @@ function Sheet({ tabs, sections, header, error, notice, activity, overview, cont
 type Overview = { body: ReactNode; own?: ReactNode; files: Files; activity?: DocRef }
 
 // ContextOverview is the overview of a record on the record layout: its values as sections, and
-// beside them the page's own sections, then its files and its activity. Beside tabs, how many files
-// and the recent activity, each leading to its tab, a count of none left out; without tabs, the
-// files listed and the activity opened in place (`full` when a link asked for it). With nothing
-// beside them the values take the width.
-function ContextOverview({ body, own, files, activity, tabbed, full = false }: Overview & { tabbed: boolean; full?: boolean }) {
-  const { t } = useTranslation()
+// beside them the page's own sections, then its files and its recent activity. The files are read
+// and added in place; the activity opens its tab beside tabs, else in place (`full` from the start
+// when a link asked for it). With nothing beside them the values take the width.
+function ContextOverview({ body, own, files, activity, tabbed, aliases }: Overview & { tabbed: boolean; aliases?: Record<string, string> }) {
+  const target = useLinkedPart(aliases)
   const side = [
     own,
-    files &&
-      (tabbed
-        ? !!files.count && (
-            <Panel key={files.key} plain title={t('shared.attachments.title')} actions={<SeeAll tab={files.key} />}>
-              <Text size="sm">{t('shared.attachments.count', { count: files.count })}</Text>
-            </Panel>
-          )
-        : (
-            <Panel key={files.key} plain id={partId(files.key)} title={files.title}>
-              {files.content}
-            </Panel>
-          )),
-    activity && <ActivityPart key="activity" doc={activity} full={full} seeAll={tabbed ? <SeeAll tab="activity" /> : undefined} />,
+    files && !files.blank && (
+      <Panel key={files.key} plain id={partId(files.key)} title={files.title} actions={files.showAll && <ShowAll onClick={files.showAll} />}>
+        {files.content}
+      </Panel>
+    ),
+    activity && <ActivityPart key="activity" doc={activity} full={!tabbed && target === 'activity'} seeAll={tabbed ? <SeeAll tab="activity" /> : undefined} />,
   ].filter(Boolean)
   return side.length ? <RecordColumns main={body} side={side} /> : body
 }
 
 const partId = (key: string) => `part-${key}`
+
+// ShowAll, on a part's title line, opens the whole of it in place.
+function ShowAll({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <Anchor render={<button />} type="button" size="sm" onClick={onClick}>
+      {t('shared.record.see_all')}
+    </Anchor>
+  )
+}
 
 type PageProps = RecordViewProps & { files: Files; header: Omit<Parameters<typeof RecordPage>[0], 'tabs'> }
 
@@ -269,7 +269,6 @@ function useLinkedPart(aliases: Record<string, string> | undefined) {
 
 // UntabbedPage: a record on the record layout with no tabs of its own (a partner) has no tab bar.
 function UntabbedPage(props: PageProps) {
-  const target = useLinkedPart(props.aliases)
   const body = (
     <Stack gap="lg">
       {props.overview}
@@ -278,7 +277,7 @@ function UntabbedPage(props: PageProps) {
   )
   return (
     <RecordPage {...props.header} leading={props.leading} more={props.more}>
-      <ContextOverview body={body} own={props.aside} files={props.files} activity={props.activity} tabbed={false} full={target === 'activity'} />
+      <ContextOverview body={body} own={props.aside} files={props.files} activity={props.activity} tabbed={false} aliases={props.aliases} />
       {props.children}
     </RecordPage>
   )
@@ -289,11 +288,7 @@ function UntabbedPage(props: PageProps) {
 function ActivityPart({ doc, full: asked, seeAll }: { doc: DocRef; full: boolean; seeAll?: ReactNode }) {
   const { t } = useTranslation()
   const [full, setFull] = useState(asked)
-  const open = seeAll ?? (
-    <Anchor render={<button />} type="button" size="sm" onClick={() => setFull(true)}>
-      {t('shared.record.see_all')}
-    </Anchor>
-  )
+  const open = seeAll ?? <ShowAll onClick={() => setFull(true)} />
   return (
     <Panel plain id={partId('activity')} title={t(seeAll ? 'shared.record.recent_activity' : 'shared.document.tab.activity')} actions={!full && open}>
       <ActivityFeed docType={doc.docType} id={doc.id} recent={full ? undefined : digestSize} />

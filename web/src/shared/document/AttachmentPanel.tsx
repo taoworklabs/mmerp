@@ -32,17 +32,27 @@ function useAttachments(docType: string, id: number) {
   })
 }
 
-// useAttachmentSection is the attachments of a record as a DocumentPage section, its count in the title.
-export function useAttachmentSection(docType: string, id: number): DocumentSection & { count?: number } {
+export type AttachmentSection = DocumentSection & {
+  // Nothing to show or do here: the user may not see the files, or there are none and they may not add any.
+  blank: boolean
+  // Opens the files left out by `limit`; absent when none are.
+  showAll?: () => void
+}
+
+// useAttachmentSection is the attachments of a record as a DocumentPage section, its count in the
+// title. With a `limit` only the latest files are listed until all are asked for.
+export function useAttachmentSection(docType: string, id: number, limit?: number): AttachmentSection {
   const { t } = useTranslation()
   const q = useAttachments(docType, id)
+  const [all, setAll] = useState(false)
   const count = q.data?.items.length
+  const cut = !all && limit !== undefined && (count ?? 0) > limit
   return {
     key: 'attachments',
     title: sectionTitle(t, 'shared.attachments.title', count),
-    content: <AttachmentPanel docType={docType} id={id} />,
-    // How many files the user may see; unknown while loading, and none when they may not see them.
-    count: q.data?.hidden ? 0 : count,
+    content: <AttachmentPanel docType={docType} id={id} latest={cut ? limit : undefined} />,
+    blank: !!q.data && (q.data.hidden || (count === 0 && !q.data.allowed_actions.includes('attach'))),
+    showAll: cut ? () => setAll(true) : undefined,
   }
 }
 
@@ -60,7 +70,7 @@ const fileLook = (name: string) => fileLooks[name.toLowerCase().split('.').pop()
 
 // AttachmentPanel lists a record's files to download and, as allowed_actions say, adds and removes
 // them: by clicking the empty list or "Add file" under the files, or by dropping files anywhere on the panel.
-function AttachmentPanel({ docType, id }: { docType: string; id: number }) {
+function AttachmentPanel({ docType, id, latest }: { docType: string; id: number; latest?: number }) {
   const { t } = useTranslation()
   const me = useMe()
   const qc = useQueryClient()
@@ -83,6 +93,8 @@ function AttachmentPanel({ docType, id }: { docType: string; id: number }) {
   const { max_mb: maxMB, accept } = q.data
   const canAttach = q.data.allowed_actions.includes('attach')
   const empty = q.data.items.length === 0
+  // The server lists the oldest first, so a file just added stays in sight at the end.
+  const shown = latest ? q.data.items.slice(-latest) : q.data.items
 
   // One file at a time, so each upload succeeds or fails on its own.
   async function addAll(files: File[]) {
@@ -199,7 +211,7 @@ function AttachmentPanel({ docType, id }: { docType: string; id: number }) {
       ) : (
         // The files sit in a frame, like a table inside a page; it lights up while files are dragged over the panel.
         <Paper withBorder className={classes.list} data-active={dragging || undefined}>
-          {q.data.items.map((a) => {
+          {shown.map((a) => {
             const { Icon, tone } = fileLook(a.name)
             return (
               <Group key={a.id} gap="sm" wrap={false} align="center" className={classes.row}>

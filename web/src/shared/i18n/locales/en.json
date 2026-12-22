@@ -374,8 +374,6 @@
   "shared.activity.day_count_one": "{{count}} event",
   "shared.activity.day_count_other": "{{count}} events",
   "shared.record.recent_activity": "Recent activity",
-  "shared.attachments.count_one": "{{count}} file",
-  "shared.attachments.count_other": "{{count}} files",
   "shared.contact.call": "Call {{phone}}",
   "shared.contact.email": "Email {{email}}",
   "shared.approval.approve_step": "Approve step {{n}}",

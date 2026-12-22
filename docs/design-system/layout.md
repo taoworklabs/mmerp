@@ -112,10 +112,12 @@ A record divides its page by what each part is for:
 | Tabs | Related datasets, each a whole paged table (contracts, leave, quotations, orders) |
 | Actions | At most three buttons; status changes and destructive ones in `more` |
 
+Its files are read, added (click or drop) and removed in the context column, never in a tab: the latest five, "Xem tất cả" listing them all in place. They are left out for who may not see them, and when there are none for who may not add any. An old `?tab=attachments` link opens the overview at them.
+
 Its tabs come from what it has, not from a setting:
 
-- **With tabs of its own** (an employee, a customer, a supplier, a user, an item kept in stock, for who may view stock): the tab bar reads Overview, its tabs, then Attachments and Activity. The context column shows how many files it has (left out at none) and the latest five activity lines, each with "Xem tất cả" opening its tab.
-- **Without** (a partner, a service item): no tab bar. The context column lists the files in full (drop to attach) and shows the activity, "Xem tất cả" opening the whole feed with its filter in place. An old `?tab=` link scrolls to its part; `?tab=activity` (or `history`, `discussion`) opens the whole feed.
+- **With tabs of its own** (an employee, a customer, a supplier, a user, an item kept in stock, for who may view stock): the tab bar reads Overview, its tabs, then Activity. The context column shows the latest five activity lines, "Xem tất cả" opening the tab.
+- **Without** (a partner, a service item): no tab bar. The context column shows the activity, "Xem tất cả" opening the whole feed with its filter in place. An old `?tab=` link scrolls to its part; `?tab=activity` (or `history`, `discussion`) opens the whole feed.
 
 ```
 Employees › Nguyễn Văn An
@@ -125,7 +127,7 @@ Employees › Nguyễn Văn An
 │ Tenure    │ │ Leave left 2026 │
 │ 4 years   │ │ 12 days       › │
 └───────────┘ └─────────────────┘
-Overview | Contracts (2) | Leave | Dependants | Files (1) | Activity
+Overview | Contracts (2) | Leave | Dependants | Activity
 Work                                                     Relations          ✎
 Name ✎            Code              Department ✎         (TB) Trần Thị B
 Hire date ✎       Termination date                            NV0002
@@ -133,9 +135,9 @@ Hire date ✎       Termination date                            NV0002
                                                          (▤) Open-ended
                                                              đến …
 Personal and contact                                     ──────────────────
-Date of birth ✎   Gender ✎          Phone ✎              Attachments
-Email ✎                                                   Xem tất cả
-Address ✎ ……………………………………………………………………………………………       1 file
+Date of birth ✎   Gender ✎          Phone ✎              Attachments (1)
+Email ✎                                                  (PDF) hop-dong.pdf
+Address ✎ ……………………………………………………………………………………………       + Thêm file
 ──────────────────────────────────────────────────────   ──────────────────
 Papers and bank                              Show all    Hoạt động gần đây
 Each view is recorded in the activity.                    Xem tất cả
@@ -146,7 +148,7 @@ National ID •••• 6789 Show ✎                             13:21 root ed
 Customers › Công ty ABC
 (CA) Công ty ABC [Đang giao dịch]                                        [⋯]
      KH00001 · Kinh doanh HCM   ☏ ✉                  ⋯ Ngừng giao dịch
-Overview | Quotations (5) | Sales orders (12) | Files (2) | Activity
+Overview | Quotations (5) | Sales orders (12) | Activity
 General                                                  Relations
 Name ✎            Code              Tax code ✎           Partner
 ──────────────────────────────────────────────────────   (▣) DT00012
@@ -160,7 +162,7 @@ Org unit ✎        Payment terms ✎ ……………………………………
                                                          DH-2026-00012 [Posted]
                                                          15/12/2026  12.000.000 ₫
                                                          ──────────────────
-                                                         Attachments · 2 files
+                                                         Attachments (2) …
                                                          Hoạt động gần đây …
 ```
 
@@ -169,7 +171,7 @@ An item kept in stock shows, to who may view stock, on hand, held for orders and
 A partner has no tabs: its identity and contact in the main column; beside them its roles (the customers and suppliers made over it that the user may see), its files and its activity.
 
 - Header, in this order: back button and breadcrumb ending with the page, title with the status beside it, a subtitle (code, unit; the phone and email as icon buttons after it), a warning if there is one, at most four key facts (`KeyFacts`, a tile each of label over value, two to a row below 768px), actions on the right and the rarer and destructive ones in `more` (red, confirmed).
-- Tabs on the header's rule, the whole width, the open tab on `?tab=` (replaced; the first tab is the bare URL); counts in labels once known. Tables in tabs are full `DataTable`s, not cards. Attachments and "Hoạt động" (the `ActivityFeed` with its filter) come last, each only when the page declares it.
+- Tabs on the header's rule, the whole width, the open tab on `?tab=` (replaced; the first tab is the bare URL); counts in labels once known. Tables in tabs are full `DataTable`s, not cards. "Hoạt động" (the `ActivityFeed` with its filter) comes last, only when the page declares it.
 - Overview: the main column's groups as flat sections parted by rules (title, optional description, actions on the title's line), in the order declared; the context column beside them from 1024px, under them below. Values sit in a grid measured on the section's own width: one column below 520px, two from 520px, three from 900px; a field may span two columns or the row (`span`, an address the row).
 - A customer's or supplier's status changes from `more` ("Ngừng giao dịch" confirms, naming how many documents it holds back; "Kích hoạt lại" applies at once with Undo), never as a field; a new one trades from the start.
 - Editing: each value the user may change has a pencil; only the pencil opens a popover anchored under it (the value itself stays plain text, unframed and untinted) (a sheet at the bottom below 768px) with that value's input, Hủy and Lưu. Enter saves, Esc cancels and returns focus to the pencil, a click outside closes it and keeps the draft ("Có thay đổi chưa lưu" by the label, and leaving the page asks), one popover open at a time. The error shows under the input, "Đã lưu" by the label after the save. Nothing on the page moves. A value the user may not change is plain text; one they may not see is left out. Two values that depend on each other in meaning (a department and its manager) are two fields, each saved on its own.
