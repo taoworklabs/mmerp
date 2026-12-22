@@ -39,6 +39,20 @@ export const Sections: Story = {
   render: () => sections,
 }
 
+// Cards beside a record's values, the parts of its aside that say something of it.
+export const Cards: Story = {
+  render: () => (
+    <SectionStack filled>
+      <Panel plain title="Quan hệ">
+        <Text size="sm">Quản lý trực tiếp, đơn vị</Text>
+      </Panel>
+      <Panel plain title="Đơn gần đây">
+        <Text size="sm">Ba đơn mới nhất</Text>
+      </Panel>
+    </SectionStack>
+  ),
+}
+
 const filled = {
   '--mmerp-color-section': 'var(--mmerp-color-gray-0)',
   '--mmerp-section-padding': 'var(--mmerp-space-md)',

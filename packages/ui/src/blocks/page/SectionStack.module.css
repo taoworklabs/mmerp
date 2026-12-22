@@ -13,3 +13,12 @@
   border-top: var(--mmerp-section-rule);
   border-radius: var(--mmerp-section-radius);
 }
+
+/* Only the section tokens change, so the sections inside, nested stacks' too, fill themselves. */
+.root[data-filled] {
+  --mmerp-color-section: var(--mmerp-color-elevation-surface-sunken);
+  --mmerp-section-padding: var(--mmerp-space-md);
+  --mmerp-section-gap: var(--mmerp-space-sm);
+  --mmerp-section-radius: var(--mmerp-radius-md);
+  --mmerp-section-rule: none;
+}

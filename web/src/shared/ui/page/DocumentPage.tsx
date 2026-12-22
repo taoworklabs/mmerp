@@ -1,4 +1,4 @@
-import { breakpoint, Panel, useMediaQuery } from '@mmerp/ui'
+import { breakpoint, Panel, SectionStack, useMediaQuery } from '@mmerp/ui'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DocumentForms, UnsavedProvider } from '../form'
@@ -18,7 +18,7 @@ type Props = Omit<PageHeaderProps, 'actions' | 'leading' | 'tabs'> & {
   error?: string | null
   // The document's activity feed (comments and history, ActivityFeed), last.
   activity: ReactNode
-  // What the document relates to, first in the side column.
+  // What the document relates to, first in the side column, as filled cards.
   sections?: DocumentSection[]
   // Its files, before the activity.
   files?: DocumentSection | null
@@ -53,7 +53,11 @@ function DocumentLayout({ actions, error, activity, sections = [], files, short,
   const record: DocumentSection[] = [...(files ? [files] : []), { key: 'activity', title: t('shared.document.tab.activity'), content: activity }]
   // With no section of its own, the side column would be left empty instead.
   const under = short && wide && sections.length > 0
-  const side: DocumentSection[] = [...sections, ...(under ? [] : record)]
+  const panel = (p: DocumentSection) => (
+    <Panel key={p.key} plain title={p.title}>
+      {p.content}
+    </Panel>
+  )
   return (
     <DetailPage
       {...header}
@@ -66,11 +70,12 @@ function DocumentLayout({ actions, error, activity, sections = [], files, short,
           </Notice>
         )
       }
-      side={side.map((p) => (
-        <Panel key={p.key} plain title={p.title}>
-          {p.content}
-        </Panel>
-      ))}
+      side={
+        <>
+          {sections.length > 0 && <SectionStack filled>{sections.map(panel)}</SectionStack>}
+          {!under && record.map(panel)}
+        </>
+      }
     >
       {under ? (
         <div className={classes.parts}>
