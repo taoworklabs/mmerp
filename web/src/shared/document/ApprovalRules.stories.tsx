@@ -77,8 +77,8 @@ export const MoveAndDeleteStep: Story = {
     await userEvent.click(panel().getByRole('button', { name: 'Chuyển lên' }))
     const step = await box('Bước duyệt: Nhân sự')
     await expect(step).toHaveAttribute('aria-pressed', 'true')
-    // The panel opens afresh on the moved step and fills in a moment later.
-    await waitFor(() => expect(panel().getByRole('combobox', { name: /^Vai trò/ })).toHaveValue('Nhân sự'))
+    // A short list is a button, so its value is its text.
+    await expect(panel().getByRole('combobox', { name: /^Vai trò/ })).toHaveTextContent('Nhân sự')
     // It now comes before the split.
     await expect(page.getAllByRole('button', { name: /^(Bước duyệt|Tùy trường hợp)/ })[0]).toBe(step)
     await userEvent.click(panel().getByRole('button', { name: 'Xóa bước' }))
