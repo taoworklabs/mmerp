@@ -1,0 +1,8 @@
+/* Only the section tokens change, so the panels inside fill themselves. */
+.side {
+  --mmerp-color-section: var(--mmerp-color-elevation-surface-sunken);
+  --mmerp-section-padding: var(--mmerp-space-md);
+  --mmerp-section-gap: var(--mmerp-space-sm);
+  --mmerp-section-radius: var(--mmerp-radius-md);
+  --mmerp-section-rule: none;
+}

@@ -7,13 +7,3 @@
 .tile:hover {
   background: var(--mmerp-color-elevation-surface-sunken);
 }
-
-.value {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Same height as the value it stands in for. */
-.loading {
-  height: 28px;
-  width: 64px;
-}
