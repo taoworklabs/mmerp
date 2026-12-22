@@ -1,6 +1,6 @@
 import { Button } from '@mmerp/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { ContentSkeleton, EmptyState, ErrorState, ForbiddenPage, NotFoundPage, PageSkeleton, ReadOnlyBanner } from './states'
+import { ContentSkeleton, EmptyState, ErrorPage, ErrorState, ForbiddenPage, NotFoundPage, PageSkeleton, ReadOnlyBanner } from './states'
 
 const meta = {
   title: 'App/UI/States',
@@ -31,8 +31,16 @@ export const ReadOnly: Story = { render: () => <ReadOnlyBanner /> }
 // Filters hide everything: an EmptyState with a way out.
 export const NoResults: Story = { render: () => <EmptyState title="Không có kết quả." action={<Button variant="default">Xóa bộ lọc</Button>} /> }
 
-// Could not load: an ErrorState with Thử lại.
+// A region could not load: ErrorState with Thử lại takes its place.
 export const Error: Story = { render: () => <ErrorState message="Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại." onRetry={() => {}} /> }
+
+// An action failed: ErrorState without a retry is a banner over the content.
+export const ActionError: Story = { render: () => <ErrorState message="Kỳ tháng 3 đã khóa sổ." /> }
+
+// A whole page could not load.
+export const PageError: Story = {
+  render: () => <ErrorPage queries={[{ isError: true, error: new TypeError('offline'), refetch: () => {} }]} back={{ to: '/', label: 'Về danh sách' }} />,
+}
 
 // A link to nothing (404).
 export const NotFound: Story = { render: () => <NotFoundPage back={{ to: '/', label: 'Về danh sách' }} /> }

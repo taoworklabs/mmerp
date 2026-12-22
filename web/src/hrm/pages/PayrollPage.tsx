@@ -36,7 +36,7 @@ export function PayrollPage() {
   // The computing job is on the URL, so a reload keeps following it.
   const follow = (jobId: number) => setSearch({ job: String(jobId) }, { replace: true })
 
-  const state = loaded(payroll, t, { to: '/hrm/payrolls', label: t('hrm.payrolls.back') })
+  const state = loaded(payroll, { to: '/hrm/payrolls', label: t('hrm.payrolls.back') })
   if (!state.ok) return state.fallback
   const p = state.data
   const can = (a: string) => p.allowed_actions.includes(a)

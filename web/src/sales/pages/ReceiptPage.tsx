@@ -13,7 +13,7 @@ const list = '/sales/receipts'
 export function ReceiptPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
-  const state = loaded(useReceipt(id), t, { to: list, label: t('sales.receipts.back') })
+  const state = loaded(useReceipt(id), { to: list, label: t('sales.receipts.back') })
   if (!state.ok) return state.fallback
   const d = state.data
   return (

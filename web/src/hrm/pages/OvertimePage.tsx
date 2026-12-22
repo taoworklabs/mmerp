@@ -16,7 +16,7 @@ export function OvertimePage() {
   const paths = useRequestPaths('overtime')
   const overtime = useOvertime(id)
 
-  const state = loaded(overtime, t, { to: paths.list, label: t('hrm.overtimes.back') })
+  const state = loaded(overtime, { to: paths.list, label: t('hrm.overtimes.back') })
   if (!state.ok) return state.fallback
   const o = state.data
   return (

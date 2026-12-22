@@ -14,7 +14,7 @@ export function ClosingPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
   const entities = useLegalEntities({}).options
-  const state = loaded(useClosing(id), t, { to: list, label: t('accounting.closings.back') })
+  const state = loaded(useClosing(id), { to: list, label: t('accounting.closings.back') })
   if (!state.ok) return state.fallback
   const d = state.data
   return (

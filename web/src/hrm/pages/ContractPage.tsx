@@ -12,7 +12,7 @@ export function ContractPage() {
   const id = Number(useParams().id)
   const contract = useContract(id)
 
-  const state = loaded(contract, t, { to: '/hrm/contracts', label: t('hrm.contracts.back') })
+  const state = loaded(contract, { to: '/hrm/contracts', label: t('hrm.contracts.back') })
   if (!state.ok) return state.fallback
   const c = state.data
   return (

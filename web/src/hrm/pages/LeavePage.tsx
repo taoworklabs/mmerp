@@ -32,7 +32,7 @@ export function LeavePage() {
   })
   const overlapping = useOverlappingLeaves(leave.data, employee.data?.org_unit_id)
 
-  const state = loaded(leave, t, { to: paths.list, label: t('hrm.leaves.back') })
+  const state = loaded(leave, { to: paths.list, label: t('hrm.leaves.back') })
   if (!state.ok) return state.fallback
   const l = state.data
   const deducts = types.data?.find((x) => x.id === l.leave_type_id)?.deducts_balance

@@ -15,7 +15,7 @@ export function SupplierPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
   const supplier = useSupplier(id)
-  const state = loaded(supplier, t, { to: '/purchase/suppliers', label: t('purchase.suppliers.back') })
+  const state = loaded(supplier, { to: '/purchase/suppliers', label: t('purchase.suppliers.back') })
   if (!state.ok) return state.fallback
   // Keyed, so the drafts of one supplier never carry over to the next.
   return <SupplierView key={state.data.id} supplier={state.data} />

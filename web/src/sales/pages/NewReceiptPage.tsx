@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { CreatePage } from '@/shared/document'
 import { loaded } from '@/shared/ui/loaded'
-import { ContentSkeleton, ErrorState } from '@/shared/ui/states'
+import { ContentSkeleton, ErrorPage } from '@/shared/ui/states'
 import { ReceiptForm } from '../components/ReceiptForm'
 import { openInvoices, useInvoice, useReceiptActions } from '../hooks/useSales'
 import { receiptDocType } from '../keys'
@@ -23,7 +23,7 @@ function Direct() {
   const { t } = useTranslation()
   const actions = useReceiptActions()
   if (actions.isPending) return <ContentSkeleton />
-  if (actions.isError) return <ErrorState queries={[actions]} />
+  if (actions.isError) return <ErrorPage queries={[actions]} />
   return (
     <CreatePage
       docType={receiptDocType}
@@ -41,12 +41,12 @@ function Direct() {
 
 function FromInvoice({ id }: { id: number }) {
   const { t } = useTranslation()
-  const state = loaded(useInvoice(id), t, { to: invoices, label: t('sales.invoices.back') })
+  const state = loaded(useInvoice(id), { to: invoices, label: t('sales.invoices.back') })
   const inv = state.ok ? state.data : undefined
   const open = useQuery({ ...openInvoices(inv?.customer.id ?? 0, inv?.org_unit_id ?? 0, 0), enabled: !!inv })
   if (!state.ok) return state.fallback
   if (open.isPending) return <ContentSkeleton />
-  if (open.isError) return <ErrorState queries={[open]} />
+  if (open.isError) return <ErrorPage queries={[open]} />
   const d = state.data
   return (
     <CreatePage

@@ -19,7 +19,7 @@ export function OrderPage() {
   const id = Number(useParams().id)
   const doc = useOrder(id)
 
-  const state = loaded(doc, t, { to: list, label: t('purchase.orders.back') })
+  const state = loaded(doc, { to: list, label: t('purchase.orders.back') })
   if (!state.ok) return state.fallback
   const d = state.data
   const goodsReceipts = d.goods_receipts ?? []

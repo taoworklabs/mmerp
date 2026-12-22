@@ -23,7 +23,7 @@ export function EmployeePage() {
     queryKey: hrmKeys.employees.detail(id),
     queryFn: () => unwrap(api.GET('/hrm/employees/{id}', { params: { path: { id } } })),
   })
-  const state = loaded(employee, t, { to: '/hrm/employees', label: t('hrm.employees.back') })
+  const state = loaded(employee, { to: '/hrm/employees', label: t('hrm.employees.back') })
   if (!state.ok) return state.fallback
   // Keyed, so the drafts of one employee never carry over to the next.
   return <EmployeeView key={state.data.id} employee={state.data} />

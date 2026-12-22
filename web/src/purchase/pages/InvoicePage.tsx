@@ -19,7 +19,7 @@ const list = '/purchase/invoices'
 export function InvoicePage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
-  const state = loaded(useInvoice(id), t, { to: list, label: t('purchase.invoices.back') })
+  const state = loaded(useInvoice(id), { to: list, label: t('purchase.invoices.back') })
   if (!state.ok) return state.fallback
   const d = state.data
   const payment = d.status === 'posted' ? paymentStateBadge(d.payment_state) : null

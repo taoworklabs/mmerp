@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { createGate, useOpenCreated } from '@/shared/detail'
 import { DocumentForms } from '@/shared/ui/form'
 import { Page, type Crumb } from '@/shared/ui/page'
-import { ErrorState, ForbiddenPage, PageSkeleton } from '@/shared/ui/states'
+import { ErrorPage, ForbiddenPage, PageSkeleton } from '@/shared/ui/states'
 
 type Props = {
   docType: string
@@ -29,7 +29,7 @@ export function CreatePage({ docType, actions, action = 'create', title, breadcr
   const onCreated = useOpenCreated(docType, created, openAt)
   const gate = createGate(actions, action)
   if (gate === 'pending') return <PageSkeleton />
-  if (gate === 'error' && !Array.isArray(actions)) return <ErrorState queries={[actions]} />
+  if (gate === 'error' && !Array.isArray(actions)) return <ErrorPage queries={[actions]} />
   if (gate !== 'ok') return <ForbiddenPage />
   const allowed = Array.isArray(actions) ? actions : actions.data!
   return (

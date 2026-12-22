@@ -1,7 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Page, type Crumb } from '@/shared/ui/page'
-import { ErrorState, ForbiddenPage, PageSkeleton } from '@/shared/ui/states'
+import { ErrorPage, ForbiddenPage, PageSkeleton } from '@/shared/ui/states'
 import { createGate, useOpenCreated } from './create'
 import { FieldForm, type RecordForm } from './FieldForm'
 import type { FieldGroup } from './fields'
@@ -37,7 +37,7 @@ export function NewRecordView<M>({ docType, actions, title, breadcrumbs, created
   const onCreated = useOpenCreated(docType, created, openAt)
   const gate = createGate(actions, 'create')
   if (gate === 'pending') return <PageSkeleton />
-  if (gate === 'error' && !Array.isArray(actions)) return <ErrorState queries={[actions]} />
+  if (gate === 'error' && !Array.isArray(actions)) return <ErrorPage queries={[actions]} />
   if (gate !== 'ok') return <ForbiddenPage />
   return (
     <Page centered title={title} breadcrumbs={breadcrumbs} withBack>

@@ -13,7 +13,7 @@ export function ItemPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
   const item = useItem(id)
-  const state = loaded(item, t, { to: '/stock/items', label: t('stock.items.back') })
+  const state = loaded(item, { to: '/stock/items', label: t('stock.items.back') })
   if (!state.ok) return state.fallback
   // Keyed, so the drafts of one item never carry over to the next.
   return <ItemView key={state.data.id} item={state.data} />

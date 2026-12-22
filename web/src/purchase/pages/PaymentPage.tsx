@@ -13,7 +13,7 @@ const list = '/purchase/payments'
 export function PaymentPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
-  const state = loaded(usePayment(id), t, { to: list, label: t('purchase.payments.back') })
+  const state = loaded(usePayment(id), { to: list, label: t('purchase.payments.back') })
   if (!state.ok) return state.fallback
   const d = state.data
   return (

@@ -16,7 +16,7 @@ export function PartnerPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
   const partner = usePartner(id)
-  const state = loaded(partner, t, { to: '/sales/customers', label: t('sales.customers.back') })
+  const state = loaded(partner, { to: '/sales/customers', label: t('sales.customers.back') })
   if (!state.ok) return state.fallback
   // Keyed, so the drafts of one partner never carry over to the next.
   return <PartnerView key={state.data.id} partner={state.data} />

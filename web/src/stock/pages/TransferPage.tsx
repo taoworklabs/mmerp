@@ -12,7 +12,7 @@ const list = '/stock/transfers'
 export function TransferPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
-  const state = loaded(useTransfer(id), t, { to: list, label: t('stock.transfers.back') })
+  const state = loaded(useTransfer(id), { to: list, label: t('stock.transfers.back') })
   if (!state.ok) return state.fallback
   const d = state.data
   return (
