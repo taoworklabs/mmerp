@@ -19,6 +19,8 @@ var (
 	ErrRehireNotLeft = &platform.Error{Status: http.StatusConflict, Code: "rehire_not_left"}
 	// ErrRehired: another profile already follows the previous one.
 	ErrRehired = &platform.Error{Status: http.StatusConflict, Code: "employee_rehired"}
+	// ErrRehireOverlaps is rehire_before_left for who may not view the previous profile.
+	ErrRehireOverlaps = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "rehire_overlaps"}
 	// ErrTerminationRehired: the date would reach into the profile that follows.
 	ErrTerminationRehired = &platform.Error{Status: http.StatusConflict, Code: "termination_rehired"}
 )
@@ -106,7 +108,7 @@ func (s *Service) copyDependents(ctx context.Context, from, to int64) error {
 }
 
 // checkRehireDate keeps a changed hire date after the previous profile's last day.
-func checkRehireDate(ctx context.Context, row store.HrmEmployee) error {
+func (s *Service) checkRehireDate(ctx context.Context, row store.HrmEmployee) error {
 	if !row.PreviousID.Valid {
 		return nil
 	}
@@ -114,7 +116,17 @@ func checkRehireDate(ctx context.Context, row store.HrmEmployee) error {
 	if err != nil {
 		return err
 	}
-	return hiredAfter(row.HireDate, prev)
+	before := hiredAfter(row.HireDate, prev)
+	if before == nil {
+		return nil
+	}
+	// The date is the other profile's, told only to who may view it.
+	if ok, err := s.d.Record.Can(ctx, employeeType, prev.ID, record.View); err != nil {
+		return err
+	} else if !ok {
+		return ErrRehireOverlaps
+	}
+	return before
 }
 
 // checkNotRehired refuses end as the last day of the locked employee when the profile that

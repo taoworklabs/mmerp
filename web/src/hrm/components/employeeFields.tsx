@@ -90,6 +90,7 @@ export const errorFields: Record<string, keyof EmployeeEdit> = {
   manager_cycle: 'manager_id',
   manager_self: 'manager_id',
   rehire_before_left: 'hire_date',
+  rehire_overlaps: 'hire_date',
 }
 
 // What the employee's groups need from the page showing them.

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
+	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
 // Someone who left comes back, or goes to another legal entity, on a new profile that follows the
@@ -73,5 +74,10 @@ func TestRehire(t *testing.T) {
 	// Neither end of the gap may close over the other.
 	n.HireDate = "2026-06-30"
 	wantErr(t, f.hrm.UpdateEmployee(hr, id, hrm.EmployeeInput{EmployeeFields: n.EmployeeFields}, n.Version), "rehire_before_left")
+	hidden := f.hrm.UpdateEmployee(f.ctxFor("only_b", "hr@B"), id, hrm.EmployeeInput{EmployeeFields: n.EmployeeFields}, n.Version)
+	wantErr(t, hidden, "rehire_overlaps")
+	if p := hidden.(*platform.Error).Params; len(p) != 0 {
+		t.Fatalf("tells the other profile's date: %v", p)
+	}
 	wantErr(t, f.cancelTermination(leave), "termination_rehired")
 }

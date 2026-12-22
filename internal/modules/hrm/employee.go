@@ -351,7 +351,7 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store
 			if moved.Valid && !row.HireDate.Time.Before(moved.Time) {
 				return ErrHireAfterTransfer
 			}
-			if err := checkRehireDate(ctx, row); err != nil {
+			if err := s.checkRehireDate(ctx, row); err != nil {
 				return err
 			}
 		}
@@ -469,7 +469,8 @@ func (s *Service) recordChanges(ctx context.Context, action string, id int64, ol
 		if err != nil {
 			return err
 		}
-		changes = append(changes, audit.Change{Field: "previous", Old: nil, New: p.Code})
+		// Masked: who may view this profile may not be allowed to know of the other.
+		changes = append(changes, audit.Change{Field: "previous", Old: nil, New: p.Code, Sensitive: true})
 	}
 	before, after := sealedOf(old), sealedOf(row)
 	for _, f := range sensitiveFields {
