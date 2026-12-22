@@ -193,33 +193,6 @@ test('a refused save marks the element it names, until the next edit', async ({ 
   await expect(step).not.toHaveAttribute('aria-invalid', 'true')
 })
 
-test('moving a step keeps it selected, deleting it clears the panel', async ({ browser }) => {
-  await putBuilt()
-  const page = await as(browser, admin.login, url)
-  // A role step after the split: the last ⊕ of the diagram.
-  await insert(main(page), page, -1, 'Bước duyệt')
-  await pick(panel(page), page, 'Ai duyệt', 'Người có vai trò, tại đơn vị của chứng từ')
-  await pick(panel(page), page, 'Vai trò', 'Nhân sự')
-  const hr = box(main(page), 'Bước duyệt: Nhân sự')
-  await panel(page).getByRole('button', { name: 'Chuyển lên' }).click()
-  await expect(hr).toHaveAttribute('aria-pressed', 'true')
-  await expect(panel(page).getByRole('combobox', { name: 'Vai trò' })).toHaveValue('Nhân sự')
-  // It now comes first, before the split.
-  await expect(main(page).getByRole('button', { name: /^(Bước duyệt|Tùy trường hợp)/ }).first()).toHaveAccessibleName('Bước duyệt: Nhân sự')
-  await panel(page).getByRole('button', { name: 'Xóa bước' }).click()
-  await expect(hr).toHaveCount(0)
-  await expect(panel(page)).toContainText('Bấm vào một ô trên sơ đồ để sửa.')
-})
-
-test('inserting a step makes the form unsaved', async ({ browser }) => {
-  await putBuilt()
-  const page = await as(browser, admin.login, url)
-  await insert(main(page), page, 0, 'Bước duyệt')
-  await expect(page.getByText('Có thay đổi chưa lưu')).toBeVisible()
-  await page.getByRole('navigation').getByRole('link', { name: 'Tổng quan' }).click()
-  await expect(page.getByRole('dialog', { name: 'Rời trang?' })).toBeVisible()
-})
-
 test('a disabled product shows the flow read-only', async ({ browser }) => {
   await putBuilt()
   // Cookies ignore the port, so the server without products gets its own browser context.
@@ -231,83 +204,6 @@ test('a disabled product shows the flow read-only', async ({ browser }) => {
   await box(branchOf(page, 'Còn lại'), 'Bước duyệt: Quản lý trực tiếp').click()
   await expect(panel(page).getByRole('combobox', { name: 'Ai duyệt' })).toHaveAttribute('aria-readonly', 'true')
   await expect(panel(page).getByRole('button', { name: 'Xóa bước' })).toHaveCount(0)
-})
-
-test('below 1280px the panel slides up, closes for good, and the rule saves', async ({ browser }) => {
-  await putBuilt()
-  const page = await (await browser.newContext({ viewport: { width: 1100, height: 800 } })).newPage()
-  await signedIn(page, url)
-  await box(branchOf(page, 'Còn lại'), 'Bước duyệt: Quản lý trực tiếp').click()
-  const drawer = page.getByRole('dialog', { name: 'Sửa quy trình' })
-  await drawer.getByRole('textbox', { name: /^Hạn duyệt \(giờ\)/ }).fill('8')
-  await page.keyboard.press('Escape')
-  await expect(drawer).toBeHidden()
-  // Focus coming back to the box must not open it again.
-  await page.waitForTimeout(500)
-  await expect(drawer).toBeHidden()
-  await page.getByRole('button', { name: 'Lưu' }).click()
-  await expect(page.getByText('Đã lưu quy trình duyệt.')).toBeVisible()
-})
-
-test('tabbing through the diagram leaves the selection alone', async ({ browser }) => {
-  await putBuilt()
-  const page = await as(browser, admin.login, url)
-  const pill = box(main(page), 'Cùng lúc')
-  await pill.click()
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
-  await expect(pill).toHaveAttribute('aria-pressed', 'true')
-  await expect(panel(page).getByRole('button', { name: 'Thêm nhánh' })).toBeVisible()
-})
-
-test('clearing a due time saves as no due time', async ({ browser }) => {
-  await putBuilt()
-  const page = await as(browser, admin.login, url)
-  const step = box(branchOf(page, 'Còn lại'), 'Bước duyệt: Quản lý trực tiếp')
-  await step.click()
-  const due = panel(page).getByRole('textbox', { name: /^Hạn duyệt \(giờ\)/ })
-  await due.fill('8')
-  await due.fill('')
-  await expect(step).not.toHaveAttribute('aria-invalid', 'true')
-  await page.getByRole('button', { name: 'Cài đặt chung' }).click()
-  await panel(page).getByRole('textbox', { name: /^Khi quản lý trực tiếp lại chính là người gửi/ }).fill('4')
-  await page.getByRole('button', { name: 'Lưu' }).click()
-  await expect(page.getByText('Đã lưu quy trình duyệt.')).toBeVisible()
-})
-
-test('a step cut down to one user keeps its approvals field while it asks for more', async ({ browser }) => {
-  await putBuilt()
-  const page = await as(browser, admin.login, url)
-  await box(branchOf(page, 'Còn lại'), 'Bước duyệt: Quản lý trực tiếp').click()
-  await panel(page).getByRole('textbox', { name: /^Cần bao nhiêu người đồng ý/ }).fill('2')
-  await pick(panel(page), page, 'Ai duyệt', 'Những người cụ thể')
-  await panel(page).getByRole('combobox', { name: 'Người duyệt' }).fill(login.a)
-  await page.getByRole('option', { name: `${login.a} (${login.a})` }).click()
-  await page.keyboard.press('Escape')
-  const step = box(branchOf(page, 'Còn lại'), `Bước duyệt: ${login.a}`)
-  await expect(step).toHaveAttribute('aria-invalid', 'true')
-  await panel(page).getByRole('textbox', { name: /^Cần bao nhiêu người đồng ý/ }).fill('1')
-  await expect(step).not.toHaveAttribute('aria-invalid', 'true')
-})
-
-test('after an insert, focus goes to the new element’s first field', async ({ browser }) => {
-  await putBuilt()
-  const page = await as(browser, admin.login, url)
-  await insert(main(page), page, 0, 'Bước duyệt')
-  await expect(panel(page).getByRole('combobox', { name: 'Ai duyệt' })).toBeFocused()
-})
-
-test('discarding changes resets the open panel', async ({ browser }) => {
-  await putBuilt()
-  const page = await as(browser, admin.login, url)
-  await box(branchOf(page, 'Còn lại'), 'Bước duyệt: Quản lý trực tiếp').click()
-  const advanced = panel(page).getByRole('button', { name: 'Nâng cao' })
-  await advanced.click()
-  await expect(advanced).toHaveAttribute('aria-expanded', 'true')
-  await panel(page).getByRole('textbox', { name: /^Hạn duyệt \(giờ\)/ }).fill('8')
-  await page.getByRole('button', { name: 'Bỏ thay đổi' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Bỏ thay đổi' }).click()
-  await expect(panel(page).getByRole('textbox', { name: /^Hạn duyệt \(giờ\)/ })).toHaveValue('')
-  await expect(panel(page).getByRole('button', { name: 'Nâng cao' })).toHaveAttribute('aria-expanded', 'false')
 })
 
 test('a disabled product with no rule says so without offering +', async ({ browser }) => {

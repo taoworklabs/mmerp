@@ -1,5 +1,5 @@
 import type { Middleware } from 'openapi-fetch'
-import type { Me } from '@/shared/api/core'
+import type { Me, Role, TypeRule } from '@/shared/api/core'
 import type { components } from '@/shared/api/schema.gen'
 
 type OrgUnit = components['schemas']['OrgUnit']
@@ -18,6 +18,52 @@ export const orgUnits: OrgUnit[] = [
 // Saved columns and views live only as long as the tab.
 const lists = new Map<string, ListSettings>()
 
+const roles: Role[] = [{ product: 'hrm', role: 'hr', permissions: null, tenant_wide: false }]
+
+const approvers = [
+  { id: 2, login: 'binh.tran', name: 'Trần Thị Bình' },
+  { id: 3, login: 'lan.nguyen', name: 'Nguyễn Thị Lan' },
+]
+
+const step = (approver: { kind: 'module' } | { kind: 'user'; user_ids: number[] }) => ({ step: { approver, approvals: 1, rejections: 1 } })
+
+// More than three days go to both approvers in parallel, the rest to the direct manager.
+const leaveRule = (): TypeRule => ({
+  doc_type: 'hrm.leave_request',
+  action: 'post',
+  product: 'hrm',
+  module_approvers: true,
+  allowed_actions: ['save', 'delete'],
+  fields: [{ key: 'days', kind: 'number', label: 'hrm.leave_request.field.days', ops: ['gt', 'lte'], searchable: false }],
+  rule: {
+    flow: [
+      {
+        split: {
+          mode: 'one',
+          branches: [
+            {
+              condition: { field: 'days', op: 'gt', value: '3' },
+              body: [{ split: { mode: 'all', branches: [{ body: [step({ kind: 'user', user_ids: [2] })] }, { body: [step({ kind: 'user', user_ids: [3] })] }] } }],
+            },
+          ],
+          otherwise: [step({ kind: 'module' })],
+        },
+      },
+    ],
+    max_levels: 3,
+    fallback_product: 'hrm',
+    fallback_role: 'hr',
+  },
+})
+
+// The sample approval rule as last saved; a story that saves resets it first and reads it after.
+export const approvalRule = {
+  current: leaveRule(),
+  reset() {
+    this.current = leaveRule()
+  },
+}
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 // offline answers every API call of the stories and the catalogue in the browser, so it never reaches a server:
@@ -29,6 +75,13 @@ export const offline: Middleware = {
       const key = new URL(request.url).pathname.split('/').pop() ?? ''
       if (request.method === 'PUT') lists.set(key, await request.json())
       return json(lists.get(key) ?? { columns: [], views: [] })
+    }
+    if (schemaPath === '/roles') return json(roles)
+    if (schemaPath === '/approval-rules/users') return json(approvers)
+    if (schemaPath === '/approval-rules') return json([approvalRule.current])
+    if (schemaPath === '/approval-rules/{doc_type}' && request.method === 'PUT') {
+      approvalRule.current = { ...approvalRule.current, rule: await request.json() }
+      return new Response(null, { status: 204 })
     }
     return json({ code: 'network_error' }, 503)
   },
