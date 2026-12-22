@@ -738,5 +738,19 @@
   "hrm.me.days.check_in": "Chấm công",
   "hrm.me.days.checked_in": "Đã ghi lượt chấm",
   "hrm.me.days.punches": "Chấm: {{times}}",
-  "hrm.attendance.punches_hint": "Lượt chấm ghi vào ngày đã chọn; giờ ra của ca đêm thì chọn ngày hôm sau."
+  "hrm.attendance.punches_hint": "Lượt chấm ghi vào ngày đã chọn; giờ ra của ca đêm thì chọn ngày hôm sau.",
+  "hrm.default_shift_set": "Đặt ca mặc định",
+  "hrm.employee_attendance_set": "Sửa thông tin chấm công",
+  "hrm.employee.field.shift_type_id": "Ca mặc định",
+  "hrm.employee.field.attendance_code": "Mã chấm công",
+  "hrm.leave_request.field.start_half": "Ngày đầu chỉ nghỉ buổi chiều",
+  "hrm.leave_request.field.end_half": "Ngày cuối chỉ nghỉ buổi sáng",
+  "hrm.termination.field.termination_date": "Ngày nghỉ việc",
+  "hrm.termination.field.reason": "Lý do",
+  "hrm.termination.field.decision_date": "Ngày ký quyết định",
+  "hrm.termination.field.pension_eligible": "Đủ điều kiện hưởng lương hưu",
+  "hrm.termination.field.insured_months": "Số tháng đóng BHTN",
+  "hrm.termination.field.paid_months": "Số tháng đã trả trợ cấp",
+  "hrm.termination.field.handover": "Nội dung bàn giao",
+  "hrm.termination.field.note": "Ghi chú"
 }

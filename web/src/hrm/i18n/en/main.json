@@ -738,5 +738,19 @@
   "hrm.me.days.check_in": "Clock in/out",
   "hrm.me.days.checked_in": "Punch recorded",
   "hrm.me.days.punches": "Punches: {{times}}",
-  "hrm.attendance.punches_hint": "A punch is added on the chosen date; for a night shift's clock-out, pick the next day."
+  "hrm.attendance.punches_hint": "A punch is added on the chosen date; for a night shift's clock-out, pick the next day.",
+  "hrm.default_shift_set": "Default shift set",
+  "hrm.employee_attendance_set": "Attendance details edited",
+  "hrm.employee.field.shift_type_id": "Default shift",
+  "hrm.employee.field.attendance_code": "Attendance code",
+  "hrm.leave_request.field.start_half": "First day: afternoon only",
+  "hrm.leave_request.field.end_half": "Last day: morning only",
+  "hrm.termination.field.termination_date": "Termination date",
+  "hrm.termination.field.reason": "Reason",
+  "hrm.termination.field.decision_date": "Decision signed on",
+  "hrm.termination.field.pension_eligible": "Eligible for a pension",
+  "hrm.termination.field.insured_months": "Months in unemployment insurance",
+  "hrm.termination.field.paid_months": "Months already paid an allowance",
+  "hrm.termination.field.handover": "Handover",
+  "hrm.termination.field.note": "Note"
 }

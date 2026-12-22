@@ -17,5 +17,8 @@
   "stock.preview.from_warehouse": "Kho xuất",
   "stock.preview.to_warehouse": "Kho nhập",
   "stock.nav.stocktakes": "Phiếu kiểm kê kho",
-  "stock.stocktake.name": "Phiếu kiểm kê kho"
+  "stock.stocktake.name": "Phiếu kiểm kê kho",
+  "stock.role.viewer": "Xem dữ liệu kho",
+  "stock.role.admin": "Quản lý kho",
+  "stock.warehouse.code_series": "Kho"
 }

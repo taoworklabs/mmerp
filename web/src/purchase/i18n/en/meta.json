@@ -50,5 +50,12 @@
   "purchase.preview.org_unit": "Org unit",
   "purchase.preview.supplier": "Supplier",
   "purchase.preview.total": "Total (VND)",
-  "purchase.preview.warehouse": "Warehouse"
+  "purchase.preview.warehouse": "Warehouse",
+  "purchase.nav.approval_rules": "Approval rules",
+  "purchase.nav.goods_receipts": "Goods receipts",
+  "purchase.nav.group_config": "Configuration",
+  "purchase.nav.invoices": "Supplier invoices",
+  "purchase.nav.orders": "Purchase orders",
+  "purchase.nav.payments": "Supplier payments",
+  "purchase.nav.suppliers": "Suppliers"
 }

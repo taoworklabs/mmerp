@@ -162,5 +162,15 @@
   "core.sessions.end_all_confirm": "Every other device will be signed out. This device stays signed in.",
   "core.sessions.ended_all": "Other sessions ended.",
   "core.sessions.empty": "No sessions.",
-  "core.nav.login_policy": "Sign-in policy"
+  "core.nav.login_policy": "Sign-in policy",
+  "core.role.admin": "System administrator",
+  "tax.role.admin": "VAT rate admin",
+  "core.jobs.kind.approval.overdue": "Overdue approval reminders",
+  "core.jobs.kind.notification.email": "Notification email",
+  "core.jobs.kind.hrm.leave_accrual": "Leave accrual",
+  "core.jobs.kind.accounting.reconcile": "Accounting reconciliation",
+  "item.item.tracking.none": "Not tracked",
+  "item.item.tracking.quantity": "By quantity",
+  "item.item.tracking.lot": "By lot",
+  "item.item.tracking.serial": "By serial"
 }

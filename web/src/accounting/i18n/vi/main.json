@@ -230,5 +230,6 @@
   "accounting.template.choose": "Mẫu",
   "accounting.template.hint": "Mẫu tạo hệ thống tài khoản, quy tắc định khoản, tài khoản kết chuyển và mẫu báo cáo tài chính. Chỉ áp dụng được một lần, khi chưa có tài khoản nào; sau đó sửa được như dữ liệu thường.",
   "accounting.template.apply": "Áp dụng mẫu",
-  "accounting.template.applied": "Đã áp dụng mẫu hệ thống tài khoản."
+  "accounting.template.applied": "Đã áp dụng mẫu hệ thống tài khoản.",
+  "accounting.journal_entry_saved": "Lưu chứng từ"
 }

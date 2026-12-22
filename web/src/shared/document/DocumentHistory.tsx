@@ -155,6 +155,7 @@ export function ChangeValue({ docType, field, change: c }: { docType: string; fi
   const value = (v: unknown) => {
     if (c.sensitive) return '••••••'
     if (empty(v)) return '—'
+    if (typeof v === 'boolean') return t(v ? 'shared.form.yes' : 'shared.form.no')
     if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return formatDate(v)
     // A coded value (male, weekday) reads in words when the area names it.
     if (typeof v === 'string' && /^[a-z_]+$/.test(v)) return t(`${docType}.${field}.${v}`, { defaultValue: v })

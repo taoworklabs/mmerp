@@ -56,5 +56,7 @@
   "accounting.error.statement_formula_cycle": "Row {{code}}: the formula refers back to itself.",
   "accounting.error.statement_row_unknown": "Row {{code}}: the formula uses a code the form does not have.",
   "accounting.error.statement_row_duplicate": "Code {{code}} is already in the form.",
-  "accounting.error.chart_not_empty": "The chart already has accounts, so a template cannot be applied."
+  "accounting.error.chart_not_empty": "The chart already has accounts, so a template cannot be applied.",
+  "accounting.report.balance_sheet.name": "Balance sheet",
+  "accounting.report.income_statement.name": "Income statement"
 }

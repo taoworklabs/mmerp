@@ -55,7 +55,7 @@ type Ctx = {
 // page of a new one alike. Its status is changed from the page's menu, not as a field.
 function useCustomerGroups(c: Customer | undefined, { role, identity, pick = [] }: Ctx): FieldGroup<CustomerEdit>[] {
   const { t } = useTranslation()
-  const ident = useIdentityFields(identity, t('sales.customer.name'))
+  const ident = useIdentityFields(identity, t('sales.customer.full_name'))
   return [
     {
       key: 'general',

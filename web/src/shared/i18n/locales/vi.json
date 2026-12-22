@@ -516,5 +516,9 @@
   "shared.partner.role.supplier": "Nhà cung cấp",
   "shared.partner.role.active": "Đang giao dịch",
   "shared.partner.role.inactive": "Ngừng giao dịch",
-  "shared.partner.shared_identity": "Dùng chung tên, mã số thuế và liên hệ"
+  "shared.partner.shared_identity": "Dùng chung tên, mã số thuế và liên hệ",
+  "shared.history.approval.withdrawn": "Rút lại yêu cầu duyệt",
+  "shared.history.record.cancel_requested": "Yêu cầu hủy chứng từ",
+  "shared.history.attachment.downloaded": "Tải đính kèm",
+  "shared.history.printing.printed": "In chứng từ"
 }

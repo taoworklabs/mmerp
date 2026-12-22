@@ -66,5 +66,6 @@
   "sales.error.sales_receipt_invoice": "Dòng {{line_no}}: hoá đơn chưa ghi sổ hoặc của khách hàng khác.",
   "sales.error.sales_receipt_invoice_org_unit": "Dòng {{line_no}}: hoá đơn thuộc đơn vị khác với phiếu thu. Lập phiếu thu riêng cho đơn vị đó.",
   "sales.error.sales_receipt_before_invoice": "Dòng {{line_no}}: ngày thu không được trước ngày hoá đơn.",
-  "sales.error.sales_receipt_duplicate_invoice": "Dòng {{line_no}}: hoá đơn đã có ở dòng khác."
+  "sales.error.sales_receipt_duplicate_invoice": "Dòng {{line_no}}: hoá đơn đã có ở dòng khác.",
+  "sales.preview.warehouse": "Kho"
 }

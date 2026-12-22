@@ -47,7 +47,7 @@ export function CustomersPage() {
   })
 
   const columns: Column<CustomerListItem>[] = [
-    { key: 'name', header: t('sales.customer.name'), role: 'title', sortable: true, render: (c) => c.name },
+    { key: 'name', header: t('sales.customer.full_name'), role: 'title', sortable: true, render: (c) => c.name },
     { key: 'code', header: t('sales.customer.code'), role: 'meta', kind: 'code', sortable: true, render: (c) => c.code },
     { key: 'tax_code', header: t('sales.customer.tax_code'), role: 'hidden', kind: 'code', render: (c) => c.tax_code ?? '' },
     { key: 'phone', header: t('sales.customer.phone'), role: 'hidden', kind: 'code', render: (c) => c.phone ?? '' },

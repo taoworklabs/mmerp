@@ -12,7 +12,7 @@
   "sales.customers.search": "Search customers",
   "sales.customers.search_hint": "Code, name or tax code",
   "sales.customer.code": "Customer code",
-  "sales.customer.name": "Customer name",
+  "sales.customer.full_name": "Customer name",
   "sales.customer.tax_code": "Tax code",
   "sales.customer.address": "Address",
   "sales.customer.phone": "Phone",
@@ -229,5 +229,9 @@
   "sales.customer.reactivate": "Reactivate",
   "sales.customer.reactivated": "{{name}} is active again.",
   "sales.fact.received": "Received",
-  "sales.fact.receivable": "Still to receive"
+  "sales.fact.receivable": "Still to receive",
+  "sales.delivery_saved": "Document saved",
+  "sales.invoice_saved": "Document saved",
+  "sales.receipt_saved": "Document saved",
+  "sales.customer.field.code": "Customer code"
 }

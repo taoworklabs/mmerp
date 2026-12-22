@@ -56,5 +56,7 @@
   "accounting.error.statement_formula_cycle": "Dòng {{code}}: công thức tham chiếu vòng lại chính nó.",
   "accounting.error.statement_row_unknown": "Dòng {{code}}: công thức dùng mã số không có trong mẫu.",
   "accounting.error.statement_row_duplicate": "Mã số {{code}} đã có trong mẫu.",
-  "accounting.error.chart_not_empty": "Hệ thống tài khoản đã có tài khoản nên không áp dụng mẫu được."
+  "accounting.error.chart_not_empty": "Hệ thống tài khoản đã có tài khoản nên không áp dụng mẫu được.",
+  "accounting.report.balance_sheet.name": "Báo cáo tình hình tài chính",
+  "accounting.report.income_statement.name": "Báo cáo kết quả kinh doanh"
 }

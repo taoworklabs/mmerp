@@ -12,7 +12,7 @@
   "sales.customers.search": "Tìm khách hàng",
   "sales.customers.search_hint": "Mã, tên hoặc mã số thuế",
   "sales.customer.code": "Mã khách hàng",
-  "sales.customer.name": "Tên khách hàng",
+  "sales.customer.full_name": "Tên khách hàng",
   "sales.customer.tax_code": "Mã số thuế",
   "sales.customer.address": "Địa chỉ",
   "sales.customer.phone": "Điện thoại",
@@ -229,5 +229,9 @@
   "sales.customer.reactivate": "Kích hoạt lại",
   "sales.customer.reactivated": "Đã kích hoạt lại {{name}}.",
   "sales.fact.received": "Đã thu",
-  "sales.fact.receivable": "Còn phải thu"
+  "sales.fact.receivable": "Còn phải thu",
+  "sales.delivery_saved": "Lưu chứng từ",
+  "sales.invoice_saved": "Lưu chứng từ",
+  "sales.receipt_saved": "Lưu chứng từ",
+  "sales.customer.field.code": "Mã khách hàng"
 }
