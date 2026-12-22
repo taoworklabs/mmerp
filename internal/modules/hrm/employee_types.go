@@ -159,19 +159,23 @@ type EmployeeList struct {
 }
 
 type EmployeeFilter struct {
-	Q         string `query:"q" maxLength:"200"`
-	OrgUnitID int64  `query:"org_unit_id"`
-	Status    string `query:"status" enum:"active,terminated"`
-	ManagerOf int64  `query:"manager_of" doc:"Only who may become this employee's direct manager: neither the employee nor anyone under them"`
-	Sort      string `query:"sort" enum:"code,-code,full_name,-full_name,hire_date,-hire_date" default:"code"`
+	Q          string `query:"q" maxLength:"200" doc:"Part of the code, name, phone or email"`
+	OrgUnitID  int64  `query:"org_unit_id"`
+	JobTitleID int64  `query:"job_title_id"`
+	ManagerID  int64  `query:"manager_id" doc:"Only who reports directly to this employee"`
+	Status     string `query:"status" enum:"active,terminated"`
+	ManagerOf  int64  `query:"manager_of" doc:"Only who may become this employee's direct manager: neither the employee nor anyone under them"`
+	Sort       string `query:"sort" enum:"code,-code,full_name,-full_name,hire_date,-hire_date" default:"code"`
 	platform.Paging
 }
 
 // EmployeeExportParams are the list filters an employee export keeps.
 type EmployeeExportParams struct {
-	OrgUnitID int64  `json:"org_unit_id"`
-	Status    string `json:"status"`
-	Q         string `json:"q"`
+	OrgUnitID  int64  `json:"org_unit_id"`
+	JobTitleID int64  `json:"job_title_id"`
+	ManagerID  int64  `json:"manager_id"`
+	Status     string `json:"status"`
+	Q          string `json:"q"`
 	// Needs hrm.employee.sensitive on every exported employee.
 	IncludeSensitive bool `json:"include_sensitive"`
 }

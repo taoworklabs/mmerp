@@ -90,7 +90,7 @@ func (s *Service) exportedEmployees(ctx context.Context, params json.RawMessage)
 		return nil, err
 	}
 	// ponytail: one unpaged read; stream if tenants pass tens of thousands of employees
-	page, err := employeeExportList.Run(ctx, employeeQuery(sc, EmployeeFilter{OrgUnitID: p.OrgUnitID, Status: p.Status, Q: p.Q, Paging: platform.Paging{Page: 1, PageSize: 1 << 30}}, today))
+	page, err := employeeExportList.Run(ctx, employeeQuery(sc, EmployeeFilter{OrgUnitID: p.OrgUnitID, JobTitleID: p.JobTitleID, ManagerID: p.ManagerID, Status: p.Status, Q: p.Q, Paging: platform.Paging{Page: 1, PageSize: 1 << 30}}, today))
 	if err != nil {
 		return nil, err
 	}

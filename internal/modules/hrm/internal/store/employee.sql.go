@@ -131,7 +131,7 @@ func (q *Queries) EmployeeCodeTaken(ctx context.Context, lower string) (bool, er
 }
 
 const employeeExportBase = `-- name: EmployeeExportBase :many
-SELECT e.id, e.code, e.full_name, e.date_of_birth, e.gender, e.phone, e.email, e.address, e.org_unit_id,
+SELECT e.id, e.code, e.full_name, e.date_of_birth, e.gender, e.phone, e.email, e.address, e.org_unit_id, e.job_title_id, e.manager_id,
        m.code AS manager_code, e.hire_date, e.termination_date,
        e.national_id, e.social_insurance_no, e.tax_code, e.bank_account, j.name AS job_title_name,
        e.national_id_issued_on, e.national_id_issued_by, e.national_id_expires_on, e.bank_name,
@@ -150,6 +150,8 @@ type EmployeeExportBaseRow struct {
 	Email               pgtype.Text
 	Address             pgtype.Text
 	OrgUnitID           int64
+	JobTitleID          pgtype.Int8
+	ManagerID           pgtype.Int8
 	ManagerCode         pgtype.Text
 	HireDate            pgtype.Date
 	TerminationDate     pgtype.Date
@@ -187,6 +189,8 @@ func (q *Queries) EmployeeExportBase(ctx context.Context) ([]EmployeeExportBaseR
 			&i.Email,
 			&i.Address,
 			&i.OrgUnitID,
+			&i.JobTitleID,
+			&i.ManagerID,
 			&i.ManagerCode,
 			&i.HireDate,
 			&i.TerminationDate,
@@ -215,7 +219,7 @@ func (q *Queries) EmployeeExportBase(ctx context.Context) ([]EmployeeExportBaseR
 
 const employeeListBase = `-- name: EmployeeListBase :many
 SELECT e.id, e.code, e.full_name, e.org_unit_id, u.name AS org_unit_name, e.email, e.phone,
-       e.hire_date, e.termination_date, j.name AS job_title_name
+       e.hire_date, e.termination_date, j.name AS job_title_name, e.job_title_id, e.manager_id
 FROM hrm.employees e JOIN iam.org_units u ON u.id = e.org_unit_id
 LEFT JOIN hrm.job_titles j ON j.id = e.job_title_id
 `
@@ -231,6 +235,8 @@ type EmployeeListBaseRow struct {
 	HireDate        pgtype.Date
 	TerminationDate pgtype.Date
 	JobTitleName    pgtype.Text
+	JobTitleID      pgtype.Int8
+	ManagerID       pgtype.Int8
 }
 
 // data:base
@@ -254,6 +260,8 @@ func (q *Queries) EmployeeListBase(ctx context.Context) ([]EmployeeListBaseRow, 
 			&i.HireDate,
 			&i.TerminationDate,
 			&i.JobTitleName,
+			&i.JobTitleID,
+			&i.ManagerID,
 		); err != nil {
 			return nil, err
 		}

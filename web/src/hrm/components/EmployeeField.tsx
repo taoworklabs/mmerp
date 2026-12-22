@@ -1,5 +1,9 @@
+import { IconUserStar } from '@tabler/icons-react'
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { api, unwrap } from '@/shared/api/hrm'
-import { RemoteSelect, RemoteSelectField } from '@/shared/ui/form'
+import { RemoteFilter, RemoteSelect, RemoteSelectField } from '@/shared/ui/form'
+import { idFilter, type FilterBar } from '@/shared/url/listParams'
 import { hrmKeys } from '../keys'
 
 type Who = {
@@ -58,4 +62,25 @@ export function EmployeeSelect({
 }) {
   const { withTerminated, managerOf, ...input } = props
   return <RemoteSelect {...input} current={current} {...employeeSearch({ withTerminated, managerOf })} />
+}
+
+// ManagerFilter keeps a list to one manager's direct reports. The manager may come from the URL
+// alone, so their name is read; one who has left can still have reports.
+export function ManagerFilter(bound: ReturnType<FilterBar['bind']>) {
+  const { t } = useTranslation()
+  const id = idFilter(bound.value)
+  const manager = useQuery({
+    queryKey: hrmKeys.employees.detail(id ?? 0),
+    queryFn: () => unwrap(api.GET('/hrm/employees/{id}', { params: { path: { id: id! } } })),
+    enabled: id !== undefined,
+  }).data
+  return (
+    <RemoteFilter
+      label={t('hrm.employee.manager')}
+      icon={IconUserStar}
+      current={manager && { id: manager.id, code: manager.code, name: manager.full_name }}
+      {...bound}
+      {...employeeSearch({ withTerminated: true })}
+    />
+  )
 }

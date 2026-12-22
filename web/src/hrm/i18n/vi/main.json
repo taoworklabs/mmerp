@@ -7,7 +7,7 @@
   "hrm.employees.create": "Tạo nhân viên",
   "hrm.employees.no_results": "Không có kết quả.",
   "hrm.employees.search": "Tìm kiếm",
-  "hrm.employees.search_hint": "Mã hoặc họ tên, nhấn Enter",
+  "hrm.employees.search_hint": "Mã, họ tên, điện thoại hoặc email, nhấn Enter",
   "hrm.employees.all": "Tất cả",
   "hrm.employee.code": "Mã nhân viên",
   "hrm.employee.full_name": "Họ tên",
