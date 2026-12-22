@@ -51,7 +51,7 @@ Rules and a section's edges sit at the page's side margin. What a section holds 
 | Lists, a record's or document's page (`RecordPage`, `DocumentPage`, header included), reports, the approval rule editor (diagram and side panel; below 1280px the panel is a drawer, its own small-screen layout) | Full width of the content area |
 | Form pages (`FormSection`, `Page centered`) | At most 1200px (`--mmerp-content-width`), the header centred with the content so both share a left edge |
 | A new master record's form (`NewRecordView`, `FormColumns`) | At most 840px (`--mmerp-form-width`) inside a `Page centered`; from 1280px its section list beside it, 200px (`--mmerp-form-nav-width`) |
-| A record's or document's context column, the side column of a `ColumnsPage` | From 1024px it grows with the page: 30% of it, at least 340px (`--mmerp-context-width`) and at most 560px (`--mmerp-context-width-max`); the main column takes the rest; one column below 1024px |
+| A record's or document's context column, the side column of a `ColumnsPage` or a `DashboardPage` | From 1024px it grows with the page: 30% of it, at least 340px (`--mmerp-context-width`) and at most 560px (`--mmerp-context-width-max`); the main column takes the rest; one column below 1024px |
 | Inbox list | 360px (`--mmerp-side-width`) |
 | Side panel (`SidePanel`), side-column content shown as a tab | 480px (`--mmerp-aside-width`, `readingWidth`) |
 | Modal (`FormModal`) | 440px (`md`), 620px with `wide` (`lg`), fullscreen below 1024px |
@@ -72,7 +72,8 @@ Pick the type first; the template follows.
 | A short create/edit form (≤ 6 fields) | Create/edit modal | `FormModal` on its list |
 | Small configuration lists | Settings | `ListPage` + `FormModal` |
 | A long configuration list and a short one read with it (holidays, weekly days off) | Settings | `ColumnsPage` + `Section` + `FormModal` |
-| Counts and entry points | Dashboard | `Page` + `TileGrid` |
+| What waits in an area, gathered from its lists | Dashboard | `DashboardPage` |
+| Entry points only (the home page) | Dashboard | `Page` + `TileGrid` |
 | Figures read across many rows, no editing | Report | `ListPage` (filters, no paging) + reconciliation `DataTable` |
 | A queue to work through | Inbox | `InboxPage` |
 
@@ -263,7 +264,9 @@ A `ListPage` whose rows open their edit `FormModal` on click (`onRowClick`); "Cr
 
 ### Dashboard
 
-`Page` + `TileGrid`: `StatTile` (a count that opens the list it counts), `LinkTile` (a destination). One column on phones, up to three on wide screens. No charts until a product needs one.
+`DashboardPage`: the main column holds `Section`s, what waits first (`CountList`: a row per count, opening the list it counts, left out at zero), then the few records nearest a deadline by name, with "Xem tất cả"; an empty section says so in one line. The side column holds what is good to know (last month's closing, who is away today) as `Panel`s filled as cards, under the main column below 1024px. A total nobody acts on goes in the description, not in a block. No charts until a product needs one.
+
+The home page is `Page` + `TileGrid` of `LinkTile` (a destination): one column on phones, up to three on wide screens.
 
 ### Report
 

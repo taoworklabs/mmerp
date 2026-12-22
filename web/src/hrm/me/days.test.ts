@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { monthGrid, monthsOf, shiftDate, shiftMonth, weekOf } from './days'
+import { daysBetween, monthGrid, monthsOf, shiftDate, shiftMonth, weekOf } from './days'
+
+describe('daysBetween', () => {
+  it('counts across a year boundary, zero on the same day', () => {
+    expect(daysBetween('2026-12-22', '2027-01-02')).toBe(11)
+    expect(daysBetween('2026-12-22', '2026-12-22')).toBe(0)
+  })
+})
 
 describe('weekOf', () => {
   it('runs Monday to Sunday across a month boundary', () => {

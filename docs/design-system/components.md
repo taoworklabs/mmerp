@@ -168,7 +168,8 @@ To switch between views of one feed (an activity feed's All · Comments · Chang
 | `FieldList` | Read-only label/value pairs, label left in `dimmed`, at most 40% of the width and wrapping, a long value keeping its line breaks and stopping at 75 characters (`stacked`: label over value, two to a row from 768px, a row's third item `'wide'` spans both); a value may be a node (a badge, a `SensitiveValue`); a container may fix the label width with `--field-list-label`. On a record's or document's page it is `stacked`, except a locked document's values, which read label-left (`layout.md`); label-left is also for narrow places (a preview, a table row as a card) |
 | `CellGrid` | A grid of number inputs on two axes (timesheet). Inside a form, pass `invalidId={fieldId('<field>')}` and `errorId` and render the field's error under the grid: the first invalid cell then takes the focus from the footer's "Go to next field" |
 | `DayGrid` / `PeriodNav` | A read-only calendar of day cells (seven to a row, one column on a phone) and its Month / Week switch with previous and next. A tint (`rest`, `holiday`) always comes with text in the cell |
-| `TileGrid`, `StatTile`, `LinkTile` | Home and overview pages: a count that opens its list, a destination |
+| `TileGrid`, `LinkTile` | The home page: a destination each |
+| `CountList`, `CountRow` | Overview pages: a figure a row, opening the list it counts; loading without `value`, failed with `onRetry` |
 | `PersonName`, `PersonAvatar` | A person: initials on a colour derived from the name, round |
 | `OrgUnitName`, `OrgUnitIcon` | An org unit with its kind icon (square, radius 4); `OrgUnitIcon` is the kind's tinted icon alone (`size`) |
 

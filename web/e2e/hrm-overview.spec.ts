@@ -3,14 +3,14 @@ import { created, createUser, employee, password, signedInApi, runId } from './a
 import { signedIn, signInAs } from './helpers'
 
 // One run: a company with departments A (3 employees) and B (2), an HR user and a viewer scoped to A.
-// The tiles count tenant-wide data, so this file runs alone.
+// The page counts tenant-wide data, so this file runs alone.
 const run = runId()
 const hr = `ov_hr_${run}`
 const viewer = `ov_viewer_${run}`
 const emp = `ov_emp_${run}` // no role: files leave only
 let viewerId: number
 
-const tiles = ['Nhân sự đang làm việc', 'Hợp đồng sắp hết hạn', 'Đơn nghỉ phép chờ duyệt', 'Đơn tăng ca chờ duyệt', 'Hợp đồng chờ duyệt']
+const waiting = ['Đơn nghỉ phép chờ duyệt', 'Đơn tăng ca chờ duyệt', 'Hợp đồng chờ duyệt']
 
 test.beforeAll(async ({ baseURL }) => {
   const api = await signedInApi(baseURL!)
@@ -29,37 +29,45 @@ test.beforeAll(async ({ baseURL }) => {
   await created(asEmp.post('/api/hrm/leaves', { data: { leave_type_id: type, start_date: '2026-05-11', end_date: '2026-05-11', days: '1', reason: null } }))
 })
 
-const tile = (page: Page, label: string) => page.getByRole('link', { name: new RegExp(`^${label}`) })
+const headcount = (page: Page) => page.getByRole('main').getByRole('link', { name: /nhân sự đang làm việc$/ })
 
-// Every tile's number equals the row count of the list it opens.
-async function tilesMatchLists(page: Page) {
-  for (const label of tiles) {
+// Every number shown equals the row count of the list it opens; a count of zero has no row.
+async function numbersMatchLists(page: Page) {
+  await page.goto('/hrm/overview')
+  const total = (await headcount(page).textContent())!.split(' ')[0]
+  await headcount(page).click()
+  await expect(page.getByText(`${total} dòng`)).toBeVisible()
+  for (const label of waiting) {
     await page.goto('/hrm/overview')
-    const value = tile(page, label).locator('p').last()
-    await expect(value).toHaveText(/^\d+$/)
-    const n = await value.textContent()
-    await tile(page, label).click()
-    if (n === '0') await expect(page.getByRole('table')).toHaveCount(0)
-    else await expect(page.getByText(`${n} dòng`)).toBeVisible()
+    const main = page.getByRole('main')
+    await expect(main.locator('[aria-busy="true"]')).toHaveCount(0)
+    await expect(main.getByRole('heading', { name: 'Cần xử lý' })).toBeVisible()
+    const row = main.getByRole('link', { name: new RegExp(`^${label}`) })
+    if ((await row.count()) === 0) continue
+    const n = (await row.textContent())!.replace(label, '')
+    await row.click()
+    await expect(page.getByText(`${n} dòng`)).toBeVisible()
   }
 }
 
 test('HRM opens on the overview; each number matches its list within the user scope', async ({ page }) => {
   await signInAs(page, hr, '/hrm')
   await expect(page).toHaveURL(/\/hrm\/overview$/)
-  await expect(tile(page, 'Nhân sự đang làm việc')).toContainText('3')
-  await tilesMatchLists(page)
+  await expect(headcount(page)).toHaveText('3 nhân sự đang làm việc')
+  await numbersMatchLists(page)
 })
 
 test('the administrator sees every number match its list', async ({ page }) => {
   await signedIn(page, '/hrm/overview')
-  await tilesMatchLists(page)
+  await numbersMatchLists(page)
 })
 
-test('a viewer sees only the employee block; revoking the role mid-session sends them home', async ({ page, baseURL }) => {
+test('a viewer sees only the headcount; revoking the role mid-session sends them home', async ({ page, baseURL }) => {
   await signInAs(page, viewer, '/hrm/overview')
-  await expect(tile(page, 'Nhân sự đang làm việc')).toContainText('3')
-  for (const label of tiles.slice(1)) await expect(tile(page, label)).toHaveCount(0)
+  await expect(headcount(page)).toHaveText('3 nhân sự đang làm việc')
+  const main = page.getByRole('main')
+  await expect(main.getByText('Không có việc nào đang chờ.')).toBeVisible()
+  for (const title of ['Hợp đồng sắp hết hạn', 'Vắng hôm nay', /^Chốt kỳ/]) await expect(main.getByText(title)).toHaveCount(0)
 
   const admin = await signedInApi(baseURL!)
   const grants: { id: number }[] = await (await admin.get(`/api/users/${viewerId}/roles`)).json()
@@ -72,5 +80,5 @@ test('a viewer sees only the employee block; revoking the role mid-session sends
   // With no HRM role left, the HRM area sends them home.
   await page.goto('/hrm/overview')
   await expect(page).toHaveURL(/\/$/)
-  await expect(tile(page, 'Nhân sự đang làm việc')).toHaveCount(0)
+  await expect(headcount(page)).toHaveCount(0)
 })

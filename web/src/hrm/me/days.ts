@@ -5,6 +5,9 @@ const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 // shiftDate moves a business date (YYYY-MM-DD) by whole days.
 export const shiftDate = (date: string, days: number) => iso(at(date) + days * DAY)
 
+// daysBetween counts the days from one business date to a later one.
+export const daysBetween = (from: string, to: string) => Math.round((at(to) - at(from)) / DAY)
+
 // weekOf lists the seven dates of the week holding `date`, Monday to Sunday.
 export function weekOf(date: string): string[] {
   const monday = shiftDate(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7))

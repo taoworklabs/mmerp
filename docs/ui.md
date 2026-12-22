@@ -144,7 +144,8 @@ Every screen uses one of the following templates. Templates live in `shared/ui/p
 | `FormModal` | Quick creation of a record with at most 6 fields; editing one group of a record page's values (however many fields the group holds) | Modal 440px wide, one column of fields (`wide`, 620px, for long text or a table); a header band (title 20px, close button) and a footer band (quiet Cancel then the primary button, right-aligned) set off from the content by rules across the modal; 24px of padding at the sides, 16px above and below. More than 6 fields uses a page |
 | `AuthPage` | Screens outside the app shell (sign-in) | One narrow content frame centred on the screen, no header and no navigation |
 | `Page` | Pages that fit none of the templates above (home page, placeholder pages) | Title + primary button · content. The other templates are built on `Page`; the breadcrumb is an array of `Crumb` (`{ label, to }`) |
-| `Page` + `TileGrid` | Home page, an area's overview page | Grid of tiles (`shared/ui/Tile`): `LinkTile` (icon + name, opens a page), `StatTile` (label + count, opens the matching list) |
+| `DashboardPage` | An area's overview page | Main column of `Section`s: what waits (`CountList`, each row opening the list it counts), then the records nearest a deadline, by name · beside it from 1024px, under it below, `Panel`s filled as cards |
+| `Page` + `TileGrid` | Home page | Grid of `LinkTile` (`shared/ui/Tile`: icon + name, opens a page) |
 
 General rules:
 
@@ -242,7 +243,7 @@ What `shared/ui` already has (see also Storybook), to use before building your o
 - Actions and feedback: `useConfirm` (confirmation dialog), `useAction` (a region's action: confirm, error kept for the region, success toast), `notifySuccess`/`notifyError`/`notifyUndo` (`notify.tsx`).
 - States (`states.tsx`): `EmptyState`, `ErrorState`, `PageSkeleton`, `ContentSkeleton`, `ForbiddenPage`, `NotFoundPage`, `ReadOnlyBanner`; `QueryView` picks among them for a region fed by one query; `Notice` is a banner whose tone sets colour and icon.
 - Menus: `MoreActions` holds `MenuAction`s (icon at text size, `danger` for an action that loses something).
-- Display: `DataTable`, `StatusBadge`, `CellGrid` (grid of inputs along two axes, like a timesheet), `DayGrid`/`PeriodNav` (calendar by day with a Month / Week switch), `TileGrid`/`StatTile`/`LinkTile`, `OrgUnitName`, `PersonName`/`PersonAvatar`.
+- Display: `DataTable`, `StatusBadge`, `CellGrid` (grid of inputs along two axes, like a timesheet), `DayGrid`/`PeriodNav` (calendar by day with a Month / Week switch), `TileGrid`/`LinkTile`, `CountList`/`CountRow`, `OrgUnitName`, `PersonName`/`PersonAvatar`.
 - Forms (`shared/ui/form`): `Form`, `FormSection`, `InputRow`, `FormActions`; fields `TextField`, `CodeField`, `PasswordField`, `CheckboxField`, `DateField`, `MonthField`, `FileField`, `SelectField`, `MultiSelectField`, `DecimalField`, `MoneyField`, `IntegerField`, `SensitiveField`, `SensitiveValue`, `OrgUnitField`, `LegalEntityField`, `RemoteSelectField`; filters `SearchInput`, `FilterChip`, `OrgUnitFilter`, `LegalEntityFilter`, `MonthFilter`, `DateFilter`, `YearFilter`, `RemoteFilter`.
 - From the kit (`@mmerp/ui`, on the areas' allowlist): the look-only blocks `Panel`, `FieldList` (read-only label–value pairs, label on the left), `KeyFacts`, `RecordColumns`, `ActionBar`.
 - Outside `shared/ui`: `useListParams` (`shared/url`: filters, sort, page in the URL, and the `filterBar` a filter bar binds its chips to), `ExportButton`/`ImportDialog` (`shared/jobs`), `OrgTree` (`shared/org`).
