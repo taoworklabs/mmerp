@@ -112,20 +112,25 @@ func (s *Service) exportD02LT(ctx context.Context, params json.RawMessage) (data
 	if err != nil {
 		return dataio.Sheet{}, err
 	}
+	titles, err := jobTitlesOn(ctx, ids, pgDate(monthEnd))
+	if err != nil {
+		return dataio.Sheet{}, err
+	}
 	rows := make([][]any, 0, len(moves))
 	for kind := range 3 {
 		for _, m := range moves {
 			if m.kind != kind {
 				continue
 			}
-			rows = append(rows, d02Cells(len(rows)+1, people[m.person], m, month))
+			p := people[m.person]
+			rows = append(rows, d02Cells(len(rows)+1, p, titles[p.ID], m, month))
 		}
 	}
 	name := "D02-LT " + b.Entity.Name + " " + month.Format("01-2006")
 	return reportSheet(name, layoutD02LT_QD366_2026, rows, []int{2}, p.LegalEntityID, personIDs(people))
 }
 
-func d02Cells(n int, p reportPerson, m d02Row, month time.Time) []any {
+func d02Cells(n int, p reportPerson, title string, m d02Row, month time.Time) []any {
 	row := make([]any, len(layoutD02LT_QD366_2026))
 	for i := range row {
 		row[i] = ""
@@ -134,7 +139,7 @@ func d02Cells(n int, p reportPerson, m d02Row, month time.Time) []any {
 	if p.DateOfBirth.Valid {
 		row[3] = p.DateOfBirth.Time.Format(dateLayout)
 	}
-	row[4] = p.JobTitleName.String
+	row[4] = title
 	row[5] = m.terms.Salary
 	var allowances int64
 	for _, l := range m.terms.Lines {

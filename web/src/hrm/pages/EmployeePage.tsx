@@ -13,6 +13,7 @@ import { DependentsTab } from '../components/DependentsTab'
 import { useEmployeeFields } from '../components/EmployeeOverview'
 import { EmployeeStatus } from '../components/EmployeeStatus'
 import { useEmployeeFacts } from '../components/EmployeeSummary'
+import { WorkHistoryTab } from '../components/WorkHistoryTab'
 import { useEmployeeContracts } from '../hooks/useEmployeeRecords'
 import { employeeDocType, hrmKeys } from '../keys'
 
@@ -61,6 +62,7 @@ function EmployeeView({ employee: e }: { employee: Employee }) {
           ...(e.allowed_actions.includes('view_contracts')
             ? [{ value: 'contracts', label: contractCount ? t('hrm.employee.tab.contracts_count', { count: contractCount }) : t('hrm.employee.tab.contracts'), content: <ContractsTab employee={e} /> }]
             : []),
+          { value: 'work-history', label: t('hrm.employee.tab.work_history'), content: <WorkHistoryTab employee={e} /> },
           { value: 'balances', label: t('hrm.employee.tab.leave'), content: <BalancesTab employee={e} /> },
           { value: 'dependents', label: t('hrm.employee.tab.dependents'), content: <DependentsTab employee={e} /> },
         ]}

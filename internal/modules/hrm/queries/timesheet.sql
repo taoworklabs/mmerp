@@ -17,10 +17,16 @@ UPDATE hrm.timesheets SET active = false WHERE id = $1;
 DELETE FROM hrm.timesheets WHERE id = $1;
 
 -- name: TimesheetEmployees :many
--- The grid: employees of exactly the unit employed during the period, and anyone with lines.
+-- The grid: employees of exactly the unit at the end of the period, employed during it, and
+-- anyone with lines.
 SELECT e.id, e.code, e.full_name, e.hire_date, e.termination_date
 FROM hrm.employees e
-WHERE (e.org_unit_id = @org_unit_id AND e.hire_date <= @period_end::date
+JOIN LATERAL (
+    SELECT h.org_unit_id FROM hrm.work_history h
+    WHERE h.employee_id = e.id AND (h.from_date IS NULL OR h.from_date <= @period_end::date)
+    ORDER BY h.from_date DESC NULLS LAST LIMIT 1
+) w ON true
+WHERE (w.org_unit_id = @org_unit_id::bigint AND e.hire_date <= @period_end::date
        AND (e.termination_date IS NULL OR e.termination_date >= @period_start::date))
    OR e.id IN (SELECT l.employee_id FROM hrm.timesheet_lines l WHERE l.timesheet_id = @timesheet_id)
 ORDER BY lower(e.code);

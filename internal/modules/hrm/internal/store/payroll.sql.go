@@ -435,8 +435,13 @@ func (q *Queries) PayrollDependents(ctx context.Context, ids []int64) ([]Payroll
 }
 
 const payrollEmployees = `-- name: PayrollEmployees :many
-SELECT e.id, e.code, e.full_name, e.org_unit_id, e.hire_date, e.termination_date
+SELECT e.id, e.code, e.full_name, w.org_unit_id, e.hire_date, e.termination_date
 FROM hrm.employees e
+JOIN LATERAL (
+    SELECT h.org_unit_id FROM hrm.work_history h
+    WHERE h.employee_id = e.id AND (h.from_date IS NULL OR h.from_date <= $1::date)
+    ORDER BY h.from_date DESC NULLS LAST LIMIT 1
+) w ON true
 WHERE (e.hire_date <= $1::date AND (e.termination_date IS NULL OR e.termination_date >= $2::date)
        AND EXISTS (SELECT 1 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id
                    WHERE c.employee_id = e.id AND c.parent_id IS NULL AND d.status = 'posted' AND d.legal_entity_id = $3
@@ -462,7 +467,8 @@ type PayrollEmployeesRow struct {
 }
 
 // Employees of the period: a posted original contract with the legal entity overlapping it,
-// employed during it; and anyone with an adjustment on the payroll.
+// employed during it; and anyone with an adjustment on the payroll. The org unit is the one
+// they were in at the end of the period, which carries the whole period.
 func (q *Queries) PayrollEmployees(ctx context.Context, arg PayrollEmployeesParams) ([]PayrollEmployeesRow, error) {
 	rows, err := q.db.Query(ctx, payrollEmployees,
 		arg.PeriodEnd,

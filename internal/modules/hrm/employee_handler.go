@@ -43,6 +43,10 @@ type dependentsOutput struct {
 	Body         []Dependent
 }
 
+type workHistoryOutput struct {
+	Body []WorkHistoryItem
+}
+
 type createDependentInput struct {
 	ID   int64 `path:"id"`
 	Body DependentInput
@@ -105,6 +109,11 @@ func registerEmployeeHandlers(api huma.API, s *Service) {
 			out := &sensitiveOutput{CacheControl: "no-store"}
 			out.Body.Value = v
 			return out, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "list-work-history", Method: http.MethodGet, Path: "/hrm/employees/{id}/work-history"},
+		func(ctx context.Context, in *platform.IDInput) (*workHistoryOutput, error) {
+			items, err := s.WorkHistory(ctx, in.ID)
+			return &workHistoryOutput{Body: items}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "list-dependents", Method: http.MethodGet, Path: "/hrm/employees/{id}/dependents",
 		Description: "Each call is audited."},

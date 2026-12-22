@@ -14,6 +14,7 @@ export type EmployeePatch = Omit<components['schemas']['EmployeePatch'], 'versio
 export type EmployeeListItem = components['schemas']['EmployeeListItem']
 export type JobTitle = components['schemas']['JobTitle']
 export type JobTitleInput = components['schemas']['JobTitleInput']
+export type WorkHistoryItem = components['schemas']['WorkHistoryItem']
 export type Dependent = components['schemas']['Dependent']
 export type DependentInput = components['schemas']['DependentInput']
 export type EmployeeSort = NonNullable<NonNullable<operations['list-employees']['parameters']['query']>['sort']>

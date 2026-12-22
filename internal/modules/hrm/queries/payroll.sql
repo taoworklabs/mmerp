@@ -85,9 +85,15 @@ UPDATE hrm.payroll_periods SET posted_payroll_id = $3 WHERE legal_entity_id = $1
 
 -- name: PayrollEmployees :many
 -- Employees of the period: a posted original contract with the legal entity overlapping it,
--- employed during it; and anyone with an adjustment on the payroll.
-SELECT e.id, e.code, e.full_name, e.org_unit_id, e.hire_date, e.termination_date
+-- employed during it; and anyone with an adjustment on the payroll. The org unit is the one
+-- they were in at the end of the period, which carries the whole period.
+SELECT e.id, e.code, e.full_name, w.org_unit_id, e.hire_date, e.termination_date
 FROM hrm.employees e
+JOIN LATERAL (
+    SELECT h.org_unit_id FROM hrm.work_history h
+    WHERE h.employee_id = e.id AND (h.from_date IS NULL OR h.from_date <= @period_end::date)
+    ORDER BY h.from_date DESC NULLS LAST LIMIT 1
+) w ON true
 WHERE (e.hire_date <= @period_end::date AND (e.termination_date IS NULL OR e.termination_date >= @period_start::date)
        AND EXISTS (SELECT 1 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id
                    WHERE c.employee_id = e.id AND c.parent_id IS NULL AND d.status = 'posted' AND d.legal_entity_id = @legal_entity_id

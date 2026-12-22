@@ -180,3 +180,7 @@ var InsertTimesheetLines = data.ExecArg("hrm.InsertTimesheetLines", newQ, (*Quer
 var TimesheetListBase = data.NewBase("hrm.TimesheetListBase", timesheetListBase, []string{"id", "number", "status", "org_unit_id", "org_unit_name", "period_start", "period_end"}, (*Queries).TimesheetListBase)
 var DeleteTimesheetLinesOf = data.ExecArg("hrm.DeleteTimesheetLinesOf", newQ, (*Queries).DeleteTimesheetLinesOf)
 var LinesElsewhere = data.ManyArg("hrm.LinesElsewhere", newQ, (*Queries).LinesElsewhere)
+var StartWorkHistory = data.ExecArg("hrm.StartWorkHistory", newQ, (*Queries).StartWorkHistory)
+var CorrectWorkHistory = data.ExecArg("hrm.CorrectWorkHistory", newQ, (*Queries).CorrectWorkHistory)
+var WorkHistory = data.ManyArg("hrm.WorkHistory", newQ, (*Queries).WorkHistory)
+var JobTitlesOn = data.ManyArg("hrm.JobTitlesOn", newQ, (*Queries).JobTitlesOn)

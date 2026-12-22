@@ -13,15 +13,21 @@ import (
 )
 
 const attendanceEmployees = `-- name: AttendanceEmployees :many
-SELECT id, code, full_name, hire_date, termination_date FROM hrm.employees
-WHERE org_unit_id = $1 AND hire_date <= $2::date
-  AND (termination_date IS NULL OR termination_date >= $3::date)
-ORDER BY lower(code)
+SELECT e.id, e.code, e.full_name, e.hire_date, e.termination_date
+FROM hrm.employees e
+JOIN LATERAL (
+    SELECT h.org_unit_id FROM hrm.work_history h
+    WHERE h.employee_id = e.id AND (h.from_date IS NULL OR h.from_date <= $1::date)
+    ORDER BY h.from_date DESC NULLS LAST LIMIT 1
+) w ON true
+WHERE w.org_unit_id = $2::bigint AND e.hire_date <= $1::date
+  AND (e.termination_date IS NULL OR e.termination_date >= $3::date)
+ORDER BY lower(e.code)
 `
 
 type AttendanceEmployeesParams struct {
-	OrgUnitID   int64
 	PeriodEnd   pgtype.Date
+	OrgUnitID   int64
 	PeriodStart pgtype.Date
 }
 
@@ -33,9 +39,9 @@ type AttendanceEmployeesRow struct {
 	TerminationDate pgtype.Date
 }
 
-// Employees now in the unit who are employed during the period.
+// Employees of the unit at the end of the period who are employed during it.
 func (q *Queries) AttendanceEmployees(ctx context.Context, arg AttendanceEmployeesParams) ([]AttendanceEmployeesRow, error) {
-	rows, err := q.db.Query(ctx, attendanceEmployees, arg.OrgUnitID, arg.PeriodEnd, arg.PeriodStart)
+	rows, err := q.db.Query(ctx, attendanceEmployees, arg.PeriodEnd, arg.OrgUnitID, arg.PeriodStart)
 	if err != nil {
 		return nil, err
 	}

@@ -781,5 +781,9 @@
   "hrm.termination.field.insured_months": "Months in unemployment insurance",
   "hrm.termination.field.paid_months": "Months already paid an allowance",
   "hrm.termination.field.handover": "Handover",
-  "hrm.termination.field.note": "Note"
+  "hrm.termination.field.note": "Note",
+  "hrm.employee.tab.work_history": "Work history",
+  "hrm.work_history.from_date": "From",
+  "hrm.work_history.to_date": "To",
+  "hrm.work_history.now": "Present"
 }

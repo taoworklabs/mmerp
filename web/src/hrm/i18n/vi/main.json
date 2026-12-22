@@ -781,5 +781,9 @@
   "hrm.termination.field.insured_months": "Số tháng đóng BHTN",
   "hrm.termination.field.paid_months": "Số tháng đã trả trợ cấp",
   "hrm.termination.field.handover": "Nội dung bàn giao",
-  "hrm.termination.field.note": "Ghi chú"
+  "hrm.termination.field.note": "Ghi chú",
+  "hrm.employee.tab.work_history": "Quá trình công tác",
+  "hrm.work_history.from_date": "Từ ngày",
+  "hrm.work_history.to_date": "Đến ngày",
+  "hrm.work_history.now": "Hiện tại"
 }
