@@ -285,12 +285,12 @@ Needs an accountant's review before a company relies on payroll:
 
 An employee transfer (`hrm.transfer`) changes an employee's org unit, job title or direct manager, one or several at once, from a date. These three are entered when the employee is created; after that only a transfer changes them: a profile edit or an import that changes one is refused (`place_via_transfer`).
 
-- Needs `hrm.transfer.edit` at the employee's unit and at the new one, and an actor who sees sensitive values at the new unit must also see them at the old one. It is filed under the unit the employee was in when it was drafted.
+- Drafting, sending and cancelling each need, of whoever does it, `hrm.transfer.edit` at the unit the employee leaves and at the one they go to (cancelling goes back), and an actor who sees sensitive values at the unit they go to must also see them at the one they leave. An approver needs neither: the approval rule decides. A transfer is filed under the unit the employee was in when it was drafted.
 - One transfer not yet posted per employee (`transfer_exists`). Its date is after the employee's last move (`transfer_before_last`) and not after their termination date (`transfer_after_termination`); it must change something (`transfer_unchanged`) and may not close a loop of managers on its date or after any later move (`manager_cycle`).
 - **From the hire date**, a transfer rewrites the first entry instead of adding one: this is how a mistake made when creating the employee is corrected. The hire date itself stays before the first later move (`hire_after_transfer`).
 - **Within one legal entity** (`transfer_legal_entity`). Moving to another legal entity is not built.
 - Posting writes the work history. The profile changes at once when the date is today or past; for a date ahead, the system job `hrm.placement` (hourly and at start) changes it when the date comes. Timesheets and payrolls already go by the work history, so they need not wait for it.
-- Posting and cancelling check the payroll periods from the date on. Cancelling takes the entry out and is refused once the employee has moved again (`transfer_not_last`).
+- Posting and cancelling check the payroll periods from the date on. Cancelling takes the entry out and is refused once the employee has moved again (`transfer_not_last`) or while another transfer of theirs is not yet posted (`transfer_exists`).
 - The profile's "Điều chuyển" opens a new transfer (`create_transfer` in the employee's actions); the profile links to the one not yet posted.
 - Not built: a printed decision.
 

@@ -140,6 +140,7 @@ func NewService(d Deps) *Service {
 	d.Record.Register(record.Type{
 		Code: transferType, Product: "hrm", Kind: record.Document, NumberPrefix: "LC",
 		Perms:        record.Perms{View: PermTransferView, Edit: PermTransferEdit, ViewFiles: PermTransferView, Attach: PermTransferEdit},
+		Refine:       s.transferRefine,
 		OnTransition: s.transferTransition, Subjects: s.transferSubjects, OnDelete: deleteTransfer,
 	})
 	s.registerDataIO()

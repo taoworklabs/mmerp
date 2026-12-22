@@ -255,3 +255,41 @@ func TestTransferClosedPeriodAndTermination(t *testing.T) {
 	wantErr(t, err, "transfer_after_termination")
 	f.check(f.postTransfer(must(t)(draft(emp, "2099-05-31"))))
 }
+
+// Sending and cancelling move the employee as much as drafting does, so each asks the same
+// rights of whoever does it.
+func TestTransferRightsOfEveryActor(t *testing.T) {
+	f := newLeaveFixture(t)
+	draft := func(date string, unit int64) int64 {
+		return must(t)(f.hrm.CreateTransfer(f.hr, hrm.NewEmployeeTransfer{EmployeeID: f.emp, EmployeeTransferFields: moveTo(date, unit, nil, nil)}))
+	}
+	refused := func(ctx context.Context, id int64, to record.Status) {
+		t.Helper()
+		d, err := f.rec.Get(f.admin, transferRef(id))
+		f.check(err)
+		wantErr(t, errOf(f.rec.Transition(ctx, transferRef(id), d.Version, to)), "forbidden")
+		action := string(record.Post)
+		if to == record.Cancelled {
+			action = string(record.Cancel)
+		}
+		if got, err := f.hrm.Transfer(ctx, id); err != nil || slices.Contains(got.AllowedActions, action) {
+			t.Fatalf("offers %s: %v %v", action, got.AllowedActions, err)
+		}
+	}
+	onlyA := f.ctxFor("only_a", "hr@A")
+	sensA := f.ctxFor("sens_a", "hr@*", "sensitive_viewer@A")
+	sensB := f.ctxFor("sens_b", "hr@*", "sensitive_viewer@B")
+
+	id := draft("2026-03-10", f.b)
+	refused(onlyA, id, record.Posted)
+	refused(sensB, id, record.Posted)
+	f.check(f.postTransfer(id))
+
+	refused(onlyA, id, record.Cancelled)
+	refused(sensA, id, record.Cancelled)
+	// What the next transfer moves the employee from stays put while it is open.
+	next := draft("2026-04-01", f.a)
+	wantErr(t, f.cancelTransfer(id), "transfer_exists")
+	f.check(f.rec.Delete(f.hr, transferRef(next), 1))
+	f.check(f.cancelTransfer(id))
+}

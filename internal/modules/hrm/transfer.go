@@ -88,9 +88,7 @@ func (s *Service) CreateTransfer(ctx context.Context, in NewEmployeeTransfer) (i
 		if err != nil {
 			return err
 		}
-		if open, err := store.OpenTransferOf.Run(ctx, store.OpenTransferOfParams{EmployeeID: e.ID, ExceptID: id}); err == nil {
-			return &platform.Error{Status: ErrTransferExists.Status, Code: ErrTransferExists.Code, Params: map[string]any{"id": open.ID, "number": open.Number}}
-		} else if !errors.Is(err, pgx.ErrNoRows) {
+		if err := checkNoOpenTransfer(ctx, e.ID, id); err != nil {
 			return err
 		}
 		f := in.EmployeeTransferFields
@@ -145,6 +143,17 @@ func (s *Service) UpdateTransfer(ctx context.Context, id int64, in EmployeeTrans
 	})
 }
 
+// checkNoOpenTransfer refuses while the employee has a transfer not yet posted, other than except.
+func checkNoOpenTransfer(ctx context.Context, employee, except int64) error {
+	open, err := store.OpenTransferOf.Run(ctx, store.OpenTransferOfParams{EmployeeID: employee, ExceptID: except})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	return &platform.Error{Status: ErrTransferExists.Status, Code: ErrTransferExists.Code, Params: map[string]any{"id": open.ID, "number": open.Number}}
+}
+
 func deleteTransfer(ctx context.Context, id int64) error {
 	return store.DeleteTransfer.Run(ctx, id)
 }
@@ -154,6 +163,43 @@ func setTransferPrevious(ctx context.Context, id int64, last store.HrmWorkHistor
 		PreviousJobTitleID: last.JobTitleID, PreviousManagerID: last.ManagerID, PreviousDocumentID: last.DocumentID})
 }
 
+// mayMove tells whether the actor may move someone at the units from into the unit to.
+func (s *Service) mayMove(ctx context.Context, to int64, from ...int64) (bool, error) {
+	if ok, err := s.allowed(ctx, PermTransferEdit, to, from...); err != nil || !ok {
+		return false, err
+	}
+	// Moving into a unit where the actor sees sensitive data from one where they do not would grant them access.
+	if atNew, err := s.allowed(ctx, PermSensitive, to); err != nil || !atNew {
+		return err == nil, err
+	}
+	return s.allowed(ctx, PermSensitive, to, from...)
+}
+
+// transferRefine: sending and cancelling move the employee too, and may be done by someone
+// other than who wrote the draft, so they need the same rights.
+func (s *Service) transferRefine(ctx context.Context, id int64, a record.Action) (bool, error) {
+	if a != record.Post && a != record.Cancel {
+		return true, nil
+	}
+	t, err := store.GetTransfer.Run(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	e, err := store.GetEmployee.Run(ctx, t.EmployeeID)
+	if err != nil {
+		return false, err
+	}
+	last, err := store.LastWorkEntry.Run(ctx, t.EmployeeID)
+	if err != nil {
+		return false, err
+	}
+	to := t.OrgUnitID
+	if a == record.Cancel {
+		to = t.PreviousOrgUnitID
+	}
+	return s.mayMove(ctx, to, e.OrgUnitID, last.OrgUnitID)
+}
+
 // checkTransferDraft checks what the actor enters, both what they may do and what will hold on
 // posting, and returns the employee's last work entry.
 func (s *Service) checkTransferDraft(ctx context.Context, legalEntity int64, e store.HrmEmployee, f EmployeeTransferFields) (store.HrmWorkHistory, error) {
@@ -161,16 +207,8 @@ func (s *Service) checkTransferDraft(ctx context.Context, legalEntity int64, e s
 	if err != nil {
 		return last, err
 	}
-	if err := s.require(ctx, PermTransferEdit, f.OrgUnitID); err != nil {
-		return last, err
-	}
-	// Moving into a unit where the actor sees sensitive data from one where they do not would grant them access.
-	if atNew, err := s.allowed(ctx, PermSensitive, f.OrgUnitID); err != nil {
-		return last, err
-	} else if atNew {
-		if err := s.require(ctx, PermSensitive, e.OrgUnitID, last.OrgUnitID); err != nil {
-			return last, err
-		}
+	if ok, err := s.mayMove(ctx, f.OrgUnitID, e.OrgUnitID, last.OrgUnitID); err != nil || !ok {
+		return last, platform.OrErr(err, platform.ErrForbidden)
 	}
 	if err := checkJobTitle(ctx, last.JobTitleID, f.JobTitleID); err != nil {
 		return last, err
@@ -342,6 +380,10 @@ func (s *Service) enterTransfer(ctx context.Context, d record.Doc, t store.GetTr
 func (s *Service) leaveTransfer(ctx context.Context, d record.Doc, t store.GetTransferRow, e store.HrmEmployee, last store.HrmWorkHistory) error {
 	if !last.DocumentID.Valid || last.DocumentID.Int64 != d.ID {
 		return ErrTransferNotLast
+	}
+	// A transfer waiting for approval was allowed from the place this one gave.
+	if err := checkNoOpenTransfer(ctx, e.ID, d.ID); err != nil {
+		return err
 	}
 	if err := s.sameLegalEntity(ctx, d.LegalEntityID, e.OrgUnitID, t.PreviousOrgUnitID); err != nil {
 		return err
