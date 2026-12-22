@@ -127,7 +127,7 @@ function WarehouseModal({ warehouse: w, entities, onClose }: { warehouse: Wareho
   const { t } = useTranslation()
   const qc = useQueryClient()
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: w ? { ...w, legal_entity_id: String(w.legal_entity_id) } : { code: '', name: '', legal_entity_id: '', active: true },
   })
   async function save(v: Values) {

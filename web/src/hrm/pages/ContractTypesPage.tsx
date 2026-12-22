@@ -70,7 +70,7 @@ export function ContractTypesPage() {
 function ContractTypeModal({ type, onClose }: { type: ContractType | null; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const form = useForm<ContractTypeInput>({ mode: 'onBlur', defaultValues: type ?? { name: '', fixed_term: false, active: true } })
+  const form = useForm<ContractTypeInput>({ mode: 'onTouched', defaultValues: type ?? { name: '', fixed_term: false, active: true } })
   async function save(v: ContractTypeInput) {
     const body = { name: v.name.trim(), fixed_term: v.fixed_term, active: v.active }
     if (type) await unwrap(api.PUT('/hrm/contract-types/{id}', { params: { path: { id: type.id } }, body }))

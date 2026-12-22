@@ -110,7 +110,7 @@ function NewTimesheet({ onClose }: { onClose: () => void }) {
   const [requestId] = useState(() => crypto.randomUUID())
   const navigate = useNavigate()
   const invalidate = useInvalidateRecord()
-  const form = useForm<{ org_unit_id: string | null; month: string | null }>({ mode: 'onBlur', defaultValues: { org_unit_id: null, month: null } })
+  const form = useForm<{ org_unit_id: string | null; month: string | null }>({ mode: 'onTouched', defaultValues: { org_unit_id: null, month: null } })
 
   async function create(v: { org_unit_id: string | null; month: string | null }) {
     const { id } = await unwrap(api.POST('/hrm/timesheets', { body: { request_id: requestId, org_unit_id: Number(v.org_unit_id), month: v.month ?? '' } }))

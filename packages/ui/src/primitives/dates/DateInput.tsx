@@ -110,8 +110,10 @@ export function DateInput({
           }
         }}
         onBlur={(event) => {
-          onBlur?.(event)
+          // First, so a form checking on blur sees the typed date.
           commit()
+          // Moving into the calendar is not leaving the field.
+          if (!calendarRef.current?.contains(event.relatedTarget)) onBlur?.(event)
         }}
         rightSection={
           // Gated here too: an element, even one rendering nothing, would leave an empty section box.

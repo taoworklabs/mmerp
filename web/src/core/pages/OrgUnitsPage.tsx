@@ -52,7 +52,7 @@ function OrgUnitModal({ unit, onClose }: { unit: OrgUnit | null; onClose: () => 
   const { t } = useTranslation()
   const qc = useQueryClient()
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: {
       kind: unit?.kind ?? 'department',
       name: unit?.name ?? '',

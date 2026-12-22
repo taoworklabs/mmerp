@@ -119,7 +119,7 @@ function CreateModal({ manageAll, onClose }: { manageAll: boolean; onClose: () =
   const users = useQuery({ queryKey: coreKeys.delegations.users(), queryFn: () => unwrap(api.GET('/approval-delegations/users')) })
   // Logins come only to managers; they tell apart people of the same name.
   const options = (users.data ?? []).map((u) => ({ value: String(u.id), label: u.login ? `${u.name} (${u.login})` : u.name }))
-  const form = useForm<Values>({ mode: 'onBlur', defaultValues: { user: null, delegate: null, starts_on: today(me.timezone), ends_on: null } })
+  const form = useForm<Values>({ mode: 'onTouched', defaultValues: { user: null, delegate: null, starts_on: today(me.timezone), ends_on: null } })
 
   async function save(v: Values) {
     try {

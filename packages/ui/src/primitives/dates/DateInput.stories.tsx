@@ -166,3 +166,24 @@ export const Required: Story = {
     expect(within(canvasElement).getByRole('textbox', { name: 'Ngày hiệu lực' })).toHaveAttribute('aria-required', 'true')
   },
 }
+
+// Picking moves focus into the calendar and back; only leaving the field is a blur.
+export const BlurOnlyOnLeave: Story = {
+  tags: ['!dev', '!autodocs'],
+  args: { value: null, onBlur: fn() },
+  render: (args) => (
+    <>
+      <Controlled {...args} />
+      <button type="button">Sau</button>
+    </>
+  ),
+  play: async ({ canvasElement, args }) => {
+    const input = within(canvasElement).getByRole('textbox', { name: 'Ngày hiệu lực' })
+    await userEvent.click(input)
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('gridcell', { name: '15' }))
+    await waitFor(() => expect(input).toHaveFocus())
+    expect(args.onBlur).not.toHaveBeenCalled()
+    await userEvent.tab()
+    expect(args.onBlur).toHaveBeenCalledTimes(1)
+  },
+}

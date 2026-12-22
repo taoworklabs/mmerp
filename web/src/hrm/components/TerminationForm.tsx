@@ -60,7 +60,7 @@ export function TerminationForm({ doc, employeeId, onCreated }: Props) {
   const ro = doc ? !doc.allowed_actions.includes('edit') : false
   const mutation = useDocumentMutation(terminationDocType, doc?.id ?? 0, doc?.version ?? 0)
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: {
       termination_date: doc?.termination_date ?? null,
       reason: doc?.reason ?? null,

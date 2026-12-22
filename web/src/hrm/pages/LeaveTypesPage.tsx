@@ -80,7 +80,7 @@ function LeaveTypeModal({ type, onClose }: { type: LeaveType | null; onClose: ()
   const { t } = useTranslation()
   const qc = useQueryClient()
   const form = useForm<LeaveTypeInput>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: type ?? { name: '', deducts_balance: false, paid: false, max_days: '', requires_attachment: false, active: true },
   })
   async function save(v: LeaveTypeInput) {

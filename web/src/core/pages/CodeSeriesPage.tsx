@@ -46,7 +46,7 @@ export function CodeSeriesPage() {
 function PrefixModal({ series, onClose }: { series: CodeSeries; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const form = useForm<{ prefix: string }>({ mode: 'onBlur', defaultValues: { prefix: series.prefix } })
+  const form = useForm<{ prefix: string }>({ mode: 'onTouched', defaultValues: { prefix: series.prefix } })
 
   async function save(v: { prefix: string }) {
     await unwrap(api.PUT('/code-series/{code}/prefix', { params: { path: { code: series.code } }, body: { prefix: v.prefix.trim() } }))

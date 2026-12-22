@@ -108,7 +108,7 @@ export function TransferForm({ doc, onCreated }: Props) {
   const mutation = useDocumentMutation(transferDocType, doc?.id ?? 0, doc?.version ?? 0)
   // One id per opened form: sending it twice returns the transfer made the first time.
   const [requestId] = useState(() => crypto.randomUUID())
-  const form = useForm<Values>({ mode: 'onBlur', defaultValues: defaults(doc) })
+  const form = useForm<Values>({ mode: 'onTouched', defaultValues: defaults(doc) })
   const ro = doc ? !doc.allowed_actions.includes('edit') : false
   const lines = form.watch('lines')
   const options = useWarehouseOptions()

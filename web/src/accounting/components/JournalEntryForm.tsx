@@ -86,7 +86,7 @@ export function JournalEntryForm({ doc, onCreated }: Props) {
   const mutation = useDocumentMutation(journalEntryDocType, doc?.id ?? 0, doc?.version ?? 0)
   // One id per opened form: sending it twice returns the entry made the first time.
   const [requestId] = useState(() => crypto.randomUUID())
-  const form = useForm<Values>({ mode: 'onBlur', defaultValues: defaults(doc) })
+  const form = useForm<Values>({ mode: 'onTouched', defaultValues: defaults(doc) })
   const ro = doc ? !doc.allowed_actions.includes('edit') : false
   const { data: accounts, isError: accountsFailed, isPending: accountsPending } = useAccounts()
   // An empty list must not read as "no accounts" while they load or when they failed to.

@@ -33,7 +33,7 @@ export function ClosingForm({ doc, onCreated }: Props) {
   const entities = useLegalEntities({}).options
   const units = useOrgUnits({}).data ?? []
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: { date: doc?.date ?? null, legal_entity_id: doc ? String(doc.legal_entity_id) : null, description: doc?.description ?? '' },
   })
 

@@ -63,7 +63,7 @@ function ClosingAccountsModal({ result, retained, onClose }: { result?: number; 
   const qc = useQueryClient()
   const accounts = useAccounts().data
   const options = accountOptions(accounts, (a) => (a.active && a.postable) || a.id === result || a.id === retained)
-  const form = useForm<Values>({ mode: 'onBlur', defaultValues: { result: result ? String(result) : null, retained: retained ? String(retained) : null } })
+  const form = useForm<Values>({ mode: 'onTouched', defaultValues: { result: result ? String(result) : null, retained: retained ? String(retained) : null } })
   async function save(v: Values) {
     await unwrap(api.PUT('/accounting/closing-accounts', { body: { result_account_id: Number(v.result), retained_account_id: Number(v.retained) } }))
     await qc.invalidateQueries({ queryKey: accountingKeys.closingAccounts() })

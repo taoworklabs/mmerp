@@ -119,7 +119,7 @@ type ParamForm = { key: string | null; effective_from: string | null; value: str
 function ParamModal({ param, onClose }: { param: LegalParam | null; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const form = useForm<ParamForm>({ mode: 'onBlur', defaultValues: param ?? { key: null, effective_from: null, value: '' } })
+  const form = useForm<ParamForm>({ mode: 'onTouched', defaultValues: param ?? { key: null, effective_from: null, value: '' } })
   async function save(v: ParamForm) {
     await unwrap(
       api.PUT('/hrm/legal-params/{key}/{effective_from}', { params: { path: { key: v.key ?? '', effective_from: v.effective_from ?? '' } }, body: { value: v.value.trim() } }),

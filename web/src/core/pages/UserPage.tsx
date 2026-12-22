@@ -196,7 +196,7 @@ function GrantModal({ userId, onClose }: { userId: number; onClose: () => void }
   const { t } = useTranslation()
   const qc = useQueryClient()
   const roles = useQuery({ queryKey: coreKeys.roles(), queryFn: async () => (await unwrap(api.GET('/roles'))) ?? [] })
-  const form = useForm<Values>({ mode: 'onBlur', defaultValues: { role: null, org_unit_id: null } })
+  const form = useForm<Values>({ mode: 'onTouched', defaultValues: { role: null, org_unit_id: null } })
   const picked = form.watch('role')
   const tenantWide = roles.data?.some((r) => `${r.product}:${r.role}` === picked && r.tenant_wide) ?? false
 
@@ -232,7 +232,7 @@ function GrantModal({ userId, onClose }: { userId: number; onClose: () => void }
 // ResetPasswordModal sets a temporary password; the user must change it at the next sign-in.
 function ResetPasswordModal({ userId, onClose }: { userId: number; onClose: () => void }) {
   const { t } = useTranslation()
-  const form = useForm<{ password: string }>({ mode: 'onBlur', defaultValues: { password: '' } })
+  const form = useForm<{ password: string }>({ mode: 'onTouched', defaultValues: { password: '' } })
   const [rules, setRules] = useState<string[]>([])
 
   async function save(v: { password: string }) {

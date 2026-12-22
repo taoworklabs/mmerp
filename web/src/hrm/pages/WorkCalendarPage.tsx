@@ -193,7 +193,7 @@ function WeekModal({ entity, week, onClose }: { entity: number; week: WorkWeek |
   const qc = useQueryClient()
   const off = week?.off_days ?? defaultOffDays
   const form = useForm<WeekForm>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: { effective_from: week?.effective_from ?? null, ...Object.fromEntries(weekdays.map((d) => [`d${d}`, off.includes(d)])) },
   })
   async function save(v: WeekForm) {
@@ -227,7 +227,7 @@ function WeekModal({ entity, week, onClose }: { entity: number; week: WorkWeek |
 function HolidayModal({ entity, holiday, onClose }: { entity: number; holiday: Holiday | null; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const form = useForm<{ date: string | null; name: string }>({ mode: 'onBlur', defaultValues: { date: holiday?.date ?? null, name: holiday?.name ?? '' } })
+  const form = useForm<{ date: string | null; name: string }>({ mode: 'onTouched', defaultValues: { date: holiday?.date ?? null, name: holiday?.name ?? '' } })
   async function save(v: { date: string | null; name: string }) {
     await unwrap(
       api.PUT('/hrm/calendars/{legal_entity}/holidays/{date}', { params: { path: { legal_entity: entity, date: v.date ?? '' } }, body: { name: v.name.trim() } }),
