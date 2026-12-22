@@ -77,7 +77,8 @@ export const MoveAndDeleteStep: Story = {
     await userEvent.click(panel().getByRole('button', { name: 'Chuyển lên' }))
     const step = await box('Bước duyệt: Nhân sự')
     await expect(step).toHaveAttribute('aria-pressed', 'true')
-    await expect(panel().getByRole('combobox', { name: /^Vai trò/ })).toHaveValue('Nhân sự')
+    // The panel opens afresh on the moved step and fills in a moment later.
+    await waitFor(() => expect(panel().getByRole('combobox', { name: /^Vai trò/ })).toHaveValue('Nhân sự'))
     // It now comes before the split.
     await expect(page.getAllByRole('button', { name: /^(Bước duyệt|Tùy trường hợp)/ })[0]).toBe(step)
     await userEvent.click(panel().getByRole('button', { name: 'Xóa bước' }))
@@ -166,5 +167,7 @@ export const NarrowScreen: Story = {
     await expect(page.queryByRole('dialog')).not.toBeInTheDocument()
     await userEvent.click(page.getByRole('button', { name: 'Lưu' }))
     await waitFor(() => expect(approvalRule.current.rule?.flow[0]?.split?.otherwise?.[0]?.step?.due_hours).toBe(8))
+    // The box says so to a screen reader too.
+    await expect(page.getByRole('button', { name: /^Bước duyệt: Quản lý trực tiếp .*8/ })).toBeInTheDocument()
   },
 }

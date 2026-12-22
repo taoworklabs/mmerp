@@ -1,4 +1,4 @@
-import { Menu, Stack, Text, UnstyledButton } from '@mmerp/ui'
+import { Menu, Stack, Text, UnstyledButton, VisuallyHidden } from '@mmerp/ui'
 import { IconPlus } from '@tabler/icons-react'
 import { keepPreviousData, useQueries } from '@tanstack/react-query'
 import { createContext, Fragment, useContext, type ReactNode } from 'react'
@@ -193,7 +193,7 @@ function Edge({ list, at, depth, root }: { list: string; at: number; depth: numb
 
 // Box is one selectable thing on the diagram. It owns its element's error name as its id, so the
 // form's "next field to fix" lands on it, and focusing it then selects it.
-function Box({ path, at, label, className, children, ...rest }: { path: string; at: string; label: string; className?: string; children: ReactNode; 'data-mode'?: string; 'data-quiet'?: boolean }) {
+function Box({ path, at, label, className, children, ...rest }: { path: string; at: string; label?: string; className?: string; children: ReactNode; 'data-mode'?: string; 'data-quiet'?: boolean }) {
   const { selected, select } = useFlowEditor()
   const issue = useLook().issueAt(at)
   return (
@@ -221,7 +221,9 @@ function StepBox({ path, el }: { path: string; el: ElementValues }) {
   const text = approverText(t, el, ctx.roleOptions, ctx.userOptions)
   const detail = stepDetail(t, el)
   return (
-    <Box path={path} at={`${path}.issue`} className={c.node} label={t('shared.rule.box.named', { name: t('shared.rule.step'), text })}>
+    <Box path={path} at={`${path}.issue`} className={c.node}>
+      {/* Named by its content, so a screen reader also hears the due time or the problem. */}
+      <VisuallyHidden>{t('shared.rule.box.named', { name: t('shared.rule.step'), text: '' })}</VisuallyHidden>
       <Text size="sm" weight={600}>
         {text}
       </Text>
