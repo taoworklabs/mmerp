@@ -274,15 +274,16 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
       // Each value shown is a read recorded in the activity.
       description: e && canSensitive ? t('hrm.employee.section.papers_audited') : undefined,
       icon: IconLock,
-      // Each number with what goes with it, which is not sensitive.
+      // Each number with what goes with it, shown to the same people: without the right to see the
+      // numbers the whole section is left out.
       fields: [
         nationalId!,
-        f.field('national_id_issued_on', kinds.date(), { label: t('hrm.employee.national_id_issued_on'), access: edit }),
-        f.field('national_id_issued_by', kinds.text({ maxLength: 200 }), { label: t('hrm.employee.national_id_issued_by'), access: edit }),
-        f.field('national_id_expires_on', kinds.date(), { label: t('hrm.employee.national_id_expires_on'), access: edit }),
+        f.field('national_id_issued_on', kinds.date(), { label: t('hrm.employee.national_id_issued_on'), access: ctx.sensitive }),
+        f.field('national_id_issued_by', kinds.text({ maxLength: 200 }), { label: t('hrm.employee.national_id_issued_by'), access: ctx.sensitive }),
+        f.field('national_id_expires_on', kinds.date(), { label: t('hrm.employee.national_id_expires_on'), access: ctx.sensitive }),
         socialInsurance!,
         taxCode!,
-        f.field('bank_name', kinds.text({ maxLength: 200 }), { label: t('hrm.employee.bank_name'), access: edit }),
+        f.field('bank_name', kinds.text({ maxLength: 200 }), { label: t('hrm.employee.bank_name'), access: ctx.sensitive }),
         bankAccount!,
       ],
       // They usually come later, with the papers.
