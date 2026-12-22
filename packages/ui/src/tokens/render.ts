@@ -83,6 +83,7 @@ function sizeLines(): string[] {
   for (const [key, px] of Object.entries(tokens.filterWidth)) {
     lines.push(`--mmerp-filter-width-${kebab(key)}: ${rem(px)};`)
   }
+  lines.push(`--mmerp-header-height: ${rem(tokens.headerHeight)};`)
   lines.push(`--mmerp-motion-duration: ${tokens.motionDuration}ms;`)
   lines.push(`--mmerp-touch-target: ${tokens.touchTarget}px;`)
   for (const [key, value] of Object.entries(tokens.zIndex)) {

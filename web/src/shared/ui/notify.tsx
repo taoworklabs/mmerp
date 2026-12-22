@@ -1,6 +1,6 @@
 import { toast } from '@mmerp/ui'
 
-// notifySuccess is the toast after a save: bottom right, gone after 3 seconds.
+// notifySuccess is the toast after a save: top centre, gone after 3 seconds.
 export function notifySuccess(message: string) {
   toast.show({ tone: 'success', message })
 }
