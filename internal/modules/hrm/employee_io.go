@@ -27,7 +27,8 @@ const (
 )
 
 var employeeHeaderKeys = []string{"code", "name", "date_of_birth", "gender", "phone", "email", "address", "org_unit", "manager",
-	"hire_date", "termination_date", "national_id", "social_insurance_no", "tax_code", "bank_account", "job_title"}
+	"hire_date", "termination_date", "national_id", "social_insurance_no", "tax_code", "bank_account", "job_title",
+	"national_id_issued_on", "national_id_issued_by", "national_id_expires_on", "bank_name", "emergency_name", "emergency_relation", "emergency_phone"}
 
 // employeeMaxLen holds the form's maxLength per column, read from the input types' tags.
 var employeeMaxLen = func() (out []struct{ col, max int }) {
@@ -36,7 +37,8 @@ var employeeMaxLen = func() (out []struct{ col, max int }) {
 		field string
 	}{0: {NewEmployee{}, "Code"}, 1: {NewEmployee{}, "FullName"}, 4: {NewEmployee{}, "Phone"}, 5: {NewEmployee{}, "Email"},
 		6: {NewEmployee{}, "Address"}, 11: {SensitiveValues{}, "NationalID"}, 12: {SensitiveValues{}, "SocialInsuranceNo"},
-		13: {SensitiveValues{}, "TaxCode"}, 14: {SensitiveValues{}, "BankAccount"}} {
+		13: {SensitiveValues{}, "TaxCode"}, 14: {SensitiveValues{}, "BankAccount"},
+		17: {NewEmployee{}, "NationalIDIssuedBy"}, 19: {NewEmployee{}, "BankName"}, 20: {NewEmployee{}, "EmergencyName"}, 21: {NewEmployee{}, "EmergencyRelation"}, 22: {NewEmployee{}, "EmergencyPhone"}} {
 		sf, _ := reflect.TypeOf(f.t).FieldByName(f.field)
 		n, err := strconv.Atoi(sf.Tag.Get("maxLength"))
 		if err != nil {
@@ -48,8 +50,8 @@ var employeeMaxLen = func() (out []struct{ col, max int }) {
 	return out
 }()
 
-// Code, phone, manager code and the sensitive columns hold digit strings with leading zeros.
-var employeeTextColumns = []int{0, 4, 8, 11, 12, 13, 14}
+// Code, phones, manager code and the sensitive columns hold digit strings with leading zeros.
+var employeeTextColumns = []int{0, 4, 8, 11, 12, 13, 14, 22}
 
 func (s *Service) registerEmployeeIO() {
 	s.d.DataIO.RegisterExport(dataio.Export{Kind: employeeIO, Product: "hrm", Run: s.exportEmployees,
@@ -273,6 +275,17 @@ func (s *Service) exportEmployees(ctx context.Context, params json.RawMessage) (
 			row[10] = e.TerminationDate.Time.Format(dateLayout)
 		}
 		row[15] = e.JobTitleName.String
+		if e.NationalIDIssuedOn.Valid {
+			row[16] = e.NationalIDIssuedOn.Time.Format(dateLayout)
+		}
+		row[17] = e.NationalIDIssuedBy.String
+		if e.NationalIDExpiresOn.Valid {
+			row[18] = e.NationalIDExpiresOn.Time.Format(dateLayout)
+		}
+		row[19] = e.BankName.String
+		row[20] = e.EmergencyName.String
+		row[21] = e.EmergencyRelation.String
+		row[22] = e.EmergencyPhone.String
 		if p.IncludeSensitive {
 			var fields []string
 			sealed := sealedOf(store.HrmEmployee{NationalID: e.NationalID, SocialInsuranceNo: e.SocialInsuranceNo, TaxCode: e.TaxCode, BankAccount: e.BankAccount})
@@ -397,7 +410,8 @@ func (s *Service) importEmployees(ctx context.Context, _ json.RawMessage, rows [
 				FullName: old.FullName, DateOfBirth: platform.DatePtr(old.DateOfBirth), Gender: platform.TextPtr(old.Gender),
 				Phone: platform.TextPtr(old.Phone), Email: platform.TextPtr(old.Email), Address: platform.TextPtr(old.Address), OrgUnitID: old.OrgUnitID,
 				JobTitleID: platform.Int8Ptr(old.JobTitleID), ManagerID: platform.Int8Ptr(old.ManagerID), UserLogin: platform.TextPtr(old.UserLogin), HireDate: *platform.DatePtr(old.HireDate),
-				TerminationDate: platform.DatePtr(old.TerminationDate),
+				TerminationDate:    platform.DatePtr(old.TerminationDate),
+				NationalIDIssuedOn: platform.DatePtr(old.NationalIDIssuedOn), NationalIDIssuedBy: platform.TextPtr(old.NationalIDIssuedBy), NationalIDExpiresOn: platform.DatePtr(old.NationalIDExpiresOn), BankName: platform.TextPtr(old.BankName), EmergencyName: platform.TextPtr(old.EmergencyName), EmergencyRelation: platform.TextPtr(old.EmergencyRelation), EmergencyPhone: platform.TextPtr(old.EmergencyPhone),
 			}
 		}
 		changed := false
@@ -465,6 +479,13 @@ func (s *Service) importEmployees(ctx context.Context, _ json.RawMessage, rows [
 			in.HireDate = *hire
 		}
 		date(10, &in.TerminationDate)
+		date(16, &in.NationalIDIssuedOn)
+		text(&in.NationalIDIssuedBy, strings.TrimSpace(r[17]))
+		date(18, &in.NationalIDExpiresOn)
+		text(&in.BankName, strings.TrimSpace(r[19]))
+		text(&in.EmergencyName, strings.TrimSpace(r[20]))
+		text(&in.EmergencyRelation, strings.TrimSpace(r[21]))
+		text(&in.EmergencyPhone, strings.TrimSpace(r[22]))
 		for _, l := range employeeMaxLen {
 			if utf8.RuneCountInString(strings.TrimSpace(r[l.col])) > l.max {
 				fail("too_long", map[string]any{"column": header[l.col], "max": l.max})

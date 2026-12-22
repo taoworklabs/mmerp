@@ -4587,11 +4587,15 @@ export interface components {
             allowed_actions: string[];
             /** @description The employee's ID on the time clock */
             attendance_code: string | null;
+            bank_name: string | null;
             code: string;
             current_contract: components["schemas"]["CurrentContract"];
             /** Format: date */
             date_of_birth: string | null;
             email: string | null;
+            emergency_name: string | null;
+            emergency_phone: string | null;
+            emergency_relation: string | null;
             full_name: string;
             /** @enum {string|null} */
             gender: "male" | "female" | "other" | null;
@@ -4606,6 +4610,11 @@ export interface components {
             /** Format: int64 */
             manager_id: number | null;
             manager_name: string | null;
+            /** Format: date */
+            national_id_expires_on: string | null;
+            national_id_issued_by: string | null;
+            /** Format: date */
+            national_id_issued_on: string | null;
             /** Format: int64 */
             org_unit_id: number;
             org_unit_name: string;
@@ -4684,9 +4693,13 @@ export interface components {
              */
             readonly $schema?: string;
             address?: string | null;
+            bank_name?: string | null;
             /** Format: date */
             date_of_birth?: string | null;
             email?: string | null;
+            emergency_name?: string | null;
+            emergency_phone?: string | null;
+            emergency_relation?: string | null;
             full_name?: string;
             /** @enum {string|null} */
             gender?: "male" | "female" | "other" | null;
@@ -4696,6 +4709,11 @@ export interface components {
             job_title_id?: number | null;
             /** Format: int64 */
             manager_id?: number | null;
+            /** Format: date */
+            national_id_expires_on?: string | null;
+            national_id_issued_by?: string | null;
+            /** Format: date */
+            national_id_issued_on?: string | null;
             /** Format: int64 */
             org_unit_id?: number;
             phone?: string | null;
@@ -4716,9 +4734,13 @@ export interface components {
              */
             readonly $schema?: string;
             address: string | null;
+            bank_name: string | null;
             /** Format: date */
             date_of_birth: string | null;
             email: string | null;
+            emergency_name: string | null;
+            emergency_phone: string | null;
+            emergency_relation: string | null;
             full_name: string;
             /** @enum {string|null} */
             gender: "male" | "female" | "other" | null;
@@ -4728,6 +4750,11 @@ export interface components {
             job_title_id: number | null;
             /** Format: int64 */
             manager_id: number | null;
+            /** Format: date */
+            national_id_expires_on: string | null;
+            national_id_issued_by: string | null;
+            /** Format: date */
+            national_id_issued_on: string | null;
             /** Format: int64 */
             org_unit_id: number;
             phone: string | null;
@@ -5993,11 +6020,15 @@ export interface components {
              */
             readonly $schema?: string;
             address: string | null;
+            bank_name: string | null;
             /** @description Empty or absent: issued from the hrm.employee code series */
             code?: string;
             /** Format: date */
             date_of_birth: string | null;
             email: string | null;
+            emergency_name: string | null;
+            emergency_phone: string | null;
+            emergency_relation: string | null;
             full_name: string;
             /** @enum {string|null} */
             gender: "male" | "female" | "other" | null;
@@ -6007,6 +6038,11 @@ export interface components {
             job_title_id: number | null;
             /** Format: int64 */
             manager_id: number | null;
+            /** Format: date */
+            national_id_expires_on: string | null;
+            national_id_issued_by: string | null;
+            /** Format: date */
+            national_id_issued_on: string | null;
             /** Format: int64 */
             org_unit_id: number;
             phone: string | null;

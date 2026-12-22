@@ -17,6 +17,14 @@ type EmployeeFields struct {
 	UserLogin       *string `json:"user_login" maxLength:"200" doc:"Login of the linked account"`
 	HireDate        string  `json:"hire_date" format:"date"`
 	TerminationDate *string `json:"termination_date" format:"date"`
+	// Ordinary personal data; the ID and account numbers themselves are sensitive.
+	NationalIDIssuedOn  *string `json:"national_id_issued_on" format:"date"`
+	NationalIDIssuedBy  *string `json:"national_id_issued_by" maxLength:"200"`
+	NationalIDExpiresOn *string `json:"national_id_expires_on" format:"date"`
+	BankName            *string `json:"bank_name" maxLength:"200"`
+	EmergencyName       *string `json:"emergency_name" maxLength:"200"`
+	EmergencyRelation   *string `json:"emergency_relation" maxLength:"100"`
+	EmergencyPhone      *string `json:"emergency_phone" maxLength:"50"`
 }
 
 // SensitiveValues sets sensitive fields: an omitted field is unchanged, "" clears it.
@@ -60,19 +68,26 @@ type EmployeeUpdate struct {
 // field left out is unchanged; null clears one that may be empty. The termination date is set by a
 // termination and the attendance fields by PUT /hrm/employees/{id}/attendance, so neither is here.
 type EmployeePatch struct {
-	Version     int32            `json:"version" doc:"The employee's version the edit was made on; another is version_conflict"`
-	FullName    *string          `json:"full_name,omitempty" minLength:"1" maxLength:"200" nullable:"false"`
-	DateOfBirth *string          `json:"date_of_birth,omitempty" nullable:"true" format:"date"`
-	Gender      *string          `json:"gender,omitempty" nullable:"true" enum:"male,female,other"`
-	Phone       *string          `json:"phone,omitempty" nullable:"true" maxLength:"50"`
-	Email       *string          `json:"email,omitempty" nullable:"true" maxLength:"200"`
-	Address     *string          `json:"address,omitempty" nullable:"true" maxLength:"500"`
-	OrgUnitID   *int64           `json:"org_unit_id,omitempty" nullable:"false"`
-	JobTitleID  *int64           `json:"job_title_id,omitempty" nullable:"true"`
-	ManagerID   *int64           `json:"manager_id,omitempty" nullable:"true"`
-	UserLogin   *string          `json:"user_login,omitempty" nullable:"true" maxLength:"200" doc:"Login of the linked account"`
-	HireDate    *string          `json:"hire_date,omitempty" format:"date" nullable:"false"`
-	Sensitive   *SensitiveValues `json:"sensitive,omitempty"`
+	Version             int32            `json:"version" doc:"The employee's version the edit was made on; another is version_conflict"`
+	FullName            *string          `json:"full_name,omitempty" minLength:"1" maxLength:"200" nullable:"false"`
+	DateOfBirth         *string          `json:"date_of_birth,omitempty" nullable:"true" format:"date"`
+	Gender              *string          `json:"gender,omitempty" nullable:"true" enum:"male,female,other"`
+	Phone               *string          `json:"phone,omitempty" nullable:"true" maxLength:"50"`
+	Email               *string          `json:"email,omitempty" nullable:"true" maxLength:"200"`
+	Address             *string          `json:"address,omitempty" nullable:"true" maxLength:"500"`
+	OrgUnitID           *int64           `json:"org_unit_id,omitempty" nullable:"false"`
+	JobTitleID          *int64           `json:"job_title_id,omitempty" nullable:"true"`
+	ManagerID           *int64           `json:"manager_id,omitempty" nullable:"true"`
+	UserLogin           *string          `json:"user_login,omitempty" nullable:"true" maxLength:"200" doc:"Login of the linked account"`
+	HireDate            *string          `json:"hire_date,omitempty" format:"date" nullable:"false"`
+	NationalIDIssuedOn  *string          `json:"national_id_issued_on,omitempty" nullable:"true" format:"date"`
+	NationalIDIssuedBy  *string          `json:"national_id_issued_by,omitempty" nullable:"true" maxLength:"200"`
+	NationalIDExpiresOn *string          `json:"national_id_expires_on,omitempty" nullable:"true" format:"date"`
+	BankName            *string          `json:"bank_name,omitempty" nullable:"true" maxLength:"200"`
+	EmergencyName       *string          `json:"emergency_name,omitempty" nullable:"true" maxLength:"200"`
+	EmergencyRelation   *string          `json:"emergency_relation,omitempty" nullable:"true" maxLength:"100"`
+	EmergencyPhone      *string          `json:"emergency_phone,omitempty" nullable:"true" maxLength:"50"`
+	Sensitive           *SensitiveValues `json:"sensitive,omitempty"`
 }
 
 type NewEmployee struct {

@@ -63,7 +63,7 @@ Departments and branches are nodes in the `iam` permission-scope tree, with `kin
 | `hrm.payroll` | document | Payroll closed | `period_end` | Close the pay period; `posting.Record` (cancelling runs `posting.Void` and reopens the period) | — |
 | `hrm.termination` | document | Termination in force | Termination date | Payroll period check from the earlier of the new and replaced dates on; set the employee's termination date (cancelling restores the one it replaced) | `reason` |
 
-- Every document type uses approval and audit. Employee profiles use audit. Excel import/export through `dataio` currently covers: employee profile export and import (`hrm.employees`: the export's 16 columns are the import template; the employee code is the key, an empty cell keeps the current value, the job title is matched by name, ignoring case, and must already exist, a changed termination date on an existing employee is a row error (only a termination changes it), sensitive columns are exported only on request and need `hrm.employee.sensitive`), timesheet import and export, payroll export, leave balance adjustment import, punch import from a time clock's file (`hrm.punch`).
+- Every document type uses approval and audit. Employee profiles use audit. Excel import/export through `dataio` currently covers: employee profile export and import (`hrm.employees`: the export's 23 columns are the import template; the employee code is the key, an empty cell keeps the current value, the job title is matched by name, ignoring case, and must already exist, a changed termination date on an existing employee is a row error (only a termination changes it), sensitive columns are exported only on request and need `hrm.employee.sensitive`), timesheet import and export, payroll export, leave balance adjustment import, punch import from a time clock's file (`hrm.punch`).
 - Discussion is available on every record type. Attachments are only on contracts, leave and overtime requests, terminations (any viewer of the termination; it holds no amount) and employee profiles:
 
   | Type | View attachments | Add attachments |
@@ -396,7 +396,7 @@ Excel files of the statutory filings, one legal entity and one period each, thro
 | Level | Fields | Storage |
 | --- | --- | --- |
 | Sensitive | ID card (CCCD) or passport number, social insurance book number, personal tax code, bank account, salary and allowances, every per-person amount in `payroll_lines` (including captured inputs) and `payroll_adjustments`, dependant information | Column encryption; viewing needs a dedicated permission; every read is audited |
-| Ordinary personal | Full name, date of birth, gender, address, phone, email; punches with the client address and user agent of a web clock-in | Not encrypted; viewed per `Can(view)` (punches: `hrm.timesheet.view`, and the employee their own) |
+| Ordinary personal | Full name, date of birth, gender, address, phone, email; an ID's issue date, issuer and expiry date; the bank's name; the emergency contact's name, relation and phone; punches with the client address and user agent of a web clock-in | Not encrypted; viewed per `Can(view)` (punches: `hrm.timesheet.view`, and the employee their own) |
 
 The system does not collect health information. A leave request's `reason` is plain text, not encrypted, so it must not contain a diagnosis; the leave request form reminds users of this. A medical certificate attached to a leave request is an attachment: not encrypted, anyone who can view the request can download it, and every download is audited.
 
