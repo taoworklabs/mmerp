@@ -43,7 +43,7 @@ function AdjustmentsForm({ payroll, onQueued }: { payroll: Payroll; onQueued: (j
   const mutation = useDocumentMutation(payrollDocType, payroll.id, payroll.version)
   const current = payroll.adjustments ?? []
   const form = useForm<{ items: Item[] }>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: {
       items: current.map((a) => ({ employee_id: String(a.employee_id), amount: a.amount, source_period: a.source_period, reason: a.reason })),
     },

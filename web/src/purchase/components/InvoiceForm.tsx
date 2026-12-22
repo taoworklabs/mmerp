@@ -87,7 +87,7 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
   const [requestId] = useState(() => crypto.randomUUID())
   const start = doc ? doc.lines.map(toValues) : options ? invoiceLinesFromOptions(options).map(toValues) : []
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: {
       date: doc?.date ?? today(me.timezone),
       supplier_invoice_symbol: doc?.supplier_invoice_symbol ?? '',

@@ -100,7 +100,7 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
   const [requestId] = useState(() => crypto.randomUUID())
   const defaultWarehouse = options?.warehouses.find((w) => w.is_default) ?? options?.warehouses[0]
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: {
       date: doc?.date ?? today(me.timezone),
       warehouse_id: doc ? String(doc.warehouse_id) : defaultWarehouse ? String(defaultWarehouse.id) : null,

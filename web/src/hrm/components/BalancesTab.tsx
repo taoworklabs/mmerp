@@ -63,7 +63,7 @@ function AdjustModal({ employeeId, onClose }: { employeeId: number; onClose: () 
   const { t } = useTranslation()
   const qc = useQueryClient()
   const me = useMe()
-  const form = useForm<Values>({ mode: 'onBlur', defaultValues: { year: currentYear(me.timezone), delta: '', reason: '' } })
+  const form = useForm<Values>({ mode: 'onTouched', defaultValues: { year: currentYear(me.timezone), delta: '', reason: '' } })
   async function save(v: Values) {
     await unwrap(
       api.POST('/hrm/employees/{id}/leave-balances/{year}/adjustments', {

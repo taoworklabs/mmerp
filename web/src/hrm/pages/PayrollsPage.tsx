@@ -108,7 +108,7 @@ function NewPayroll({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
   const invalidate = useInvalidateRecord()
   const form = useForm<{ legal_entity_id: string | null; month: string | null }>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: { legal_entity_id: null, month: null },
   })
 

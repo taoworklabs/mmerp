@@ -120,7 +120,7 @@ function DependentModal({ employeeId, dependent, onClose }: { employeeId: number
   const { t } = useTranslation()
   const invalidate = useInvalidateRecord()
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: {
       full_name: dependent?.full_name ?? '',
       relationship: dependent?.relationship ?? null,

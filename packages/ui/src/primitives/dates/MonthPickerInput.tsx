@@ -50,12 +50,14 @@ export function MonthPickerInput({
   clearLabel,
   className,
   ref,
+  onBlur,
   ...props
 }: MonthPickerInputProps) {
   const [value, onChange] = useControllable(valueProp, defaultValue, onChangeProp)
   const boxRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const pickerRef = useRef<HTMLDivElement>(null)
+  // Opening moves focus into the months; that is not leaving the field, so it is no blur.
   const [open, setOpen] = useState(false)
   // The trigger isn't a Field control, so Base UI never links it to the description/error text itself.
   const descriptionId = useId()
@@ -86,6 +88,9 @@ export function MonthPickerInput({
             disabled={!interactive}
             aria-describedby={describedBy}
             aria-invalid={error ? true : undefined}
+            onBlur={(event) => {
+              if (!open) onBlur?.(event)
+            }}
           >
             {/* The field label is part of the name, so the chosen month is announced with it. */}
             {!hasOwnName && label !== undefined && <VisuallyHidden>{label}</VisuallyHidden>}

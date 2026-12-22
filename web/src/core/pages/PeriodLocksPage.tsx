@@ -55,7 +55,7 @@ function LockModal({ lock, onClose }: { lock: PeriodLock; onClose: () => void })
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [pending, setPending] = useState<Pending[]>([])
-  const form = useForm<{ locked_until: string | null }>({ mode: 'onBlur', defaultValues: { locked_until: lock.locked_until ?? null } })
+  const form = useForm<{ locked_until: string | null }>({ mode: 'onTouched', defaultValues: { locked_until: lock.locked_until ?? null } })
 
   async function save(v: { locked_until: string | null }) {
     setPending([])

@@ -1,7 +1,7 @@
 import { Text } from '@mmerp/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useForm } from 'react-hook-form'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { CheckboxField, CodeField, DateField, DecimalField, FileField, MoneyField, MonthField, MultiSelectField, PasswordField, SelectField, TextField } from './fields'
 import { Form, FormActions, FormRow, FormSection, InputRow } from './Form'
 import { LegalEntityField } from './LegalEntity'
@@ -52,6 +52,45 @@ export const Fields: Story = {
     await userEvent.clear(name)
     await userEvent.keyboard('{Control>}s{/Control}')
     await expect(await canvas.findByText('Chưa nhập.')).toBeVisible()
+  },
+}
+
+function RequiredFields() {
+  const form = useForm({ mode: 'onTouched', defaultValues: { month: null, date: null, choice: null } })
+  return (
+    <Form form={form} onSubmit={async () => {}}>
+      <FormSection title="Thông tin chung">
+        <MonthField name="month" label="Tháng" required />
+        <DateField name="date" label="Ngày" required />
+        <SelectField name="choice" label="Lựa chọn" required data={[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]} />
+      </FormSection>
+    </Form>
+  )
+}
+
+// A required field left empty says so, and stops saying so as soon as a value is picked.
+export const ErrorClearsOnPick: Story = {
+  tags: ['!dev', '!autodocs'],
+  render: () => <RequiredFields />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const body = within(canvasElement.ownerDocument.body)
+    const month = canvas.getByRole('button', { name: /Tháng/ })
+    month.focus()
+    await userEvent.tab()
+    await userEvent.tab()
+    await userEvent.tab()
+    await waitFor(() => expect(canvas.getAllByText('Chưa nhập.')).toHaveLength(3))
+
+    await userEvent.click(month)
+    await userEvent.click(await body.findByRole('gridcell', { name: 'Tháng 3' }))
+    await waitFor(() => expect(canvas.getAllByText('Chưa nhập.')).toHaveLength(2))
+    await userEvent.click(canvas.getByRole('textbox', { name: /Ngày/ }))
+    await userEvent.click(await body.findByRole('gridcell', { name: '15' }))
+    await waitFor(() => expect(canvas.getAllByText('Chưa nhập.')).toHaveLength(1))
+    await userEvent.click(canvas.getByRole('combobox', { name: /Lựa chọn/ }))
+    await userEvent.click(await body.findByRole('option', { name: 'B' }))
+    await waitFor(() => expect(canvas.queryByText('Chưa nhập.')).not.toBeInTheDocument())
   },
 }
 

@@ -107,7 +107,7 @@ function Fields({ order, doc, onCreated, ro, initial }: Props & { ro: boolean; i
   const [start, setStart] = useState(() => (doc ? doc.lines.map(toValues) : initial ? suggested(initial) : []))
   const [warehouse, setWarehouse] = useState(doc ? String(doc.warehouse_id) : initial?.warehouse_id ? String(initial.warehouse_id) : null)
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: { date: doc?.date ?? today(me.timezone), warehouse_id: warehouse, note: doc?.note ?? '', lines: start },
   })
   const lines = form.watch('lines')

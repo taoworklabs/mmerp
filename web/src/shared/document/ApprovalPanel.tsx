@@ -455,7 +455,7 @@ function ReassignModal({ step, onClose, onSubmit }: { step: ApprovalStep; onClos
   const { t } = useTranslation()
   const pending = step.voters.filter((v) => !v.decision)
   const form = useForm<{ from: string | null; login: string }>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: { from: pending.length === 1 ? String(pending[0]?.id) : null, login: '' },
   })
   return (
@@ -478,7 +478,7 @@ function ReassignModal({ step, onClose, onSubmit }: { step: ApprovalStep; onClos
 // TextModal asks for one required text: the reason of a rejection.
 function TextModal(props: { title: string; field: string; submitLabel: string; multiline?: boolean; onClose: () => void; onSubmit: (v: string) => Promise<unknown> }) {
   const { t } = useTranslation()
-  const form = useForm<{ value: string }>({ mode: 'onBlur', defaultValues: { value: '' } })
+  const form = useForm<{ value: string }>({ mode: 'onTouched', defaultValues: { value: '' } })
   return (
     <FormModal open title={props.title} onOpenChange={props.onClose}>
       <Form

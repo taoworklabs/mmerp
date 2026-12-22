@@ -15,7 +15,8 @@ import classes from './Form.module.css'
 // error shows a message the form's own validation does not hold (a check made over the whole form).
 type Base = { name: string; label: string; required?: boolean; description?: string; readOnly?: boolean; bare?: boolean; short?: boolean; error?: string }
 
-// Every field: label above, * when required, error under the input, checked on blur and submit.
+// Every field: label above, * when required, error under the input, checked on blur, on each
+// change after that, and on submit.
 // A read-only field shows only its value: no *, no description (the kit greys its box); on a
 // document's page, the value as text (`text`), unless in a table cell, which has its own look.
 function useField({ name, label, required, description, bare, short, readOnly, error }: Base, rules: RegisterOptions = {}) {

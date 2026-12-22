@@ -15,7 +15,7 @@ export function ApplyTemplateModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient()
   const templates = useQuery({ queryKey: accountingKeys.templates(), queryFn: async () => (await unwrap(api.GET('/accounting/templates'))).items })
   const options = (templates.data ?? []).map((x) => ({ value: x.code, label: x.name[i18n.language] ?? x.name.vi ?? x.code }))
-  const form = useForm<{ code: string | null }>({ mode: 'onBlur', defaultValues: { code: null } })
+  const form = useForm<{ code: string | null }>({ mode: 'onTouched', defaultValues: { code: null } })
   async function apply(v: { code: string | null }) {
     await unwrap(api.POST('/accounting/templates/{code}/apply', { params: { path: { code: v.code ?? '' } } }))
     await qc.invalidateQueries({ queryKey: ['accounting'] })

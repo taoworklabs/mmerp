@@ -55,7 +55,7 @@ export function VatRatesPage() {
 function RateModal({ rate, onClose }: { rate: Rate | null; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const form = useForm<Rate>({ mode: 'onBlur', defaultValues: rate ?? { code: '', valid_from: null, valid_to: null } })
+  const form = useForm<Rate>({ mode: 'onTouched', defaultValues: rate ?? { code: '', valid_from: null, valid_to: null } })
   async function save(v: Rate) {
     const body = { valid_from: v.valid_from || null, valid_to: v.valid_to || null }
     if (rate) await unwrap(api.PUT('/vat-rates/{code}', { params: { path: { code: rate.code } }, body }))

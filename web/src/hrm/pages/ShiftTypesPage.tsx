@@ -85,7 +85,7 @@ function ShiftTypeModal({ type, onClose }: { type: ShiftType | null; onClose: ()
   const { t } = useTranslation()
   const qc = useQueryClient()
   const form = useForm<ShiftValues>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: type
       ? { ...type, break_start: type.break_start ?? '' }
       : { name: '', start_time: '08:00', end_time: '17:00', break_start: '12:00', break_minutes: 60, late_grace_minutes: 0, early_grace_minutes: 0, active: true },

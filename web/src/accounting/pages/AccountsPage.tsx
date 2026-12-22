@@ -137,7 +137,7 @@ function AccountModal({ account: a, accounts, onClose }: { account: Account | nu
   const { t } = useTranslation()
   const qc = useQueryClient()
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: a
       ? { ...a, parent_id: a.parent_id ? String(a.parent_id) : null, by_partner: !!a.by_partner }
       : { code: '', name: '', type: '', parent_id: null, active: true, by_partner: false },
