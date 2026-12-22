@@ -162,5 +162,15 @@
   "core.sessions.end_all_confirm": "Mọi thiết bị khác sẽ bị đăng xuất. Phiên của thiết bị này được giữ lại.",
   "core.sessions.ended_all": "Đã kết thúc các phiên khác.",
   "core.sessions.empty": "Không có phiên nào.",
-  "core.nav.login_policy": "Chính sách đăng nhập"
+  "core.nav.login_policy": "Chính sách đăng nhập",
+  "core.role.admin": "Quản trị hệ thống",
+  "tax.role.admin": "Quản lý thuế suất GTGT",
+  "core.jobs.kind.approval.overdue": "Nhắc duyệt quá hạn",
+  "core.jobs.kind.notification.email": "Gửi email thông báo",
+  "core.jobs.kind.hrm.leave_accrual": "Cộng phép định kỳ",
+  "core.jobs.kind.accounting.reconcile": "Đối soát hạch toán",
+  "item.item.tracking.none": "Không theo dõi tồn",
+  "item.item.tracking.quantity": "Theo số lượng",
+  "item.item.tracking.lot": "Theo lô",
+  "item.item.tracking.serial": "Theo serial"
 }

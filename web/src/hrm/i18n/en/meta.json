@@ -199,5 +199,12 @@
   "hrm.error.punch_exists": "There is already a punch at exactly this time.",
   "hrm.error.punch_network_not_allowed": "You can only clock in from the company network. Connect to it and try again.",
   "hrm.error.invalid_network": "“{{network}}” is not a valid address or network (e.g. 192.168.1.0/24).",
-  "hrm.error.employee_terminated": "You have left the company and can no longer clock in."
+  "hrm.error.employee_terminated": "You have left the company and can no longer clock in.",
+  "hrm.employees.name": "Employee records",
+  "hrm.punch.name": "Punches",
+  "hrm.report.d02lt.name": "Social, health and unemployment insurance enrolment and changes",
+  "hrm.report.pit_05kk.name": "Quarterly PIT withholding return",
+  "hrm.report.pit_05qtt.name": "PIT finalisation return",
+  "hrm.report.pit_05_1bk.name": "Income and tax per employee",
+  "hrm.report.pit_05_3bk.name": "Dependants"
 }

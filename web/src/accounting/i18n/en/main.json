@@ -230,5 +230,6 @@
   "accounting.template.choose": "Template",
   "accounting.template.hint": "The template creates the chart, the mapping rules, the closing accounts and the statement forms. It applies once, while there is no account; everything stays editable afterwards.",
   "accounting.template.apply": "Apply template",
-  "accounting.template.applied": "Chart template applied."
+  "accounting.template.applied": "Chart template applied.",
+  "accounting.journal_entry_saved": "Document saved"
 }

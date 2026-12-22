@@ -27,7 +27,6 @@
   "core.user.revoke": "Revoke",
   "core.user.revoked": "Role revoked.",
   "core.user.revoke_confirm": "Revoke the role {{role}}? The user loses it from their next action.",
-  "core.role.admin": "System administrator",
   "core.user.revoke_title": "Revoke role?",
   "core.user.back": "Back to users",
   "core.org.description": "Legal entities, branches and departments. A role granted at a unit applies to every unit below it.",

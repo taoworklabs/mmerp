@@ -195,5 +195,8 @@
   "stock.stocktake.load.message": "The lines entered are replaced by what the warehouse holds, each counted as on hand.",
   "stock.stocktake.load.confirm": "Replace with on hand",
   "stock.stocktake.load.truncated_title": "The warehouse holds more than 2000 rows",
-  "stock.stocktake.load.truncated": "Only the first 2000 were loaded. Rows not on the stocktake are not counted; count the rest on another stocktake."
+  "stock.stocktake.load.truncated": "Only the first 2000 were loaded. Rows not on the stocktake are not counted; count the rest on another stocktake.",
+  "stock.adjustment_saved": "Document saved",
+  "stock.transfer_saved": "Document saved",
+  "stock.stocktake_saved": "Document saved"
 }

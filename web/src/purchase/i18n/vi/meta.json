@@ -50,5 +50,12 @@
   "purchase.preview.org_unit": "Đơn vị",
   "purchase.preview.supplier": "Nhà cung cấp",
   "purchase.preview.total": "Tổng thanh toán (đ)",
-  "purchase.preview.warehouse": "Kho"
+  "purchase.preview.warehouse": "Kho",
+  "purchase.nav.approval_rules": "Quy trình duyệt",
+  "purchase.nav.goods_receipts": "Phiếu nhập kho",
+  "purchase.nav.group_config": "Cấu hình",
+  "purchase.nav.invoices": "Hoá đơn mua hàng",
+  "purchase.nav.orders": "Đơn mua hàng",
+  "purchase.nav.payments": "Phiếu chi",
+  "purchase.nav.suppliers": "Nhà cung cấp"
 }

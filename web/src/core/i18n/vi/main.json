@@ -27,7 +27,6 @@
   "core.user.revoke": "Thu hồi",
   "core.user.revoked": "Đã thu hồi vai trò.",
   "core.user.revoke_confirm": "Thu hồi vai trò {{role}}? Người dùng mất quyền ngay ở thao tác kế tiếp.",
-  "core.role.admin": "Quản trị hệ thống",
   "core.user.revoke_title": "Thu hồi vai trò?",
   "core.user.back": "Về danh sách người dùng",
   "core.org.description": "Pháp nhân, chi nhánh và phòng ban. Quyền cấp tại một đơn vị áp dụng cho cả các đơn vị bên dưới.",

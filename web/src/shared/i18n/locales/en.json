@@ -516,5 +516,9 @@
   "shared.partner.role.supplier": "Supplier",
   "shared.partner.role.active": "Active",
   "shared.partner.role.inactive": "Inactive",
-  "shared.partner.shared_identity": "Shares its name, tax code and contacts"
+  "shared.partner.shared_identity": "Shares its name, tax code and contacts",
+  "shared.history.approval.withdrawn": "Approval request withdrawn",
+  "shared.history.record.cancel_requested": "Cancellation requested",
+  "shared.history.attachment.downloaded": "Attachment downloaded",
+  "shared.history.printing.printed": "Document printed"
 }

@@ -17,5 +17,8 @@
   "stock.preview.from_warehouse": "From warehouse",
   "stock.preview.to_warehouse": "To warehouse",
   "stock.nav.stocktakes": "Stocktakes",
-  "stock.stocktake.name": "Stocktake"
+  "stock.stocktake.name": "Stocktake",
+  "stock.role.viewer": "Stock viewer",
+  "stock.role.admin": "Stock admin",
+  "stock.warehouse.code_series": "Warehouses"
 }
