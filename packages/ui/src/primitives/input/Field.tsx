@@ -44,14 +44,27 @@ export function Field({
   errorId,
   labelId,
   controlId,
+  onPointerDown,
+  onBlur,
   ...props
 }: FieldComponentProps) {
   const errorShown = React.useContext(ErrorShown)
+  // CSS cannot tell a clicked input from a tabbed one: :focus-visible matches both.
+  const [pointerFocus, setPointerFocus] = React.useState(false)
   return (
     <BaseField.Root
       invalid={!!error}
       disabled={disabled}
       data-read-only={readOnly ? '' : undefined}
+      data-pointer-focus={readOnly && pointerFocus ? '' : undefined}
+      onPointerDown={(event) => {
+        onPointerDown?.(event)
+        if (readOnly) setPointerFocus(true)
+      }}
+      onBlur={(event) => {
+        onBlur?.(event)
+        setPointerFocus(false)
+      }}
       className={cx(styles.root, className)}
       {...props}
     >

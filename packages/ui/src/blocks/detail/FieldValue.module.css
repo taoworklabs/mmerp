@@ -10,12 +10,11 @@
   gap: var(--mmerp-space-xs);
   font-size: var(--mmerp-font-size-xs);
   line-height: var(--mmerp-line-height-xs);
-  font-weight: var(--mmerp-font-weight-semibold);
+  font-weight: var(--mmerp-font-weight-regular);
   color: var(--mmerp-color-dimmed);
 }
 
 .note {
-  font-weight: var(--mmerp-font-weight-regular);
   color: var(--mmerp-color-success-light-color);
 }
 
@@ -33,10 +32,12 @@
   min-width: 0;
   font-size: var(--mmerp-font-size-sm);
   line-height: var(--mmerp-line-height-sm);
+  font-weight: var(--mmerp-font-weight-medium);
   overflow-wrap: anywhere;
 }
 
 .value[data-empty] {
+  font-weight: var(--mmerp-font-weight-regular);
   color: var(--mmerp-color-placeholder);
 }
 

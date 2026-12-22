@@ -96,7 +96,16 @@ export function Select({
       {/* The visible control box: the trigger (and the clear button, when clearable) are siblings
           inside it, never nested — a <button> cannot contain another interactive descendant. */}
       <div className={textInputStyles.wrapper} data-mmerp-control="" data-error={error ? '' : undefined} data-disabled={disabled ? '' : undefined}>
-        <BaseSelect.Root<string> items={data} value={value} onValueChange={onChange} onOpenChange={setOpen} disabled={disabled} readOnly={readOnly}>
+        {/* Base UI locks only the value of a read-only list; here the list stays shut too. */}
+        <BaseSelect.Root<string>
+          items={data}
+          value={value}
+          onValueChange={onChange}
+          open={open && !readOnly}
+          onOpenChange={(next) => setOpen(next && !readOnly)}
+          disabled={disabled}
+          readOnly={readOnly}
+        >
           <BaseSelect.Trigger
             ref={mergeRefs(triggerRef, ref)}
             className={textInputStyles.input}
