@@ -178,7 +178,7 @@ Shifts and punches are plain data, not documents: payroll never reads them, so t
 ### Input snapshot
 
 - On creation, the payroll reads contracts, timesheets, overtime requests (from the start of the year, to accumulate the year's tax-exempt hours), leave requests and legal parameters, then stores all inputs in `payroll_lines`.
-- `inputs_hash` is a hash of every non-sensitive input: legal parameters, work calendar, rounding mode, minimum wage region, hire and termination dates, dependants hash, source documents with their `version`, actual days worked, leave requests, overtime requests. The legal parameter version is not stored separately; the parameters go into the hash.
+- `inputs_hash` is a hash of every non-sensitive input: legal parameters, work calendar, rounding mode, minimum wage region, hire and termination dates, dependants hash, whether an earlier profile takes the month's deductions, source documents with their `version`, actual days worked, leave requests, overtime requests. The legal parameter version is not stored separately; the parameters go into the hash.
 - The list of source documents and each one's `version` is also written to `payroll_sources`, but not used for comparison.
 
 ### When sources change
@@ -254,7 +254,7 @@ How the first release calculates. Every figure below is checked by the **payroll
 
 ### Personal income tax
 
-- Everyone is withheld monthly under the progressive schedule, with the full personal deduction even in the month of hire or termination. Non-residents and contracts under 3 months are not in the first release.
+- Everyone is withheld monthly under the progressive schedule, with the full personal deduction even in the month of hire or termination, taken once by someone paid on two profiles (see [Rehire](#rehire-and-moving-to-another-legal-entity)). Non-residents and contracts under 3 months are not in the first release.
 - Tax-exempt income: overtime and night-work pay within the limit (40 hours/month, 200 hours/year, or 300 hours for permitted industries); pay for untaken annual leave paid on termination; benefits with the tax-exempt flag. Overtime beyond the limit is fully taxable, so the payroll accumulates overtime hours over the year and warns when the limit is exceeded.
 - Taxable income is recognised in the period it is paid.
 
@@ -290,7 +290,7 @@ An employee transfer (`hrm.transfer`) changes an employee's org unit, job title 
 - One transfer not yet posted per employee (`transfer_exists`). Its date is after the employee's last move (`transfer_before_last`) and not after their termination date (`transfer_after_termination`); it must change something (`transfer_unchanged`) and may not close a loop of managers on its date or after any later move (`manager_cycle`).
 - **From the hire date**, a transfer rewrites the first entry instead of adding one: this is how a mistake made when creating the employee is corrected. The hire date itself stays before the first later move (`hire_after_transfer`).
 - **Within one legal entity** (`transfer_legal_entity`). To another legal entity, the employee leaves and is taken on there (see [Rehire](#rehire-and-moving-to-another-legal-entity)).
-- Posting writes the work history. The profile changes at once when the date is today or past; for a date ahead, the system job `hrm.placement` (hourly and at start) changes it when the date comes. Timesheets and payrolls already go by the work history, so they need not wait for it.
+- Posting writes the work history. The profile changes at once when the date is today or past; for a date ahead, the system job `hrm.placement` (hourly and at start) changes it when the date comes. The same job hands a rehired person's account over (see [Rehire](#rehire-and-moving-to-another-legal-entity)). Timesheets and payrolls already go by the work history, so they need not wait for it.
 - Posting and cancelling check the payroll periods from the date on. Cancelling takes the entry out and is refused once the employee has moved again (`transfer_not_last`) or while another transfer of theirs is not yet posted (`transfer_exists`).
 - The profile's "Điều chuyển" opens a new transfer (`create_transfer` in the employee's actions); the profile links to the one not yet posted.
 - The decision prints (`hrm.transfer`): employer, employee, date, reason, the old place and the new one; its grounds, articles and footer are text blocks administrators may edit.
@@ -302,8 +302,10 @@ Two legal entities are two employers, so moving between them is a termination at
 - Needs `hrm.employee.edit` and `hrm.employee.sensitive` at both units: the new profile takes the sensitive values not typed in and the dependants along.
 - The profile left must have a termination date (`rehire_not_left`), the new hire date is after it (`rehire_before_left`; `rehire_overlaps`, without the date, for who may not view that profile), and only one profile follows another (`employee_rehired`). A termination may not then be cancelled or end on or after the new hire date (`termination_rehired`).
 - Everything counted from the hire date starts again: annual leave, seniority, severance. Unused leave is paid out by the entity left.
-- The new profile has its own code. The linked account and the time clock code stay on the old profile until HR moves them by hand.
-- Not built: knowing the two as one person for PIT. In a month worked at both entities each payroll takes the full personal deduction, and both profiles may authorise a finalisation for the same year.
+- The new profile has its own code. On its hire date it takes over the linked account and the time clock code, each unless it already has one of its own: at once when the date is today or past, otherwise by the job `hrm.placement`. A punch imported later but dated before that hire date still goes to the profile left.
+- The employee keeps reading the payslips of the profile left, as long as the account on the new one is the account that moved (`former_user_id`); an account HR links by hand sees only the profile it is linked to.
+- PIT knows the two as one person. In a month an earlier profile is paid for too (employed in it under a posted contract, at any legal entity), only that profile takes the personal and dependant deductions; the later one takes none and its payroll line says so (`deducted_at_previous`). One person authorises one legal entity per year, whichever profile it is recorded on.
+- Not built: adding up the pay of the two profiles, for the monthly tax or the finalisation, even at one legal entity; and a former employee's later line, an adjustment paid after they left, still takes the full personal deduction.
 
 ## Termination
 
@@ -413,7 +415,7 @@ Excel files of the statutory filings, one legal entity and one period each, thro
 - Figures come only from the posted payrolls of the period (D02-LT: the month and the one before) and the employee profiles; a month without a posted payroll refuses the report (`report_payroll_missing`, naming the months). Nothing is stored.
 - Flat sheets: list forms have the official column headings, with their codes, as the first row; declaration forms are rows of indicator, code and value under the header fields. Each form version is its own layout in code; earlier periods are refused (`report_form_not_supported`).
 - D02-LT: insured salary positive now and not before is an increase ("Đi làm lại" only for who was insured on an earlier posted payroll of the legal entity), the reverse a decrease (the termination date, a move to another legal entity, or the 14-day rule), a changed amount an adjustment.
-- Finalisation: the authorising employees are those HR recorded for the legal entity and year (`hrm.pit_authorisations`, one legal entity per person per year, chosen among those on its posted payrolls of the year; the signed 08/UQ-QTT-TNCN is attached to the employee profile;); the year's tax uses the schedule in force on 31/12 with its monthly bounds × 12; at most 50,000 đồng still due is waived.
+- Finalisation: the authorising employees are those HR recorded for the legal entity and year (`hrm.pit_authorisations`, one legal entity per person per year, all their profiles counted, chosen among those on its posted payrolls of the year; the signed 08/UQ-QTT-TNCN is attached to the employee profile;); the year's tax uses the schedule in force on 31/12 with its monthly bounds × 12; at most 50,000 đồng still due is waived.
 - Every report needs `hrm.salary.view` at the legal entity and `hrm.employee.sensitive` at each employee's current unit, when it runs and at every download; identifiers read are audited (`hrm.employee_sensitive_exported`, `hrm.dependents_viewed`).
 - Not built: withholding certificates (electronic documents with a registered series and a digital signature, Decree 123/2020, Decree 70/2025), electronic filing.
 

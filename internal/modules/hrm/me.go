@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,6 +27,17 @@ func me(ctx context.Context) (store.EmployeeByUserRow, error) {
 		return self, ErrNotAnEmployee
 	}
 	return self, err
+}
+
+// myProfiles are the actor's own employee record and the earlier ones their account has held,
+// newest first.
+func myProfiles(ctx context.Context) ([]int64, error) {
+	actor, _ := platform.ActorFrom(ctx)
+	ids, err := store.OwnProfiles.Run(ctx, actor)
+	if err == nil && len(ids) == 0 {
+		return nil, ErrNotAnEmployee
+	}
+	return ids, err
 }
 
 // MyProfile returns the actor's ordinary fields and the contract in force today.
@@ -154,14 +166,14 @@ func (s *Service) MyDays(ctx context.Context, month string) (MyDays, error) {
 func (s *Service) MyPayslips(ctx context.Context) ([]MyPayslipSummary, error) {
 	out := []MyPayslipSummary{}
 	err := platform.InTx(ctx, func(ctx context.Context) error {
-		self, err := me(ctx)
+		ids, err := myProfiles(ctx)
 		if err != nil {
 			return err
 		}
-		if err := s.d.Audit.RecordFor(ctx, "hrm.own_payslips_viewed", audit.Ref{Type: employeeType, ID: self.ID}, nil); err != nil {
+		if err := s.d.Audit.RecordFor(ctx, "hrm.own_payslips_viewed", audit.Ref{Type: employeeType, ID: ids[0]}, nil); err != nil {
 			return err
 		}
-		rows, err := store.MyPostedPayrollLines.Run(ctx, self.ID)
+		rows, err := store.MyPostedPayrollLines.Run(ctx, ids)
 		if err != nil {
 			return err
 		}
@@ -170,7 +182,7 @@ func (s *Service) MyPayslips(ctx context.Context) ([]MyPayslipSummary, error) {
 			if err != nil {
 				return err
 			}
-			out = append(out, MyPayslipSummary{PayrollID: r.ID, PeriodStart: *platform.DatePtr(r.PeriodStart), Net: l.Result.Net})
+			out = append(out, MyPayslipSummary{PayrollID: r.ID, EmployeeID: r.EmployeeID, Employer: r.Employer, PeriodStart: *platform.DatePtr(r.PeriodStart), Net: l.Result.Net})
 		}
 		return nil
 	})
@@ -178,21 +190,25 @@ func (s *Service) MyPayslips(ctx context.Context) ([]MyPayslipSummary, error) {
 }
 
 // MyPayslip returns the actor's part of a posted payroll; the read is audited on the payroll.
-func (s *Service) MyPayslip(ctx context.Context, payrollID int64) (MyPayslip, error) {
+// employee picks one of their profiles, 0 the newest on it.
+func (s *Service) MyPayslip(ctx context.Context, payrollID, employee int64) (MyPayslip, error) {
 	var out MyPayslip
 	err := platform.InTx(ctx, func(ctx context.Context) error {
-		self, err := me(ctx)
+		ids, err := myProfiles(ctx)
 		if err != nil {
 			return err
 		}
-		r, err := store.MyPayrollLine.Run(ctx, store.MyPayrollLineParams{EmployeeID: self.ID, PayrollID: payrollID})
+		if employee != 0 {
+			ids = slices.DeleteFunc(ids, func(id int64) bool { return id != employee })
+		}
+		r, err := store.MyPayrollLine.Run(ctx, store.MyPayrollLineParams{Ids: ids, PayrollID: payrollID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return platform.ErrNotFound
 		}
 		if err != nil {
 			return err
 		}
-		if err := s.d.Audit.RecordFor(ctx, "hrm.own_payslip_viewed", audit.Ref{Type: payrollType, ID: payrollID}, map[string]any{"employee_id": self.ID}); err != nil {
+		if err := s.d.Audit.RecordFor(ctx, "hrm.own_payslip_viewed", audit.Ref{Type: payrollType, ID: payrollID}, map[string]any{"employee_id": r.EmployeeID}); err != nil {
 			return err
 		}
 		l, err := openLine(ctx, r.Data)
@@ -203,11 +219,11 @@ func (s *Service) MyPayslip(ctx context.Context, payrollID int64) (MyPayslip, er
 		if err != nil {
 			return err
 		}
-		out = MyPayslip{PayrollID: payrollID, Number: r.Number, PeriodStart: *platform.DatePtr(r.PeriodStart), StandardDays: l.Input.StandardDays,
+		out = MyPayslip{PayrollID: payrollID, EmployeeID: r.EmployeeID, Number: r.Number, PeriodStart: *platform.DatePtr(r.PeriodStart), StandardDays: l.Input.StandardDays,
 			PaidDays: l.Result.PaidDays.String(), OvertimeHours: l.Result.OvertimeHours.String(), Amounts: l.Result.PayrollAmounts,
 			Adjustments: []PayrollAdjustmentInput{}}
 		for _, a := range adjustments {
-			if a.EmployeeID == self.ID {
+			if a.EmployeeID == r.EmployeeID {
 				out.Adjustments = append(out.Adjustments, a.PayrollAdjustmentInput)
 			}
 		}

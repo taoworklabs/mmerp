@@ -295,7 +295,7 @@ func (s *Service) exportPIT05QTT(ctx context.Context, params json.RawMessage) (d
 }
 
 // deductedMonths is the first and last month (MM/YYYY) of paid, the YYYY-MM months an employee
-// had a posted payroll line in, sorted, that the payroll deducted the dependant in: by the
+// had a posted payroll line with deductions in, sorted, that the payroll deducted the dependant in: by the
 // payroll's own rule, from a set first month to the last, if any. ok is false for none.
 func deductedMonths(d DependentInput, paid []string) (first, last string, ok bool) {
 	for _, m := range paid {
@@ -349,7 +349,7 @@ func (s *Service) exportPIT05_3BK(ctx context.Context, params json.RawMessage) (
 	for _, e := range y.emps {
 		var paid []string
 		for _, m := range y.Months {
-			if _, ok := m.Lines[e.ID]; ok {
+			if l, ok := m.Lines[e.ID]; ok && !l.Input.DeductedAtPrevious {
 				paid = append(paid, m.Start.Format("2006-01"))
 			}
 		}

@@ -80,7 +80,15 @@ WHERE w.org_unit_id = @org_unit_id::bigint AND e.hire_date <= @period_end::date
 ORDER BY lower(e.code);
 
 -- name: EmployeesByAttendanceCodes :many
-SELECT id, attendance_code, org_unit_id FROM hrm.employees WHERE attendance_code = ANY(@codes::text[]);
+-- Who has each code, then the profiles before theirs, newest first.
+WITH RECURSIVE holder (code, id, org_unit_id, hire_date, previous_id, depth) AS (
+    SELECT e.attendance_code, e.id, e.org_unit_id, e.hire_date, e.previous_id, 0
+    FROM hrm.employees e WHERE e.attendance_code = ANY(@codes::text[])
+    UNION ALL
+    SELECT h.code, p.id, p.org_unit_id, p.hire_date, p.previous_id, h.depth + 1
+    FROM holder h JOIN hrm.employees p ON p.id = h.previous_id
+)
+SELECT h.code::text AS code, h.id, h.org_unit_id, h.hire_date FROM holder h ORDER BY h.code, h.depth;
 
 -- name: ImportPunches :execrows
 -- A punch already there is skipped, so a file can be imported again.

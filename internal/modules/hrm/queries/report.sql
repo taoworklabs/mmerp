@@ -24,6 +24,22 @@ WHERE pp.legal_entity_id = @legal_entity_id AND pp.period_start >= make_date(@ye
   AND pp.period_start <= make_date(@year::int, 12, 1)
 GROUP BY e.id, a.legal_entity_id ORDER BY lower(e.code);
 
+-- name: PITAuthorisedByOtherProfile :many
+-- The employees among @ids who authorised another legal entity for the year on another profile.
+WITH RECURSIVE earlier (employee_id, id) AS (
+    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = ANY(@ids::bigint[]) AND e.previous_id IS NOT NULL
+    UNION ALL
+    SELECT x.employee_id, p.previous_id FROM earlier x JOIN hrm.employees p ON p.id = x.id WHERE p.previous_id IS NOT NULL
+), later (employee_id, id) AS (
+    SELECT n.previous_id, n.id FROM hrm.employees n WHERE n.previous_id = ANY(@ids::bigint[])
+    UNION ALL
+    SELECT x.employee_id, n.id FROM later x JOIN hrm.employees n ON n.previous_id = x.id
+), other (employee_id, id) AS (
+    SELECT * FROM earlier UNION ALL SELECT * FROM later
+)
+SELECT DISTINCT o.employee_id::bigint AS employee_id FROM other o JOIN hrm.pit_authorisations a ON a.employee_id = o.id
+WHERE a.year = @year::int AND a.legal_entity_id <> @legal_entity_id::bigint;
+
 -- name: PITAuthorised :many
 SELECT employee_id FROM hrm.pit_authorisations WHERE legal_entity_id = $1 AND year = $2;
 

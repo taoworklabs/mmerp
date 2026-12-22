@@ -260,7 +260,14 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 		if err := s.recordChanges(ctx, "hrm.employee_created", id, store.HrmEmployee{}, row); err != nil || in.PreviousID == nil {
 			return err
 		}
-		return s.copyDependents(ctx, *in.PreviousID, id)
+		if err := s.copyDependents(ctx, *in.PreviousID, id); err != nil {
+			return err
+		}
+		today, err := s.d.Setting.Today(ctx)
+		if err != nil {
+			return err
+		}
+		return s.takeOver(ctx, id, today)
 	})
 	return id, err
 }

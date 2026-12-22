@@ -49,8 +49,8 @@ SELECT l.employee_id, l.org_unit_id, l.data, e.code, e.full_name
 FROM hrm.payroll_lines l JOIN hrm.employees e ON e.id = l.employee_id
 WHERE l.payroll_id = $1 ORDER BY lower(e.code);
 
--- name: PayrollHasLine :one
-SELECT EXISTS (SELECT 1 FROM hrm.payroll_lines WHERE payroll_id = $1 AND employee_id = $2);
+-- name: PayrollEmployeesAmong :many
+SELECT employee_id FROM hrm.payroll_lines WHERE payroll_id = @payroll_id AND employee_id = ANY(@ids::bigint[]);
 
 -- name: DeletePayrollSources :exec
 DELETE FROM hrm.payroll_sources WHERE payroll_id = $1;
@@ -162,6 +162,20 @@ ORDER BY c.employee_id, c.start_date, c.id;
 
 -- name: PayrollDependents :many
 SELECT employee_id, data FROM hrm.dependents WHERE employee_id = ANY(@ids::bigint[]) ORDER BY employee_id, id;
+
+-- name: DeductedAtPrevious :many
+-- The employees among @ids with an earlier profile paid for the period too, by any legal
+-- entity: employed in it under a posted contract.
+WITH RECURSIVE earlier (employee_id, id, previous_id) AS (
+    SELECT e.id, p.id, p.previous_id FROM hrm.employees e JOIN hrm.employees p ON p.id = e.previous_id WHERE e.id = ANY(@ids::bigint[])
+    UNION ALL
+    SELECT x.employee_id, p.id, p.previous_id FROM earlier x JOIN hrm.employees p ON p.id = x.previous_id
+)
+SELECT DISTINCT x.employee_id FROM earlier x JOIN hrm.employees p ON p.id = x.id
+WHERE p.hire_date <= @period_end::date AND p.termination_date >= @period_start::date
+  AND EXISTS (SELECT 1 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id
+              WHERE c.employee_id = p.id AND c.parent_id IS NULL AND d.status = 'posted'
+                AND c.start_date <= @period_end AND (c.end_date IS NULL OR c.end_date >= @period_start));
 
 -- name: PayrollLeaveBalances :many
 SELECT employee_id, days::text AS days FROM hrm.leave_balances WHERE employee_id = ANY(@ids::bigint[]) AND year = @year;

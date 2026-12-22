@@ -84,6 +84,42 @@ func hiredAfter(hire pgtype.Date, prev store.HrmEmployee) error {
 	return nil
 }
 
+// takeOver moves the account and the time clock code of the profile id follows to it, those it
+// has none of its own of, once it is hired by date.
+func (s *Service) takeOver(ctx context.Context, id int64, date pgtype.Date) error {
+	e, err := store.LockEmployee.Run(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !e.PreviousID.Valid || e.HireDate.Time.After(date.Time) {
+		return nil
+	}
+	prev, err := store.LockEmployee.Run(ctx, e.PreviousID.Int64)
+	if err != nil {
+		return err
+	}
+	to, from := e, prev
+	if !e.UserID.Valid && prev.UserID.Valid {
+		to.UserID, from.UserID, from.FormerUserID = prev.UserID, pgtype.Int8{}, prev.UserID
+	}
+	if !e.AttendanceCode.Valid {
+		to.AttendanceCode, from.AttendanceCode = prev.AttendanceCode, pgtype.Text{}
+	}
+	if to.UserID == e.UserID && to.AttendanceCode == e.AttendanceCode {
+		return nil
+	}
+	// Both are unique, so the old profile lets go first.
+	for _, c := range []struct{ old, row store.HrmEmployee }{{prev, from}, {e, to}} {
+		if err := store.SetEmployeeIdentity.Run(ctx, store.SetEmployeeIdentityParams{ID: c.row.ID, UserID: c.row.UserID, AttendanceCode: c.row.AttendanceCode, FormerUserID: c.row.FormerUserID}); err != nil {
+			return err
+		}
+		if err := s.recordChanges(ctx, "hrm.employee_updated", c.row.ID, c.old, c.row); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // copyDependents gives the new profile the dependants of the one it follows.
 func (s *Service) copyDependents(ctx context.Context, from, to int64) error {
 	rows, err := store.ListDependents.Run(ctx, from)

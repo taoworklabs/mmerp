@@ -45,6 +45,7 @@ type HrmEmployee struct {
 	EmergencyRelation   pgtype.Text
 	EmergencyPhone      pgtype.Text
 	PreviousID          pgtype.Int8
+	FormerUserID        pgtype.Int8
 }
 
 type HrmJobTitle struct {

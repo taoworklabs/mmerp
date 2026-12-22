@@ -352,7 +352,7 @@ func (q *Queries) FollowingEmployee(ctx context.Context, previousID pgtype.Int8)
 }
 
 const getEmployee = `-- name: GetEmployee :one
-SELECT e.id, e.code, e.full_name, e.date_of_birth, e.gender, e.phone, e.email, e.address, e.org_unit_id, e.manager_id, e.user_id, e.hire_date, e.termination_date, e.national_id, e.social_insurance_no, e.tax_code, e.bank_account, e.shift_type_id, e.attendance_code, e.version, e.job_title_id, e.national_id_issued_on, e.national_id_issued_by, e.national_id_expires_on, e.bank_name, e.emergency_name, e.emergency_relation, e.emergency_phone, e.previous_id, u.name AS org_unit_name, m.code AS manager_code, m.full_name AS manager_name, a.login AS user_login,
+SELECT e.id, e.code, e.full_name, e.date_of_birth, e.gender, e.phone, e.email, e.address, e.org_unit_id, e.manager_id, e.user_id, e.hire_date, e.termination_date, e.national_id, e.social_insurance_no, e.tax_code, e.bank_account, e.shift_type_id, e.attendance_code, e.version, e.job_title_id, e.national_id_issued_on, e.national_id_issued_by, e.national_id_expires_on, e.bank_name, e.emergency_name, e.emergency_relation, e.emergency_phone, e.previous_id, e.former_user_id, u.name AS org_unit_name, m.code AS manager_code, m.full_name AS manager_name, a.login AS user_login,
        j.name AS job_title_name
 FROM hrm.employees e
 JOIN iam.org_units u ON u.id = e.org_unit_id
@@ -392,6 +392,7 @@ type GetEmployeeRow struct {
 	EmergencyRelation   pgtype.Text
 	EmergencyPhone      pgtype.Text
 	PreviousID          pgtype.Int8
+	FormerUserID        pgtype.Int8
 	OrgUnitName         string
 	ManagerCode         pgtype.Text
 	ManagerName         pgtype.Text
@@ -432,6 +433,7 @@ func (q *Queries) GetEmployee(ctx context.Context, id int64) (GetEmployeeRow, er
 		&i.EmergencyRelation,
 		&i.EmergencyPhone,
 		&i.PreviousID,
+		&i.FormerUserID,
 		&i.OrgUnitName,
 		&i.ManagerCode,
 		&i.ManagerName,
@@ -475,7 +477,7 @@ func (q *Queries) IsManager(ctx context.Context, arg IsManagerParams) (bool, err
 }
 
 const lockEmployee = `-- name: LockEmployee :one
-SELECT id, code, full_name, date_of_birth, gender, phone, email, address, org_unit_id, manager_id, user_id, hire_date, termination_date, national_id, social_insurance_no, tax_code, bank_account, shift_type_id, attendance_code, version, job_title_id, national_id_issued_on, national_id_issued_by, national_id_expires_on, bank_name, emergency_name, emergency_relation, emergency_phone, previous_id FROM hrm.employees WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, code, full_name, date_of_birth, gender, phone, email, address, org_unit_id, manager_id, user_id, hire_date, termination_date, national_id, social_insurance_no, tax_code, bank_account, shift_type_id, attendance_code, version, job_title_id, national_id_issued_on, national_id_issued_by, national_id_expires_on, bank_name, emergency_name, emergency_relation, emergency_phone, previous_id, former_user_id FROM hrm.employees WHERE id = $1 FOR NO KEY UPDATE
 `
 
 // NO KEY: serialises edits of the employee without blocking writes of rows that reference it.
@@ -512,8 +514,31 @@ func (q *Queries) LockEmployee(ctx context.Context, id int64) (HrmEmployee, erro
 		&i.EmergencyRelation,
 		&i.EmergencyPhone,
 		&i.PreviousID,
+		&i.FormerUserID,
 	)
 	return i, err
+}
+
+const lockPersonProfiles = `-- name: LockPersonProfiles :exec
+WITH RECURSIVE earlier (id, previous_id) AS (
+    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = ANY($1::bigint[])
+    UNION
+    SELECT p.id, p.previous_id FROM earlier x JOIN hrm.employees p ON p.id = x.previous_id
+), person (id) AS (
+    SELECT x.id FROM earlier x
+    UNION
+    SELECT n.id FROM person x JOIN hrm.employees n ON n.previous_id = x.id
+)
+SELECT e.id FROM hrm.employees e
+WHERE e.id IN (SELECT person.id FROM person)
+  AND (e.previous_id IS NOT NULL OR EXISTS (SELECT 1 FROM hrm.employees n WHERE n.previous_id = e.id))
+ORDER BY e.id DESC FOR NO KEY UPDATE OF e
+`
+
+// Every profile of the people among @ids who have more than one, the newest first as edits do.
+func (q *Queries) LockPersonProfiles(ctx context.Context, ids []int64) error {
+	_, err := q.db.Exec(ctx, lockPersonProfiles, ids)
+	return err
 }
 
 const managerUser = `-- name: ManagerUser :one
@@ -536,6 +561,55 @@ func (q *Queries) ManagerUser(ctx context.Context, arg ManagerUserParams) (pgtyp
 	var user_id pgtype.Int8
 	err := row.Scan(&user_id)
 	return user_id, err
+}
+
+const profilesToTakeOver = `-- name: ProfilesToTakeOver :many
+SELECT e.id FROM hrm.employees e JOIN hrm.employees p ON p.id = e.previous_id
+WHERE e.hire_date <= $1::date
+  AND (e.user_id IS NULL AND p.user_id IS NOT NULL OR e.attendance_code IS NULL AND p.attendance_code IS NOT NULL)
+ORDER BY e.id
+`
+
+// Profiles hired by a date that have yet to take the account or time clock code of the one before.
+func (q *Queries) ProfilesToTakeOver(ctx context.Context, onDate pgtype.Date) ([]int64, error) {
+	rows, err := q.db.Query(ctx, profilesToTakeOver, onDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setEmployeeIdentity = `-- name: SetEmployeeIdentity :exec
+UPDATE hrm.employees SET user_id = $2, attendance_code = $3, former_user_id = $4, version = version + 1 WHERE id = $1
+`
+
+type SetEmployeeIdentityParams struct {
+	ID             int64
+	UserID         pgtype.Int8
+	AttendanceCode pgtype.Text
+	FormerUserID   pgtype.Int8
+}
+
+func (q *Queries) SetEmployeeIdentity(ctx context.Context, arg SetEmployeeIdentityParams) error {
+	_, err := q.db.Exec(ctx, setEmployeeIdentity,
+		arg.ID,
+		arg.UserID,
+		arg.AttendanceCode,
+		arg.FormerUserID,
+	)
+	return err
 }
 
 const updateEmployee = `-- name: UpdateEmployee :exec

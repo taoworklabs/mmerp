@@ -3,6 +3,7 @@ package hrm
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
@@ -58,9 +59,9 @@ func (s *Service) importPunches(ctx context.Context, _ json.RawMessage, rows [][
 	if err != nil {
 		return nil, err
 	}
-	byCode := map[string]store.EmployeesByAttendanceCodesRow{}
+	byCode := map[string][]store.EmployeesByAttendanceCodesRow{}
 	for _, e := range found {
-		byCode[e.AttendanceCode.String] = e
+		byCode[e.Code] = append(byCode[e.Code], e)
 	}
 	var errs []dataio.RowError
 	var ids []int64
@@ -70,18 +71,24 @@ func (s *Service) importPunches(ctx context.Context, _ json.RawMessage, rows [][
 			continue
 		}
 		code := strings.TrimSpace(r[0])
-		e, ok := byCode[code]
+		profiles := byCode[code]
+		at, valid := cellTime(r[1], loc)
+		// A code moves to the next profile on its hire date; a punch from before is the earlier one's.
+		held := 0
+		if valid {
+			day := at.In(loc).Format(time.DateOnly)
+			held = max(0, slices.IndexFunc(profiles, func(e store.EmployeesByAttendanceCodesRow) bool { return *platform.DatePtr(e.HireDate) <= day }))
+		}
 		// Outside the actor's scope an employee does not exist, as everywhere else.
-		if !ok || !sc.Has(e.OrgUnitID) {
+		if len(profiles) == 0 || !sc.Has(profiles[held].OrgUnitID) {
 			errs = append(errs, dataio.RowError{Row: i, Code: "unknown_attendance_code", Params: map[string]any{"code": code}})
 			continue
 		}
-		at, ok := cellTime(r[1], loc)
-		if !ok {
+		if !valid {
 			errs = append(errs, dataio.RowError{Row: i, Code: "invalid_punch_time", Params: map[string]any{"value": r[1]}})
 			continue
 		}
-		ids, ats = append(ids, e.ID), append(ats, pgtype.Timestamptz{Time: at, Valid: true})
+		ids, ats = append(ids, profiles[held].ID), append(ats, pgtype.Timestamptz{Time: at, Valid: true})
 	}
 	if len(errs) > 0 {
 		return errs, nil

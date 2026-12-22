@@ -119,8 +119,8 @@ func (s *Service) ownsPart(ctx context.Context, t Template, ref record.Ref, key 
 	if err != nil || d.Status != record.Posted {
 		return false, err
 	}
-	owner, err := t.Owner(ctx, ref.ID)
-	return owner != 0 && owner == key, err
+	owned, err := t.Owner(ctx, ref.ID)
+	return err == nil && slices.Contains(owned, key), err
 }
 
 // render draws the asked parts of a record, a page or more each, and audits the print on

@@ -443,7 +443,8 @@ func (w *placementWorker) Work(ctx context.Context, _ *river.Job[placementArgs])
 	return w.s.PlaceEmployees(ctx, *platform.DatePtr(today))
 }
 
-// PlaceEmployees puts the transfers whose date has come on the profiles, each employee in its
+// PlaceEmployees puts the transfers whose date has come on the profiles, and moves the account
+// and time clock code to the new profile of who is hired again by then, each employee in its
 // own transaction. A failing one does not stop the others; the next run retries it.
 func (s *Service) PlaceEmployees(ctx context.Context, today string) error {
 	// A disabled product stays read-only.
@@ -465,6 +466,15 @@ func (s *Service) PlaceEmployees(ctx context.Context, today string) error {
 			return s.placeEmployee(ctx, e, on)
 		}); err != nil {
 			errs = append(errs, fmt.Errorf("transfer of employee %d: %w", id, err))
+		}
+	}
+	rehired, err := store.ProfilesToTakeOver.Run(ctx, on)
+	if err != nil {
+		return errors.Join(append(errs, err)...)
+	}
+	for _, id := range rehired {
+		if err := platform.InTx(ctx, func(ctx context.Context) error { return s.takeOver(ctx, id, on) }); err != nil {
+			errs = append(errs, fmt.Errorf("take over by employee %d: %w", id, err))
 		}
 	}
 	return errors.Join(errs...)

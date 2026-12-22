@@ -162,15 +162,24 @@ func (q *Queries) EmployeeShifts(ctx context.Context, employeeIds []int64) ([]Em
 }
 
 const employeesByAttendanceCodes = `-- name: EmployeesByAttendanceCodes :many
-SELECT id, attendance_code, org_unit_id FROM hrm.employees WHERE attendance_code = ANY($1::text[])
+WITH RECURSIVE holder (code, id, org_unit_id, hire_date, previous_id, depth) AS (
+    SELECT e.attendance_code, e.id, e.org_unit_id, e.hire_date, e.previous_id, 0
+    FROM hrm.employees e WHERE e.attendance_code = ANY($1::text[])
+    UNION ALL
+    SELECT h.code, p.id, p.org_unit_id, p.hire_date, p.previous_id, h.depth + 1
+    FROM holder h JOIN hrm.employees p ON p.id = h.previous_id
+)
+SELECT h.code::text AS code, h.id, h.org_unit_id, h.hire_date FROM holder h ORDER BY h.code, h.depth
 `
 
 type EmployeesByAttendanceCodesRow struct {
-	ID             int64
-	AttendanceCode pgtype.Text
-	OrgUnitID      int64
+	Code      string
+	ID        int64
+	OrgUnitID int64
+	HireDate  pgtype.Date
 }
 
+// Who has each code, then the profiles before theirs, newest first.
 func (q *Queries) EmployeesByAttendanceCodes(ctx context.Context, codes []string) ([]EmployeesByAttendanceCodesRow, error) {
 	rows, err := q.db.Query(ctx, employeesByAttendanceCodes, codes)
 	if err != nil {
@@ -180,7 +189,12 @@ func (q *Queries) EmployeesByAttendanceCodes(ctx context.Context, codes []string
 	var items []EmployeesByAttendanceCodesRow
 	for rows.Next() {
 		var i EmployeesByAttendanceCodesRow
-		if err := rows.Scan(&i.ID, &i.AttendanceCode, &i.OrgUnitID); err != nil {
+		if err := rows.Scan(
+			&i.Code,
+			&i.ID,
+			&i.OrgUnitID,
+			&i.HireDate,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

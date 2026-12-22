@@ -74,6 +74,47 @@ func (q *Queries) CreatePayroll(ctx context.Context, arg CreatePayrollParams) er
 	return err
 }
 
+const deductedAtPrevious = `-- name: DeductedAtPrevious :many
+WITH RECURSIVE earlier (employee_id, id, previous_id) AS (
+    SELECT e.id, p.id, p.previous_id FROM hrm.employees e JOIN hrm.employees p ON p.id = e.previous_id WHERE e.id = ANY($3::bigint[])
+    UNION ALL
+    SELECT x.employee_id, p.id, p.previous_id FROM earlier x JOIN hrm.employees p ON p.id = x.previous_id
+)
+SELECT DISTINCT x.employee_id FROM earlier x JOIN hrm.employees p ON p.id = x.id
+WHERE p.hire_date <= $1::date AND p.termination_date >= $2::date
+  AND EXISTS (SELECT 1 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id
+              WHERE c.employee_id = p.id AND c.parent_id IS NULL AND d.status = 'posted'
+                AND c.start_date <= $1 AND (c.end_date IS NULL OR c.end_date >= $2))
+`
+
+type DeductedAtPreviousParams struct {
+	PeriodEnd   pgtype.Date
+	PeriodStart pgtype.Date
+	Ids         []int64
+}
+
+// The employees among @ids with an earlier profile paid for the period too, by any legal
+// entity: employed in it under a posted contract.
+func (q *Queries) DeductedAtPrevious(ctx context.Context, arg DeductedAtPreviousParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, deductedAtPrevious, arg.PeriodEnd, arg.PeriodStart, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var employee_id int64
+		if err := rows.Scan(&employee_id); err != nil {
+			return nil, err
+		}
+		items = append(items, employee_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deletePayroll = `-- name: DeletePayroll :exec
 DELETE FROM hrm.payrolls WHERE id = $1
 `
@@ -501,20 +542,33 @@ func (q *Queries) PayrollEmployees(ctx context.Context, arg PayrollEmployeesPara
 	return items, nil
 }
 
-const payrollHasLine = `-- name: PayrollHasLine :one
-SELECT EXISTS (SELECT 1 FROM hrm.payroll_lines WHERE payroll_id = $1 AND employee_id = $2)
+const payrollEmployeesAmong = `-- name: PayrollEmployeesAmong :many
+SELECT employee_id FROM hrm.payroll_lines WHERE payroll_id = $1 AND employee_id = ANY($2::bigint[])
 `
 
-type PayrollHasLineParams struct {
-	PayrollID  int64
-	EmployeeID int64
+type PayrollEmployeesAmongParams struct {
+	PayrollID int64
+	Ids       []int64
 }
 
-func (q *Queries) PayrollHasLine(ctx context.Context, arg PayrollHasLineParams) (bool, error) {
-	row := q.db.QueryRow(ctx, payrollHasLine, arg.PayrollID, arg.EmployeeID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+func (q *Queries) PayrollEmployeesAmong(ctx context.Context, arg PayrollEmployeesAmongParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, payrollEmployeesAmong, arg.PayrollID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var employee_id int64
+		if err := rows.Scan(&employee_id); err != nil {
+			return nil, err
+		}
+		items = append(items, employee_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const payrollLeaveBalances = `-- name: PayrollLeaveBalances :many

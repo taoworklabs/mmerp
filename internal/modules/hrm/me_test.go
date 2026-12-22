@@ -56,7 +56,7 @@ func TestMyPayslips(t *testing.T) {
 	list, err := f.hrm.MyPayslips(f.e)
 	f.check(err)
 	net := f.payrollDoc(posted).Lines[0].Net
-	if len(list) != 1 || list[0] != (hrm.MyPayslipSummary{PayrollID: posted, PeriodStart: "2026-04-01", Net: net}) {
+	if len(list) != 1 || list[0] != (hrm.MyPayslipSummary{PayrollID: posted, EmployeeID: f.emp, Employer: "C", PeriodStart: "2026-04-01", Net: net}) {
 		t.Fatalf("payslips %+v, want %d net %d", list, posted, net)
 	}
 	if n := f.auditCount("hrm.own_payslips_viewed"); n != 1 {
@@ -66,10 +66,10 @@ func TestMyPayslips(t *testing.T) {
 	if list, err := f.hrm.MyPayslips(f.e); err != nil || len(list) != 0 {
 		t.Fatalf("after cancelling: %+v %v", list, err)
 	}
-	if _, err := f.hrm.MyPayslip(f.e, posted); !errors.Is(err, platform.ErrNotFound) {
+	if _, err := f.hrm.MyPayslip(f.e, posted, 0); !errors.Is(err, platform.ErrNotFound) {
 		t.Fatalf("cancelled detail: %v", err)
 	}
-	if _, err := f.hrm.MyPayslip(f.e, draft); !errors.Is(err, platform.ErrNotFound) {
+	if _, err := f.hrm.MyPayslip(f.e, draft, 0); !errors.Is(err, platform.ErrNotFound) {
 		t.Fatalf("draft detail: %v", err)
 	}
 }
@@ -83,7 +83,7 @@ func TestMyPayslipMatchesPrint(t *testing.T) {
 	f.check(err)
 	f.wantJob(job, "completed")
 	f.check(f.send(id))
-	got, err := f.hrm.MyPayslip(f.e, id)
+	got, err := f.hrm.MyPayslip(f.e, id, 0)
 	f.check(err)
 	parts, err := f.hrm.Payslips(f.pay, id)
 	f.check(err)
@@ -92,7 +92,7 @@ func TestMyPayslipMatchesPrint(t *testing.T) {
 		t.Fatalf("parts %+v", parts)
 	}
 	f.check(json.Unmarshal(parts[0].Data, &want))
-	want.PayrollID = id
+	want.PayrollID, want.EmployeeID = id, f.emp
 	if !reflect.DeepEqual(got, want) || len(got.Adjustments) != 1 {
 		t.Fatalf("payslip %+v, printed %+v", got, want)
 	}
@@ -103,7 +103,7 @@ func TestMyPayslipOtherEmployee(t *testing.T) {
 	f := payrollAprilFixture(t)
 	id := f.payroll("2026-04")
 	f.check(f.send(id))
-	if _, err := f.hrm.MyPayslip(f.m, id); !errors.Is(err, platform.ErrNotFound) {
+	if _, err := f.hrm.MyPayslip(f.m, id, 0); !errors.Is(err, platform.ErrNotFound) {
 		t.Fatalf("other's payslip: %v", err)
 	}
 	if list, err := f.hrm.MyPayslips(f.m); err != nil || len(list) != 0 {
@@ -116,7 +116,7 @@ func TestMyPayslipAudited(t *testing.T) {
 	f := payrollAprilFixture(t)
 	id := f.payroll("2026-04")
 	f.check(f.send(id))
-	p, err := f.hrm.MyPayslip(f.e, id)
+	p, err := f.hrm.MyPayslip(f.e, id, 0)
 	f.check(err)
 	var data string
 	f.check(f.system.QueryRow(f.admin, `SELECT coalesce(data::text, '') FROM audit.log WHERE action = 'hrm.own_payslip_viewed' AND doc_id = $1`, id).Scan(&data))
@@ -205,6 +205,6 @@ func TestMeNotAnEmployee(t *testing.T) {
 	wantErr(t, err, "not_an_employee")
 	_, err = f.hrm.MyPayslips(x)
 	wantErr(t, err, "not_an_employee")
-	_, err = f.hrm.MyPayslip(x, 1)
+	_, err = f.hrm.MyPayslip(x, 1, 0)
 	wantErr(t, err, "not_an_employee")
 }

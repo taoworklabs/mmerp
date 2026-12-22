@@ -57,6 +57,9 @@ type payInput struct {
 	Dependents          int             `json:"dependents"`
 	// Days with both work and approved leave: the leave takes the balance, the work earns nothing.
 	WorkOnLeaveDays int `json:"work_on_leave_days,omitempty"`
+	// An earlier profile of the same person is paid for the month too and takes the personal
+	// and dependent deductions; Dependents is then 0.
+	DeductedAtPrevious bool `json:"deducted_at_previous,omitempty"`
 }
 
 func (a *PayrollAmounts) add(b PayrollAmounts) {
@@ -99,7 +102,8 @@ type payResult struct {
 	PaidDays      decimal.Decimal `json:"paid_days"`
 	OvertimeHours decimal.Decimal `json:"overtime_hours"`
 	// overtime_month_limit, overtime_year_limit: hours past the tax-free limits;
-	// work_on_leave_day: a day both worked and on approved leave.
+	// work_on_leave_day: a day both worked and on approved leave; deducted_at_previous: the
+	// personal and dependent deductions of the month are on the person's earlier profile.
 	Warnings []string `json:"warnings"`
 }
 
@@ -184,6 +188,9 @@ func calcPayroll(p params, mode platform.Rounding, in []payInput) []payResult {
 		if x.WorkOnLeaveDays > 0 {
 			out[i].Warnings = append(out[i].Warnings, "work_on_leave_day")
 		}
+		if x.DeductedAtPrevious {
+			out[i].Warnings = append(out[i].Warnings, "deducted_at_previous")
+		}
 	}
 	ot := col(func(i int) decimal.Decimal { return otPay[i] })
 	exemptOT := col(func(i int) decimal.Decimal { return otExempt[i] })
@@ -229,7 +236,9 @@ func calcPayroll(p params, mode platform.Rounding, in []payInput) []payResult {
 		a.InsuranceBase = platform.Round(base[i])
 		a.SocialInsurance, a.HealthInsurance, a.UnemploymentIns = si[i], hi[i], ui[i]
 		a.EmployerSocial, a.EmployerHealth, a.EmployerUnemploy, a.EmployerUnion = erSI[i], erHI[i], erUI[i], erUnion[i]
-		a.PersonalDeduction = personal
+		if !x.DeductedAtPrevious {
+			a.PersonalDeduction = personal
+		}
 		a.DependentDeduction = platform.Round(p.Dependent.Mul(decimal.NewFromInt(int64(x.Dependents))))
 		a.Taxable = max(0, a.Gross-a.Exempt-a.employeeInsurance()-a.PersonalDeduction-a.DependentDeduction)
 		for _, s := range x.Segments {

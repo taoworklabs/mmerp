@@ -24,9 +24,13 @@ func (s *Service) PITAuthorisations(ctx context.Context, legalEntity int64, year
 	if err != nil {
 		return out, err
 	}
+	elsewhere, err := authorisedElsewhere(ctx, rows, legalEntity, year)
+	if err != nil {
+		return out, err
+	}
 	for _, r := range rows {
 		out.People = append(out.People, PITAuthorisationPerson{EmployeeID: r.ID, Code: r.Code, FullName: r.FullName, December: r.December,
-			Authorised: r.AuthorisedTo.Valid && r.AuthorisedTo.Int64 == legalEntity, Elsewhere: r.AuthorisedTo.Valid && r.AuthorisedTo.Int64 != legalEntity})
+			Authorised: r.AuthorisedTo.Valid && r.AuthorisedTo.Int64 == legalEntity, Elsewhere: elsewhere[r.ID]})
 	}
 	if ok, err := s.allowed(ctx, PermPayrollEdit, legalEntity); err != nil {
 		return out, err
@@ -34,6 +38,22 @@ func (s *Service) PITAuthorisations(ctx context.Context, legalEntity int64, year
 		out.AllowedActions = append(out.AllowedActions, "edit")
 	}
 	return out, nil
+}
+
+// authorisedElsewhere tells who of rows authorised another legal entity for the year, on this
+// profile or on another one of the same person.
+func authorisedElsewhere(ctx context.Context, rows []store.PITAuthorisationCandidatesRow, legalEntity int64, year int) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	ids := make([]int64, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+		out[r.ID] = r.AuthorisedTo.Valid && r.AuthorisedTo.Int64 != legalEntity
+	}
+	others, err := store.PITAuthorisedByOtherProfile.Run(ctx, store.PITAuthorisedByOtherProfileParams{Ids: ids, Year: int32(year), LegalEntityID: legalEntity})
+	for _, id := range others {
+		out[id] = true
+	}
+	return out, err
 }
 
 // SavePITAuthorisations replaces who authorised the legal entity for the year. Each must be on
@@ -46,7 +66,15 @@ func (s *Service) SavePITAuthorisations(ctx context.Context, legalEntity int64, 
 		if err := s.require(ctx, PermPayrollEdit, legalEntity); err != nil {
 			return err
 		}
+		// Two legal entities may record two profiles of one person at once.
+		if err := store.LockPersonProfiles.Run(ctx, employeeIDs); err != nil {
+			return err
+		}
 		rows, err := store.PITAuthorisationCandidates.Run(ctx, store.PITAuthorisationCandidatesParams{LegalEntityID: legalEntity, Year: int32(year)})
+		if err != nil {
+			return err
+		}
+		taken, err := authorisedElsewhere(ctx, rows, legalEntity, year)
 		if err != nil {
 			return err
 		}
@@ -57,8 +85,8 @@ func (s *Service) SavePITAuthorisations(ctx context.Context, legalEntity int64, 
 			if i < 0 {
 				return &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Params: map[string]any{"fields": []string{"employee_ids"}}}
 			}
-			if r := rows[i]; r.AuthorisedTo.Valid && r.AuthorisedTo.Int64 != legalEntity {
-				elsewhere = append(elsewhere, r.Code)
+			if taken[id] {
+				elsewhere = append(elsewhere, rows[i].Code)
 			}
 		}
 		if elsewhere != nil {

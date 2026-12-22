@@ -39,6 +39,8 @@ type basisEmployee struct {
 	LeaveBalance string `json:"leave_balance"`
 	// Allowance inputs of a termination posted in the period.
 	Allowance *allowanceBasis `json:"allowance,omitempty"`
+	// Omitted when false, like StartHalf below.
+	DeductedAtPrevious bool `json:"deducted_at_previous,omitempty"`
 }
 
 type basisLeave struct {
@@ -133,6 +135,10 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 		sum := sha256.Sum256(append(digests[d.EmployeeID], d.Data...))
 		digests[d.EmployeeID] = sum[:]
 	}
+	deducted, err := store.DeductedAtPrevious.Run(ctx, store.DeductedAtPreviousParams{Ids: ids, PeriodStart: pgStart, PeriodEnd: pgEnd})
+	if err != nil {
+		return b, err
+	}
 	balances, err := store.PayrollLeaveBalances.Run(ctx, store.PayrollLeaveBalancesParams{Ids: ids, Year: int32(start.Year())})
 	if err != nil {
 		return b, err
@@ -140,6 +146,7 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 	for i := range b.Employees {
 		e := &b.Employees[i]
 		e.Dependents = digests[e.ID]
+		e.DeductedAtPrevious = slices.Contains(deducted, e.ID)
 		if e.Leave != nil && *e.Leave <= pe {
 			for _, bal := range balances {
 				if bal.EmployeeID == e.ID {
@@ -278,7 +285,10 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 	std := cal.standardDays(start, end)
 	out := make([]payInput, len(b.Employees))
 	for i, e := range b.Employees {
-		x := payInput{StandardDays: std, Dependents: dependents[e.ID], Overtime: []overtimeDay{}}
+		x := payInput{StandardDays: std, Dependents: dependents[e.ID], Overtime: []overtimeDay{}, DeductedAtPrevious: e.DeductedAtPrevious}
+		if x.DeductedAtPrevious {
+			x.Dependents = 0
+		}
 		for _, a := range adjustments {
 			if a.EmployeeID == e.ID {
 				x.Adjustment += a.Amount
