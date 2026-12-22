@@ -335,19 +335,20 @@ func (q *Queries) EmployeesByCodes(ctx context.Context, codes []string) ([]Emplo
 }
 
 const followingEmployee = `-- name: FollowingEmployee :one
-SELECT id, hire_date FROM hrm.employees WHERE previous_id = $1
+SELECT id, hire_date, org_unit_id FROM hrm.employees WHERE previous_id = $1
 `
 
 type FollowingEmployeeRow struct {
-	ID       int64
-	HireDate pgtype.Date
+	ID        int64
+	HireDate  pgtype.Date
+	OrgUnitID int64
 }
 
 // The profile that follows this one, of the same person.
 func (q *Queries) FollowingEmployee(ctx context.Context, previousID pgtype.Int8) (FollowingEmployeeRow, error) {
 	row := q.db.QueryRow(ctx, followingEmployee, previousID)
 	var i FollowingEmployeeRow
-	err := row.Scan(&i.ID, &i.HireDate)
+	err := row.Scan(&i.ID, &i.HireDate, &i.OrgUnitID)
 	return i, err
 }
 

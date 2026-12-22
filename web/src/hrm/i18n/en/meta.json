@@ -234,5 +234,6 @@
   "hrm.error.rehire_before_left": "The hire date must be after the last day on the previous profile ({{date}}).",
   "hrm.error.rehire_overlaps": "The hire date overlaps this employee's earlier employment.",
   "hrm.error.employee_rehired": "A new profile already follows this one.",
+  "hrm.error.identity_rehired": "A new profile follows this one, and the account or time clock code would move to it. You need the same permission at the new profile's unit too.",
   "hrm.error.termination_rehired": "A new profile follows this one, so the termination must end before its hire date and cannot be cancelled."
 }

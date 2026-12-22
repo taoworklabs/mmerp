@@ -107,6 +107,25 @@ func TestRehireTakesAccountAndCode(t *testing.T) {
 	}
 	f.check(f.hrm.PlaceEmployees(f.admin, "2099-03-09"))
 	holder(f.emp)
+
+	// What is put on the old profile now moves on to the new one, so it needs rights there too;
+	// taking the account off does not.
+	onlyA := f.ctxFor("only_a", "hr@A")
+	link := func(login *string) error {
+		e, err := f.hrm.Employee(onlyA, f.emp)
+		f.check(err)
+		e.UserLogin = login
+		return f.hrm.UpdateEmployee(onlyA, f.emp, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}, e.Version)
+	}
+	wantErr(t, link(str("only_a")), "identity_rehired")
+	wantErr(t, f.hrm.SetEmployeeAttendance(onlyA, f.emp, hrm.EmployeeAttendance{AttendanceCode: str("0099"), Version: f.version(f.emp)}), "identity_rehired")
+	f.check(link(str("e")))
+	f.check(link(nil))
+	wantErr(t, link(str("e")), "identity_rehired")
+	e, err := f.hrm.Employee(hr, f.emp)
+	f.check(err)
+	e.UserLogin = str("e")
+	f.check(f.hrm.UpdateEmployee(hr, f.emp, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}, e.Version))
 	old, version := f.version(f.emp), f.version(id)
 	f.check(f.hrm.PlaceEmployees(f.admin, "2099-03-10"))
 	f.check(f.hrm.PlaceEmployees(f.admin, "2099-03-11"))

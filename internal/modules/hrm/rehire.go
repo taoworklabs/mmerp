@@ -23,6 +23,8 @@ var (
 	ErrRehireOverlaps = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "rehire_overlaps"}
 	// ErrTerminationRehired: the date would reach into the profile that follows.
 	ErrTerminationRehired = &platform.Error{Status: http.StatusConflict, Code: "termination_rehired"}
+	// ErrIdentityRehired: the account or time clock code would move on to a profile the actor may not edit.
+	ErrIdentityRehired = &platform.Error{Status: http.StatusForbidden, Code: "identity_rehired"}
 )
 
 // EmployeeRef names another profile of the same person.
@@ -118,6 +120,24 @@ func (s *Service) takeOver(ctx context.Context, id int64, date pgtype.Date) erro
 		}
 	}
 	return nil
+}
+
+// mayHandOver refuses giving the locked employee an account or time clock code unless the actor
+// has perm at the unit of every profile that follows: takeOver would move it on to them.
+func (s *Service) mayHandOver(ctx context.Context, id int64, perm string) error {
+	for {
+		next, err := store.FollowingEmployee.Run(ctx, pgtype.Int8{Int64: id, Valid: true})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if ok, err := s.allowed(ctx, perm, next.OrgUnitID); err != nil || !ok {
+			return platform.OrErr(err, ErrIdentityRehired)
+		}
+		id = next.ID
+	}
 }
 
 // copyDependents gives the new profile the dependants of the one it follows.

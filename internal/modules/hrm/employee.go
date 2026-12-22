@@ -350,6 +350,11 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store
 		if err != nil {
 			return err
 		}
+		if row.UserID.Valid && row.UserID != old.UserID {
+			if err := s.mayHandOver(ctx, id, PermEdit); err != nil {
+				return err
+			}
+		}
 		if row.HireDate != old.HireDate {
 			moved, err := store.FirstMove.Run(ctx, id)
 			if err != nil {

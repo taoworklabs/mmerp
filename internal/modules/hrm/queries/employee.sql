@@ -51,7 +51,7 @@ WHERE id = $1;
 
 -- name: FollowingEmployee :one
 -- The profile that follows this one, of the same person.
-SELECT id, hire_date FROM hrm.employees WHERE previous_id = $1;
+SELECT id, hire_date, org_unit_id FROM hrm.employees WHERE previous_id = $1;
 
 -- name: ProfilesToTakeOver :many
 -- Profiles hired by a date that have yet to take the account or time clock code of the one before.
