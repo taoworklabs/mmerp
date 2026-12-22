@@ -24,7 +24,7 @@ export function TimesheetPage() {
   const action = useAction()
   const fill = useDocumentMutation(timesheetDocType, id, timesheet.data?.version ?? 0)
 
-  const state = loaded(timesheet, t, { to: '/hrm/timesheets', label: t('hrm.timesheets.back') })
+  const state = loaded(timesheet, { to: '/hrm/timesheets', label: t('hrm.timesheets.back') })
   if (!state.ok) return state.fallback
   const ts = state.data
   const can = (a: string) => ts.allowed_actions.includes(a)

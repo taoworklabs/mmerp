@@ -241,7 +241,7 @@ A field that picks a business object (e.g. picking an employee) belongs to the a
 What `shared/ui` already has (see also Storybook), to use before building your own:
 
 - Actions and feedback: `useConfirm` (confirmation dialog), `useAction` (a region's action: confirm, error kept for the region, success toast), `notifySuccess`/`notifyError`/`notifyUndo` (`notify.tsx`).
-- States (`states.tsx`): `EmptyState`, `ErrorState`, `PageSkeleton`, `ContentSkeleton`, `ForbiddenPage`, `NotFoundPage`, `ReadOnlyBanner`; `QueryView` picks among them for a region fed by one query; `Notice` is a banner whose tone sets colour and icon.
+- States (`states.tsx`): `EmptyState`, `ErrorState`, `ErrorPage`, `PageSkeleton`, `ContentSkeleton`, `ForbiddenPage`, `NotFoundPage`, `ReadOnlyBanner`; `QueryView` picks among them for a region fed by one query; `Notice` is a banner whose tone sets colour and icon.
 - Menus: `MoreActions` holds `MenuAction`s (icon at text size, `danger` for an action that loses something).
 - Display: `DataTable`, `StatusBadge`, `CellGrid` (grid of inputs along two axes, like a timesheet), `DayGrid`/`PeriodNav` (calendar by day with a Month / Week switch), `TileGrid`/`LinkTile`, `CountList`/`CountRow`, `OrgUnitName`, `PersonName`/`PersonAvatar`.
 - Forms (`shared/ui/form`): `Form`, `FormSection`, `InputRow`, `FormActions`; fields `TextField`, `CodeField`, `PasswordField`, `CheckboxField`, `DateField`, `MonthField`, `FileField`, `SelectField`, `MultiSelectField`, `DecimalField`, `MoneyField`, `IntegerField`, `SensitiveField`, `SensitiveValue`, `OrgUnitField`, `LegalEntityField`, `RemoteSelectField`; filters `SearchInput`, `FilterChip`, `OrgUnitFilter`, `LegalEntityFilter`, `MonthFilter`, `DateFilter`, `YearFilter`, `RemoteFilter`.
@@ -281,7 +281,7 @@ Every table, page and panel handles all of the following states. The `shared/ui`
 | --- | --- |
 | Loading | Skeleton shaped like the layout, `aria-busy` |
 | Empty | Dashed-border frame, icon, one explanatory sentence, plus a create button if the user may create and the page does not already have that button. Empty because of filters shows "Không có kết quả" (No results) and a clear-filters button |
-| Error | Message by error code, plus a "Thử lại" (Retry) button |
+| Error | In place of the region: icon, message by error code and a "Thử lại" (Retry) button, framed like the empty state. A whole page that fails keeps the page frame, with a title and a link back to its list. A failed action is a banner above the content instead |
 | Forbidden | 403 page with an explanation; never hide silently |
 | Not found | 404 page. A record that does not exist (or is out of scope) links back to the list holding it; an unknown path goes back to the home page |
 | Read-only | Disabled product: banner (see App shell); write buttons disappear on their own through `allowed_actions` |

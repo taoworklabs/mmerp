@@ -15,7 +15,7 @@ export function CustomerPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
   const customer = useCustomer(id)
-  const state = loaded(customer, t, { to: '/sales/customers', label: t('sales.customers.back') })
+  const state = loaded(customer, { to: '/sales/customers', label: t('sales.customers.back') })
   if (!state.ok) return state.fallback
   // Keyed, so the drafts of one customer never carry over to the next.
   return <CustomerView key={state.data.id} customer={state.data} />

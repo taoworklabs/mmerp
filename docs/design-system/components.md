@@ -91,7 +91,7 @@ A document list filters by status with `DocumentStatusFilter` (`shared/document`
 
 ## Notice (banner)
 
-`Notice` (`@/shared/ui/Notice`): `tone` (`info`, `success`, `warning`, `danger`, `discovery`) picks the colour and the icon; `title` optional. Use for a warning about the data on screen, the result of a job, or the read-only notice (`ReadOnlyBanner`). It sits at the top of the region it is about. `danger` is announced (`role="alert"`); `announce="alert"` or `"polite"` makes another tone heard; `icon` replaces the tone's icon only for progress (a `Loader`). An error message alone is `ErrorState` (a `Notice` in `danger`, with Retry when given `onRetry`).
+`Notice` (`@/shared/ui/Notice`): `tone` (`info`, `success`, `warning`, `danger`, `discovery`) picks the colour and the icon; `title` optional. Use for a warning about the data on screen, the result of a job, or the read-only notice (`ReadOnlyBanner`). It sits at the top of the region it is about. `danger` is announced (`role="alert"`); `announce="alert"` or `"polite"` makes another tone heard; `icon` replaces the tone's icon only for progress (a `Loader`). An error message alone is `ErrorState` (a `Notice` in `danger`; given `onRetry` or `queries` it takes the place of the region that failed to load, with Retry).
 
 ```tsx
 {error && <ErrorState message={error} />}
@@ -206,7 +206,7 @@ The kit blocks under them (`SectionStack`, `FieldGrid` with `FieldCell` (`size="
 | `notifyUndo(message, undoLabel, onUndo)` | A reversible action that already took effect, with Undo, 5 seconds (`actions.md`): a success toast whose action button (`undoLabel`) calls `onUndo` |
 | `notifyError` | A background job failed: stays until closed. Errors of the current action go next to their cause, not here |
 | `QueryView` | A region fed by one query: `ContentSkeleton` while loading, `ErrorState` with Retry, `empty` when there is nothing, else `children(data)`. `select` shapes the data first (sort, flatten pages, filter); `noResults` shows when a filter empties a non-empty result; `notFound` answers a 404 |
-| `EmptyState`, `ErrorState`, `PageSkeleton`, `ContentSkeleton`, `ForbiddenPage`, `NotFoundPage`, `ReadOnlyBanner` | The states of a region (see `patterns.md`). `EmptyState`'s icon is a 24px glyph (`icon.empty`) in a 48px neutral circle; pass another Tabler icon with `icon` |
+| `EmptyState`, `ErrorState`, `ErrorPage`, `PageSkeleton`, `ContentSkeleton`, `ForbiddenPage`, `NotFoundPage`, `ReadOnlyBanner` | The states of a region (see `patterns.md`). `EmptyState`'s icon is a 24px glyph (`icon.empty`) in a 48px neutral circle; pass another Tabler icon with `icon` |
 | `Menu` | Secondary actions behind "…"; radius 8, overlay shadow |
 | `Tooltip` | Name of an icon-only control; radius 4 |
 | `Tabs` | Tabs of a `RecordPage` and the view tabs of a `ListPage` (`tabs`); the selected tab lives in the URL |

@@ -23,7 +23,7 @@ export function DocPage({ kind }: { kind: Kind }) {
   const list = `/sales/${pathOf(kind)}`
   const doc = useDoc(kind, id)
 
-  const state = loaded(doc, t, { to: list, label: t(`sales.${pathOf(kind)}.back`) })
+  const state = loaded(doc, { to: list, label: t(`sales.${pathOf(kind)}.back`) })
   if (!state.ok) return state.fallback
   const d = state.data
   const linked = d.order ?? d.quote

@@ -1,5 +1,6 @@
 import { Anchor, Button, Group, Page as KitPage, Paper, Skeleton, Stack, Text, ThemeIcon } from '@mmerp/ui'
-import { IconInbox, type Icon as TablerIcon } from '@tabler/icons-react'
+import { IconAlertCircle, IconInbox, type Icon as TablerIcon } from '@tabler/icons-react'
+import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -30,27 +31,62 @@ export function EmptyState({ title, description, action, icon: Icon = IconInbox 
   )
 }
 
-// ErrorState shows what failed, with text and an icon, and a way to retry. Given the queries a
-// region loads from, it shows the first failure and Retry refetches every query that failed.
-export function ErrorState(props: { message: string; onRetry?: () => void } | { queries: Retryable[] }) {
+type Failure = { message: string; onRetry?: () => void } | { queries: Retryable[] }
+
+// ErrorState shows what failed. Without a retry it is a banner over content that is still there;
+// with one the content itself could not load, so it takes the region's place, shaped like
+// EmptyState. Given the queries a region loads from, it shows the first failure and Retry
+// refetches every query that failed.
+export function ErrorState(props: Failure) {
   const { t } = useTranslation()
-  let message, onRetry
-  if ('queries' in props) {
-    const f = failure(props.queries)
-    message = errorText(t, f.error)
-    onRetry = f.retry
-  } else ({ message, onRetry } = props)
+  const { message, onRetry } = 'queries' in props ? fromQueries(props.queries, t) : props
+  if (onRetry) return <LoadError message={message} onRetry={onRetry} />
   return (
     <Notice tone="danger">
-      <Stack gap="xs" align="start">
-        <Text>{message}</Text>
-        {onRetry && (
+      <Text>{message}</Text>
+    </Notice>
+  )
+}
+
+// ErrorPage is ErrorState for a whole page: framed and titled like the 404 and 403 pages.
+// back points to the list the record would be in.
+export function ErrorPage({ queries, back }: { queries: Retryable[]; back?: { to: string; label: string } }) {
+  const { t } = useTranslation()
+  return (
+    <Page title={t('shared.state.page_failed')}>
+      <LoadError {...fromQueries(queries, t)} back={back} />
+    </Page>
+  )
+}
+
+function fromQueries(queries: Retryable[], t: TFunction) {
+  const f = failure(queries)
+  return { message: errorText(t, f.error), onRetry: f.retry }
+}
+
+function LoadError({ message, onRetry, back }: { message: string; onRetry: () => void; back?: { to: string; label: string } }) {
+  const { t } = useTranslation()
+  return (
+    <Paper withBorder padding="xl" className={classes.empty} role="alert">
+      <Stack align="center" gap="sm">
+        <ThemeIcon variant="light" tone="danger" size={48} circle aria-hidden>
+          <IconAlertCircle {...icon.empty} />
+        </ThemeIcon>
+        <Text align="center" className={classes.hint}>
+          {message}
+        </Text>
+        <Group gap="xs" justify="center">
           <Button variant="default" onClick={onRetry}>
             {t('shared.state.retry')}
           </Button>
-        )}
+          {back && (
+            <Button render={<Link to={back.to} />} variant="subtle">
+              {back.label}
+            </Button>
+          )}
+        </Group>
       </Stack>
-    </Notice>
+    </Paper>
   )
 }
 

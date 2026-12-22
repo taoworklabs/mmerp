@@ -14,7 +14,7 @@ export function JournalEntryPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
   const entities = useLegalEntities({}).options
-  const state = loaded(useJournalEntry(id), t, { to: list, label: t('accounting.entries.back') })
+  const state = loaded(useJournalEntry(id), { to: list, label: t('accounting.entries.back') })
   if (!state.ok) return state.fallback
   const d = state.data
   return (

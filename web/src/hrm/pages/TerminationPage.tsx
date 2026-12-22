@@ -14,7 +14,7 @@ export function TerminationPage() {
   const id = Number(useParams().id)
   const termination = useTermination(id)
 
-  const state = loaded(termination, t, { to: '/hrm/terminations', label: t('hrm.terminations.back') })
+  const state = loaded(termination, { to: '/hrm/terminations', label: t('hrm.terminations.back') })
   if (!state.ok) return state.fallback
   const x = state.data
   return (

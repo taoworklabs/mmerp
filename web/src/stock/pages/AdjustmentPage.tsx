@@ -12,7 +12,7 @@ const list = '/stock/adjustments'
 export function AdjustmentPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
-  const state = loaded(useAdjustment(id), t, { to: list, label: t('stock.adjustments.back') })
+  const state = loaded(useAdjustment(id), { to: list, label: t('stock.adjustments.back') })
   if (!state.ok) return state.fallback
   const d = state.data
   return (

@@ -80,7 +80,7 @@ list={{ query: list, table: {…}, empty: { title: t('sales.customers.empty'), d
 | Line of a table | The cell's field error (`lines.<i>.<field>`) | A quantity of 0 on line 3 |
 | Section or form | `ErrorState` at the top of the form; the section's error count | "Kỳ tháng 3 đã khóa sổ…" |
 | Region | `ErrorState` with Retry | A table that failed to load |
-| Page | `ErrorState` (via `loaded()`), `NotFoundPage`, `ForbiddenPage` | A record that does not exist |
+| Page | `ErrorPage` (via `loaded()`), `NotFoundPage`, `ForbiddenPage` | A record that does not exist |
 
 Error text comes from the API's code through `errorText(t, err)`; never a technical message, never the raw code.
 

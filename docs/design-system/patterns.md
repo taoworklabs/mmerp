@@ -99,7 +99,7 @@ Working example: `web/src/hrm/pages/LeavePage.tsx` with `hrm/components/LeaveDet
 
 ```tsx
 const doc = useDoc(kind, id)                                                       // the area's query hook
-const state = loaded(doc, t, { to: list, label: t('sales.quotes.back') })         // skeleton · not found with a link back · error
+const state = loaded(doc, { to: list, label: t('sales.quotes.back') })         // skeleton · not found with a link back · error
 if (!state.ok) return state.fallback
 const d = state.data
 return (

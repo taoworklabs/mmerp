@@ -19,7 +19,7 @@ export function NewDeliveryPage() {
 
 function NewDelivery({ order: id }: { order: number }) {
   const { t } = useTranslation()
-  const state = loaded(useDoc('order', id), t, { to: orders, label: t('sales.orders.back') })
+  const state = loaded(useDoc('order', id), { to: orders, label: t('sales.orders.back') })
   if (!state.ok) return state.fallback
   const order = state.data
   return (

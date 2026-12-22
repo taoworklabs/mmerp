@@ -19,7 +19,7 @@ export function PayslipPage() {
   const self = useLeaveSelf().data
   const q = useQuery({ queryKey: hrmKeys.me.payslip(id), queryFn: () => unwrap(api.GET('/hrm/me/payslips/{payroll_id}', { params: { path: { payroll_id: id } } })) })
   const list = { to: '/me/payslips', label: t('hrm.me.payslips.title') }
-  const state = loaded(q, t, { to: list.to, label: t('hrm.me.payslips.back') })
+  const state = loaded(q, { to: list.to, label: t('hrm.me.payslips.back') })
   if (!state.ok) return state.fallback
   const s = state.data
   const a = s.amounts

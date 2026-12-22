@@ -13,7 +13,7 @@ const list = '/sales/deliveries'
 export function DeliveryPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
-  const state = loaded(useDelivery(id), t, { to: list, label: t('sales.deliveries.back') })
+  const state = loaded(useDelivery(id), { to: list, label: t('sales.deliveries.back') })
   if (!state.ok) return state.fallback
   const d = state.data
   return (

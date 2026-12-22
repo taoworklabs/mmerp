@@ -28,7 +28,7 @@ export function UserPage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
   const user = useQuery({ queryKey: coreKeys.users.detail(id), queryFn: () => unwrap(api.GET('/users/{id}', { params: { path: { id } } })) })
-  const state = loaded(user, t, { to: '/admin/users', label: t('core.user.back') })
+  const state = loaded(user, { to: '/admin/users', label: t('core.user.back') })
   if (!state.ok) return state.fallback
   // Keyed, so the drafts of one user never carry over to the next.
   return <UserView key={state.data.id} user={state.data} />

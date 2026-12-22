@@ -12,7 +12,7 @@ const list = '/stock/stocktakes'
 export function StocktakePage() {
   const { t } = useTranslation()
   const id = Number(useParams().id)
-  const state = loaded(useStocktake(id), t, { to: list, label: t('stock.stocktakes.back') })
+  const state = loaded(useStocktake(id), { to: list, label: t('stock.stocktakes.back') })
   if (!state.ok) return state.fallback
   const d = state.data
   return (
