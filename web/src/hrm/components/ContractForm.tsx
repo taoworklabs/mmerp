@@ -54,7 +54,7 @@ export function ContractForm({ doc, employeeId, parent, onCreated }: Props) {
   const ro = doc ? !doc.allowed_actions.includes('edit') || hidden : false
   const mutation = useDocumentMutation(contractDocType, doc?.id ?? 0, doc?.version ?? 0)
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: {
       contract_type_id: doc ? String(doc.contract_type_id) : parent ? String(parent.contract_type_id) : null,
       start_date: doc?.start_date ?? null,

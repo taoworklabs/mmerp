@@ -48,7 +48,7 @@ export function OvertimeForm({ doc, self, chooseEmployee, onCreated }: Props) {
   // One id per opened form: sending it twice returns the document made the first time.
   const [requestId] = useState(() => crypto.randomUUID())
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: {
       employee_id: self ? String(self.id) : null,
       date: doc?.date ?? null,

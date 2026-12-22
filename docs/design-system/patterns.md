@@ -68,7 +68,7 @@ For a document. A new employee, customer or supplier is a record create page (be
 
 Working example: `web/src/sales/pages/NewReceiptPage.tsx` with `sales/components/ReceiptForm.tsx`.
 
-`CreatePage` (the breadcrumb to the list, the create gate) → `Form` (`mode: 'onBlur'`, `errorFields` for field error codes) → `FormSection`s → `FormActions` with `cancelTo` (the list), without `onCancel`. On success the form calls the `onCreated` `CreatePage` gives it: the new record refreshed, the toast, its page opened (`replace: true`). Without the create permission `CreatePage` shows `ForbiddenPage`. Details in `forms.md`.
+`CreatePage` (the breadcrumb to the list, the create gate) → `Form` (`mode: 'onTouched'`, `errorFields` for field error codes) → `FormSection`s → `FormActions` with `cancelTo` (the list), without `onCancel`. On success the form calls the `onCreated` `CreatePage` gives it: the new record refreshed, the toast, its page opened (`replace: true`). Without the create permission `CreatePage` shows `ForbiddenPage`. Details in `forms.md`.
 
 ## Record create page
 

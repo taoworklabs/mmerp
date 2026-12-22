@@ -98,7 +98,7 @@ export function DocForm({ kind, doc, onCreated }: Props) {
   const mutation = useDocumentMutation(docTypeOf(kind), doc?.id ?? 0, doc?.version ?? 0)
   // One id per opened form: sending it twice returns the document made the first time.
   const [requestId] = useState(() => crypto.randomUUID())
-  const form = useForm<Values>({ mode: 'onBlur', defaultValues: defaults(doc) })
+  const form = useForm<Values>({ mode: 'onTouched', defaultValues: defaults(doc) })
   // Rates the document's date allows.
   const date = form.watch('date')
   const editable = doc ? doc.allowed_actions.includes('edit') : true

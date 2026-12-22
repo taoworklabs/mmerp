@@ -75,7 +75,7 @@ function RowModal({ form: name, rows, index, onClose }: { form: StatementFormNam
   const { t } = useTranslation()
   const qc = useQueryClient()
   const row = index === 'new' ? undefined : rows[index]
-  const form = useForm<Values>({ mode: 'onBlur', defaultValues: { code: row?.code ?? '', label: row?.label ?? '', formula: row?.formula ?? '', bold: row?.bold ?? false } })
+  const form = useForm<Values>({ mode: 'onTouched', defaultValues: { code: row?.code ?? '', label: row?.label ?? '', formula: row?.formula ?? '', bold: row?.bold ?? false } })
   const [confirm, dialog] = useConfirm()
   async function remove() {
     const ok = await confirm({

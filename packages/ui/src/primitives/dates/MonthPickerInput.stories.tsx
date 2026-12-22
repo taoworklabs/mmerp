@@ -94,3 +94,27 @@ export const Required: Story = {
   args: { value: null, required: true },
   render: (args) => <Controlled {...args} />,
 }
+
+// Picking moves focus into the months and back; only leaving the field is a blur.
+export const BlurOnlyOnLeave: Story = {
+  tags: ['!dev', '!autodocs'],
+  args: { value: null, onBlur: fn() },
+  render: (args) => (
+    <>
+      <Controlled {...args} />
+      <button type="button">Sau</button>
+    </>
+  ),
+  play: async ({ canvasElement, args }) => {
+    const trigger = within(canvasElement).getByRole('button', { name: /Kỳ lương/ })
+    await userEvent.click(trigger)
+    const body = within(canvasElement.ownerDocument.body)
+    const grid = await body.findByRole('grid')
+    await waitFor(() => expect(grid).toContainElement(canvasElement.ownerDocument.activeElement as HTMLElement))
+    await userEvent.click(body.getByRole('gridcell', { name: 'Tháng 3' }))
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(args.onBlur).not.toHaveBeenCalled()
+    await userEvent.tab()
+    expect(args.onBlur).toHaveBeenCalledTimes(1)
+  },
+}

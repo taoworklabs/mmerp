@@ -104,7 +104,7 @@ function MailServerForm({ current }: { current: MailServer | null }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: {
       host: current?.host ?? '',
       port: current?.port ?? 587,

@@ -59,7 +59,7 @@ export function ReceiptForm({ doc, start, cancelTo, onCreated }: Props) {
   const [requestId] = useState(() => crypto.randomUUID())
   const initial = doc ? doc.allocations.map(toValues) : (start?.allocations ?? []).map(toValues)
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: {
       date: doc?.date ?? today(me.timezone),
       org_unit_id: idOf(doc?.org_unit_id ?? start?.orgUnit),

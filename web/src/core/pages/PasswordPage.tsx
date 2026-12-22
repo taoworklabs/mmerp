@@ -18,7 +18,7 @@ export default function PasswordPage() {
   const me = useMe()
   const navigate = useNavigate()
   const forced = me.must_change_password
-  const form = useForm<Values>({ mode: 'onBlur', defaultValues: { current: '', next: '', confirm: '' } })
+  const form = useForm<Values>({ mode: 'onTouched', defaultValues: { current: '', next: '', confirm: '' } })
   const [rules, setRules] = useState<string[]>([])
 
   async function save(v: Values) {

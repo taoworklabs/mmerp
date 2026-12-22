@@ -95,7 +95,7 @@ function ViewsMenu({ settings, onChange }: { settings: ListSettings; onChange: (
 
 function SaveView({ onSave, onCancel }: { onSave: (name: string) => Promise<unknown>; onCancel: () => void }) {
   const { t } = useTranslation()
-  const form = useForm<{ name: string }>({ defaultValues: { name: '' }, mode: 'onBlur' })
+  const form = useForm<{ name: string }>({ defaultValues: { name: '' }, mode: 'onTouched' })
   return (
     <Form form={form} onSubmit={(v) => onSave(v.name.trim())} errorFields={{ list_view_name_taken: 'name' }}>
       <TextField name="name" label={t('shared.views.name')} required maxLength={100} />

@@ -35,7 +35,7 @@ export function patchOf<M>(fields: Field<M>[], values: RecordValues): Partial<M>
 // useRecordForm is the form of a new record, starting from its blank model. An adapter makes it
 // itself when its fields hang on each other (a picked partner fills the identity and locks it).
 export function useRecordForm<M>(initial: M): RecordForm {
-  return useForm<RecordValues>({ mode: 'onBlur', defaultValues: { ...(initial as RecordValues) } })
+  return useForm<RecordValues>({ mode: 'onTouched', defaultValues: { ...(initial as RecordValues) } })
 }
 
 type Props<M> = {

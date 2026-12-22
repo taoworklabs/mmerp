@@ -73,7 +73,7 @@ export function StartsPage() {
 function StartModal({ start, writable, title, onClose }: { start: Start; writable: boolean; title: string; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const form = useForm<{ start_date: string | null }>({ mode: 'onBlur', defaultValues: { start_date: start.start_date ?? null } })
+  const form = useForm<{ start_date: string | null }>({ mode: 'onTouched', defaultValues: { start_date: start.start_date ?? null } })
   async function save(v: { start_date: string | null }) {
     await unwrap(api.PUT('/accounting/starts/{legal_entity_id}', { params: { path: { legal_entity_id: start.legal_entity_id } }, body: { start_date: v.start_date } }))
     // What is pending depends on the start date.

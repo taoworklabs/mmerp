@@ -54,7 +54,7 @@ There is no "Create another" option; series entry goes through Excel import.
 
 | When | What happens |
 | --- | --- |
-| Leaving a field (`mode: 'onBlur'`) | That field is checked; its error shows under it, linked by `aria-describedby` |
+| Leaving a field (`mode: 'onTouched'`) | That field is checked, and from then on at every change, so picking or typing a valid value clears the error at once; opening a field's own list or calendar is not leaving it. Its error shows under it, linked by `aria-describedby` |
 | Submit | Every field is checked; focus moves to the first invalid field; each `FormSection` title carries its error count; next to the submit button "N fields to fix · Go to next field" cycles through them |
 | Server answers with a code that names a field | `errorFields` maps the code onto that field (`{ customer_code_taken: 'code' }`); for a line, `lines.*.<field>` |
 | Server answers with anything else | A banner at the top of the form (`Form` does it); a document-level error (period locked) at the top of the page |

@@ -56,7 +56,7 @@ export function LeaveForm({ doc, self, chooseEmployee, onCreated }: Props) {
   const [requestId] = useState(() => crypto.randomUUID())
   const types = useLeaveTypes()
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: {
       employee_id: self ? String(self.id) : null,
       leave_type_id: doc ? String(doc.leave_type_id) : null,

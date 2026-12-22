@@ -100,7 +100,7 @@ function RuleModal({ rule, options, onClose }: { rule: Rule; options: { value: s
   const qc = useQueryClient()
   // A kind without a rule starts from what the applied chart template suggests.
   const account = rule.account_id ?? rule.suggested?.account_id
-  const form = useForm<Values>({ mode: 'onBlur', defaultValues: { account_id: account ? String(account) : null, side: rule.side ?? rule.suggested?.side ?? null } })
+  const form = useForm<Values>({ mode: 'onTouched', defaultValues: { account_id: account ? String(account) : null, side: rule.side ?? rule.suggested?.side ?? null } })
   async function save(v: Values) {
     await unwrap(
       api.PUT('/accounting/rules/{kind}', { params: { path: { kind: rule.kind } }, body: { account_id: Number(v.account_id), side: v.side as 'debit' | 'credit' } }),

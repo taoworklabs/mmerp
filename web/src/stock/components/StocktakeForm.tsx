@@ -135,7 +135,7 @@ export function StocktakeForm({ doc, onCreated }: Props) {
   const mutation = useDocumentMutation(stocktakeDocType, doc?.id ?? 0, doc?.version ?? 0)
   // One id per opened form: sending it twice returns the stocktake made the first time.
   const [requestId] = useState(() => crypto.randomUUID())
-  const form = useForm<Values>({ mode: 'onBlur', defaultValues: defaults(doc) })
+  const form = useForm<Values>({ mode: 'onTouched', defaultValues: defaults(doc) })
   const [confirm, confirmDialog] = useConfirm()
   // The last load stopped at what a stocktake takes; the rest of the warehouse is not listed.
   const [truncated, setTruncated] = useState(false)

@@ -61,7 +61,7 @@ export function SettingsPage() {
 function SettingModal({ entity, setting, onClose }: { entity: number; setting: LegalEntitySetting; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const form = useForm<{ value: string | null }>({ mode: 'onBlur', defaultValues: { value: setting.value } })
+  const form = useForm<{ value: string | null }>({ mode: 'onTouched', defaultValues: { value: setting.value } })
 
   async function save(v: { value: string | null }) {
     await unwrap(api.PUT('/legal-entities/{id}/settings/{key}', { params: { path: { id: entity, key: setting.key } }, body: { value: v.value ?? '' } }))

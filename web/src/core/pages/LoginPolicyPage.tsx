@@ -27,7 +27,7 @@ export function LoginPolicyPage() {
 function PolicyForm({ current }: { current: LoginPolicy }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const form = useForm<LoginPolicy>({ mode: 'onBlur', defaultValues: current })
+  const form = useForm<LoginPolicy>({ mode: 'onTouched', defaultValues: current })
 
   async function save(v: LoginPolicy) {
     await unwrap(

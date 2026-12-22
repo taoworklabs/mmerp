@@ -119,7 +119,7 @@ function RuleForm({ rule, basePath, roles, userOptions }: { rule: TypeRule; base
   const [error, setError] = useState<string | null>(null)
   const [selected, select] = useState<Selection>(null)
   const resolver = useMemo(() => problemsResolver(t), [t])
-  const form = useForm<RuleValues>({ mode: 'onBlur', defaultValues: toRuleValues(rule), resolver })
+  const form = useForm<RuleValues>({ mode: 'onTouched', defaultValues: toRuleValues(rule), resolver })
   const name = ruleLabel(t, rule)
   const params = { path: { doc_type: rule.doc_type }, query: { action: rule.action } }
   const allowed = rule.allowed_actions

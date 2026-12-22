@@ -81,7 +81,7 @@ function BlocksForm({ template, onClose }: { template: PrintTemplateBlocks; onCl
   const { t } = useTranslation()
   const qc = useQueryClient()
   const form = useForm<Values>({
-    mode: 'onBlur',
+    mode: 'onTouched',
     defaultValues: { blocks: Object.fromEntries(template.blocks.map((b) => [b.key, { vi: b.vi, en: b.en }])) },
   })
 

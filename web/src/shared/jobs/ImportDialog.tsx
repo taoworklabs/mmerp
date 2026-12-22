@@ -36,7 +36,7 @@ export function ImportDialog({ kind, params = {}, title, description, writes, on
     if (job !== null && !finished(status.data) && !status.isError) void followJob(qc, job, refresh)
     onClose()
   }
-  const form = useForm<{ file: File | null }>({ mode: 'onBlur', defaultValues: { file: null } })
+  const form = useForm<{ file: File | null }>({ mode: 'onTouched', defaultValues: { file: null } })
   const json = JSON.stringify(params)
 
   async function start(v: { file: File | null }) {
