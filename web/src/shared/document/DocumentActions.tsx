@@ -8,6 +8,8 @@ import { errorText } from '@/shared/i18n'
 import { ExportButton } from '@/shared/jobs'
 import { useConfirm } from '@/shared/ui/confirm'
 import { useUnsaved } from '@/shared/ui/form'
+import { MenuAction } from '@/shared/ui/MenuAction'
+import { MoreActions } from '@/shared/ui/MoreActions'
 import { notifySuccess } from '@/shared/ui/notify'
 import { icon } from '@/shared/ui/theme'
 import { useDocumentMutation } from './useDocumentMutation'
@@ -30,8 +32,8 @@ type Props = {
 }
 
 // DocumentActions draws the lifecycle buttons from allowed_actions and runs them: Submit is the
-// primary button, Delete and Cancel quiet red text that asks before acting. Print starts the
-// print of the document's template.
+// primary button, Delete and Cancel sit in the "…" menu, last as on a record, and ask before acting.
+// Print starts the print of the document's template.
 export function DocumentActions({ docType, id, version, number, actions, listPath, onError, printLabel, printKind }: Props) {
   const { t } = useTranslation()
   const { run, dialog } = useDocumentMutation(docType, id, version)
@@ -82,16 +84,6 @@ export function DocumentActions({ docType, id, version, number, actions, listPat
       {has('print') && (
         <ExportButton kind={printKind ?? `printing.${docType}`} params={{ id }} label={printLabel ?? t('shared.document.action.print')} icon={IconPrinter} />
       )}
-      {has('delete') && (
-        <Button variant="subtle" tone="danger" leftSection={<IconTrash {...icon.button} />} disabled={busy} onClick={() => void destructive('delete', remove)}>
-          {t('shared.document.action.delete')}
-        </Button>
-      )}
-      {has('cancel') && (
-        <Button variant="subtle" tone="danger" leftSection={<IconX {...icon.button} />} disabled={busy} onClick={() => void destructive('cancel', transition('cancelled'))}>
-          {t('shared.document.action.cancel')}
-        </Button>
-      )}
       {has('withdraw') && (
         <Button variant="default" leftSection={<IconArrowBackUp {...icon.button} />} disabled={busy} onClick={() => void withdraw()}>
           {t('shared.document.action.withdraw')}
@@ -102,6 +94,20 @@ export function DocumentActions({ docType, id, version, number, actions, listPat
         <Button leftSection={<IconSend {...icon.button} />} disabled={busy} onClick={() => void act('submit', transition('posted'))}>
           {t('shared.document.action.submit')}
         </Button>
+      )}
+      {(has('delete') || has('cancel')) && (
+        <MoreActions place="page">
+          {has('delete') && (
+            <MenuAction icon={IconTrash} danger disabled={busy} onClick={() => void destructive('delete', remove)}>
+              {t('shared.document.action.delete')}
+            </MenuAction>
+          )}
+          {has('cancel') && (
+            <MenuAction icon={IconX} danger disabled={busy} onClick={() => void destructive('cancel', transition('cancelled'))}>
+              {t('shared.document.action.cancel')}
+            </MenuAction>
+          )}
+        </MoreActions>
       )}
       {confirm}
       {dialog}

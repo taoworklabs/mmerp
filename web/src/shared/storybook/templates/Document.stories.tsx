@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { IconCalendarEvent } from '@tabler/icons-react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { defineFields, FieldEditProvider, FieldGroups, kinds, type FieldGroup } from '@/shared/detail'
-import { DocumentScreen } from '@/shared/document'
+import { DocumentScreen, type DocStatus } from '@/shared/document'
 import { sample, SampleDocument } from '@/shared/storybook/document'
 
 type Leave = { leave_type: string; start_date: string; end_date: string; days: string; reason: string | null }
@@ -29,12 +29,12 @@ const groups: FieldGroup<Leave>[] = [
 
 // LeaveRequest is a document page as an area builds one: DocumentScreen around the document's values,
 // its approval, attachments and activity read from the sample document.
-function LeaveRequest() {
+function LeaveRequest({ status = 'pending_approval', actions = ['withdraw'] }: { status?: DocStatus; actions?: string[] }) {
   return (
     <SampleDocument>
       <DocumentScreen
         docType={sample.type}
-        doc={{ id: sample.id, version: 3, number: 'NP-2026-00001', status: 'pending_approval', allowed_actions: ['withdraw'] }}
+        doc={{ id: sample.id, version: 3, number: 'NP-2026-00001', status, allowed_actions: actions }}
         list={{ label: 'Nghỉ phép', to: '/' }}
         subtitle={['Nguyễn Văn An', 'Kế toán', leave.leave_type]}
         subject="Nguyễn Văn An"
@@ -77,5 +77,21 @@ export const PendingApproval: Story = {
     await userEvent.click(await page.findByRole('button', { name: /^Chờ duyệt/ }))
     // The popover is outside the story's canvas.
     await waitFor(() => expect(within(document.body).getByRole('list', { name: 'Các bước duyệt' })).toBeVisible())
+  },
+}
+
+// A draft's header keeps Submit in sight; deleting it is in the "…" menu, and asks first.
+export const Draft: Story = {
+  args: { status: 'draft', actions: ['print', 'delete', 'submit'] },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await expect(await page.findByRole('button', { name: 'Gửi duyệt' })).toBeVisible()
+    await expect(page.queryByRole('button', { name: 'Xóa nháp' })).toBeNull()
+    await userEvent.click(page.getByRole('button', { name: 'Thao tác khác' }))
+    await userEvent.click(await page.findByRole('menuitem', { name: 'Xóa nháp' }))
+    const dialog = await page.findByRole('dialog', { name: 'Xóa nháp' })
+    await expect(within(dialog).getByText(/NP-2026-00001/)).toBeVisible()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Quay lại' }))
+    await waitFor(() => expect(page.queryByRole('dialog')).toBeNull())
   },
 }

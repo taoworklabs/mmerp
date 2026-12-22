@@ -6,15 +6,15 @@ What the user can do, where it sits, how it confirms and how it answers. Which a
 
 | Level | Look | Use |
 | --- | --- | --- |
-| Primary | `<Button>` (filled) | The one main action of a page, modal or region: Create, Save, Submit for approval, Approve. Rightmost |
+| Primary | `<Button>` (filled) | The one main action of a page, modal or region: Create, Save, Submit for approval, Approve. The last button, only the "…" menu after it |
 | Secondary | `variant="default"` (outlined) | Other actions of the same place: Print, Export, Discard changes (asks first; the confirm is red), Retry |
 | Quiet | `variant="subtle"` | Low-emphasis action among content: Add row, Change approver, Clear selection. The way out beside a primary button (Cancel in a form footer, "Quay lại" in a confirmation) is quiet grey: `variant="subtle" tone="neutral"` (`FormActions` and `useConfirm` do it) |
-| Destructive | `variant="subtle" tone="danger"` (red text) | Delete a draft, Cancel a document; always asks first |
+| Destructive | `MenuAction danger` in the page's "…" menu, or `variant="subtle" tone="danger"` (red text) in a section | Delete a draft, Cancel a document (both in the menu), Revoke; always asks first |
 | Destructive confirm | `tone="danger"` (filled red) | Only the confirm button of a confirmation dialog for a destructive step |
 | More | `MoreActions` ("…") | What does not earn a button |
 
 - **One primary per place.** A page header has at most one; a modal's footer one; a section none or one.
-- **At most three buttons** in a page header; the rest go into `MoreActions place="page"`, placed before the primary button. A table row puts every secondary action into its `menu` (`MoreActions` on the row) when it has two or more; a row with one action opens it on click.
+- **At most three buttons** in a page header; the rest go into `MoreActions place="page"`, always last, after the primary button. A table row puts every secondary action into its `menu` (`MoreActions` on the row) when it has two or more; a row with one action opens it on click.
 - **One size** (`components.md`): every button is the default `sm`, 30px, wherever it sits; a lesser action is quieter in style, not smaller.
 - Buttons are right-aligned in the page header, `TabContent`'s `actions`, section headers and footers.
 
@@ -24,10 +24,7 @@ What the user can do, where it sits, how it confirms and how it answers. Which a
   actions={
     <Group gap="xs">
       <ExportButton … />                         {/* secondary */}
-      <MoreActions place="page">
-        <MenuAction icon={IconShoppingCart} onClick={createOrder}>{t('sales.quote.create_order')}</MenuAction>
-      </MoreActions>
-      <DocumentActions … />                      {/* Delete (red text) · Withdraw · Submit (primary) */}
+      <DocumentActions … />                      {/* Print · Withdraw · Submit (primary) · "…" (Delete, Cancel) */}
     </Group>
   }
 >
@@ -35,17 +32,17 @@ What the user can do, where it sits, how it confirms and how it answers. Which a
 
 ## Lifecycle (status changes)
 
-A document moves between `draft`, `pending_approval`, `posted`, `cancelled` only through `DocumentActions`, which draws a verb button for each transition in `allowed_actions`:
+A document moves between `draft`, `pending_approval`, `posted`, `cancelled` only through `DocumentActions`, which draws a verb button, or an entry of its "…" menu, for each transition in `allowed_actions`:
 
 | Button | Look | Confirms |
 | --- | --- | --- |
 | Submit for approval ("Gửi duyệt") | Primary | No |
 | Withdraw ("Rút lại") | Secondary | Yes: it undoes the approvals given so far |
-| Delete draft ("Xóa nháp") | Red text | Yes, names the document |
-| Cancel document ("Hủy chứng từ") | Red text | Yes, names the document |
+| Delete draft ("Xóa nháp") | Red, in the "…" menu | Yes, names the document |
+| Cancel document ("Hủy chứng từ") | Red, in the "…" menu | Yes, names the document |
 | Approve / Reject | In the document page's header (`ApprovalDecision`) and the inbox's sticky decision bar; Reject asks for a reason | Reject yes |
 
-- Status changes are explicit verb buttons, never a status dropdown: the next step depends on approval rules and permissions the server decides.
+- Status changes are explicit verbs, never a status dropdown: the next step depends on approval rules and permissions the server decides.
 - When no lifecycle step is left, the area's follow-up action (Create order from a posted quotation) may be the page's primary button.
 - Every lifecycle action answers with a toast on success and a banner at the top of the page on failure (`onError`).
 - A document with unsaved edits must be saved before Submit or Withdraw: `DocumentActions` shows "Lưu thay đổi trước khi gửi duyệt hoặc rút lại." in the page banner instead of acting, while the save bar stays on screen. It knows through `UnsavedProvider` (set up by `DocumentPage`; every `Form` inside reports to it), so screens add nothing.

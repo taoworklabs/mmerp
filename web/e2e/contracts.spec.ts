@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { created, createUser, employee, password, signedInApi, runId, toFlow } from './api'
-import { admin, as, status } from './helpers'
+import { admin, as, cancelDocument, status } from './helpers'
 
 // One run: department Q with manager M; employees E, E2 and E3 report to M. HR users of Q: hr
 // (no salaries) and pay (with the payroll role); dir approves contracts.
@@ -160,8 +160,7 @@ test.describe('contracts', () => {
     await expect(table.getByRole('row').filter({ hasText: 'Phụ lục của' }).getByRole('button', { name: 'Thao tác khác' })).toHaveCount(0)
 
     await pay.goto(`/hrm/contracts/${original}`)
-    await pay.getByRole('button', { name: 'Hủy chứng từ' }).click()
-    await pay.getByRole('dialog').getByRole('button', { name: 'Hủy chứng từ' }).click()
+    await cancelDocument(pay)
     await expect(pay.getByText('Hợp đồng còn phụ lục. Hủy hoặc xóa các phụ lục trước.')).toBeVisible()
     await pay.reload()
     await status(pay, 'Có hiệu lực')

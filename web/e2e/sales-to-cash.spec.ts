@@ -214,7 +214,7 @@ test('with Sales disabled, an invoice still reads, with no write action', async 
   await signedIn(page, `http://localhost:8091/sales/invoices/${inv[1]!.id}`)
   await expect(page.getByRole('heading', { name: inv[1]!.number })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Thu tiền' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Hủy chứng từ' })).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('button', { name: 'Thao tác khác' })).toHaveCount(0)
 })
 
 async function customerOf() {
