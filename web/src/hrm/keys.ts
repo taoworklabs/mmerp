@@ -44,6 +44,8 @@ export const hrmKeys = {
     lists: () => ['hrm', 'overtimes', 'list'] as const,
     list: (q: OvertimeQuery) => ['hrm', 'overtimes', 'list', q] as const,
     detail: (id: number) => ['hrm', 'overtimes', 'detail', id] as const,
+    // Under lists: any request of the employee changes it.
+    hours: (id: number) => ['hrm', 'overtimes', 'list', 'hours', id] as const,
   },
   contracts: {
     all: () => ['hrm', 'contracts'] as const,

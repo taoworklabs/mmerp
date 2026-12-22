@@ -24,6 +24,7 @@ export type LeaveBalance = components['schemas']['LeaveBalance']
 export type LeaveSort = NonNullable<NonNullable<operations['list-leaves']['parameters']['query']>['sort']>
 export type TimesheetSort = NonNullable<NonNullable<operations['list-timesheets']['parameters']['query']>['sort']>
 export type Overtime = components['schemas']['Overtime']
+export type OvertimeHours = components['schemas']['OvertimeHours']
 export type OvertimeListItem = components['schemas']['OvertimeListItem']
 export type OvertimeSort = NonNullable<NonNullable<operations['list-overtimes']['parameters']['query']>['sort']>
 export type Contract = components['schemas']['Contract']

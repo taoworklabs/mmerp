@@ -3,6 +3,8 @@ import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
 import { EmployeeLink } from '../components/EmployeeLink'
 import { OvertimeForm } from '../components/OvertimeForm'
+import { OvertimeMonth } from '../components/OvertimeMonth'
+import { formatMonthShort } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { useOvertime } from '../hooks/useOvertime'
 import { overtimeDocType } from '../keys'
@@ -28,7 +30,9 @@ export function OvertimePage() {
         </EmployeeLink>,
       ]}
       subject={o.employee_name}
+      aside={[{ key: 'hours', title: t('hrm.overtime.hours_title', { month: formatMonthShort(o.date) }), content: <OvertimeMonth doc={o} /> }]}
       attachments
+      short
     >
       {/* Keyed by version: a reload after a conflict starts from the saved data. */}
       <OvertimeForm key={`${o.id}-${o.version}`} doc={o} />

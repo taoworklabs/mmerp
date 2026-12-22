@@ -18,6 +18,17 @@ WHERE id = @id;
 -- name: DeleteOvertimeRequest :exec
 DELETE FROM hrm.overtime_requests WHERE id = $1;
 
+-- name: OvertimeHoursBeside :one
+-- An employee's overtime around @date without request @id: approved in its month and year,
+-- waiting for approval in its month.
+SELECT coalesce(sum(r.day_hours + r.night_hours) FILTER (WHERE d.status = 'posted' AND date_trunc('month', r.date) = date_trunc('month', @date::date)), 0)::text AS month_approved,
+       coalesce(sum(r.day_hours + r.night_hours) FILTER (WHERE d.status = 'pending_approval' AND date_trunc('month', r.date) = date_trunc('month', @date::date)), 0)::text AS month_waiting,
+       coalesce(sum(r.day_hours + r.night_hours) FILTER (WHERE d.status = 'posted'), 0)::text AS year_approved
+FROM hrm.overtime_requests r
+JOIN record.documents d ON d.id = r.id
+WHERE r.employee_id = @employee_id AND r.id <> @id
+  AND r.date >= date_trunc('year', @date::date)::date AND r.date < (date_trunc('year', @date::date) + interval '1 year')::date;
+
 -- name: OvertimeListBase :many
 -- data:base
 SELECT r.id, d.number, d.status, d.org_unit_id, r.employee_id, e.code AS employee_code, e.full_name AS employee_name,

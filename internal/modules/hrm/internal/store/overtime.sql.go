@@ -90,6 +90,37 @@ func (q *Queries) GetOvertimeRequest(ctx context.Context, id int64) (GetOvertime
 	return i, err
 }
 
+const overtimeHoursBeside = `-- name: OvertimeHoursBeside :one
+SELECT coalesce(sum(r.day_hours + r.night_hours) FILTER (WHERE d.status = 'posted' AND date_trunc('month', r.date) = date_trunc('month', $1::date)), 0)::text AS month_approved,
+       coalesce(sum(r.day_hours + r.night_hours) FILTER (WHERE d.status = 'pending_approval' AND date_trunc('month', r.date) = date_trunc('month', $1::date)), 0)::text AS month_waiting,
+       coalesce(sum(r.day_hours + r.night_hours) FILTER (WHERE d.status = 'posted'), 0)::text AS year_approved
+FROM hrm.overtime_requests r
+JOIN record.documents d ON d.id = r.id
+WHERE r.employee_id = $2 AND r.id <> $3
+  AND r.date >= date_trunc('year', $1::date)::date AND r.date < (date_trunc('year', $1::date) + interval '1 year')::date
+`
+
+type OvertimeHoursBesideParams struct {
+	Date       pgtype.Date
+	EmployeeID int64
+	ID         int64
+}
+
+type OvertimeHoursBesideRow struct {
+	MonthApproved string
+	MonthWaiting  string
+	YearApproved  string
+}
+
+// An employee's overtime around @date without request @id: approved in its month and year,
+// waiting for approval in its month.
+func (q *Queries) OvertimeHoursBeside(ctx context.Context, arg OvertimeHoursBesideParams) (OvertimeHoursBesideRow, error) {
+	row := q.db.QueryRow(ctx, overtimeHoursBeside, arg.Date, arg.EmployeeID, arg.ID)
+	var i OvertimeHoursBesideRow
+	err := row.Scan(&i.MonthApproved, &i.MonthWaiting, &i.YearApproved)
+	return i, err
+}
+
 const overtimeListBase = `-- name: OvertimeListBase :many
 SELECT r.id, d.number, d.status, d.org_unit_id, r.employee_id, e.code AS employee_code, e.full_name AS employee_name,
        r.date, r.day_kind, r.day_hours::text AS day_hours, r.night_hours::text AS night_hours

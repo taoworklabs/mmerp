@@ -8989,6 +8989,35 @@
         ],
         "type": "object"
       },
+      "OvertimeHours": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/OvertimeHours.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "month": {
+            "$ref": "#/components/schemas/OvertimeTotal"
+          },
+          "month_waiting": {
+            "type": "string"
+          },
+          "year": {
+            "$ref": "#/components/schemas/OvertimeTotal"
+          }
+        },
+        "required": [
+          "month",
+          "year",
+          "month_waiting"
+        ],
+        "type": "object"
+      },
       "OvertimeList": {
         "additionalProperties": false,
         "properties": {
@@ -9077,6 +9106,39 @@
           "day_kind",
           "day_hours",
           "night_hours"
+        ],
+        "type": "object"
+      },
+      "OvertimeTotal": {
+        "additionalProperties": false,
+        "properties": {
+          "approved": {
+            "type": "string"
+          },
+          "limit": {
+            "description": "Tax-free hours by the legal parameters; null when none is in force",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "over": {
+            "description": "Past the limit, this request counted unless it is cancelled",
+            "type": "boolean"
+          },
+          "with_request": {
+            "description": "The approved hours and this request's",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "approved",
+          "with_request",
+          "limit",
+          "over"
         ],
         "type": "object"
       },
@@ -22677,6 +22739,49 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/overtimes/{id}/hours": {
+      "get": {
+        "description": "The employee's overtime hours in the month and year of the request, for whoever may view it.",
+        "operationId": "get-overtime-hours",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OvertimeHours"
+                }
+              }
+            },
+            "description": "OK"
           },
           "default": {
             "content": {

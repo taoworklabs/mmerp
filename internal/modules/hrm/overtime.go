@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
@@ -144,6 +145,79 @@ func (s *Service) Overtime(ctx context.Context, id int64) (Overtime, error) {
 		ID: id, Number: d.Number, Status: string(d.Status), Version: d.Version, EmployeeID: r.EmployeeID,
 		EmployeeCode: r.EmployeeCode, EmployeeName: r.EmployeeName, OvertimeFields: overtimeFields(r), AllowedActions: actions,
 	}, nil
+}
+
+// OvertimeHours sums the employee's overtime around a request, for who decides it. Whoever may
+// view the request sees the totals, the requests behind them stay out of reach. The limits are
+// the ones in force at the end of the month, as in its payroll.
+func (s *Service) OvertimeHours(ctx context.Context, id int64) (OvertimeHours, error) {
+	d, err := s.d.Record.Read(ctx, record.Ref{Type: overtimeType, ID: id})
+	if err != nil {
+		return OvertimeHours{}, err
+	}
+	r, err := store.GetOvertimeRequest.Run(ctx, id)
+	if err != nil {
+		return OvertimeHours{}, err
+	}
+	beside, err := store.OvertimeHoursBeside.Run(ctx, store.OvertimeHoursBesideParams{Date: r.Date, EmployeeID: r.EmployeeID, ID: id})
+	if err != nil {
+		return OvertimeHours{}, err
+	}
+	monthEnd := time.Date(r.Date.Time.Year(), r.Date.Time.Month()+1, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+	rows, err := store.LegalParamsAt.Run(ctx, platform.NullDate(&monthEnd))
+	if err != nil {
+		return OvertimeHours{}, err
+	}
+	limits := map[string]*string{}
+	for _, p := range rows {
+		limits[p.Key] = &p.Value
+	}
+	own, err := sumHours(r.DayHours, r.NightHours)
+	if err != nil {
+		return OvertimeHours{}, err
+	}
+	out := OvertimeHours{MonthWaiting: platform.PlainDecimal(beside.MonthWaiting)}
+	if out.Month, err = overtimeTotal(d.Status, beside.MonthApproved, own, limits["ot_exempt_hours_month"]); err != nil {
+		return OvertimeHours{}, err
+	}
+	out.Year, err = overtimeTotal(d.Status, beside.YearApproved, own, limits["ot_exempt_hours_year"])
+	return out, err
+}
+
+// overtimeTotal adds a request's own hours to the approved ones beside it, as its status says.
+func overtimeTotal(status record.Status, beside string, own decimal.Decimal, limit *string) (OvertimeTotal, error) {
+	approved, err := decimal.NewFromString(beside)
+	if err != nil {
+		return OvertimeTotal{}, err
+	}
+	counted := approved
+	var with *string
+	switch status {
+	case record.Posted:
+		approved = approved.Add(own)
+		counted = approved
+	case record.Draft, record.PendingApproval:
+		counted = approved.Add(own)
+		with = new(counted.String())
+	}
+	out := OvertimeTotal{Approved: approved.String(), WithRequest: with}
+	if limit != nil {
+		l, err := decimal.NewFromString(*limit)
+		if err != nil {
+			return OvertimeTotal{}, err
+		}
+		out.Limit, out.Over = new(l.String()), counted.GreaterThan(l)
+	}
+	return out, nil
+}
+
+func sumHours(day, night string) (decimal.Decimal, error) {
+	d, err := decimal.NewFromString(day)
+	if err != nil {
+		return d, err
+	}
+	n, err := decimal.NewFromString(night)
+	return d.Add(n), err
 }
 
 // CreateOvertime adds a draft overtime request for the actor's own employee record, or as HR for another.

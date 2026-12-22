@@ -230,6 +230,7 @@ How the first release calculates. Every figure below is checked by the **payroll
 - Multipliers: working day 150%, weekly rest day 200%, public holiday 300% (not including holiday pay, which is already in the monthly salary). Night overtime adds 30% plus 20% × the daytime rate for that day: on a working day without daytime overtime it is 200%, with daytime overtime 210% (Article 57, Decree 145/2020).
 - Overtime requests therefore record hours by day kind and by day or night shift.
 - Overtime pay is not subject to insurance.
+- An overtime request shows the employee's hours of its month and calendar year (`GET /hrm/overtimes/{id}/hours`): approved, with this request while it is undecided, and the other requests of the month still waiting, against the tax-free limits in force at the end of the month. Going past a limit warns and refuses nothing. Whoever may view the request sees these totals, not the requests behind them.
 
 ### Insurance
 
