@@ -47,6 +47,7 @@ func NewService(d Deps) *Service {
 	data.RegisterConstraints(data.Constraints{
 		"hrm.leave_types_name_key":           ErrLeaveTypeTaken,
 		"hrm.contract_types_name_key":        ErrContractTypeTaken,
+		"hrm.job_titles_name_key":            ErrJobTitleTaken,
 		"hrm.timesheets_org_unit_period_key": ErrTimesheetExists,
 	})
 	d.Setting.RegisterLegalEntityKey("hrm", SettingWageRegion, "1", []string{"1", "2", "3", "4"})
@@ -54,7 +55,7 @@ func NewService(d Deps) *Service {
 	d.Setting.RegisterLegalEntityKey("hrm", SettingCarryOverMonths, "3", []string{"0", "3", "6", "12"})
 	d.IAM.RegisterRoles("hrm", map[string][]string{
 		"hr": {PermView, PermEdit, PermLeaveView, PermLeaveEdit, PermOvertimeView, PermOvertimeEdit,
-			PermContractView, PermContractEdit, PermContractTypeManage, PermTimesheetView, PermTimesheetEdit, PermShiftManage,
+			PermContractView, PermContractEdit, PermContractTypeManage, PermTimesheetView, PermTimesheetEdit, PermShiftManage, PermJobTitleManage,
 			PermTerminationView, PermTerminationEdit},
 		"viewer":           {PermView},
 		"sensitive_viewer": {PermSensitive},

@@ -4,6 +4,7 @@ export type Employee = {
   code: string
   name: string
   unit: string
+  jobTitle: string
   hire: string
   status: 'active' | 'terminated'
   manager?: string
@@ -13,6 +14,8 @@ export type Employee = {
 }
 
 export const units = ['Phòng Kế toán', 'Phòng Kinh doanh', 'Phòng Nhân sự', 'Kho Bình Dương', 'Ban Giám đốc']
+
+export const jobTitles = ['Trưởng phòng', 'Kế toán viên', 'Nhân viên kinh doanh', 'Thủ kho']
 
 const names = [
   'Nguyễn Văn An',
@@ -34,6 +37,7 @@ export const employees: Employee[] = names.map((name, i) => ({
   code: `NV${String(i + 1).padStart(4, '0')}`,
   name,
   unit: units[i % units.length] ?? '',
+  jobTitle: jobTitles[i % jobTitles.length] ?? '',
   hire: `20${18 + (i % 7)}-0${(i % 9) + 1}-1${i % 9}`,
   status: i % 5 === 4 ? 'terminated' : 'active',
   manager: i > 0 ? names[0] : undefined,

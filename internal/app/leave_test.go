@@ -53,7 +53,7 @@ func TestLeaveAPI(t *testing.T) {
 	id("/api/users/1/roles", `{"product":"hrm","role":"hr","org_unit_id":null}`)
 	id("/api/users/1/roles", `{"product":"hrm","role":"leave_admin","org_unit_id":null}`)
 	emp := id("/api/hrm/employees", fmt.Sprintf(`{"code":"E1","full_name":"An","date_of_birth":null,"gender":null,"phone":null,
-		"email":null,"address":null,"org_unit_id":%d,"manager_id":null,"user_login":"admin","hire_date":"2026-01-05","termination_date":null}`, dept))
+		"email":null,"address":null,"org_unit_id":%d,"job_title_id":null,"manager_id":null,"user_login":"admin","hire_date":"2026-01-05","termination_date":null}`, dept))
 	annual := id("/api/hrm/leave-types", `{"name":"Phép năm","deducts_balance":true,"paid":true,"active":true}`)
 	ok("POST", fmt.Sprintf("/api/hrm/employees/%d/leave-balances/2026/adjustments", emp), `{"delta":"12","reason":"đầu năm"}`, 204)
 	wantCode(t, c.do("POST", fmt.Sprintf("/api/hrm/employees/%d/leave-balances/2026/adjustments", emp), `{"delta":"1","reason":""}`), 422, "invalid_request")

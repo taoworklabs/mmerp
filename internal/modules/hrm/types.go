@@ -33,6 +33,7 @@ const (
 	// The work calendar of a legal entity.
 	PermCalendarManage = "hrm.calendar.manage"
 	PermShiftManage    = "hrm.shift.manage"
+	PermJobTitleManage = "hrm.job_title.manage"
 	// Legal parameters are tenant-wide.
 	PermLegalParamManage = "hrm.legal_param.manage"
 	// Approval rules of HRM document types; core's approval checks it by name.
@@ -46,6 +47,8 @@ var (
 	ErrCodeTaken             = &platform.Error{Status: http.StatusConflict, Code: "employee_code_taken"}
 	ErrAttendanceCodeTaken   = &platform.Error{Status: http.StatusConflict, Code: "attendance_code_taken"}
 	ErrShiftTypeInactive     = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "shift_type_inactive"}
+	ErrJobTitleTaken         = &platform.Error{Status: http.StatusConflict, Code: "job_title_taken"}
+	ErrJobTitleInactive      = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "job_title_inactive"}
 	ErrUserNotFound          = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "user_not_found"}
 	ErrUserAlreadyLinked     = &platform.Error{Status: http.StatusConflict, Code: "user_already_linked"}
 	ErrManagerNotFound       = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "manager_not_found"}

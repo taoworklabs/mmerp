@@ -101,7 +101,7 @@ func TestLeaveAttachments(t *testing.T) {
 	id("/api/users/1/roles", `{"product":"hrm","role":"hr","org_unit_id":null}`)
 	id("/api/users/1/roles", `{"product":"hrm","role":"leave_admin","org_unit_id":null}`)
 	emp := id("/api/hrm/employees", fmt.Sprintf(`{"code":"E1","full_name":"An","date_of_birth":null,"gender":null,"phone":null,
-		"email":null,"address":null,"org_unit_id":%d,"manager_id":null,"user_login":"admin","hire_date":"2026-01-05","termination_date":null}`, dept))
+		"email":null,"address":null,"org_unit_id":%d,"job_title_id":null,"manager_id":null,"user_login":"admin","hire_date":"2026-01-05","termination_date":null}`, dept))
 	annual := id("/api/hrm/leave-types", `{"name":"Phép năm","deducts_balance":true,"paid":true,"active":true}`)
 	ok(c, "POST", fmt.Sprintf("/api/hrm/employees/%d/leave-balances/2026/adjustments", emp), `{"delta":"12","reason":"đầu năm"}`, 204)
 	lv := id("/api/hrm/leaves", fmt.Sprintf(`{"leave_type_id":%d,"start_date":"2026-03-10","end_date":"2026-03-11","days":"1.5","end_half":true,"reason":null}`, annual))
@@ -262,7 +262,7 @@ func TestRemoveLeaveAttachments(t *testing.T) {
 	}
 	employee := func(code, login string, manager string) int64 {
 		return id(admin, "/api/hrm/employees", fmt.Sprintf(`{"code":%q,"full_name":%q,"date_of_birth":null,"gender":null,"phone":null,
-			"email":null,"address":null,"org_unit_id":%d,"manager_id":%s,"user_login":%q,"hire_date":"2026-01-05","termination_date":null}`, code, login, dept, manager, login))
+			"email":null,"address":null,"org_unit_id":%d,"job_title_id":null,"manager_id":%s,"user_login":%q,"hire_date":"2026-01-05","termination_date":null}`, code, login, dept, manager, login))
 	}
 	boss := employee("E1", "boss", "null")
 	staff := employee("E2", "staff", fmt.Sprint(boss))

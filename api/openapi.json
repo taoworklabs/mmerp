@@ -3529,6 +3529,19 @@
             "format": "int64",
             "type": "integer"
           },
+          "job_title_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "job_title_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "manager_code": {
             "type": [
               "string",
@@ -3613,6 +3626,7 @@
           "shift_type_id",
           "attendance_code",
           "org_unit_name",
+          "job_title_name",
           "manager_code",
           "manager_name",
           "status",
@@ -3628,6 +3642,7 @@
           "email",
           "address",
           "org_unit_id",
+          "job_title_id",
           "manager_id",
           "user_login",
           "hire_date",
@@ -3728,6 +3743,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "job_title_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "org_unit_id": {
             "format": "int64",
             "type": "integer"
@@ -3762,6 +3783,7 @@
           "full_name",
           "org_unit_id",
           "org_unit_name",
+          "job_title_name",
           "email",
           "phone",
           "hire_date",
@@ -3822,6 +3844,13 @@
           "hire_date": {
             "format": "date",
             "type": "string"
+          },
+          "job_title_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "manager_id": {
             "format": "int64",
@@ -3916,6 +3945,13 @@
             "format": "date",
             "type": "string"
           },
+          "job_title_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "manager_id": {
             "format": "int64",
             "type": [
@@ -3967,6 +4003,7 @@
           "email",
           "address",
           "org_unit_id",
+          "job_title_id",
           "manager_id",
           "user_login",
           "hire_date",
@@ -5369,6 +5406,56 @@
         },
         "required": [
           "job_id"
+        ],
+        "type": "object"
+      },
+      "JobTitle": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active"
+        ],
+        "type": "object"
+      },
+      "JobTitleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/JobTitleInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "active"
         ],
         "type": "object"
       },
@@ -7690,6 +7777,13 @@
             "format": "date",
             "type": "string"
           },
+          "job_title_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "manager_id": {
             "format": "int64",
             "type": [
@@ -7735,6 +7829,7 @@
           "email",
           "address",
           "org_unit_id",
+          "job_title_id",
           "manager_id",
           "user_login",
           "hire_date",
@@ -21663,6 +21758,127 @@
                 }
               }
             }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/job-titles": {
+      "get": {
+        "operationId": "list-job-titles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobTitle"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      },
+      "post": {
+        "operationId": "create-job-title",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobTitleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedOutputBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/job-titles/{id}": {
+      "put": {
+        "operationId": "update-job-title",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobTitleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           },
           "default": {
             "content": {

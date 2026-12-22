@@ -55,6 +55,7 @@ export function employee(code: string, unit: number, extra: Record<string, unkno
     email: null,
     address: null,
     org_unit_id: unit,
+    job_title_id: null,
     manager_id: null,
     user_login: null,
     hire_date: '2026-01-05',

@@ -50,7 +50,7 @@ func newJobsFixture(t *testing.T) *jobsFixture {
 	f.hr, f.head = f.login("hr"), f.login("head")
 	employee := func(code string, unit int64, hire string) int64 {
 		return f.id(f.head, "/api/hrm/employees", fmt.Sprintf(`{"code":%q,"full_name":"Nhân viên %s","date_of_birth":null,"gender":null,"phone":null,
-			"email":null,"address":null,"org_unit_id":%d,"manager_id":null,"user_login":null,"hire_date":%q,"termination_date":null}`, code, code, unit, hire))
+			"email":null,"address":null,"org_unit_id":%d,"job_title_id":null,"manager_id":null,"user_login":null,"hire_date":%q,"termination_date":null}`, code, code, unit, hire))
 	}
 	f.e1, f.e2 = employee("E1", f.p, "2026-01-05"), employee("E2", f.p, "2026-03-10")
 	employee("E3", q, "2026-01-05")
@@ -420,7 +420,7 @@ func TestEmployeeImportOverHTTP(t *testing.T) {
 	f := newJobsFixture(t)
 	f.work([]string{"hrm"})
 	head := []any{"Mã NV", "Họ tên", "Ngày sinh", "Giới tính", "SĐT", "Email", "Địa chỉ", "Phòng ban", "Mã người quản lý trực tiếp",
-		"Ngày vào làm", "Ngày nghỉ việc", "CCCD/Hộ chiếu", "Số sổ BHXH", "Mã số thuế", "Số tài khoản"}
+		"Ngày vào làm", "Ngày nghỉ việc", "CCCD/Hộ chiếu", "Số sổ BHXH", "Mã số thuế", "Số tài khoản", "Chức danh"}
 	j := f.wait(f.admin, f.upload(f.admin, "hrm.employees", "", head, []any{"N1", "", "", "", "", "", "", "P", "", "01/02/2026"}))
 	if j.State != "failed" || len(j.RowErrors) != 1 || j.RowErrors[0].Row != 2 || !strings.Contains(j.RowErrors[0].Message, "Thiếu họ tên") {
 		t.Fatalf("%+v", j)

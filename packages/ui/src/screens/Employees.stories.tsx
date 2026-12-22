@@ -88,7 +88,7 @@ import {
   type DecorativeColor,
   type FieldSpan,
 } from '../index.ts'
-import { employees, units, type Employee } from './samples.ts'
+import { employees, jobTitles, units, type Employee } from './samples.ts'
 
 // ---- dates: the app's own locale, parse and format, kept local since a screen imports only the
 // kit, react, tabler icons and its own samples -----------------------------------------------
@@ -316,6 +316,7 @@ function ListScreen({ go }: { go: (route: Route) => void }) {
     { key: 'name', header: 'Họ tên', role: 'title', kind: 'person', sortable: true, render: (e) => <PersonName name={e.name} /> },
     { key: 'code', header: 'Mã nhân viên', role: 'meta', kind: 'code', sortable: true, render: (e) => e.code },
     { key: 'unit', header: 'Phòng ban', role: 'meta', render: (e) => e.unit },
+    { key: 'jobTitle', header: 'Chức danh', role: 'meta', render: (e) => e.jobTitle },
     { key: 'hire', header: 'Ngày vào làm', role: 'hidden', kind: 'date', sortable: true, render: (e) => formatDate(e.hire) },
     { key: 'status', header: 'Trạng thái', role: 'status', kind: 'status', render: (e) => <Status status={e.status} /> },
   ]
@@ -512,6 +513,8 @@ const genderOptions = [
   { value: 'Khác', label: 'Khác' },
 ]
 
+const jobTitleOptions = jobTitles.map((v) => ({ value: v, label: v }))
+
 const shiftOptions = [
   { value: 'Hành chính', label: 'Hành chính (08:00–17:00)' },
   { value: 'Ca sáng', label: 'Ca sáng (06:00–14:00)' },
@@ -537,6 +540,7 @@ function Overview({ employee: e }: { employee: Employee }) {
             initial={e.unit}
             editor={(draft, set) => <Combobox label="Phòng ban" required data={unitOptions} value={draft} onChange={set} nothingFound="Không có kết quả" />}
           />
+          <Editable label="Chức danh" initial={e.jobTitle} editor={(draft, set) => <Select label="Chức danh" data={jobTitleOptions} value={draft} onChange={set} />} />
           <Editable label="Ngày vào làm" initial={e.hire} show={formatDate} editor={(draft, set) => <DateInput label="Ngày vào làm" required value={draft} onChange={set} {...dateProps} />} />
         </FieldGrid>
       </Panel>
@@ -762,6 +766,7 @@ function NewScreen({ go }: { go: (route: Route) => void }) {
   const [manager, setManager] = useState<string | null>(null)
   const [hire, setHire] = useState<string | null>(null)
   const [birth, setBirth] = useState<string | null>(null)
+  const [jobTitle, setJobTitle] = useState<string | null>(null)
   const [gender, setGender] = useState<string | null>(null)
   const [papersOpen, setPapersOpen] = useState(false)
   const [tried, setTried] = useState(false)
@@ -824,6 +829,9 @@ function NewScreen({ go }: { go: (route: Route) => void }) {
                 </FieldCell>
                 <FieldCell>
                   <Combobox label="Phòng ban" required data={unitOptions} value={unit} onChange={setUnit} nothingFound="Không có kết quả" error={tried && !unit ? required : undefined} />
+                </FieldCell>
+                <FieldCell>
+                  <Select label="Chức danh" data={jobTitleOptions} value={jobTitle} onChange={setJobTitle} clearable clearLabel="Xóa" />
                 </FieldCell>
                 <FieldCell size="short">
                   <DateInput label="Ngày vào làm" required value={hire} onChange={setHire} {...dateProps} error={tried && !hire ? required : undefined} />

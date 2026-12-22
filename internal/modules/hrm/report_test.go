@@ -145,6 +145,7 @@ func pad(r []string, n int) []string {
 const (
 	dName = 1
 	dSI   = 2
+	dJob  = 4
 	dSal  = 5
 	dFix  = 12
 	dEff  = 14
@@ -174,6 +175,10 @@ func TestD02LTMovements(t *testing.T) {
 	f.close(f.c, "2026-05", map[int64]map[int64][]string{f.a: {f.emp: full("2026-05"), quit: full("2026-05"), off: full("2026-05")}})
 	f.appendix(f.emp, "2026-06-01", 25_000_000)
 	joined := f.hire("N", f.a, "2026-06-01", 10_000_000)
+	hr := f.ctxFor("titles", "hr@*")
+	title := must(t)(f.hrm.SaveJobTitle(hr, 0, hrm.JobTitleInput{Name: "Thủ kho", Active: true}))
+	_, err := f.hrm.PatchEmployee(hr, joined, hrm.EmployeePatch{Version: f.version(joined), JobTitleID: &title}, map[string]bool{"job_title_id": true})
+	f.check(err)
 	f.close(f.c, "2026-06", map[int64]map[int64][]string{f.a: {f.emp: full("2026-06"), joined: full("2026-06"), off: workdays("2026-06-01", "2026-06-05")}})
 
 	rows, name := f.exportReport(f.rep, "hrm.report.d02lt", `{"legal_entity_id":`+itoa(f.c)+`,"month":"2026-06"}`)
@@ -184,7 +189,7 @@ func TestD02LTMovements(t *testing.T) {
 		t.Fatalf("rows %v", rows)
 	}
 	t.Run("increase", func(t *testing.T) {
-		wantCells(t, rowOf(t, rows, dName, "Nhân viên N"), map[int]string{dKind: "Tăng lao động", dEff: "01/06/2026", dFrom: "06/2026", dFix: "x", dSal: "10000000"})
+		wantCells(t, rowOf(t, rows, dName, "Nhân viên N"), map[int]string{dJob: "Thủ kho", dKind: "Tăng lao động", dEff: "01/06/2026", dFrom: "06/2026", dFix: "x", dSal: "10000000"})
 	})
 	t.Run("decrease", func(t *testing.T) {
 		wantCells(t, rowOf(t, rows, dName, "Nhân viên T"), map[int]string{dKind: "Giảm lao động", dEff: "31/05/2026", dFrom: "06/2026"})
