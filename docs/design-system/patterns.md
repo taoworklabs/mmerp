@@ -9,7 +9,7 @@ Code recipes, one per screen type: which template, which components, in which or
 | One master-data record (an employee, a customer, a user) | `DetailView` (`@/shared/detail`) | Record page |
 | A form that creates a record | `Page` + `Form` | Create page |
 | A small configuration list | `ListPage` + `FormModal` | Settings list |
-| Counts and entry points | `Page` + `TileGrid` | Dashboard |
+| What waits in an area | `DashboardPage` | Dashboard |
 | Figures across many rows, read-only | `ListPage` without paging | Report |
 | A queue to work through | `InboxPage` | Inbox |
 | Sign-in, outside the app shell | `AuthPage` | — |
@@ -171,7 +171,7 @@ Working example: `web/src/stock/pages/ItemsPage.tsx` (row click edits; the menu 
 
 Working example: `web/src/hrm/pages/OverviewPage.tsx`.
 
-`Page` + `TileGrid` of `StatTile` (label, count, link to the list it counts; a failed count shows its error and Retry) and `LinkTile`.
+`DashboardPage` with `Section`s, and `side` for `Panel`s (`plain`). Counts are `CountRow`s in a `CountList` (label, value, link to the list it counts; no value while loading; `onRetry` when it failed). Each part has its own query, checks its own permission and shows its own failure, so one never blocks another; "nothing" is said only once known.
 
 ## Report
 

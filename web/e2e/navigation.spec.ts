@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { created, createUser, employee, signedInApi, runId } from './api'
 import { signedIn, signInAs } from './helpers'
 
@@ -20,8 +20,6 @@ test.beforeAll(async ({ baseURL }) => {
   await createUser(api, emp, [])
   await created(api.post('/api/hrm/employees', { data: employee(`NAVE${run}`, b, { user_login: emp }) }))
 })
-
-const tile = (page: Page, label: string) => page.getByRole('link', { name: new RegExp(`^${label}`) })
 
 test('home has no sidebar; each area shows only its own menu; the header names the area', async ({ page }) => {
   await signedIn(page, '/')
@@ -91,7 +89,7 @@ test('home shows the products the user may enter; Back walks list, overview, hom
   await expect(page).toHaveURL(/\/$/)
   await page.getByRole('main').getByRole('link', { name: 'Nhân sự' }).click()
   await expect(page).toHaveURL(/\/hrm\/overview$/)
-  await tile(page, 'Nhân sự đang làm việc').click()
+  await page.getByRole('main').getByRole('link', { name: /nhân sự đang làm việc$/ }).click()
   await expect(page).toHaveURL(/\/hrm\/employees\?status=active$/)
   await page.goBack()
   await expect(page).toHaveURL(/\/hrm\/overview$/)
