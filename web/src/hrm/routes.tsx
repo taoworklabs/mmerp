@@ -16,12 +16,15 @@ import { NewContractPage } from './pages/NewContractPage'
 import { NewLeavePage } from './pages/NewLeavePage'
 import { NewOvertimePage } from './pages/NewOvertimePage'
 import { NewTerminationPage } from './pages/NewTerminationPage'
+import { NewTransferPage } from './pages/NewTransferPage'
 import { OverviewPage } from './pages/OverviewPage'
 import { OrgStructurePage } from './pages/OrgStructurePage'
 import { OvertimePage } from './pages/OvertimePage'
 import { OvertimesPage } from './pages/OvertimesPage'
 import { TerminationPage } from './pages/TerminationPage'
 import { TerminationsPage } from './pages/TerminationsPage'
+import { TransferPage } from './pages/TransferPage'
+import { TransfersPage } from './pages/TransfersPage'
 import { TimesheetPage } from './pages/TimesheetPage'
 import { TimesheetsPage } from './pages/TimesheetsPage'
 import { LegalParamsPage } from './pages/LegalParamsPage'
@@ -40,6 +43,7 @@ export default function HrmRoutes() {
   const canJobTitles = useCan('hrm.job_title.manage')
   const canContracts = useCan('hrm.contract.view')
   const canTerminations = useCan('hrm.termination.view')
+  const canTransfers = useCan('hrm.transfer.view')
   const canTimesheets = useCan('hrm.timesheet.view')
   const canCalendar = useCan('hrm.calendar.manage')
   const canShifts = useCan('hrm.shift.manage')
@@ -68,6 +72,9 @@ export default function HrmRoutes() {
       <Route path="contracts" element={canContracts ? <ContractsPage /> : <ForbiddenPage />} />
       <Route path="contracts/new" element={<NewContractPage />} />
       <Route path="contracts/:id" element={<ContractPage />} />
+      <Route path="transfers" element={canTransfers ? <TransfersPage /> : <ForbiddenPage />} />
+      <Route path="transfers/new" element={<NewTransferPage />} />
+      <Route path="transfers/:id" element={<TransferPage />} />
       <Route path="terminations" element={canTerminations ? <TerminationsPage /> : <ForbiddenPage />} />
       <Route path="terminations/new" element={<NewTerminationPage />} />
       <Route path="terminations/:id" element={<TerminationPage />} />

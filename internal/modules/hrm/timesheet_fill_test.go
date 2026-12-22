@@ -27,14 +27,6 @@ func (f *fillFixture) punchFor(employee int64, ats ...string) {
 	}
 }
 
-func (f *fillFixture) move(employee, unit int64) {
-	f.t.Helper()
-	e, err := f.hrm.Employee(f.hr, employee)
-	f.check(err)
-	e.OrgUnitID = unit
-	f.check(f.hrm.UpdateEmployee(f.hr, employee, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}, f.version(employee)))
-}
-
 func (f *fillFixture) sheet(unit int64, month string) int64 {
 	f.t.Helper()
 	return must(f.t)(f.hrm.CreateTimesheet(f.hr, hrm.NewTimesheet{OrgUnitID: unit, Month: month}))
@@ -62,7 +54,7 @@ func TestFillTimesheet(t *testing.T) {
 	ts := f.sheet(f.a, "2026-03")
 	f.check(f.hrm.SaveTimesheet(f.hr, ts, hrm.TimesheetUpdate{Version: 1, Month: "2026-03",
 		Lines: []hrm.TimesheetLine{{EmployeeID: o, Date: "2026-03-04", Days: "1"}, {EmployeeID: f.emp, Date: "2026-03-05", Days: "1"}}}))
-	f.move(o, f.b)
+	f.place(o, f.b)
 	before := f.timesheet(ts).Version
 
 	got := f.fill(ts)
@@ -160,7 +152,7 @@ func TestFillSkipsLinesElsewhere(t *testing.T) {
 	b := f.sheet(f.b, "2026-03")
 	f.check(f.hrm.SaveTimesheet(f.hr, b, hrm.TimesheetUpdate{Version: 1, Month: "2026-03",
 		Lines: []hrm.TimesheetLine{{EmployeeID: mover, Date: "2026-03-02", Days: "1"}}}))
-	f.move(mover, f.a)
+	f.place(mover, f.a)
 	f.punchFor(mover, "2026-03-02 08:00", "2026-03-02 17:00", "2026-03-03 08:00", "2026-03-03 17:00")
 	got := f.fill(f.sheet(f.a, "2026-03"))
 	if len(got[mover]) != 1 || got[mover]["2026-03-03"] != "1" {

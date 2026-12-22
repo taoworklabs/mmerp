@@ -85,3 +85,13 @@ type HrmShiftType struct {
 	EarlyGraceMinutes int16
 	Active            bool
 }
+
+type HrmWorkHistory struct {
+	ID         int64
+	EmployeeID int64
+	FromDate   pgtype.Date
+	OrgUnitID  int64
+	JobTitleID pgtype.Int8
+	ManagerID  pgtype.Int8
+	DocumentID pgtype.Int8
+}

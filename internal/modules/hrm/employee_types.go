@@ -66,7 +66,7 @@ type EmployeeUpdate struct {
 
 // EmployeePatch changes some fields of an employee, made on the employee as read at Version. A
 // field left out is unchanged; null clears one that may be empty. The termination date is set by a
-// termination and the attendance fields by PUT /hrm/employees/{id}/attendance, so neither is here.
+// termination, the org unit, job title and manager by a transfer and the attendance fields by PUT /hrm/employees/{id}/attendance, so none is here.
 type EmployeePatch struct {
 	Version             int32            `json:"version" doc:"The employee's version the edit was made on; another is version_conflict"`
 	FullName            *string          `json:"full_name,omitempty" minLength:"1" maxLength:"200" nullable:"false"`
@@ -75,9 +75,6 @@ type EmployeePatch struct {
 	Phone               *string          `json:"phone,omitempty" nullable:"true" maxLength:"50"`
 	Email               *string          `json:"email,omitempty" nullable:"true" maxLength:"200"`
 	Address             *string          `json:"address,omitempty" nullable:"true" maxLength:"500"`
-	OrgUnitID           *int64           `json:"org_unit_id,omitempty" nullable:"false"`
-	JobTitleID          *int64           `json:"job_title_id,omitempty" nullable:"true"`
-	ManagerID           *int64           `json:"manager_id,omitempty" nullable:"true"`
 	UserLogin           *string          `json:"user_login,omitempty" nullable:"true" maxLength:"200" doc:"Login of the linked account"`
 	HireDate            *string          `json:"hire_date,omitempty" format:"date" nullable:"false"`
 	NationalIDIssuedOn  *string          `json:"national_id_issued_on,omitempty" nullable:"true" format:"date"`
@@ -115,8 +112,10 @@ type Employee struct {
 	CurrentContract *CurrentContract `json:"current_contract"`
 	// The termination that stands; null without one or without hrm.termination.view.
 	Termination *TerminationRef `json:"termination"`
+	// The transfer not yet posted; null without one or without hrm.transfer.view.
+	Transfer *EmployeeTransferRef `json:"transfer"`
 	// view, edit, view_sensitive, adjust_leave_balance, view_contracts, create_contract, create_termination,
-	// edit_attendance.
+	// create_transfer, edit_attendance.
 	AllowedActions []string `json:"allowed_actions" nullable:"false"`
 }
 

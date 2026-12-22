@@ -501,6 +501,10 @@ func (s *Service) importEmployees(ctx context.Context, _ json.RawMessage, rows [
 				}
 			}
 		}
+		// A manager this file creates is new to the employee too.
+		if exists && len(errs) == n && (newManager != "" || in.OrgUnitID != old.OrgUnitID || platform.NullInt8(in.JobTitleID) != old.JobTitleID || platform.NullInt8(in.ManagerID) != old.ManagerID) {
+			fail(ErrPlaceViaTransfer.Code, map[string]any{"code": code})
+		}
 		if len(errs) > n {
 			continue
 		}
@@ -514,11 +518,7 @@ func (s *Service) importEmployees(ctx context.Context, _ json.RawMessage, rows [
 		}
 		if filled {
 			// Checked before comparing, so a guess at a hidden value learns nothing.
-			var was []int64
-			if exists && old.OrgUnitID != in.OrgUnitID {
-				was = append(was, old.OrgUnitID)
-			}
-			if ok, err := s.allowed(ctx, PermSensitive, in.OrgUnitID, was...); err != nil {
+			if ok, err := s.allowed(ctx, PermSensitive, in.OrgUnitID); err != nil {
 				return nil, err
 			} else if !ok {
 				fail("sensitive_forbidden", map[string]any{"code": code})
@@ -570,7 +570,6 @@ func (s *Service) importEmployees(ctx context.Context, _ json.RawMessage, rows [
 		todo = append(todo, creates[i])
 	}
 	ids := map[string]int64{}
-	var managed []parsedRow
 	for _, w := range append(todo, updates...) {
 		if w.newManager != "" {
 			id, ok := ids[w.newManager]
@@ -585,12 +584,9 @@ func (s *Service) importEmployees(ctx context.Context, _ json.RawMessage, rows [
 				w.id, ids[strings.ToLower(w.code)] = id, id
 			}
 		} else {
-			err = s.updateEmployee(ctx, w.id, func(store.GetEmployeeRow) EmployeeInput { return w.in }, false, nil)
+			err = s.updateEmployee(ctx, w.id, func(store.GetEmployeeRow) EmployeeInput { return w.in }, nil)
 		}
 		if err == nil {
-			if w.manager != "" {
-				managed = append(managed, w)
-			}
 			continue
 		}
 		e, ok := writeRowError(w.row, w.code, w.manager, err)
@@ -601,28 +597,6 @@ func (s *Service) importEmployees(ctx context.Context, _ json.RawMessage, rows [
 		if _, ok := errors.AsType[*pgconn.PgError](err); ok {
 			return errs, nil // the transaction is aborted
 		}
-	}
-	if len(errs) > 0 || len(managed) == 0 {
-		return errs, nil
-	}
-	// The end state is checked, so a file may swap managers; the lock comes after the
-	// employee rows, in the form's order.
-	if err := store.LockManagerTree.Run(ctx); err != nil {
-		return nil, err
-	}
-	for _, w := range managed {
-		chain, err := store.ManagerChain.Run(ctx, *w.in.ManagerID)
-		if err != nil {
-			return nil, err
-		}
-		if !slices.Contains(chain, w.id) {
-			continue
-		}
-		m, err := store.GetEmployee.Run(ctx, *w.in.ManagerID)
-		if err != nil {
-			return nil, err
-		}
-		errs = append(errs, dataio.RowError{Row: w.row, Code: ErrManagerCycle.Code, Params: map[string]any{"code": w.code, "name": m.Code + " · " + m.FullName}})
 	}
 	return errs, nil
 }

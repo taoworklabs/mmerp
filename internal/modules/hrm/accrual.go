@@ -93,10 +93,14 @@ func (w *leaveAccrualWorker) Work(ctx context.Context, _ *river.Job[leaveAccrual
 	return w.s.AccrueLeave(ctx, *platform.DatePtr(today))
 }
 
-// periodic looks for months to credit every hour and at start: a server off on the 1st
-// credits what it missed at its next run.
-var periodic = []*river.PeriodicJob{river.NewPeriodicJob(river.PeriodicInterval(time.Hour),
-	func() (river.JobArgs, *river.InsertOpts) { return leaveAccrualArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true})}
+// periodic looks for months to credit and transfers whose date has come every hour and at
+// start: a server off on the day catches up at its next run.
+var periodic = []*river.PeriodicJob{
+	river.NewPeriodicJob(river.PeriodicInterval(time.Hour),
+		func() (river.JobArgs, *river.InsertOpts) { return leaveAccrualArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+	river.NewPeriodicJob(river.PeriodicInterval(time.Hour),
+		func() (river.JobArgs, *river.InsertOpts) { return placementArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+}
 
 // AccrueLeave credits every month completed before today that the ledger has not decided
 // yet, each employee in its own transaction. A failing employee does not stop the others;

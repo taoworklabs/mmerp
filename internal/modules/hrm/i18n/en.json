@@ -170,6 +170,8 @@
   "hrm.termination.reason.restructuring": "Restructuring or economic reasons (Art 42, 43)",
   "hrm.termination.reason.work_permit_expired": "Work permit expired (Art 34.12)",
   "hrm.termination.reason.probation_failed": "Probation not passed (Art 34.13)",
+  "hrm.import.place_via_transfer": "The department, job title or manager of employee {code} changes only through a transfer",
+  "hrm.import.hire_after_transfer": "The hire date of employee {code} must be before their first transfer",
   "hrm.import.termination_via_document": "The termination date of employee {code} changes only through a termination",
   "hrm.export.payroll.severance": "Severance/job-loss allowance",
   "hrm.print.payslip.severance": "Severance/job-loss allowance",

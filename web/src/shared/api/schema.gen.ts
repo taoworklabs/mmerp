@@ -991,7 +991,7 @@ export interface paths {
         head?: never;
         /**
          * Change some fields of an employee
-         * @description Changes the fields sent and returns the employee as saved; a field left out is unchanged, null clears it. null for full_name, org_unit_id or hire_date is invalid_request; a version other than the stored one is version_conflict.
+         * @description Changes the fields sent and returns the employee as saved; a field left out is unchanged, null clears it. null for full_name or hire_date is invalid_request; a version other than the stored one is version_conflict.
          */
         patch: operations["patch-employee"];
         trace?: never;
@@ -1754,6 +1754,38 @@ export interface paths {
         put?: never;
         /** @description Replaces the lines of the unit's current employees of a draft with what their shifts and punches give. */
         post: operations["fill-timesheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list-employee-transfers"];
+        put?: never;
+        post: operations["create-employee-transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/transfers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get-employee-transfer"];
+        put: operations["update-employee-transfer"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4647,6 +4679,7 @@ export interface components {
             termination: components["schemas"]["TerminationRef"];
             /** Format: date */
             termination_date: string | null;
+            transfer: components["schemas"]["EmployeeTransferRef"];
             /** @description Login of the linked account */
             user_login: string | null;
             /** Format: int32 */
@@ -4721,17 +4754,11 @@ export interface components {
             gender?: "male" | "female" | "other" | null;
             /** Format: date */
             hire_date?: string;
-            /** Format: int64 */
-            job_title_id?: number | null;
-            /** Format: int64 */
-            manager_id?: number | null;
             /** Format: date */
             national_id_expires_on?: string | null;
             national_id_issued_by?: string | null;
             /** Format: date */
             national_id_issued_on?: string | null;
-            /** Format: int64 */
-            org_unit_id?: number;
             phone?: string | null;
             sensitive?: components["schemas"]["SensitiveValues"];
             /** @description Login of the linked account */
@@ -4740,6 +4767,96 @@ export interface components {
              * Format: int32
              * @description The employee's version the edit was made on; another is version_conflict
              */
+            version: number;
+        };
+        EmployeeTransfer: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/EmployeeTransfer.json
+             */
+            readonly $schema?: string;
+            allowed_actions: string[];
+            /**
+             * Format: date
+             * @description First day in the new place; the hire date corrects the place the employee was hired into
+             */
+            effective_date: string;
+            employee_code: string;
+            /** Format: int64 */
+            employee_id: number;
+            employee_name: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            job_title_id: number | null;
+            /** Format: int64 */
+            manager_id: number | null;
+            next: components["schemas"]["WorkPlace"];
+            number: string;
+            /** Format: int64 */
+            org_unit_id: number;
+            /** @description The place replaced */
+            previous: components["schemas"]["WorkPlace"];
+            reason: string | null;
+            /** @enum {string} */
+            status: "draft" | "pending_approval" | "posted" | "cancelled";
+            /** Format: int32 */
+            version: number;
+        };
+        EmployeeTransferList: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/EmployeeTransferList.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["EmployeeTransferListItem"][];
+            /** Format: int64 */
+            total: number;
+        };
+        EmployeeTransferListItem: {
+            /** Format: date */
+            effective_date: string;
+            employee_code: string;
+            /** Format: int64 */
+            employee_id: number;
+            employee_name: string;
+            /** Format: int64 */
+            id: number;
+            job_title_name: string | null;
+            number: string;
+            org_unit_name: string;
+            previous_job_title_name: string | null;
+            previous_org_unit_name: string;
+            /** @enum {string} */
+            status: "draft" | "pending_approval" | "posted" | "cancelled";
+        };
+        EmployeeTransferRef: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+        };
+        EmployeeTransferUpdate: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/EmployeeTransferUpdate.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date
+             * @description First day in the new place; the hire date corrects the place the employee was hired into
+             */
+            effective_date: string;
+            /** Format: int64 */
+            job_title_id: number | null;
+            /** Format: int64 */
+            manager_id: number | null;
+            /** Format: int64 */
+            org_unit_id: number;
+            reason: string | null;
+            /** Format: int32 */
             version: number;
         };
         EmployeeUpdate: {
@@ -6067,6 +6184,33 @@ export interface components {
             termination_date: string | null;
             /** @description Login of the linked account */
             user_login: string | null;
+        };
+        NewEmployeeTransfer: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/NewEmployeeTransfer.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date
+             * @description First day in the new place; the hire date corrects the place the employee was hired into
+             */
+            effective_date: string;
+            /** Format: int64 */
+            employee_id: number;
+            /** Format: int64 */
+            job_title_id: number | null;
+            /** Format: int64 */
+            manager_id: number | null;
+            /** Format: int64 */
+            org_unit_id: number;
+            reason: string | null;
+            /**
+             * Format: uuid
+             * @description Generated once per form: sending it again returns the first document
+             */
+            request_id?: string;
         };
         NewInvoice: {
             /**
@@ -9272,12 +9416,25 @@ export interface components {
             from_date: string;
             /** Format: int64 */
             id: number;
+            /** Format: int64 */
+            job_title_id: number | null;
+            job_title_name: string | null;
+            manager_code: string | null;
+            /** Format: int64 */
+            manager_id: number | null;
+            manager_name: string | null;
+            /** Format: int64 */
+            org_unit_id: number;
+            org_unit_name: string;
+            /** @description The last day of the span; null while it goes on */
+            to_date: string | null;
+            transfer: components["schemas"]["EmployeeTransferRef"];
+        };
+        WorkPlace: {
             job_title_name: string | null;
             manager_code: string | null;
             manager_name: string | null;
             org_unit_name: string;
-            /** @description The last day of the span; null while it goes on */
-            to_date: string | null;
         };
         WorkWeek: {
             /** Format: date */
@@ -13935,6 +14092,142 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FillTimesheetInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-employee-transfers": {
+        parameters: {
+            query?: {
+                /** @description Number, or the employee's code or name */
+                q?: string;
+                status?: "draft" | "pending_approval" | "posted" | "cancelled";
+                /** @description The unit the employee was in when it was drafted */
+                org_unit_id?: number;
+                employee_id?: number;
+                sort?: "date" | "-date" | "number" | "-number";
+                page?: number;
+                page_size?: 20 | 50 | 100;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeTransferList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-employee-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewEmployeeTransfer"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-employee-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeTransfer"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-employee-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmployeeTransferUpdate"];
             };
         };
         responses: {

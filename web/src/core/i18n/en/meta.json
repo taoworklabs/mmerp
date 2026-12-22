@@ -168,6 +168,7 @@
   "core.jobs.kind.approval.overdue": "Overdue approval reminders",
   "core.jobs.kind.notification.email": "Notification email",
   "core.jobs.kind.hrm.leave_accrual": "Leave accrual",
+  "core.jobs.kind.hrm.placement": "Place changes on their date",
   "core.jobs.kind.accounting.reconcile": "Accounting reconciliation",
   "item.item.tracking.none": "Not tracked",
   "item.item.tracking.quantity": "By quantity",

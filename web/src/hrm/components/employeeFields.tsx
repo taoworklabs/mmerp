@@ -1,8 +1,8 @@
 import { Anchor, Button, RecordLink } from '@mmerp/ui'
-import { IconAddressBook, IconBriefcase, IconClockHour4, IconEye, IconEyeOff, IconFileText, IconFileX, IconLock, IconUrgent, IconUserCircle, IconUsers } from '@tabler/icons-react'
+import { IconArrowsExchange, IconAddressBook, IconBriefcase, IconClockHour4, IconEye, IconEyeOff, IconFileText, IconFileX, IconLock, IconUrgent, IconUserCircle, IconUsers } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { api, unwrap, type Employee, type EmployeePatch } from '@/shared/api/hrm'
+import { api, unwrap, type Employee, type EmployeeInput, type EmployeePatch } from '@/shared/api/hrm'
 import { useMe } from '@/shared/auth/me'
 import { arrange, defineFields, kinds, type Access, type FieldGroup } from '@/shared/detail'
 import { formatDate, today } from '@/shared/i18n'
@@ -24,9 +24,10 @@ const revealSensitive = async (id: number, field: SensitiveName) => {
   return value
 }
 
-// EmployeeEdit is the employee as its pages edit it: the fields PATCH takes, the code (asked only
-// when creating), and the attendance fields, which have a permission and an endpoint of their own.
-export type EmployeeEdit = Omit<EmployeePatch, '$schema'> & { code?: string | null; shift_type_id?: number | null; attendance_code?: string | null }
+// EmployeeEdit is the employee as its pages edit it: the fields PATCH takes, the code and the place
+// (asked only when creating), and the attendance fields, which have a permission and an endpoint of their own.
+export type EmployeeEdit = Omit<EmployeePatch, '$schema'> &
+  Partial<Pick<EmployeeInput, 'org_unit_id' | 'job_title_id' | 'manager_id'>> & { code?: string | null; shift_type_id?: number | null; attendance_code?: string | null }
 
 const f = defineFields<EmployeeEdit>()
 
@@ -113,6 +114,8 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
   const jobTitles = useJobTitles().data ?? []
   const { edit, attendance, canSensitive, all = false, setAll } = ctx
   const now = today(me.timezone)
+  // Given when the employee is created; only a transfer changes it after.
+  const place: Access = e ? 'readonly' : edit
   const manager = e?.manager_id && e.manager_code && e.manager_name ? { id: e.manager_id, code: e.manager_code, name: e.manager_name } : undefined
   const [nationalId, socialInsurance, taxCode, bankAccount] = sensitiveFields.map((name) => {
     const label = t(`hrm.employee.${name}`)
@@ -177,14 +180,14 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
         f.field('code', kinds.text({ maxLength: 50 }), { label: t('hrm.employee.code'), access: e ? 'readonly' : 'editable', hint: e ? undefined : t('shared.form.code_hint') }),
         f.field('org_unit_id', kinds.orgUnit({ product: 'hrm', permission: 'hrm.employee.edit' }), {
           label: t('hrm.employee.org_unit'),
-          access: edit,
+          access: place,
           required: true,
           display: () => e?.org_unit_name,
         }),
         // A retired title stays on offer only to who has it.
         f.field('job_title_id', kinds.selectId(jobTitles.filter((x) => x.active || x.id === e?.job_title_id).map((x) => ({ value: x.id, label: x.name }))), {
           label: t('hrm.employee.job_title'),
-          access: edit,
+          access: place,
           display: () => e?.job_title_name,
         }),
         f.field('hire_date', kinds.date(), { label: t('hrm.employee.hire_date'), access: edit, required: true }),
@@ -199,7 +202,7 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
       fields: [
         f.field('manager_id', employeeKind({ current: manager, managerOf: e?.id }), {
           label: t('hrm.employee.manager'),
-          access: edit,
+          access: place,
           display: () =>
             manager && <RecordLink leading={<PersonAvatar name={manager.name} />} title={<EmployeeLink id={manager.id}>{manager.name}</EmployeeLink>} meta={manager.code} />,
         }),
@@ -210,6 +213,19 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
           display: (v) => <RecordLink leading={<IconUserCircle {...icon.text} aria-hidden />} title={v} />,
         }),
         ...(e?.allowed_actions.includes('view_contracts') ? [currentContract(e)] : []),
+        ...(e?.transfer
+          ? [
+              f.derived('transfer', {
+                label: t('hrm.employee.open_transfer'),
+                value: (
+                  <RecordLink
+                    leading={<IconArrowsExchange {...icon.text} aria-hidden />}
+                    title={<Anchor render={<Link to={`/hrm/transfers/${e.transfer.id}`} />}>{e.transfer.number}</Anchor>}
+                  />
+                ),
+              }),
+            ]
+          : []),
         ...(e?.termination
           ? [
               f.derived('termination', {

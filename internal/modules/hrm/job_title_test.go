@@ -43,14 +43,17 @@ func TestEmployeeJobTitle(t *testing.T) {
 	if got := list.Items[0].JobTitleName; got == nil || *got != "Kế toán" {
 		t.Fatalf("listed title %v", got)
 	}
-	sent := map[string]bool{"job_title_id": true}
-	_, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version, JobTitleID: &driver}, sent)
+	move := func(date string, title *int64) (int64, error) {
+		return f.hrm.CreateTransfer(hr, hrm.NewEmployeeTransfer{EmployeeID: id, EmployeeTransferFields: hrm.EmployeeTransferFields{EffectiveDate: date, OrgUnitID: f.a, JobTitleID: title}})
+	}
+	_, err = move("2026-02-01", &driver)
 	wantErr(t, err, "job_title_inactive")
 	missing := driver + 1000
-	_, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version, JobTitleID: &missing}, sent)
+	_, err = move("2026-02-01", &missing)
 	wantErr(t, err, platform.ErrNotFound.Code)
 
-	e, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version}, sent)
+	f.check(f.postTransfer(must(t)(move("2026-02-01", nil))))
+	e, err = f.hrm.Employee(hr, id)
 	f.check(err)
 	if e.JobTitleID != nil || e.JobTitleName != nil {
 		t.Fatalf("not cleared: %v %v", e.JobTitleID, e.JobTitleName)
@@ -68,19 +71,18 @@ func TestEmployeeImportJobTitle(t *testing.T) {
 	hr := f.ctxFor("hr", "hr@*")
 	id := must(t)(f.hrm.SaveJobTitle(hr, 0, hrm.JobTitleInput{Name: "Kế toán", Active: true}))
 	must(t)(f.hrm.SaveJobTitle(hr, 0, hrm.JobTitleInput{Name: "Lái xe", Active: false}))
-	emp := must(t)(f.hrm.CreateEmployee(hr, employee("E1", f.a)))
-	row := func(title string) []any { return eRow("E1", map[int]any{15: title}) }
-	f.importEmployees(hr, "completed", row(" kế TOÁN "))
+	row := func(code, title string) []any {
+		return eRow(code, map[int]any{1: "Nhân viên", 7: "A", 9: "05/01/2026", 15: title})
+	}
+	f.importEmployees(hr, "completed", row("E1", " kế TOÁN "))
 	// An empty cell keeps the title.
-	f.importEmployees(hr, "completed", row(""))
-	e, err := f.hrm.Employee(hr, emp)
-	f.check(err)
-	if e.JobTitleID == nil || *e.JobTitleID != id {
+	f.importEmployees(hr, "completed", row("E1", ""))
+	if e := f.employeeByCode(hr, "E1"); e.JobTitleID == nil || *e.JobTitleID != id {
 		t.Fatalf("title %v", e.JobTitleID)
 	}
 	if got := f.exportEmployees(hr, `{}`)[1]; !slices.Equal(got[15:], []string{"Kế toán"}) {
 		t.Fatalf("exported %q", got)
 	}
-	wantRowError(t, f.importEmployees(hr, "import_rows_invalid", row("Phi công")), 2, "Phi công")
-	wantRowError(t, f.importEmployees(hr, "import_rows_invalid", row("Lái xe")), 2, "ngừng dùng")
+	wantRowError(t, f.importEmployees(hr, "import_rows_invalid", row("E2", "Phi công")), 2, "Phi công")
+	wantRowError(t, f.importEmployees(hr, "import_rows_invalid", row("E2", "Lái xe")), 2, "ngừng dùng")
 }

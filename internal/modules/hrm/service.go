@@ -56,7 +56,7 @@ func NewService(d Deps) *Service {
 	d.IAM.RegisterRoles("hrm", map[string][]string{
 		"hr": {PermView, PermEdit, PermLeaveView, PermLeaveEdit, PermOvertimeView, PermOvertimeEdit,
 			PermContractView, PermContractEdit, PermContractTypeManage, PermTimesheetView, PermTimesheetEdit, PermShiftManage, PermJobTitleManage,
-			PermTerminationView, PermTerminationEdit},
+			PermTerminationView, PermTerminationEdit, PermTransferView, PermTransferEdit},
 		"viewer":           {PermView},
 		"sensitive_viewer": {PermSensitive},
 		"leave_admin":      {PermBalanceAdjust, PermLeaveTypeManage},
@@ -136,6 +136,11 @@ func NewService(d Deps) *Service {
 		Fields:       []record.Field{{Key: "reason", Kind: record.Choice, Label: "hrm.termination.reason", Options: s.reasonOptions}},
 		Perms:        record.Perms{View: PermTerminationView, Edit: PermTerminationEdit, ViewFiles: PermTerminationView, Attach: PermTerminationEdit},
 		OnTransition: s.terminationTransition, Subjects: s.terminationSubjects, OnDelete: deleteTermination,
+	})
+	d.Record.Register(record.Type{
+		Code: transferType, Product: "hrm", Kind: record.Document, NumberPrefix: "LC",
+		Perms:        record.Perms{View: PermTransferView, Edit: PermTransferEdit, ViewFiles: PermTransferView, Attach: PermTransferEdit},
+		OnTransition: s.transferTransition, Subjects: s.transferSubjects, OnDelete: deleteTransfer,
 	})
 	s.registerDataIO()
 	s.registerPrints()

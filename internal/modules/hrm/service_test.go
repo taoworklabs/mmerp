@@ -55,6 +55,20 @@ func (f *fixture) version(id int64) int32 {
 	return v
 }
 
+// place puts employee id in unit under no manager as if always there, whatever the legal entity,
+// which no transfer does.
+func (f *fixture) place(id, unit int64) {
+	f.t.Helper()
+	for _, q := range []string{
+		`UPDATE hrm.work_history SET org_unit_id = $2, manager_id = NULL WHERE employee_id = $1`,
+		`UPDATE hrm.employees SET org_unit_id = $2, manager_id = NULL, version = version + 1 WHERE id = $1`,
+	} {
+		if _, err := f.system.Exec(f.admin, q, id, unit); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+}
+
 // newFixture builds company C with departments A and B. ctxFor creates a user
 // with grants like "hr@A" or "viewer@*" and returns a ctx acting as them.
 func newFixture(t *testing.T) *fixture {
@@ -201,21 +215,6 @@ func TestPatchEmployee(t *testing.T) {
 		t.Fatalf("audit of the name patch = %s", data)
 	}
 
-	// Moving to B needs edit rights there; the move keeps the other fields.
-	viewer := f.ctxFor("hr_a_only", "hr@A")
-	_, err = f.hrm.PatchEmployee(viewer, id, hrm.EmployeePatch{Version: e.Version, OrgUnitID: &f.b}, all("org_unit_id"))
-	if !errors.Is(err, platform.ErrForbidden) {
-		t.Fatalf("move by hr of A only: %v", err)
-	}
-	e, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version, OrgUnitID: &f.b}, all("org_unit_id"))
-	if err != nil || e.OrgUnitID != f.b || e.FullName != "Tên mới" {
-		t.Fatalf("move: %+v %v", e, err)
-	}
-	e, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version, OrgUnitID: &f.a}, all("org_unit_id"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	// Sensitive values need their own permission and change only the fields listed.
 	_, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version, Sensitive: &hrm.SensitiveValues{TaxCode: str("8001")}}, all("sensitive"))
 	if !errors.Is(err, platform.ErrForbidden) {
@@ -230,16 +229,6 @@ func TestPatchEmployee(t *testing.T) {
 		t.Fatalf("clearing the tax code: %+v %v", e.Sensitive, err)
 	}
 
-	// The manager and the account link may be cleared again.
-	mgr := must(t)(f.hrm.CreateEmployee(hr, employee("P2", f.a)))
-	e, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version, ManagerID: &mgr}, all("manager_id"))
-	if err != nil || e.ManagerID == nil || *e.ManagerID != mgr {
-		t.Fatalf("set manager: %+v %v", e.ManagerID, err)
-	}
-	e, err = f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: e.Version}, all("manager_id"))
-	if err != nil || e.ManagerID != nil {
-		t.Fatalf("clear manager: %+v %v", e.ManagerID, err)
-	}
 }
 
 // An employee saved without a code gets the next one of the series, past typed codes;
@@ -313,12 +302,10 @@ func TestScopeLimitsEmployees(t *testing.T) {
 		t.Fatalf("viewer edits: %v", err)
 	}
 	moved := employee("A1", f.b)
-	if err := f.hrm.UpdateEmployee(hrA, ea, moved.EmployeeInput, f.version(ea)); !errors.Is(err, platform.ErrForbidden) {
-		t.Fatalf("hr_a moves employee out of scope: %v", err)
-	}
+	wantErr(t, f.hrm.UpdateEmployee(hrA, ea, moved.EmployeeInput, f.version(ea)), "forbidden")
 
 	e, _ = f.hrm.Employee(hrA, ea)
-	if !slices.Equal(e.AllowedActions, []string{"edit", "view_contracts", "edit_attendance", "create_termination"}) {
+	if !slices.Equal(e.AllowedActions, []string{"edit", "view_contracts", "edit_attendance", "create_termination", "create_transfer"}) {
 		t.Fatalf("hr_a actions = %v", e.AllowedActions)
 	}
 	disabled := platform.WithProducts(hrA, nil)
@@ -454,11 +441,12 @@ func TestMoveCannotGrantSensitiveAccess(t *testing.T) {
 	f := newFixture(t)
 	mover := f.ctxFor("mover", "hr@A", "hr@B", "sensitive_viewer@B")
 	id := must(t)(f.hrm.CreateEmployee(mover, employee("A1", f.a)))
-	if err := f.hrm.UpdateEmployee(mover, id, employee("A1", f.b).EmployeeInput, f.version(id)); !errors.Is(err, platform.ErrForbidden) {
+	move := hrm.NewEmployeeTransfer{EmployeeID: id, EmployeeTransferFields: hrm.EmployeeTransferFields{EffectiveDate: "2026-02-01", OrgUnitID: f.b}}
+	if _, err := f.hrm.CreateTransfer(mover, move); !errors.Is(err, platform.ErrForbidden) {
 		t.Fatalf("move into own sensitive scope: %v", err)
 	}
 	both := f.ctxFor("both", "hr@A", "hr@B", "sensitive_viewer@A", "sensitive_viewer@B")
-	if err := f.hrm.UpdateEmployee(both, id, employee("A1", f.b).EmployeeInput, f.version(id)); err != nil {
+	if _, err := f.hrm.CreateTransfer(both, move); err != nil {
 		t.Fatalf("move with sensitive access on both sides: %v", err)
 	}
 }
@@ -493,16 +481,6 @@ func TestManagerAndAccountLinks(t *testing.T) {
 	probe.ManagerID = &outside
 	if _, err := f.hrm.CreateEmployee(hrA, probe); !errors.Is(err, hrm.ErrManagerNotFound) {
 		t.Fatalf("manager outside scope: %v", err)
-	}
-	cyc := employee("M", f.a)
-	cyc.ManagerID = &e
-	var perr *platform.Error
-	if err := f.hrm.UpdateEmployee(hr, boss, cyc.EmployeeInput, f.version(boss)); !errors.Is(err, hrm.ErrManagerCycle) || !errors.As(err, &perr) || perr.Params["name"] != "E · Nhân viên E" {
-		t.Fatalf("manager cycle: %v %+v", err, perr)
-	}
-	cyc.ManagerID = &boss
-	if err := f.hrm.UpdateEmployee(hr, boss, cyc.EmployeeInput, f.version(boss)); !errors.Is(err, hrm.ErrManagerSelf) {
-		t.Fatalf("own manager: %v", err)
 	}
 	// The manager picker for the boss offers neither the boss nor anyone under them.
 	list, err := f.hrm.Employees(hr, hrm.EmployeeFilter{ManagerOf: boss, Sort: "code", Paging: platform.Paging{Page: 1, PageSize: 50}})
@@ -621,13 +599,21 @@ func TestManagerCycleFormedAtOnce(t *testing.T) {
 	b := must(t)(f.hrm.CreateEmployee(hr, managed("B", &c)))
 	a := must(t)(f.hrm.CreateEmployee(hr, managed("A", nil)))
 	d := must(t)(f.hrm.CreateEmployee(hr, managed("D", &a)))
+	under := func(emp, manager int64) int64 {
+		return must(t)(f.hrm.CreateTransfer(hr, hrm.NewEmployeeTransfer{EmployeeID: emp, EmployeeTransferFields: hrm.EmployeeTransferFields{EffectiveDate: "2026-02-01", OrgUnitID: f.a, ManagerID: &manager}}))
+	}
+	ab, cd := under(a, b), under(c, d)
+	// The payroll lock row exists in any running company; its first insert would serialise the two.
+	if _, err := f.system.Exec(f.admin, `INSERT INTO hrm.payroll_locks (legal_entity_id) VALUES ($1)`, f.c); err != nil {
+		t.Fatal(err)
+	}
 	var second error
 	var wg sync.WaitGroup
 	if err := platform.InTx(hr, func(ctx context.Context) error {
-		if err := f.hrm.UpdateEmployee(ctx, a, managed("A", &b).EmployeeInput, f.version(a)); err != nil {
+		if _, err := f.rec.Transition(ctx, transferRef(ab), 1, record.Posted); err != nil {
 			return err
 		}
-		wg.Go(func() { second = f.hrm.UpdateEmployee(hr, c, managed("C", &d).EmployeeInput, f.version(c)) })
+		wg.Go(func() { second = f.postTransfer(cd) })
 		pgtest.AwaitLockWait(t, f.system)
 		return nil
 	}); err != nil {

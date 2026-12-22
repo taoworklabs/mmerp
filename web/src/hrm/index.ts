@@ -1,8 +1,8 @@
-import { IconUsersGroup, IconLayoutDashboard, IconCalendarCog, IconCash, IconCalendarEvent, IconCategory, IconScale, IconSitemap, IconClockHour4, IconFileCertificate, IconFileText, IconGitBranch, IconId, IconTable, IconUserOff, IconUsers, IconReportAnalytics, IconFingerprint, IconClockCog } from '@tabler/icons-react'
+import { IconUsersGroup, IconLayoutDashboard, IconCalendarCog, IconCash, IconCalendarEvent, IconCategory, IconScale, IconSitemap, IconClockHour4, IconFileCertificate, IconFileText, IconGitBranch, IconId, IconTable, IconArrowsExchange, IconUserOff, IconUsers, IconReportAnalytics, IconFingerprint, IconClockCog } from '@tabler/icons-react'
 import type { AreaManifest } from '@/shared/area'
 import { useCan } from '@/shared/auth/me'
 import { leaveRecord, overtimeRecord } from './records'
-import { contractDocType, employeeDocType, hrmKeys, leaveDocType, overtimeDocType, payrollDocType, terminationDocType, timesheetDocType } from './keys'
+import { contractDocType, employeeDocType, hrmKeys, leaveDocType, overtimeDocType, payrollDocType, terminationDocType, timesheetDocType, transferDocType } from './keys'
 
 export { hrmMe } from './me'
 
@@ -17,6 +17,7 @@ export const hrm: AreaManifest = {
     // Every signed-in user may read the tree.
     { label: 'hrm.nav.org', path: 'org', icon: IconSitemap, group: 'hrm.nav.group_people' },
     { label: 'hrm.nav.contracts', path: 'contracts', icon: IconFileText, permission: 'hrm.contract.view', group: 'hrm.nav.group_people' },
+    { label: 'hrm.nav.transfers', path: 'transfers', icon: IconArrowsExchange, permission: 'hrm.transfer.view', group: 'hrm.nav.group_people' },
     { label: 'hrm.nav.terminations', path: 'terminations', icon: IconUserOff, permission: 'hrm.termination.view', group: 'hrm.nav.group_people' },
     { label: 'hrm.nav.timesheets', path: 'timesheets', icon: IconTable, permission: 'hrm.timesheet.view', group: 'hrm.nav.group_time' },
     { label: 'hrm.nav.attendance', path: 'attendance', icon: IconFingerprint, permission: 'hrm.timesheet.view', group: 'hrm.nav.group_time' },
@@ -54,6 +55,12 @@ export const hrm: AreaManifest = {
       // Contracts are listed per employee, and the employee page shows its current one; the
       // employee is not known from the id alone.
       invalidate: () => [hrmKeys.contracts.all(), hrmKeys.employees.all()],
+    },
+    [transferDocType]: {
+      path: (id) => `transfers/${id}`,
+      preview: () => import('./components/TransferPreview'),
+      // Posting one moves the employee, who shows on lists and other profiles.
+      invalidate: () => [hrmKeys.transfers.all(), hrmKeys.employees.all()],
     },
     [terminationDocType]: {
       path: (id) => `terminations/${id}`,

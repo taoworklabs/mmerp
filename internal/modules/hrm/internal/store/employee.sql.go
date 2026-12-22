@@ -494,46 +494,6 @@ func (q *Queries) LockEmployee(ctx context.Context, id int64) (HrmEmployee, erro
 	return i, err
 }
 
-const lockManagerTree = `-- name: LockManagerTree :exec
-SELECT pg_advisory_xact_lock(hashtext('hrm.manager_tree'))
-`
-
-// Serialises manager changes so two concurrent edits cannot close a cycle.
-func (q *Queries) LockManagerTree(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, lockManagerTree)
-	return err
-}
-
-const managerChain = `-- name: ManagerChain :many
-WITH RECURSIVE chain (employee_id, next_id) AS (
-    SELECT s.id, s.manager_id FROM hrm.employees s WHERE s.id = $1::bigint
-    UNION
-    SELECT e.id, e.manager_id FROM hrm.employees e JOIN chain ON e.id = chain.next_id
-)
-SELECT employee_id FROM chain
-`
-
-// The employee and everyone above it; UNION stops on a cycle.
-func (q *Queries) ManagerChain(ctx context.Context, start int64) ([]int64, error) {
-	rows, err := q.db.Query(ctx, managerChain, start)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []int64
-	for rows.Next() {
-		var employee_id int64
-		if err := rows.Scan(&employee_id); err != nil {
-			return nil, err
-		}
-		items = append(items, employee_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const managerUser = `-- name: ManagerUser :one
 WITH RECURSIVE chain (id, depth) AS (
     SELECT e.manager_id, 1 FROM hrm.employees e WHERE e.id = $2::bigint

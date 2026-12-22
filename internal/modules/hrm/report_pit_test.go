@@ -195,7 +195,7 @@ func TestPITAuthorisations(t *testing.T) {
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-04-30")
 	x := f.hire("X", d2, "2026-01-05", 9_000_000)
 	f.close(f.c, "2026-04", map[int64]map[int64][]string{f.a: {f.emp: full("2026-04")}})
-	f.edit(f.emp, func(e *hrm.EmployeeFields) { e.OrgUnitID = d2; e.ManagerID = nil })
+	f.place(f.emp, d2)
 	f.contract(f.emp, sample{salary: 24_000_000}, "2026-05-01", "2026-12-31")
 	f.close(c2, "2026-12", map[int64]map[int64][]string{d2: {x: full("2026-12"), f.emp: full("2026-12")}})
 

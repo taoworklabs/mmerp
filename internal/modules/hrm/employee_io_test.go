@@ -209,8 +209,7 @@ func TestEmployeeExportMovedOutOfReach(t *testing.T) {
 			f.wantJob(job, "completed")
 			j, err := f.core.DataIO.Job(hr, job)
 			f.check(err)
-			moved := employee("E1", f.b).EmployeeInput
-			f.check(f.hrm.UpdateEmployee(boss, id, moved, f.version(id)))
+			f.place(id, f.b)
 			if _, _, err := f.core.DataIO.File(hr, *j.FileID); !errors.Is(err, platform.ErrNotFound) {
 				t.Fatalf("download after the move: %v", err)
 			}
@@ -279,10 +278,10 @@ func TestEmployeeImportUnitNamesRoundTrip(t *testing.T) {
 	if rows[0][7] != "Hành chính/Nhân sự" || rows[1][7] != "Kế toán" {
 		t.Fatalf("paths %q, %q", rows[0][7], rows[1][7])
 	}
-	rows[0][7], rows[1][7] = rows[1][7], rows[0][7]
+	rows[0][0], rows[1][0] = "E3", "E4"
 	f.importEmployees(hr, "completed", rows...)
-	if e1, e2 := f.employeeByCode(hr, "E1"), f.employeeByCode(hr, "E2"); e1.OrgUnitID != spaced || e2.OrgUnitID != slash {
-		t.Fatalf("units %d, %d", e1.OrgUnitID, e2.OrgUnitID)
+	if e3, e4 := f.employeeByCode(hr, "E3"), f.employeeByCode(hr, "E4"); e3.OrgUnitID != slash || e4.OrgUnitID != spaced {
+		t.Fatalf("units %d, %d", e3.OrgUnitID, e4.OrgUnitID)
 	}
 }
 
@@ -597,54 +596,44 @@ func TestEmployeeImportLocksBeforeReading(t *testing.T) {
 func TestEmployeeImportManagerInFile(t *testing.T) {
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
-	must(t)(f.hrm.CreateEmployee(hr, employee("E1", f.a)))
 	f.importEmployees(hr, "completed",
 		eRow("R1", map[int]any{1: "R", 7: "A", 8: "m1", 9: "01/02/2026"}),
-		eRow("E1", map[int]any{8: "M1"}),
 		eRow("", map[int]any{1: "Không mã", 7: "A", 8: "M1", 9: "01/02/2026"}),
 		eRow("M1", map[int]any{1: "M", 7: "A", 9: "01/02/2026"}))
 	m1 := f.employeeByCode(hr, "M1")
-	for _, c := range []string{"R1", "E1", "NV00001"} {
+	for _, c := range []string{"R1", "NV00001"} {
 		if e := f.employeeByCode(hr, c); e.ManagerID == nil || *e.ManagerID != m1.ID {
 			t.Fatalf("%s manager %v", c, e.ManagerID)
 		}
 	}
 }
 
-// The cycle rule holds for the end state, so a file may swap managers in any row order.
-func TestEmployeeImportManagerSwap(t *testing.T) {
+// Only a transfer moves an employee who exists; the same values, or empty cells, are no move.
+func TestEmployeeImportCannotMove(t *testing.T) {
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
-	b := must(t)(f.hrm.CreateEmployee(hr, employee("B", f.a)))
-	in := employee("A", f.a)
-	in.ManagerID = &b
-	a := must(t)(f.hrm.CreateEmployee(hr, in))
-	c := must(t)(f.hrm.CreateEmployee(hr, employee("C", f.a)))
-	f.importEmployees(hr, "completed", eRow("B", map[int]any{8: "A"}), eRow("A", map[int]any{8: "C"}))
-	if ea, eb := f.employeeByCode(hr, "A"), f.employeeByCode(hr, "B"); *ea.ManagerID != c || *eb.ManagerID != a {
-		t.Fatalf("A→%d B→%d", *ea.ManagerID, *eb.ManagerID)
+	must(t)(f.hrm.SaveJobTitle(hr, 0, hrm.JobTitleInput{Name: "Kế toán", Active: true}))
+	must(t)(f.hrm.CreateEmployee(hr, employee("E1", f.a)))
+	must(t)(f.hrm.CreateEmployee(hr, employee("E2", f.a)))
+	for name, cells := range map[string]map[int]any{"unit": {7: "B"}, "manager": {8: "E2"}, "manager in file": {8: "N1"}, "title": {15: "Kế toán"}} {
+		j := f.importEmployees(hr, "import_rows_invalid", eRow("E1", cells), eRow("N1", map[int]any{1: "Mới", 7: "A", 9: "01/02/2026"}))
+		if len(j.RowErrors) != 1 || !strings.Contains(j.RowErrors[0].Message, "của nhân viên E1 chỉ đổi qua quyết định điều chuyển") {
+			t.Errorf("%s: %+v", name, j.RowErrors)
+		}
 	}
+	f.importEmployees(hr, "completed", eRow("E1", map[int]any{4: "0901", 7: "A"}))
 }
 
 func TestEmployeeImportManagerCycle(t *testing.T) {
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
-	b := must(t)(f.hrm.CreateEmployee(hr, employee("B", f.a)))
-	in := employee("A", f.a)
-	in.ManagerID = &b
-	must(t)(f.hrm.CreateEmployee(hr, in))
-	j := f.importEmployees(hr, "import_rows_invalid", eRow("B", map[int]any{8: "A"}))
-	wantRowError(t, j, 2, "Người quản lý của nhân viên B tạo thành vòng lặp qua A · Nhân viên A")
-	if e := f.employeeByCode(hr, "B"); e.ManagerID != nil {
-		t.Fatalf("B manager %v", *e.ManagerID)
-	}
-	j = f.importEmployees(hr, "import_rows_invalid",
+	j := f.importEmployees(hr, "import_rows_invalid",
 		eRow("N1", map[int]any{1: "Một", 7: "A", 8: "N2", 9: "01/02/2026"}),
 		eRow("N2", map[int]any{1: "Hai", 7: "A", 8: "N1", 9: "01/02/2026"}))
 	if len(j.RowErrors) != 1 || !strings.Contains(j.RowErrors[0].Message, "vòng lặp") {
 		t.Fatalf("%+v", j.RowErrors)
 	}
-	if n := f.auditCount("hrm.employee_created"); n != 2 {
+	if n := f.auditCount("hrm.employee_created"); n != 0 {
 		t.Fatalf("created %d", n)
 	}
 }
@@ -660,27 +649,22 @@ func TestEmployeeImportManagerSelf(t *testing.T) {
 	wantRowError(t, j, 3, "N1 không thể là người quản lý")
 }
 
-// A form setting someone's manager to an employee the import holds does not deadlock with it:
-// the import's row lock lets the foreign key check through. M is read but left as is.
+// Putting someone under an employee the import holds does not deadlock with it: the import's
+// row lock lets the foreign key check through. M is read but left as is.
 func TestEmployeeImportNoDeadlockWithManagerEdit(t *testing.T) {
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	m := must(t)(f.hrm.CreateEmployee(hr, employee("M", f.a)))
 	z := must(t)(f.hrm.CreateEmployee(hr, employee("Z", f.a)))
-	must(t)(f.hrm.CreateEmployee(hr, employee("C", f.a)))
-	must(t)(f.hrm.CreateEmployee(hr, employee("Y", f.a)))
-	job := f.startImport(hr, eRow("M", nil), eRow("Y", map[int]any{8: "C"}))
-	// The form's order: the edited row, then the manager tree, then the write.
+	y := must(t)(f.hrm.CreateEmployee(hr, employee("Y", f.a)))
+	job := f.startImport(hr, eRow("M", nil), eRow("Y", map[int]any{4: "0901"}))
 	f.check(platform.InTx(f.admin, func(ctx context.Context) error {
 		db := platform.DBFrom(ctx)
-		if _, err := db.Exec(ctx, `SELECT 1 FROM hrm.employees WHERE id = $1 FOR NO KEY UPDATE`, z); err != nil {
-			return err
-		}
-		if _, err := db.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('hrm.manager_tree'))`); err != nil {
+		if _, err := db.Exec(ctx, `SELECT 1 FROM hrm.employees WHERE id = $1 FOR NO KEY UPDATE`, y); err != nil {
 			return err
 		}
 		f.check(f.jobs.Start(t.Context()))
-		pgtest.AwaitLockWait(t, f.system) // the import holds M and waits for the tree
+		pgtest.AwaitLockWait(t, f.system) // the import holds M and waits for Y
 		_, err := db.Exec(ctx, `UPDATE hrm.employees SET manager_id = $1 WHERE id = $2`, m, z)
 		return err
 	}))
@@ -692,7 +676,7 @@ func TestEmployeeImportNoDeadlockWithManagerEdit(t *testing.T) {
 	if e := f.employeeByCode(hr, "Z"); e.ManagerID == nil || *e.ManagerID != m {
 		t.Fatalf("Z manager %v", e.ManagerID)
 	}
-	if e := f.employeeByCode(hr, "Y"); e.ManagerCode == nil || *e.ManagerCode != "C" {
-		t.Fatalf("Y manager %v", e.ManagerCode)
+	if e := f.employeeByCode(hr, "Y"); e.Phone == nil || *e.Phone != "0901" {
+		t.Fatalf("Y phone %v", e.Phone)
 	}
 }

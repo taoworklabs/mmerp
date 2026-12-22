@@ -47,6 +47,7 @@ A single module `internal/modules/hrm`, schema `hrm`, belonging to the `hrm` pro
 | `hrm.payroll_adjustments` | Back-pay and clawback amounts on a draft payroll; amount and reason encrypted |
 | `hrm.legal_params` | Legal parameters with effective dates |
 | `hrm.work_weeks`, `hrm.holidays` | Work calendar per legal entity: work-week versions; public holidays and substitute days off |
+| `hrm.transfers` | Employee transfers: the whole new place (org unit, job title, manager), the one it replaces, reason; the effective date is the document's date |
 | `hrm.terminations` | Terminations: employee, reason code, decision date, months in unemployment insurance and already paid, pension flag, handover; the termination date is the document's date (see [Termination](#termination-1)) |
 | `hrm.pit_authorisations` | Who authorised which legal entity to finalise their PIT for a year, one per employee and year (see [Reports](#reports)) |
 
@@ -62,10 +63,11 @@ Departments and branches are nodes in the `iam` permission-scope tree, with `kin
 | `hrm.overtime_request` | document | Overtime granted | Overtime date | Payroll period check | `hours`, `day_kind` |
 | `hrm.timesheet` | document | Timesheet closed | `period_end` | Payroll period check | — |
 | `hrm.payroll` | document | Payroll closed | `period_end` | Close the pay period; `posting.Record` (cancelling runs `posting.Void` and reopens the period) | — |
+| `hrm.transfer` | document | Transfer in force | Effective date | Payroll period check from the date on; write the work history and, once the date has come, the profile (cancelling takes it back) | — |
 | `hrm.termination` | document | Termination in force | Termination date | Payroll period check from the earlier of the new and replaced dates on; set the employee's termination date (cancelling restores the one it replaced) | `reason` |
 
-- Every document type uses approval and audit. Employee profiles use audit. Excel import/export through `dataio` currently covers: employee profile export and import (`hrm.employees`: the export's 23 columns are the import template; the employee code is the key, an empty cell keeps the current value, the job title is matched by name, ignoring case, and must already exist, a changed termination date on an existing employee is a row error (only a termination changes it), sensitive columns are exported only on request and need `hrm.employee.sensitive`), timesheet import and export, payroll export, leave balance adjustment import, punch import from a time clock's file (`hrm.punch`).
-- Discussion is available on every record type. Attachments are only on contracts, leave and overtime requests, terminations (any viewer of the termination; it holds no amount) and employee profiles:
+- Every document type uses approval and audit. Employee profiles use audit. Excel import/export through `dataio` currently covers: employee profile export and import (`hrm.employees`: the export's 23 columns are the import template; the employee code is the key, an empty cell keeps the current value, the job title is matched by name, ignoring case, and must already exist, a changed termination date, org unit, job title or manager on an existing employee is a row error (only a termination or a transfer changes them), sensitive columns are exported only on request and need `hrm.employee.sensitive`), timesheet import and export, payroll export, leave balance adjustment import, punch import from a time clock's file (`hrm.punch`).
+- Discussion is available on every record type. Attachments are only on contracts, leave and overtime requests, terminations and employee transfers (any viewer of the document; it holds no amount) and employee profiles:
 
   | Type | View attachments | Add attachments |
   | --- | --- | --- |
@@ -129,7 +131,7 @@ This lets tenants configure rules such as "leave over 3 days needs director appr
 ## Work history
 
 - `hrm.work_history` holds an employee's org unit, job title and direct manager over time. Everyone has a first entry, in force since they were hired; a later entry takes over on its `from_date`. The profile holds what is in force now. Entries made when the history was introduced start from the profile as it was then: earlier moves are not known.
-- Editing the org unit, job title or manager on the profile, by hand or by import, corrects the latest entry; it adds none.
+- Only a transfer adds an entry or changes one (see [Employee transfer](#employee-transfer)). An entry from a transfer links to it for whoever may view that transfer.
 - **The org unit at the end of a period has the employee for the whole period**: the timesheet grid, the attendance screen, fill from attendance, the overview's list of missing timesheets and the payroll all go by it, so a mid-month move never splits a month between two units.
 - D02-LT shows the job title at the end of its month.
 - `GET /hrm/employees/{id}/work-history` needs only the right to view the employee.
@@ -279,6 +281,19 @@ Needs an accountant's review before a company relies on payroll:
 - An accountant reviews all the samples and the assumptions in the "Giả định" (Assumptions) sheet.
 - Annual leave accrual: Decree 145/2020, Article 66 prescribes no rounding for a partial year (we round the cumulative figure down to a half day) and Article 114 does not say whether the five-year step counts in full or pro rata in the year it falls (we pro-rate it by month); unpaid leave and long sick leave inside an employed month are not subtracted (Article 65). Both decide the termination payout.
 
+## Employee transfer
+
+An employee transfer (`hrm.transfer`) changes an employee's org unit, job title or direct manager, one or several at once, from a date. These three are entered when the employee is created; after that only a transfer changes them: a profile edit or an import that changes one is refused (`place_via_transfer`).
+
+- Needs `hrm.transfer.edit` at the employee's unit and at the new one, and an actor who sees sensitive values at the new unit must also see them at the old one. It is filed under the unit the employee was in when it was drafted.
+- One transfer not yet posted per employee (`transfer_exists`). Its date is after the employee's last move (`transfer_before_last`) and not after their termination date (`transfer_after_termination`); it must change something (`transfer_unchanged`) and may not close a loop of managers on its date or after any later move (`manager_cycle`).
+- **From the hire date**, a transfer rewrites the first entry instead of adding one: this is how a mistake made when creating the employee is corrected. The hire date itself stays before the first later move (`hire_after_transfer`).
+- **Within one legal entity** (`transfer_legal_entity`). Moving to another legal entity is not built.
+- Posting writes the work history. The profile changes at once when the date is today or past; for a date ahead, the system job `hrm.placement` (hourly and at start) changes it when the date comes. Timesheets and payrolls already go by the work history, so they need not wait for it.
+- Posting and cancelling check the payroll periods from the date on. Cancelling takes the entry out and is refused once the employee has moved again (`transfer_not_last`).
+- The profile's "Điều chuyển" opens a new transfer (`create_transfer` in the employee's actions); the profile links to the one not yet posted.
+- Not built: a printed decision.
+
 ## Termination
 
 A termination (`hrm.termination`) records that an employee leaves. Only posting one sets the employee's `termination_date`: editing a profile or importing profiles refuses a changed date (`termination_via_document`); creating a profile may still carry one, for former employees loaded without documents, and such legacy dates stay until a termination replaces them. Cancelling restores the date a termination replaced (`previous_date`).
@@ -427,9 +442,9 @@ Because salaries are encrypted, SQL cannot sum them. Every aggregation (payroll 
 
 ## Frontend
 
-The `web/src/hrm` area follows the pattern in [frontend.md](../docs/frontend.md). The manifest declares `recordTypes` for leave requests, overtime requests, contracts, timesheets, payrolls and terminations. When a leave request changes, including when it is approved from the `core` approval inbox, `invalidate` refreshes the request detail, the request list and the leave balance.
+The `web/src/hrm` area follows the pattern in [frontend.md](../docs/frontend.md). The manifest declares `recordTypes` for leave requests, overtime requests, contracts, timesheets, payrolls, employee transfers and terminations. When a leave request changes, including when it is approved from the `core` approval inbox, `invalidate` refreshes the request detail, the request list and the leave balance.
 
-- The menu is in HR's words and grouped: overview; Nhân sự (employee records, org chart, employment contracts, terminations (nghỉ việc)); Chấm công & nghỉ phép (timesheets (bảng chấm công), attendance (chấm công), leave requests, overtime requests); Tiền lương (payrolls); Thiết lập (collapsible, folded by default: contract types, leave types, shifts (with the clock-in networks), work calendar & holidays, legal parameters (mức đóng bảo hiểm & thuế), approval rules (quy trình duyệt)). The home tile is "Nhân sự".
+- The menu is in HR's words and grouped: overview; Nhân sự (employee records, org chart, employment contracts, employee transfers (điều chuyển), terminations (nghỉ việc)); Chấm công & nghỉ phép (timesheets (bảng chấm công), attendance (chấm công), leave requests, overtime requests); Tiền lương (payrolls); Thiết lập (collapsible, folded by default: contract types, leave types, shifts (with the clock-in networks), work calendar & holidays, legal parameters (mức đóng bảo hiểm & thuế), approval rules (quy trình duyệt)). The home tile is "Nhân sự".
 - The overview page is the area's entry page. Its description counts the active employees. "Cần xử lý" lists, each hidden when zero or not permitted: requests waiting for the user's approval (links to the approval inbox), and leave requests, overtime requests and contracts awaiting approval. Under it, the five contracts ending first within 30 days, in `warning` from 7 days left. Beside them: last month's closing (org units without a closed timesheet, legal entities without a closed payroll, "Đã chốt" at zero) and who is on approved leave today. Each part follows the user's permissions and scope.
 - The HRM area is for people with an HRM role; anyone else who opens it is sent home. The org chart is open to every signed-in user, inside HRM and in the personal space.
 - Everyone else, direct managers included, uses the personal space (`web/src/hrm/me`, home tile "Cá nhân"): own timekeeping, payslips, leave and overtime requests, profile and org chart. A direct manager also sees "Nhóm của tôi": their reports' leave and overtime requests, past ones included (`GET /hrm/leaves?reports=true`, `GET /hrm/overtimes?reports=true`; shown when the self-service actions say `has_reports`). Their requests, and links to them from notifications and the approval inbox, open in the personal space, where the approver approves.
