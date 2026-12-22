@@ -6,6 +6,7 @@ export const timesheetDocType = 'hrm.timesheet'
 export const payrollDocType = 'hrm.payroll'
 export const employeeDocType = 'hrm.employee'
 export const terminationDocType = 'hrm.termination'
+export const transferDocType = 'hrm.transfer'
 
 // Query keys of the hrm area; every parameter that changes a result is part of its key.
 export type EmployeeQuery = { q: string; status: string; org_unit_id: string; job_title_id: string; manager_id: string; sort: string; page: number; pageSize: number }
@@ -14,6 +15,7 @@ export type OvertimeQuery = LeaveQuery
 export type TimesheetQuery = { month: string; org_unit_id: string; status: string; sort: string; page: number; pageSize: number }
 export type PayrollQuery = { month: string; legal_entity_id: string; status: string; page: number; pageSize: number }
 export type TerminationQuery = { q: string; status: string; org_unit_id: string; sort: string; page: number; pageSize: number }
+export type TransferQuery = TerminationQuery
 export type ContractQuery = { q: string; status: string; contract_type_id: string; org_unit_id: string; expiring: string; sort: string; page: number; pageSize: number }
 
 export const hrmKeys = {
@@ -53,6 +55,11 @@ export const hrmKeys = {
     list: (q: ContractQuery) => ['hrm', 'contracts', 'list', q] as const,
     employee: (id: number) => ['hrm', 'contracts', 'employee', id] as const,
     detail: (id: number) => ['hrm', 'contracts', 'detail', id] as const,
+  },
+  transfers: {
+    all: () => ['hrm', 'transfers'] as const,
+    list: (q: TransferQuery) => ['hrm', 'transfers', 'list', q] as const,
+    detail: (id: number) => ['hrm', 'transfers', 'detail', id] as const,
   },
   terminations: {
     all: () => ['hrm', 'terminations'] as const,

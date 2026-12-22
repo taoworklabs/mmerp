@@ -34,10 +34,8 @@ func TestWorkHistory(t *testing.T) {
 		t.Fatalf("on hiring: %+v", h)
 	}
 
-	// An edit corrects the latest entry and leaves the earlier ones alone.
-	f.moves(id, "2026-06-10", f.a, nil)
-	_, err := f.hrm.PatchEmployee(hr, id, hrm.EmployeePatch{Version: 1, OrgUnitID: &f.b, JobTitleID: &title}, map[string]bool{"org_unit_id": true, "job_title_id": true})
-	f.check(err)
+	// The span before a move ends the day before it.
+	f.moves(id, "2026-06-10", f.b, &title)
 	h := history()
 	if len(h) != 2 || h[0].FromDate != "2026-06-10" || h[0].ToDate != nil || h[0].OrgUnitName != "B" || h[0].JobTitleName == nil || *h[0].JobTitleName != "Kế toán" {
 		t.Fatalf("latest: %+v", h)
@@ -47,7 +45,7 @@ func TestWorkHistory(t *testing.T) {
 	}
 
 	// Seen by who sees the employee now.
-	_, err = f.hrm.WorkHistory(f.ctxFor("a", "viewer@A"), id)
+	_, err := f.hrm.WorkHistory(f.ctxFor("a", "viewer@B"), id)
 	wantErr(t, err, platform.ErrNotFound.Code)
 }
 

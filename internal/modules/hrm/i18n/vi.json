@@ -170,6 +170,8 @@
   "hrm.termination.reason.restructuring": "Cho thôi việc do cơ cấu lại, lý do kinh tế (Điều 42, 43)",
   "hrm.termination.reason.work_permit_expired": "Giấy phép lao động hết hiệu lực (khoản 12 Điều 34)",
   "hrm.termination.reason.probation_failed": "Thử việc không đạt (khoản 13 Điều 34)",
+  "hrm.import.place_via_transfer": "Phòng ban, chức danh, quản lý của nhân viên {code} chỉ đổi qua quyết định điều chuyển",
+  "hrm.import.hire_after_transfer": "Ngày vào làm của nhân viên {code} phải trước lần điều chuyển đầu tiên",
   "hrm.import.termination_via_document": "Ngày nghỉ việc của nhân viên {code} chỉ đổi qua quyết định nghỉ việc",
   "hrm.export.payroll.severance": "Trợ cấp thôi việc/mất việc",
   "hrm.print.payslip.severance": "Trợ cấp thôi việc/mất việc",

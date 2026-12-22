@@ -11,28 +11,82 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const correctWorkHistory = `-- name: CorrectWorkHistory :exec
-UPDATE hrm.work_history h SET org_unit_id = $2, job_title_id = $3, manager_id = $4
-WHERE h.employee_id = $1
-  AND h.from_date IS NOT DISTINCT FROM (SELECT max(l.from_date) FROM hrm.work_history l WHERE l.employee_id = $1)
+const addWorkEntry = `-- name: AddWorkEntry :exec
+INSERT INTO hrm.work_history (employee_id, from_date, org_unit_id, job_title_id, manager_id, document_id) VALUES ($1, $2, $3, $4, $5, $6)
 `
 
-type CorrectWorkHistoryParams struct {
+type AddWorkEntryParams struct {
 	EmployeeID int64
+	FromDate   pgtype.Date
 	OrgUnitID  int64
 	JobTitleID pgtype.Int8
 	ManagerID  pgtype.Int8
+	DocumentID pgtype.Int8
 }
 
-// Rewrites the employee's latest row; max ignores the null of the first one.
-func (q *Queries) CorrectWorkHistory(ctx context.Context, arg CorrectWorkHistoryParams) error {
-	_, err := q.db.Exec(ctx, correctWorkHistory,
+func (q *Queries) AddWorkEntry(ctx context.Context, arg AddWorkEntryParams) error {
+	_, err := q.db.Exec(ctx, addWorkEntry,
 		arg.EmployeeID,
+		arg.FromDate,
 		arg.OrgUnitID,
 		arg.JobTitleID,
 		arg.ManagerID,
+		arg.DocumentID,
 	)
 	return err
+}
+
+const deleteWorkEntry = `-- name: DeleteWorkEntry :exec
+DELETE FROM hrm.work_history WHERE id = $1
+`
+
+func (q *Queries) DeleteWorkEntry(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, deleteWorkEntry, id)
+	return err
+}
+
+const employeesToPlace = `-- name: EmployeesToPlace :many
+SELECT e.id FROM hrm.employees e
+JOIN LATERAL (
+    SELECT h.org_unit_id, h.job_title_id, h.manager_id FROM hrm.work_history h
+    WHERE h.employee_id = e.id AND (h.from_date IS NULL OR h.from_date <= $1::date)
+    ORDER BY h.from_date DESC NULLS LAST LIMIT 1
+) w ON true
+WHERE w.org_unit_id <> e.org_unit_id OR w.job_title_id IS DISTINCT FROM e.job_title_id OR w.manager_id IS DISTINCT FROM e.manager_id
+ORDER BY e.id
+`
+
+// Employees whose profile is not the place their work history gives on a date.
+func (q *Queries) EmployeesToPlace(ctx context.Context, onDate pgtype.Date) ([]int64, error) {
+	rows, err := q.db.Query(ctx, employeesToPlace, onDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const firstMove = `-- name: FirstMove :one
+SELECT min(from_date)::date AS from_date FROM hrm.work_history WHERE employee_id = $1
+`
+
+// The date of the employee's first entry after the one from hiring; null without one.
+func (q *Queries) FirstMove(ctx context.Context, employeeID int64) (pgtype.Date, error) {
+	row := q.db.QueryRow(ctx, firstMove, employeeID)
+	var from_date pgtype.Date
+	err := row.Scan(&from_date)
+	return from_date, err
 }
 
 const jobTitlesOn = `-- name: JobTitlesOn :many
@@ -72,6 +126,167 @@ func (q *Queries) JobTitlesOn(ctx context.Context, arg JobTitlesOnParams) ([]Job
 	return items, nil
 }
 
+const lastWorkEntry = `-- name: LastWorkEntry :one
+SELECT id, employee_id, from_date, org_unit_id, job_title_id, manager_id, document_id FROM hrm.work_history WHERE employee_id = $1 ORDER BY from_date DESC NULLS LAST LIMIT 1
+`
+
+func (q *Queries) LastWorkEntry(ctx context.Context, employeeID int64) (HrmWorkHistory, error) {
+	row := q.db.QueryRow(ctx, lastWorkEntry, employeeID)
+	var i HrmWorkHistory
+	err := row.Scan(
+		&i.ID,
+		&i.EmployeeID,
+		&i.FromDate,
+		&i.OrgUnitID,
+		&i.JobTitleID,
+		&i.ManagerID,
+		&i.DocumentID,
+	)
+	return i, err
+}
+
+const lockManagerTree = `-- name: LockManagerTree :exec
+SELECT pg_advisory_xact_lock(hashtext('hrm.manager_tree'))
+`
+
+// Serialises manager changes so two concurrent transfers cannot close a cycle.
+func (q *Queries) LockManagerTree(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockManagerTree)
+	return err
+}
+
+const managersOn = `-- name: ManagersOn :many
+WITH RECURSIVE chain (employee_id) AS (
+    SELECT $1::bigint
+    UNION
+    SELECT w.manager_id FROM chain JOIN LATERAL (
+        SELECT h.manager_id FROM hrm.work_history h
+        WHERE h.employee_id = chain.employee_id AND (h.from_date IS NULL OR h.from_date <= $2::date)
+        ORDER BY h.from_date DESC NULLS LAST LIMIT 1
+    ) w ON w.manager_id IS NOT NULL
+)
+SELECT employee_id::bigint AS employee_id FROM chain
+`
+
+type ManagersOnParams struct {
+	Start  int64
+	OnDate pgtype.Date
+}
+
+// The employee and everyone above it on a date; UNION stops on a cycle.
+func (q *Queries) ManagersOn(ctx context.Context, arg ManagersOnParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, managersOn, arg.Start, arg.OnDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var employee_id int64
+		if err := rows.Scan(&employee_id); err != nil {
+			return nil, err
+		}
+		items = append(items, employee_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const movesAfter = `-- name: MovesAfter :many
+SELECT DISTINCT from_date FROM hrm.work_history WHERE from_date > $1::date ORDER BY from_date
+`
+
+// Every date after @after on which someone's place changes.
+func (q *Queries) MovesAfter(ctx context.Context, after pgtype.Date) ([]pgtype.Date, error) {
+	rows, err := q.db.Query(ctx, movesAfter, after)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.Date
+	for rows.Next() {
+		var from_date pgtype.Date
+		if err := rows.Scan(&from_date); err != nil {
+			return nil, err
+		}
+		items = append(items, from_date)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const placeEmployee = `-- name: PlaceEmployee :exec
+UPDATE hrm.employees SET org_unit_id = $1, job_title_id = $2, manager_id = $3, version = version + 1 WHERE id = $4
+`
+
+type PlaceEmployeeParams struct {
+	OrgUnitID  int64
+	JobTitleID pgtype.Int8
+	ManagerID  pgtype.Int8
+	ID         int64
+}
+
+func (q *Queries) PlaceEmployee(ctx context.Context, arg PlaceEmployeeParams) error {
+	_, err := q.db.Exec(ctx, placeEmployee,
+		arg.OrgUnitID,
+		arg.JobTitleID,
+		arg.ManagerID,
+		arg.ID,
+	)
+	return err
+}
+
+const placeOn = `-- name: PlaceOn :one
+SELECT org_unit_id, job_title_id, manager_id FROM hrm.work_history
+WHERE employee_id = $1 AND (from_date IS NULL OR from_date <= $2::date)
+ORDER BY from_date DESC NULLS LAST LIMIT 1
+`
+
+type PlaceOnParams struct {
+	EmployeeID int64
+	OnDate     pgtype.Date
+}
+
+type PlaceOnRow struct {
+	OrgUnitID  int64
+	JobTitleID pgtype.Int8
+	ManagerID  pgtype.Int8
+}
+
+func (q *Queries) PlaceOn(ctx context.Context, arg PlaceOnParams) (PlaceOnRow, error) {
+	row := q.db.QueryRow(ctx, placeOn, arg.EmployeeID, arg.OnDate)
+	var i PlaceOnRow
+	err := row.Scan(&i.OrgUnitID, &i.JobTitleID, &i.ManagerID)
+	return i, err
+}
+
+const rewriteWorkEntry = `-- name: RewriteWorkEntry :exec
+UPDATE hrm.work_history SET org_unit_id = $2, job_title_id = $3, manager_id = $4, document_id = $5 WHERE id = $1
+`
+
+type RewriteWorkEntryParams struct {
+	ID         int64
+	OrgUnitID  int64
+	JobTitleID pgtype.Int8
+	ManagerID  pgtype.Int8
+	DocumentID pgtype.Int8
+}
+
+func (q *Queries) RewriteWorkEntry(ctx context.Context, arg RewriteWorkEntryParams) error {
+	_, err := q.db.Exec(ctx, rewriteWorkEntry,
+		arg.ID,
+		arg.OrgUnitID,
+		arg.JobTitleID,
+		arg.ManagerID,
+		arg.DocumentID,
+	)
+	return err
+}
+
 const startWorkHistory = `-- name: StartWorkHistory :exec
 INSERT INTO hrm.work_history (employee_id, org_unit_id, job_title_id, manager_id) VALUES ($1, $2, $3, $4)
 `
@@ -96,24 +311,31 @@ func (q *Queries) StartWorkHistory(ctx context.Context, arg StartWorkHistoryPara
 const workHistory = `-- name: WorkHistory :many
 SELECT h.id, coalesce(h.from_date, e.hire_date)::date AS from_date,
        coalesce(lead(h.from_date) OVER (ORDER BY h.from_date NULLS FIRST) - 1, e.termination_date)::date AS to_date,
-       u.name AS org_unit_name, j.name AS job_title_name, m.code AS manager_code, m.full_name AS manager_name
+       h.org_unit_id, u.name AS org_unit_name, h.job_title_id, j.name AS job_title_name,
+       h.manager_id, m.code AS manager_code, m.full_name AS manager_name, h.document_id, d.number AS document_number
 FROM hrm.work_history h
 JOIN hrm.employees e ON e.id = h.employee_id
 JOIN iam.org_units u ON u.id = h.org_unit_id
 LEFT JOIN hrm.job_titles j ON j.id = h.job_title_id
 LEFT JOIN hrm.employees m ON m.id = h.manager_id
+LEFT JOIN record.documents d ON d.id = h.document_id
 WHERE h.employee_id = $1
 ORDER BY h.from_date DESC NULLS LAST
 `
 
 type WorkHistoryRow struct {
-	ID           int64
-	FromDate     pgtype.Date
-	ToDate       pgtype.Date
-	OrgUnitName  string
-	JobTitleName pgtype.Text
-	ManagerCode  pgtype.Text
-	ManagerName  pgtype.Text
+	ID             int64
+	FromDate       pgtype.Date
+	ToDate         pgtype.Date
+	OrgUnitID      int64
+	OrgUnitName    string
+	JobTitleID     pgtype.Int8
+	JobTitleName   pgtype.Text
+	ManagerID      pgtype.Int8
+	ManagerCode    pgtype.Text
+	ManagerName    pgtype.Text
+	DocumentID     pgtype.Int8
+	DocumentNumber pgtype.Text
 }
 
 func (q *Queries) WorkHistory(ctx context.Context, employeeID int64) ([]WorkHistoryRow, error) {
@@ -129,10 +351,15 @@ func (q *Queries) WorkHistory(ctx context.Context, employeeID int64) ([]WorkHist
 			&i.ID,
 			&i.FromDate,
 			&i.ToDate,
+			&i.OrgUnitID,
 			&i.OrgUnitName,
+			&i.JobTitleID,
 			&i.JobTitleName,
+			&i.ManagerID,
 			&i.ManagerCode,
 			&i.ManagerName,
+			&i.DocumentID,
+			&i.DocumentNumber,
 		); err != nil {
 			return nil, err
 		}

@@ -93,9 +93,9 @@ func registerEmployeeHandlers(api huma.API, s *Service) {
 	huma.Register(api, huma.Operation{OperationID: "patch-employee", Method: http.MethodPatch, Path: "/hrm/employees/{id}",
 		Summary: "Change some fields of an employee",
 		Description: "Changes the fields sent and returns the employee as saved; a field left out is unchanged, null clears it. " +
-			"null for full_name, org_unit_id or hire_date is invalid_request; a version other than the stored one is version_conflict."},
+			"null for full_name or hire_date is invalid_request; a version other than the stored one is version_conflict."},
 		func(ctx context.Context, in *patchEmployeeInput) (*employeeOutput, error) {
-			sent, err := platform.Present(in.RawBody, "full_name", "org_unit_id", "hire_date")
+			sent, err := platform.Present(in.RawBody, "full_name", "hire_date")
 			if err != nil {
 				return nil, err
 			}

@@ -52,19 +52,6 @@ WHERE id = $1;
 -- name: EmployeeCodeTaken :one
 SELECT EXISTS (SELECT 1 FROM hrm.employees WHERE lower(code) = lower($1));
 
--- name: ManagerChain :many
--- The employee and everyone above it; UNION stops on a cycle.
-WITH RECURSIVE chain (employee_id, next_id) AS (
-    SELECT s.id, s.manager_id FROM hrm.employees s WHERE s.id = @start::bigint
-    UNION
-    SELECT e.id, e.manager_id FROM hrm.employees e JOIN chain ON e.id = chain.next_id
-)
-SELECT employee_id FROM chain;
-
--- name: LockManagerTree :exec
--- Serialises manager changes so two concurrent edits cannot close a cycle.
-SELECT pg_advisory_xact_lock(hashtext('hrm.manager_tree'));
-
 -- name: IsManager :one
 -- Whether the user is linked to an employee above @employee on its manager chain.
 WITH RECURSIVE up AS (

@@ -113,12 +113,14 @@ test('status comes from the API, and the manager picker keeps one stable label',
   await signInAs(page, hrA, `/hrm/employees?status=&q=L${run}`)
   await expect(page.getByRole('table', { name: 'Nhân viên' }).getByText('Đã nghỉ việc')).toBeVisible()
 
-  let searches = 0
-  page.on('request', (r) => r.url().includes('/api/hrm/employees?') && searches++)
   await page.goto(`/hrm/employees/${left}`)
   await expect(page.getByText('Đã nghỉ việc')).toBeVisible()
-  await page.getByRole('button', { name: 'Sửa Quản lý trực tiếp' }).click()
-  const manager = page.getByRole('dialog', { name: 'Sửa quản lý trực tiếp' }).getByRole('combobox', { name: 'Quản lý trực tiếp' })
+
+  const active = await created(api.post('/api/hrm/employees', { data: employee(`T${run}`, ids.a, { manager_id: boss }) }))
+  let searches = 0
+  page.on('request', (r) => r.url().includes('/api/hrm/employees?') && searches++)
+  await page.goto(`/hrm/transfers/new?employee=${active}`)
+  const manager = page.getByRole('combobox', { name: 'Quản lý trực tiếp' })
   await expect(manager).toHaveValue(`M${run} · Nhân viên M${run}`)
   searches = 0
   await page.waitForTimeout(1500)

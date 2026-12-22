@@ -414,9 +414,8 @@ func TestTheEmployeeNeverApprovesTheirOwnLeave(t *testing.T) {
 	f.check(err)
 	wantErr(t, f.appr.Reassign(f.hr, f.ticket(id), 1, hrID, "e"), "self_approval")
 	// Linking head's account to E after the step started does not let head approve E's leave.
-	e := employee("E", f.a)
-	e.UserLogin = str("head")
-	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, e.EmployeeInput, f.version(f.emp)))
+	_, err = f.hrm.PatchEmployee(f.hr, f.emp, hrm.EmployeePatch{Version: f.version(f.emp), UserLogin: str("head")}, map[string]bool{"user_login": true})
+	f.check(err)
 	wantErr(t, f.appr.Approve(f.loginCtx("head"), f.ticket(id), 1), "self_approval")
 }
 

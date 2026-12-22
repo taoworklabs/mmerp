@@ -240,11 +240,7 @@ func TestTerminationLegalEntityChanged(t *testing.T) {
 	f := newLeaveFixture(t)
 	id := must(t)(f.hrm.CreateTermination(f.hr, hrm.NewTermination{EmployeeID: f.emp, TerminationFields: quit("2026-04-15", "mutual_agreement")}))
 	other := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{Kind: "company", Name: "D"}))
-	e, err := f.hrm.Employee(f.hr, f.emp)
-	f.check(err)
-	moved := employee("E", other)
-	moved.UserLogin, moved.ManagerID = str("e"), e.ManagerID
-	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, moved.EmployeeInput, f.version(f.emp)))
+	f.place(f.emp, other)
 	wantErr(t, f.postTermination(id), "termination_legal_entity_changed")
 }
 
@@ -306,11 +302,7 @@ func TestTerminationCancelAfterLegalEntityChanged(t *testing.T) {
 	id := must(t)(f.hrm.CreateTermination(f.hr, hrm.NewTermination{EmployeeID: f.emp, TerminationFields: quit("2026-04-15", "mutual_agreement")}))
 	f.check(f.postTermination(id))
 	other := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{Kind: "company", Name: "D"}))
-	e, err := f.hrm.Employee(f.hr, f.emp)
-	f.check(err)
-	moved := employee("E", other)
-	moved.UserLogin, moved.ManagerID, moved.TerminationDate = str("e"), e.ManagerID, e.TerminationDate
-	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, moved.EmployeeInput, f.version(f.emp)))
+	f.place(f.emp, other)
 	wantErr(t, f.cancelTermination(id), "termination_legal_entity_changed")
 }
 
@@ -404,11 +396,7 @@ func TestEmployeeTerminationLink(t *testing.T) {
 func TestEmployeeTerminationLinkAfterMove(t *testing.T) {
 	f := newLeaveFixture(t)
 	must(t)(f.hrm.CreateTermination(f.hr, hrm.NewTermination{EmployeeID: f.emp, TerminationFields: quit("2026-04-15", "mutual_agreement")}))
-	e, err := f.hrm.Employee(f.hr, f.emp)
-	f.check(err)
-	moved := employee("E", f.b)
-	moved.UserLogin, moved.ManagerID = str("e"), e.ManagerID
-	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, moved.EmployeeInput, f.version(f.emp)))
+	f.place(f.emp, f.b)
 	got, err := f.hrm.Employee(f.ctxFor("hrb", "hr@B"), f.emp)
 	f.check(err)
 	if got.Termination != nil || slices.Contains(got.AllowedActions, "create_termination") {

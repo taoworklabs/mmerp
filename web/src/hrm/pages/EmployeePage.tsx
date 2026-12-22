@@ -1,4 +1,4 @@
-import { IconUserOff } from '@tabler/icons-react'
+import { IconArrowsExchange, IconUserOff } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
@@ -37,6 +37,8 @@ function EmployeeView({ employee: e }: { employee: Employee }) {
   const facts = useEmployeeFacts(e)
   const contracts = useEmployeeContracts(e)
   const contractCount = contracts.data?.length
+  const canTransfer = e.allowed_actions.includes('create_transfer')
+  const canTerminate = e.allowed_actions.includes('create_termination')
   return (
     <FieldEditProvider model={overview.model} save={overview.save} reload={overview.reload}>
       <DetailView
@@ -49,11 +51,20 @@ function EmployeeView({ employee: e }: { employee: Employee }) {
         contact={{ phone: e.phone, email: e.email }}
         facts={facts}
         more={
-          // Leaving is a termination document; the profile only links to it.
-          e.allowed_actions.includes('create_termination') && (
-            <MenuAction icon={IconUserOff} danger onClick={() => void navigate(`/hrm/terminations/new?employee=${e.id}`)}>
-              {t('hrm.employee.terminate')}
-            </MenuAction>
+          // Moving and leaving are documents; the profile only links to them.
+          (canTransfer || canTerminate) && (
+            <>
+              {canTransfer && (
+                <MenuAction icon={IconArrowsExchange} onClick={() => void navigate(`/hrm/transfers/new?employee=${e.id}`)}>
+                  {t('hrm.employee.transfer')}
+                </MenuAction>
+              )}
+              {canTerminate && (
+                <MenuAction icon={IconUserOff} danger onClick={() => void navigate(`/hrm/terminations/new?employee=${e.id}`)}>
+                  {t('hrm.employee.terminate')}
+                </MenuAction>
+              )}
+            </>
           )
         }
         overview={<FieldGroups groups={overview.groups} keys={['work', 'personal', 'emergency', 'attendance', 'papers']} />}

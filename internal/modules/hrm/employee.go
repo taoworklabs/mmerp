@@ -147,6 +147,12 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 	if err != nil {
 		return Employee{}, err
 	}
+	var transfer *EmployeeTransferRef
+	if status(e.TerminationDate, today) == "active" {
+		if transfer, actions, err = s.employeeTransfer(ctx, e.ID, e.OrgUnitID, actions); err != nil {
+			return Employee{}, err
+		}
+	}
 	var current *CurrentContract
 	if slices.Contains(actions, "view_contracts") {
 		sc, err := s.d.IAM.Scope(ctx, "hrm", PermContractView)
@@ -179,6 +185,7 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 		SensitiveTail:   tails,
 		CurrentContract: current,
 		Termination:     termination,
+		Transfer:        transfer,
 		AllowedActions:  actions,
 	}, nil
 }
@@ -246,7 +253,7 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 // UpdateEmployee replaces the plain fields and the sensitive fields listed in in, made on the
 // employee at version.
 func (s *Service) UpdateEmployee(ctx context.Context, id int64, in EmployeeInput, version int32) error {
-	return s.updateEmployee(ctx, id, func(store.GetEmployeeRow) EmployeeInput { return in }, true, &version)
+	return s.updateEmployee(ctx, id, func(store.GetEmployeeRow) EmployeeInput { return in }, &version)
 }
 
 // PatchEmployee changes the fields of p that sent names (the keys of the request body) and returns
@@ -267,12 +274,9 @@ func (s *Service) PatchEmployee(ctx context.Context, id int64, p EmployeePatch, 
 				apply()
 			}
 		}
-		// The three required fields cannot be cleared; the handler refuses null for them.
+		// The two required fields cannot be cleared; the handler refuses null for them.
 		if p.FullName != nil {
 			set("full_name", func() { f.FullName = *p.FullName })
-		}
-		if p.OrgUnitID != nil {
-			set("org_unit_id", func() { f.OrgUnitID = *p.OrgUnitID })
 		}
 		if p.HireDate != nil {
 			set("hire_date", func() { f.HireDate = *p.HireDate })
@@ -282,7 +286,6 @@ func (s *Service) PatchEmployee(ctx context.Context, id int64, p EmployeePatch, 
 		set("phone", func() { f.Phone = p.Phone })
 		set("email", func() { f.Email = p.Email })
 		set("address", func() { f.Address = p.Address })
-		set("job_title_id", func() { f.JobTitleID = p.JobTitleID })
 		set("national_id_issued_on", func() { f.NationalIDIssuedOn = p.NationalIDIssuedOn })
 		set("national_id_issued_by", func() { f.NationalIDIssuedBy = p.NationalIDIssuedBy })
 		set("national_id_expires_on", func() { f.NationalIDExpiresOn = p.NationalIDExpiresOn })
@@ -290,20 +293,18 @@ func (s *Service) PatchEmployee(ctx context.Context, id int64, p EmployeePatch, 
 		set("emergency_name", func() { f.EmergencyName = p.EmergencyName })
 		set("emergency_relation", func() { f.EmergencyRelation = p.EmergencyRelation })
 		set("emergency_phone", func() { f.EmergencyPhone = p.EmergencyPhone })
-		set("manager_id", func() { f.ManagerID = p.ManagerID })
 		set("user_login", func() { f.UserLogin = p.UserLogin })
 		return in
 	}
-	if err := s.updateEmployee(ctx, id, merge, true, &p.Version); err != nil {
+	if err := s.updateEmployee(ctx, id, merge, &p.Version); err != nil {
 		return Employee{}, err
 	}
 	return s.Employee(ctx, id)
 }
 
-// updateEmployee is UpdateEmployee with the input built from the locked employee; without
-// checkCycle the caller checks the manager tree itself. A nil version (an import, which
-// overwrites by design) skips the version check.
-func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store.GetEmployeeRow) EmployeeInput, checkCycle bool, version *int32) error {
+// updateEmployee is UpdateEmployee with the input built from the locked employee. A nil version
+// (an import, which overwrites by design) skips the version check.
+func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store.GetEmployeeRow) EmployeeInput, version *int32) error {
 	return platform.InTx(ctx, func(ctx context.Context) error {
 		if _, err := s.visible(ctx, id); err != nil {
 			return err
@@ -327,26 +328,13 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store
 		if err != nil {
 			return err
 		}
-		if row.ManagerID.Valid && row.ManagerID != old.ManagerID {
-			if row.ManagerID.Int64 == id {
-				return ErrManagerSelf
-			}
-		}
-		if checkCycle && row.ManagerID.Valid && row.ManagerID != old.ManagerID {
-			// ponytail: one lock for all manager changes; per-tree locks if HR edits get busy.
-			if err := store.LockManagerTree.Run(ctx); err != nil {
-				return err
-			}
-			chain, err := store.ManagerChain.Run(ctx, row.ManagerID.Int64)
+		if row.HireDate != old.HireDate {
+			moved, err := store.FirstMove.Run(ctx, id)
 			if err != nil {
 				return err
 			}
-			if slices.Contains(chain, id) {
-				m, err := store.GetEmployee.Run(ctx, row.ManagerID.Int64)
-				if err != nil {
-					return err
-				}
-				return &platform.Error{Status: ErrManagerCycle.Status, Code: ErrManagerCycle.Code, Params: map[string]any{"name": m.Code + " · " + m.FullName}}
+			if moved.Valid && !row.HireDate.Time.Before(moved.Time) {
+				return ErrHireAfterTransfer
 			}
 		}
 		if err := store.UpdateEmployee.Run(ctx, store.UpdateEmployeeParams{
@@ -357,12 +345,6 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store
 			NationalIDIssuedOn: row.NationalIDIssuedOn, NationalIDIssuedBy: row.NationalIDIssuedBy, NationalIDExpiresOn: row.NationalIDExpiresOn, BankName: row.BankName, EmergencyName: row.EmergencyName, EmergencyRelation: row.EmergencyRelation, EmergencyPhone: row.EmergencyPhone,
 		}); err != nil {
 			return writeErr(err)
-		}
-		// An edit of the profile corrects the latest entry of the work history; it is not a move.
-		if row.OrgUnitID != old.OrgUnitID || row.JobTitleID != old.JobTitleID || row.ManagerID != old.ManagerID {
-			if err := store.CorrectWorkHistory.Run(ctx, store.CorrectWorkHistoryParams{EmployeeID: id, OrgUnitID: row.OrgUnitID, JobTitleID: row.JobTitleID, ManagerID: row.ManagerID}); err != nil {
-				return err
-			}
 		}
 		return s.recordChanges(ctx, "hrm.employee_updated", id, old, row)
 	})
@@ -380,6 +362,9 @@ func (s *Service) prepare(ctx context.Context, old store.HrmEmployee, in Employe
 	if was, now := platform.DatePtr(old.TerminationDate), in.TerminationDate; old.ID != 0 && ((was == nil) != (now == nil) || was != nil && *was != *now) {
 		return old, ErrTerminationViaDocument
 	}
+	if old.ID != 0 && (in.OrgUnitID != old.OrgUnitID || platform.NullInt8(in.JobTitleID) != old.JobTitleID || platform.NullInt8(in.ManagerID) != old.ManagerID) {
+		return old, ErrPlaceViaTransfer
+	}
 	row := store.HrmEmployee{
 		ID: old.ID, Code: old.Code, FullName: in.FullName, DateOfBirth: platform.NullDate(in.DateOfBirth), Gender: platform.NullText(in.Gender),
 		Phone: platform.NullText(in.Phone), Email: platform.NullText(in.Email), Address: platform.NullText(in.Address), OrgUnitID: in.OrgUnitID,
@@ -392,7 +377,7 @@ func (s *Service) prepare(ctx context.Context, old store.HrmEmployee, in Employe
 		return old, err
 	}
 	// A manager outside the actor's view scope is treated as missing, so ids cannot be probed.
-	if in.ManagerID != nil && (old.ID == 0 || !old.ManagerID.Valid || old.ManagerID.Int64 != *in.ManagerID) {
+	if in.ManagerID != nil && old.ID == 0 {
 		if _, err := s.visible(ctx, *in.ManagerID); errors.Is(err, platform.ErrNotFound) {
 			return old, ErrManagerNotFound
 		} else if err != nil {
@@ -409,25 +394,8 @@ func (s *Service) prepare(ctx context.Context, old store.HrmEmployee, in Employe
 		}
 		row.UserID = pgtype.Int8{Int64: uid, Valid: true}
 	}
-	// Moving into a unit where the actor sees sensitive data from one where they do not would grant them access.
-	if old.ID != 0 && old.OrgUnitID != in.OrgUnitID {
-		atNew, err := s.allowed(ctx, PermSensitive, in.OrgUnitID)
-		if err != nil {
-			return old, err
-		}
-		if atNew {
-			if err := s.require(ctx, PermSensitive, old.OrgUnitID); err != nil {
-				return old, err
-			}
-		}
-	}
 	if v := in.Sensitive; v != nil {
-		// Both the old and the new unit must allow it, so a move cannot launder access.
-		var was []int64
-		if old.ID != 0 {
-			was = append(was, old.OrgUnitID)
-		}
-		if err := s.require(ctx, PermSensitive, in.OrgUnitID, was...); err != nil {
+		if err := s.require(ctx, PermSensitive, in.OrgUnitID); err != nil {
 			return old, err
 		}
 		for field, val := range map[string]*string{"national_id": v.NationalID, "social_insurance_no": v.SocialInsuranceNo, "tax_code": v.TaxCode, "bank_account": v.BankAccount} {

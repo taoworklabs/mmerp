@@ -38,15 +38,6 @@ func (f *reportFixture) setIdentifiers(emp int64, si, tax, id string) {
 	f.check(f.hrm.UpdateEmployee(f.pay, emp, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields, Sensitive: sv}, f.version(emp)))
 }
 
-// edit changes an employee's plain fields.
-func (f *reportFixture) edit(emp int64, change func(*hrm.EmployeeFields)) {
-	f.t.Helper()
-	e, err := f.hrm.Employee(f.pay, emp)
-	f.check(err)
-	change(&e.EmployeeFields)
-	f.check(f.hrm.UpdateEmployee(f.pay, emp, hrm.EmployeeInput{EmployeeFields: e.EmployeeFields}, f.version(emp)))
-}
-
 // hire creates an employee in unit, hired on date, with a contract to the end of the year.
 func (f *reportFixture) hire(code string, unit int64, date string, salary int64) int64 {
 	f.t.Helper()
@@ -174,11 +165,12 @@ func TestD02LTMovements(t *testing.T) {
 	off := f.hire("U", f.a, "2026-01-05", 12_000_000)
 	f.close(f.c, "2026-05", map[int64]map[int64][]string{f.a: {f.emp: full("2026-05"), quit: full("2026-05"), off: full("2026-05")}})
 	f.appendix(f.emp, "2026-06-01", 25_000_000)
-	joined := f.hire("N", f.a, "2026-06-01", 10_000_000)
 	hr := f.ctxFor("titles", "hr@*")
 	title := must(t)(f.hrm.SaveJobTitle(hr, 0, hrm.JobTitleInput{Name: "Thủ kho", Active: true}))
-	_, err := f.hrm.PatchEmployee(hr, joined, hrm.EmployeePatch{Version: f.version(joined), JobTitleID: &title}, map[string]bool{"job_title_id": true})
-	f.check(err)
+	joined := f.hire("N", f.a, "2026-06-01", 10_000_000)
+	if _, err := f.system.Exec(f.admin, `UPDATE hrm.work_history SET job_title_id = $2 WHERE employee_id = $1`, joined, title); err != nil {
+		t.Fatal(err)
+	}
 	f.close(f.c, "2026-06", map[int64]map[int64][]string{f.a: {f.emp: full("2026-06"), joined: full("2026-06"), off: workdays("2026-06-01", "2026-06-05")}})
 
 	rows, name := f.exportReport(f.rep, "hrm.report.d02lt", `{"legal_entity_id":`+itoa(f.c)+`,"month":"2026-06"}`)
@@ -252,7 +244,7 @@ func TestD02LTMoveBetweenEntities(t *testing.T) {
 	other := f.hire("X", d2, "2026-01-05", 9_000_000)
 	f.close(f.c, "2026-05", map[int64]map[int64][]string{f.a: {f.emp: full("2026-05"), stay: full("2026-05")}})
 	f.close(c2, "2026-05", map[int64]map[int64][]string{d2: {other: full("2026-05")}})
-	f.edit(f.emp, func(e *hrm.EmployeeFields) { e.OrgUnitID = d2; e.ManagerID = nil })
+	f.place(f.emp, d2)
 	f.contract(f.emp, sample{salary: 24_000_000}, "2026-06-01", "2026-12-31")
 	f.close(f.c, "2026-06", map[int64]map[int64][]string{f.a: {stay: full("2026-06")}})
 	f.close(c2, "2026-06", map[int64]map[int64][]string{d2: {other: full("2026-06"), f.emp: full("2026-06")}})
@@ -304,7 +296,7 @@ func TestD02LTMoverWaivedFirstMonth(t *testing.T) {
 	other := f.hire("X", d2, "2026-01-05", 9_000_000)
 	f.close(f.c, "2026-04", map[int64]map[int64][]string{f.a: {f.emp: full("2026-04")}})
 	f.close(c2, "2026-04", map[int64]map[int64][]string{d2: {other: full("2026-04")}})
-	f.edit(f.emp, func(e *hrm.EmployeeFields) { e.OrgUnitID = d2; e.ManagerID = nil })
+	f.place(f.emp, d2)
 	f.contract(f.emp, sample{salary: 24_000_000}, "2026-05-01", "2026-12-31")
 	f.close(c2, "2026-05", map[int64]map[int64][]string{d2: {other: full("2026-05"), f.emp: workdays("2026-05-04", "2026-05-05")}})
 	f.close(c2, "2026-06", map[int64]map[int64][]string{d2: {other: full("2026-06"), f.emp: full("2026-06")}})
@@ -365,7 +357,7 @@ func TestReportDownloadRechecks(t *testing.T) {
 	if _, _, err := f.core.DataIO.File(actor, *j.FileID); err != nil {
 		t.Fatal(err)
 	}
-	f.edit(f.emp, func(e *hrm.EmployeeFields) { e.OrgUnitID = f.b; e.ManagerID = nil })
+	f.place(f.emp, f.b)
 	// dataio hides a file the actor may no longer read.
 	if _, _, err := f.core.DataIO.File(actor, *j.FileID); errCode(err) != "not_found" {
 		t.Fatalf("after the move: %v", err)

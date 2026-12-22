@@ -15,6 +15,7 @@ func Module(s *Service) platform.Module {
 		Workers: func(w *river.Workers) {
 			platform.AddWorker(w, &payrollWorker{s: s})
 			platform.AddWorker(w, &leaveAccrualWorker{s: s})
+			platform.AddWorker(w, &placementWorker{s: s})
 		},
 		Periodic: periodic,
 	}

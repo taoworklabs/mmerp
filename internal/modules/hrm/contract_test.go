@@ -468,12 +468,7 @@ func TestEmployeeCurrentContractNeedsContractView(t *testing.T) {
 func TestEmployeeCurrentContractFollowsContractScope(t *testing.T) {
 	f := newContractFixture(t)
 	f.check(f.post(must(t)(f.original("2020-01-01", "", 10_000_000))))
-	e, err := f.hrm.Employee(f.hr, f.emp)
-	f.check(err)
-	moved := employee("E", f.b)
-	moved.UserLogin = str("e")
-	moved.ManagerID = e.ManagerID
-	f.check(f.hrm.UpdateEmployee(f.hr, f.emp, moved.EmployeeInput, f.version(f.emp)))
+	f.place(f.emp, f.b)
 	newUnit := f.ctxFor("newunit", "hr@B")
 	got, err := f.hrm.Employee(newUnit, f.emp)
 	f.check(err)
