@@ -47,4 +47,11 @@ export const status = (page: Page, text: string) => expect(page.getByRole('main'
 // openApproval shows the approval's steps, behind the status badge of a document's page.
 export const openApproval = (page: Page) => page.getByRole('main').locator('[data-page-header] button[aria-haspopup]').first().hover()
 
+// cancelDocument cancels the document from its page's "…" menu, and confirms.
+export async function cancelDocument(page: Page) {
+  await page.getByRole('main').getByRole('button', { name: 'Thao tác khác' }).click()
+  await page.getByRole('menuitem', { name: 'Hủy chứng từ' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Hủy chứng từ' }).click()
+}
+
 export const fixture = (name: string) => new URL(`fixtures/${name}`, import.meta.url).pathname

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser } from '@playwright/test'
 import { created, createUser, password, signedInApi, runId, toFlow } from './api'
-import { admin, as, openApproval, status } from './helpers'
+import { admin, as, cancelDocument, openApproval, status } from './helpers'
 
 // One run: a sales team's staff and manager. The cancel rule of orders and the create_order rule
 // of quotations are tenant-wide, so this file runs alone and puts back what it found.
@@ -121,11 +121,10 @@ test('cancelling a posted order waits for the manager', async ({ browser }) => {
 
   // Staff cancel it: the order stays confirmed and shows the request.
   const staff = await as(browser, login.staff, `/sales/orders/${order.id}`)
-  await staff.getByRole('button', { name: 'Hủy chứng từ' }).click()
-  await staff.getByRole('dialog').getByRole('button', { name: 'Hủy chứng từ' }).click()
+  await cancelDocument(staff)
   await expect(staff.getByText(`Đã gửi yêu cầu duyệt cho ${order.number}.`)).toBeVisible()
   await status(staff, 'Đã xác nhận')
-  await expect(staff.getByRole('button', { name: 'Hủy chứng từ' })).toHaveCount(0)
+  await expect(staff.getByRole('main').getByRole('button', { name: 'Thao tác khác' })).toHaveCount(0)
   // The request's steps are behind the status badge.
   await openApproval(staff)
   await expect(staff.getByText('Yêu cầu hủy chứng từ')).toBeVisible()
@@ -148,7 +147,7 @@ test('a cancel request can be withdrawn', async ({ browser }) => {
   await staff.getByRole('button', { name: 'Rút yêu cầu' }).click()
   await staff.getByRole('dialog').getByRole('button', { name: 'Rút yêu cầu' }).click()
   await expect(staff.getByText('Đã rút yêu cầu.')).toBeVisible()
-  await expect(staff.getByRole('button', { name: 'Hủy chứng từ' })).toBeVisible()
+  await expect(staff.getByRole('main').getByRole('button', { name: 'Thao tác khác' })).toBeVisible()
   await status(staff, 'Đã xác nhận')
 })
 
