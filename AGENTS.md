@@ -2,7 +2,9 @@
 
 mmerp is a self-hosted business suite (HRM, Sales, Purchasing, Stock, Accounting): Go backend in `internal/`, React frontend in `web/src/`, Postgres. Code and identifiers in English; user-facing text goes through i18n files in both `vi` and `en`.
 
-Commands: `make gen` (regenerate sqlc, OpenAPI and TS types), `make lint`, `make test` (Go tests on the real Postgres at `TEST_DATABASE_URL`, plus Vitest), `make migration name=<module>_<description>`.
+Commands: `make gen` (regenerate sqlc, OpenAPI and TS types), `make lint`, `make test` (Go tests on the real Postgres at `TEST_DATABASE_URL`, plus Vitest), `make migration name=<module>_<description>`, `make e2e file=<name>` (one Playwright file).
+
+The whole Playwright suite runs in CI on every push: do not run it on the user's machine, only the file being debugged.
 
 ## Workflow
 

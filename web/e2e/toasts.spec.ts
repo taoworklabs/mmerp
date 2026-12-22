@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 import { created, createUser, password, runId, signedInApi } from './api'
 
 // Toasts (Undo, survival across a route change) and a page's tab row, driven as one catalogue user.

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 import { created, createUser, employee, password, signedInApi, runId } from './api'
 import { signedIn, signInAs } from './helpers'
 

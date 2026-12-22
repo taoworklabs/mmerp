@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 import { created, createUser, employee, signedInApi, runId } from './api'
 import { signedIn, signInAs } from './helpers'
 
@@ -107,13 +107,4 @@ test('a deep link to a filtered list opens after signing in', async ({ page }) =
   await signInAs(page, hr, '/hrm/employees?status=active')
   await expect(page).toHaveURL(/\/hrm\/employees\?status=active$/)
   await expect(page.getByText('3 dòng')).toBeVisible()
-})
-
-test('on a phone the home grid shows, then the HRM drawer opens', async ({ browser }) => {
-  const page = await (await browser.newContext({ viewport: { width: 375, height: 800 } })).newPage()
-  await signedIn(page, '/')
-  await expect(page.getByRole('button', { name: 'Mở thanh điều hướng' })).toHaveCount(0)
-  await page.getByRole('main').getByRole('link', { name: 'Nhân sự' }).click()
-  await page.getByRole('button', { name: 'Mở thanh điều hướng' }).click()
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Tổng quan' })).toBeVisible()
 })

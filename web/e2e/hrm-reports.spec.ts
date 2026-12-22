@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 import { created, createUser, password, runId, signedInApi } from './api'
 
 const id = runId()

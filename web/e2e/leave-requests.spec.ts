@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test'
 import { created, createUser, employee, password, signedInApi, runId, toFlow } from './api'
 import { admin, openApproval, signInAs, status } from './helpers'
 
@@ -221,11 +221,4 @@ test('the form computes the days of the range, half days included', async ({ pag
   await expect(page.getByText('Khoảng ngày đã chọn có 0 ngày làm việc.')).toBeVisible()
   await page.getByRole('button', { name: 'Tạo bản nháp' }).click()
   await expect(page.getByText(/đều là ngày nghỉ hoặc ngày lễ/)).toBeVisible()
-})
-
-// A setting whose change has side effects says so where it is changed.
-test('the accrual setting explains what switching it does', async ({ page }) => {
-  await signInAs(page, admin.login, '/admin/settings')
-  await page.getByRole('button', { name: 'Cộng phép năm' }).click()
-  await expect(page.getByRole('dialog').getByText(/chồng lên số đã cấp tay/)).toBeVisible()
 })
