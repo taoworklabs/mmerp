@@ -166,15 +166,20 @@ func (q *Queries) LinesElsewhere(ctx context.Context, arg LinesElsewhereParams) 
 const timesheetEmployees = `-- name: TimesheetEmployees :many
 SELECT e.id, e.code, e.full_name, e.hire_date, e.termination_date
 FROM hrm.employees e
-WHERE (e.org_unit_id = $1 AND e.hire_date <= $2::date
+JOIN LATERAL (
+    SELECT h.org_unit_id FROM hrm.work_history h
+    WHERE h.employee_id = e.id AND (h.from_date IS NULL OR h.from_date <= $1::date)
+    ORDER BY h.from_date DESC NULLS LAST LIMIT 1
+) w ON true
+WHERE (w.org_unit_id = $2::bigint AND e.hire_date <= $1::date
        AND (e.termination_date IS NULL OR e.termination_date >= $3::date))
    OR e.id IN (SELECT l.employee_id FROM hrm.timesheet_lines l WHERE l.timesheet_id = $4)
 ORDER BY lower(e.code)
 `
 
 type TimesheetEmployeesParams struct {
-	OrgUnitID   int64
 	PeriodEnd   pgtype.Date
+	OrgUnitID   int64
 	PeriodStart pgtype.Date
 	TimesheetID int64
 }
@@ -187,11 +192,12 @@ type TimesheetEmployeesRow struct {
 	TerminationDate pgtype.Date
 }
 
-// The grid: employees of exactly the unit employed during the period, and anyone with lines.
+// The grid: employees of exactly the unit at the end of the period, employed during it, and
+// anyone with lines.
 func (q *Queries) TimesheetEmployees(ctx context.Context, arg TimesheetEmployeesParams) ([]TimesheetEmployeesRow, error) {
 	rows, err := q.db.Query(ctx, timesheetEmployees,
-		arg.OrgUnitID,
 		arg.PeriodEnd,
+		arg.OrgUnitID,
 		arg.PeriodStart,
 		arg.TimesheetID,
 	)

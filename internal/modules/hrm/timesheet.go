@@ -202,8 +202,8 @@ func (s *Service) SaveTimesheet(ctx context.Context, id int64, in TimesheetUpdat
 	})
 }
 
-// FillTimesheet replaces the lines of the unit's current employees with what their shifts and
-// punches give, at the version the actor saw. Lines of employees no longer in the unit stay,
+// FillTimesheet replaces the lines of the unit's employees at the end of the period with what their shifts and
+// punches give, at the version the actor saw. Lines of employees who left the unit by then stay,
 // and a day an employee has on another timesheet of the period is left out, so a mid-month
 // move is not counted twice.
 func (s *Service) FillTimesheet(ctx context.Context, id int64, version int32) error {

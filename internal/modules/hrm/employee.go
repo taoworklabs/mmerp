@@ -235,6 +235,9 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 			return writeErr(err)
 		}
 		row.ID = id
+		if err := store.StartWorkHistory.Run(ctx, store.StartWorkHistoryParams{EmployeeID: id, OrgUnitID: row.OrgUnitID, JobTitleID: row.JobTitleID, ManagerID: row.ManagerID}); err != nil {
+			return err
+		}
 		return s.recordChanges(ctx, "hrm.employee_created", id, store.HrmEmployee{}, row)
 	})
 	return id, err
@@ -354,6 +357,12 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store
 			NationalIDIssuedOn: row.NationalIDIssuedOn, NationalIDIssuedBy: row.NationalIDIssuedBy, NationalIDExpiresOn: row.NationalIDExpiresOn, BankName: row.BankName, EmergencyName: row.EmergencyName, EmergencyRelation: row.EmergencyRelation, EmergencyPhone: row.EmergencyPhone,
 		}); err != nil {
 			return writeErr(err)
+		}
+		// An edit of the profile corrects the latest entry of the work history; it is not a move.
+		if row.OrgUnitID != old.OrgUnitID || row.JobTitleID != old.JobTitleID || row.ManagerID != old.ManagerID {
+			if err := store.CorrectWorkHistory.Run(ctx, store.CorrectWorkHistoryParams{EmployeeID: id, OrgUnitID: row.OrgUnitID, JobTitleID: row.JobTitleID, ManagerID: row.ManagerID}); err != nil {
+				return err
+			}
 		}
 		return s.recordChanges(ctx, "hrm.employee_updated", id, old, row)
 	})

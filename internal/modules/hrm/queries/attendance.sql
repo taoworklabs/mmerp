@@ -67,11 +67,17 @@ WHERE employee_id = ANY(@employee_ids::bigint[]) AND date BETWEEN @from_date AND
 SELECT id, shift_type_id FROM hrm.employees WHERE id = ANY(@employee_ids::bigint[]);
 
 -- name: AttendanceEmployees :many
--- Employees now in the unit who are employed during the period.
-SELECT id, code, full_name, hire_date, termination_date FROM hrm.employees
-WHERE org_unit_id = @org_unit_id AND hire_date <= @period_end::date
-  AND (termination_date IS NULL OR termination_date >= @period_start::date)
-ORDER BY lower(code);
+-- Employees of the unit at the end of the period who are employed during it.
+SELECT e.id, e.code, e.full_name, e.hire_date, e.termination_date
+FROM hrm.employees e
+JOIN LATERAL (
+    SELECT h.org_unit_id FROM hrm.work_history h
+    WHERE h.employee_id = e.id AND (h.from_date IS NULL OR h.from_date <= @period_end::date)
+    ORDER BY h.from_date DESC NULLS LAST LIMIT 1
+) w ON true
+WHERE w.org_unit_id = @org_unit_id::bigint AND e.hire_date <= @period_end::date
+  AND (e.termination_date IS NULL OR e.termination_date >= @period_start::date)
+ORDER BY lower(e.code);
 
 -- name: EmployeesByAttendanceCodes :many
 SELECT id, attendance_code, org_unit_id FROM hrm.employees WHERE attendance_code = ANY(@codes::text[]);

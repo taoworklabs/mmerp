@@ -24,6 +24,7 @@ export const hrmKeys = {
     list: (q: EmployeeQuery) => ['hrm', 'employees', 'list', q] as const,
     picker: (q: string) => ['hrm', 'employees', 'picker', q] as const,
     detail: (id: number) => ['hrm', 'employees', id] as const,
+    workHistory: (id: number) => ['hrm', 'employees', id, 'work-history'] as const,
     dependents: (id: number) => ['hrm', 'employees', id, 'dependents'] as const,
   },
   leaves: {

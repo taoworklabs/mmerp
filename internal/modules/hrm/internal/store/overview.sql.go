@@ -49,10 +49,15 @@ func (q *Queries) OpenPayrollEntities(ctx context.Context, arg OpenPayrollEntiti
 }
 
 const openTimesheetUnits = `-- name: OpenTimesheetUnits :many
-SELECT DISTINCT e.org_unit_id FROM hrm.employees e
+SELECT DISTINCT w.org_unit_id FROM hrm.employees e
+JOIN LATERAL (
+    SELECT h.org_unit_id FROM hrm.work_history h
+    WHERE h.employee_id = e.id AND (h.from_date IS NULL OR h.from_date <= $1::date)
+    ORDER BY h.from_date DESC NULLS LAST LIMIT 1
+) w ON true
 WHERE e.hire_date <= $1::date AND (e.termination_date IS NULL OR e.termination_date >= $2::date)
   AND NOT EXISTS (SELECT 1 FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-                  WHERE t.org_unit_id = e.org_unit_id AND t.period_start = $2 AND d.status = 'posted')
+                  WHERE t.org_unit_id = w.org_unit_id AND t.period_start = $2 AND d.status = 'posted')
 `
 
 type OpenTimesheetUnitsParams struct {
@@ -60,7 +65,8 @@ type OpenTimesheetUnitsParams struct {
 	PeriodStart pgtype.Date
 }
 
-// Org units with an employee employed during the period and no posted timesheet for it.
+// Org units with an employee at the end of the period, employed during it, and no posted
+// timesheet for it.
 func (q *Queries) OpenTimesheetUnits(ctx context.Context, arg OpenTimesheetUnitsParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, openTimesheetUnits, arg.PeriodEnd, arg.PeriodStart)
 	if err != nil {

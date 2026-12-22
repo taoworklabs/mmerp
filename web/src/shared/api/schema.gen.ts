@@ -1112,6 +1112,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/employees/{id}/work-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list-work-history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/job-titles": {
         parameters: {
             query?: never;
@@ -9252,6 +9268,17 @@ export interface components {
             holidays: components["schemas"]["Holiday"][];
             work_weeks: components["schemas"]["WorkWeek"][];
         };
+        WorkHistoryItem: {
+            from_date: string;
+            /** Format: int64 */
+            id: number;
+            job_title_name: string | null;
+            manager_code: string | null;
+            manager_name: string | null;
+            org_unit_name: string;
+            /** @description The last day of the span; null while it goes on */
+            to_date: string | null;
+        };
         WorkWeek: {
             /** Format: date */
             effective_from: string;
@@ -12203,6 +12230,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SensitiveOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-work-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHistoryItem"][] | null;
                 };
             };
             /** @description Error */

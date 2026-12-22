@@ -17471,6 +17471,56 @@
         ],
         "type": "object"
       },
+      "WorkHistoryItem": {
+        "additionalProperties": false,
+        "properties": {
+          "from_date": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "job_title_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manager_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manager_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "org_unit_name": {
+            "type": "string"
+          },
+          "to_date": {
+            "description": "The last day of the span; null while it goes on",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "from_date",
+          "to_date",
+          "org_unit_name",
+          "job_title_name",
+          "manager_code",
+          "manager_name"
+        ],
+        "type": "object"
+      },
       "WorkWeek": {
         "additionalProperties": false,
         "properties": {
@@ -21997,6 +22047,54 @@
                 }
               }
             }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/employees/{id}/work-history": {
+      "get": {
+        "operationId": "list-work-history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkHistoryItem"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "OK"
           },
           "default": {
             "content": {
