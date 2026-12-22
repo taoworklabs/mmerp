@@ -18,6 +18,7 @@ func registerHandlers(api huma.API, s *Service) {
 	registerContractHandlers(api, s)
 	registerTimesheetHandlers(api, s)
 	registerEmployeeHandlers(api, s)
+	registerJobTitleHandlers(api, s)
 	registerMeHandlers(api, s)
 	registerOverviewHandlers(api, s)
 	registerTerminationHandlers(api, s)

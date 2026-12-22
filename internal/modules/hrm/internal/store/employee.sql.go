@@ -25,8 +25,9 @@ func (q *Queries) AnyEmployee(ctx context.Context) (bool, error) {
 const createEmployee = `-- name: CreateEmployee :one
 INSERT INTO hrm.employees (code, full_name, date_of_birth, gender, phone, email, address, org_unit_id,
                            manager_id, user_id, hire_date, termination_date,
-                           national_id, social_insurance_no, tax_code, bank_account, shift_type_id, attendance_code)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+                           national_id, social_insurance_no, tax_code, bank_account, shift_type_id, attendance_code,
+                           job_title_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 RETURNING id
 `
 
@@ -49,6 +50,7 @@ type CreateEmployeeParams struct {
 	BankAccount       []byte
 	ShiftTypeID       pgtype.Int8
 	AttendanceCode    pgtype.Text
+	JobTitleID        pgtype.Int8
 }
 
 func (q *Queries) CreateEmployee(ctx context.Context, arg CreateEmployeeParams) (int64, error) {
@@ -71,6 +73,7 @@ func (q *Queries) CreateEmployee(ctx context.Context, arg CreateEmployeeParams) 
 		arg.BankAccount,
 		arg.ShiftTypeID,
 		arg.AttendanceCode,
+		arg.JobTitleID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -114,8 +117,9 @@ func (q *Queries) EmployeeCodeTaken(ctx context.Context, lower string) (bool, er
 const employeeExportBase = `-- name: EmployeeExportBase :many
 SELECT e.id, e.code, e.full_name, e.date_of_birth, e.gender, e.phone, e.email, e.address, e.org_unit_id,
        m.code AS manager_code, e.hire_date, e.termination_date,
-       e.national_id, e.social_insurance_no, e.tax_code, e.bank_account
+       e.national_id, e.social_insurance_no, e.tax_code, e.bank_account, j.name AS job_title_name
 FROM hrm.employees e LEFT JOIN hrm.employees m ON m.id = e.manager_id
+LEFT JOIN hrm.job_titles j ON j.id = e.job_title_id
 `
 
 type EmployeeExportBaseRow struct {
@@ -135,6 +139,7 @@ type EmployeeExportBaseRow struct {
 	SocialInsuranceNo []byte
 	TaxCode           []byte
 	BankAccount       []byte
+	JobTitleName      pgtype.Text
 }
 
 // data:base
@@ -164,6 +169,7 @@ func (q *Queries) EmployeeExportBase(ctx context.Context) ([]EmployeeExportBaseR
 			&i.SocialInsuranceNo,
 			&i.TaxCode,
 			&i.BankAccount,
+			&i.JobTitleName,
 		); err != nil {
 			return nil, err
 		}
@@ -177,8 +183,9 @@ func (q *Queries) EmployeeExportBase(ctx context.Context) ([]EmployeeExportBaseR
 
 const employeeListBase = `-- name: EmployeeListBase :many
 SELECT e.id, e.code, e.full_name, e.org_unit_id, u.name AS org_unit_name, e.email, e.phone,
-       e.hire_date, e.termination_date
+       e.hire_date, e.termination_date, j.name AS job_title_name
 FROM hrm.employees e JOIN iam.org_units u ON u.id = e.org_unit_id
+LEFT JOIN hrm.job_titles j ON j.id = e.job_title_id
 `
 
 type EmployeeListBaseRow struct {
@@ -191,6 +198,7 @@ type EmployeeListBaseRow struct {
 	Phone           pgtype.Text
 	HireDate        pgtype.Date
 	TerminationDate pgtype.Date
+	JobTitleName    pgtype.Text
 }
 
 // data:base
@@ -213,6 +221,7 @@ func (q *Queries) EmployeeListBase(ctx context.Context) ([]EmployeeListBaseRow, 
 			&i.Phone,
 			&i.HireDate,
 			&i.TerminationDate,
+			&i.JobTitleName,
 		); err != nil {
 			return nil, err
 		}
@@ -284,11 +293,13 @@ func (q *Queries) EmployeesByCodes(ctx context.Context, codes []string) ([]Emplo
 }
 
 const getEmployee = `-- name: GetEmployee :one
-SELECT e.id, e.code, e.full_name, e.date_of_birth, e.gender, e.phone, e.email, e.address, e.org_unit_id, e.manager_id, e.user_id, e.hire_date, e.termination_date, e.national_id, e.social_insurance_no, e.tax_code, e.bank_account, e.shift_type_id, e.attendance_code, e.version, u.name AS org_unit_name, m.code AS manager_code, m.full_name AS manager_name, a.login AS user_login
+SELECT e.id, e.code, e.full_name, e.date_of_birth, e.gender, e.phone, e.email, e.address, e.org_unit_id, e.manager_id, e.user_id, e.hire_date, e.termination_date, e.national_id, e.social_insurance_no, e.tax_code, e.bank_account, e.shift_type_id, e.attendance_code, e.version, e.job_title_id, u.name AS org_unit_name, m.code AS manager_code, m.full_name AS manager_name, a.login AS user_login,
+       j.name AS job_title_name
 FROM hrm.employees e
 JOIN iam.org_units u ON u.id = e.org_unit_id
 LEFT JOIN hrm.employees m ON m.id = e.manager_id
 LEFT JOIN iam.users a ON a.id = e.user_id
+LEFT JOIN hrm.job_titles j ON j.id = e.job_title_id
 WHERE e.id = $1
 `
 
@@ -313,10 +324,12 @@ type GetEmployeeRow struct {
 	ShiftTypeID       pgtype.Int8
 	AttendanceCode    pgtype.Text
 	Version           int32
+	JobTitleID        pgtype.Int8
 	OrgUnitName       string
 	ManagerCode       pgtype.Text
 	ManagerName       pgtype.Text
 	UserLogin         pgtype.Text
+	JobTitleName      pgtype.Text
 }
 
 func (q *Queries) GetEmployee(ctx context.Context, id int64) (GetEmployeeRow, error) {
@@ -343,10 +356,12 @@ func (q *Queries) GetEmployee(ctx context.Context, id int64) (GetEmployeeRow, er
 		&i.ShiftTypeID,
 		&i.AttendanceCode,
 		&i.Version,
+		&i.JobTitleID,
 		&i.OrgUnitName,
 		&i.ManagerCode,
 		&i.ManagerName,
 		&i.UserLogin,
+		&i.JobTitleName,
 	)
 	return i, err
 }
@@ -385,7 +400,7 @@ func (q *Queries) IsManager(ctx context.Context, arg IsManagerParams) (bool, err
 }
 
 const lockEmployee = `-- name: LockEmployee :one
-SELECT id, code, full_name, date_of_birth, gender, phone, email, address, org_unit_id, manager_id, user_id, hire_date, termination_date, national_id, social_insurance_no, tax_code, bank_account, shift_type_id, attendance_code, version FROM hrm.employees WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, code, full_name, date_of_birth, gender, phone, email, address, org_unit_id, manager_id, user_id, hire_date, termination_date, national_id, social_insurance_no, tax_code, bank_account, shift_type_id, attendance_code, version, job_title_id FROM hrm.employees WHERE id = $1 FOR NO KEY UPDATE
 `
 
 // NO KEY: serialises edits of the employee without blocking writes of rows that reference it.
@@ -413,6 +428,7 @@ func (q *Queries) LockEmployee(ctx context.Context, id int64) (HrmEmployee, erro
 		&i.ShiftTypeID,
 		&i.AttendanceCode,
 		&i.Version,
+		&i.JobTitleID,
 	)
 	return i, err
 }
@@ -483,7 +499,7 @@ const updateEmployee = `-- name: UpdateEmployee :exec
 UPDATE hrm.employees SET full_name = $2, date_of_birth = $3, gender = $4, phone = $5, email = $6,
     address = $7, org_unit_id = $8, manager_id = $9, user_id = $10, hire_date = $11, termination_date = $12,
     national_id = $13, social_insurance_no = $14, tax_code = $15, bank_account = $16,
-    shift_type_id = $17, attendance_code = $18, version = version + 1
+    shift_type_id = $17, attendance_code = $18, job_title_id = $19, version = version + 1
 WHERE id = $1
 `
 
@@ -506,6 +522,7 @@ type UpdateEmployeeParams struct {
 	BankAccount       []byte
 	ShiftTypeID       pgtype.Int8
 	AttendanceCode    pgtype.Text
+	JobTitleID        pgtype.Int8
 }
 
 func (q *Queries) UpdateEmployee(ctx context.Context, arg UpdateEmployeeParams) error {
@@ -528,6 +545,7 @@ func (q *Queries) UpdateEmployee(ctx context.Context, arg UpdateEmployeeParams) 
 		arg.BankAccount,
 		arg.ShiftTypeID,
 		arg.AttendanceCode,
+		arg.JobTitleID,
 	)
 	return err
 }

@@ -134,6 +134,7 @@ func d02Cells(n int, p reportPerson, m d02Row, month time.Time) []any {
 	if p.DateOfBirth.Valid {
 		row[3] = p.DateOfBirth.Time.Format(dateLayout)
 	}
+	row[4] = p.JobTitleName.String
 	row[5] = m.terms.Salary
 	var allowances int64
 	for _, l := range m.terms.Lines {

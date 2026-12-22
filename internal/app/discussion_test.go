@@ -64,7 +64,7 @@ func TestLeaveDiscussion(t *testing.T) {
 	}
 	employee := func(code, login, manager string) int64 {
 		return id(admin, "/api/hrm/employees", fmt.Sprintf(`{"code":%q,"full_name":%q,"date_of_birth":null,"gender":null,"phone":null,
-			"email":null,"address":null,"org_unit_id":%d,"manager_id":%s,"user_login":%q,"hire_date":"2026-01-05","termination_date":null}`, code, login, dept, manager, login))
+			"email":null,"address":null,"org_unit_id":%d,"job_title_id":null,"manager_id":%s,"user_login":%q,"hire_date":"2026-01-05","termination_date":null}`, code, login, dept, manager, login))
 	}
 	staff := employee("E2", "staff", fmt.Sprint(employee("E1", "boss", "null")))
 	annual := id(admin, "/api/hrm/leave-types", `{"name":"Phép năm","deducts_balance":true,"paid":true,"active":true}`)
@@ -141,7 +141,7 @@ func TestDeletedDraftTakesAttachmentsAndComments(t *testing.T) {
 	id("/api/users/1/roles", `{"product":"hrm","role":"hr","org_unit_id":null}`)
 	id("/api/users/1/roles", `{"product":"hrm","role":"leave_admin","org_unit_id":null}`)
 	id("/api/hrm/employees", fmt.Sprintf(`{"code":"E1","full_name":"An","date_of_birth":null,"gender":null,"phone":null,
-		"email":null,"address":null,"org_unit_id":%d,"manager_id":null,"user_login":"admin","hire_date":"2026-01-05","termination_date":null}`, dept))
+		"email":null,"address":null,"org_unit_id":%d,"job_title_id":null,"manager_id":null,"user_login":"admin","hire_date":"2026-01-05","termination_date":null}`, dept))
 	unpaid := id("/api/hrm/leave-types", `{"name":"Không lương","deducts_balance":false,"paid":false,"active":true}`)
 	lv := id("/api/hrm/leaves", fmt.Sprintf(`{"leave_type_id":%d,"start_date":"2026-03-10","end_date":"2026-03-10","days":"1","reason":null}`, unpaid))
 	files := fmt.Sprintf("/api/records/hrm.leave_request/%d/attachments", lv)

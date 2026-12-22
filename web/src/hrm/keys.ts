@@ -91,5 +91,6 @@ export const hrmKeys = {
   calendars: () => ['hrm', 'calendar'] as const,
   pitAuthorisations: (legalEntity: number, year: number) => ['hrm', 'pit-authorisations', legalEntity, year] as const,
   legalParams: () => ['hrm', 'legal-params'] as const,
+  jobTitles: () => ['hrm', 'job-titles'] as const,
   contractTypes: () => ['hrm', 'contract-types'] as const,
 }

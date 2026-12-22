@@ -33,7 +33,7 @@ func TestEmployeeAPI(t *testing.T) {
 	id("/api/users/1/roles", `{"product":"hrm","role":"sensitive_viewer","org_unit_id":null}`)
 
 	emp := id("/api/hrm/employees", fmt.Sprintf(`{"code":"E1","full_name":"An","date_of_birth":null,"gender":null,"phone":null,
-		"email":null,"address":null,"org_unit_id":%d,"manager_id":null,"user_login":null,"hire_date":"2026-01-05",
+		"email":null,"address":null,"org_unit_id":%d,"job_title_id":null,"manager_id":null,"user_login":null,"hire_date":"2026-01-05",
 		"termination_date":null,"sensitive":{"national_id":"079123456789"}}`, dept))
 
 	rec := c.do("GET", "/api/hrm/employees", "")

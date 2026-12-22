@@ -36,6 +36,13 @@ type HrmEmployee struct {
 	ShiftTypeID       pgtype.Int8
 	AttendanceCode    pgtype.Text
 	Version           int32
+	JobTitleID        pgtype.Int8
+}
+
+type HrmJobTitle struct {
+	ID     int64
+	Name   string
+	Active bool
 }
 
 type HrmLeaveType struct {

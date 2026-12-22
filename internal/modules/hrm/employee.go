@@ -57,7 +57,7 @@ func (s *Service) Employees(ctx context.Context, f EmployeeFilter) (EmployeeList
 	out.Total = page.Total
 	for _, r := range page.Items {
 		out.Items = append(out.Items, EmployeeListItem{
-			ID: r.ID, Code: r.Code, FullName: r.FullName, OrgUnitID: r.OrgUnitID, OrgUnitName: r.OrgUnitName,
+			ID: r.ID, Code: r.Code, FullName: r.FullName, OrgUnitID: r.OrgUnitID, OrgUnitName: r.OrgUnitName, JobTitleName: platform.TextPtr(r.JobTitleName),
 			Email: platform.TextPtr(r.Email), Phone: platform.TextPtr(r.Phone), HireDate: *platform.DatePtr(r.HireDate), TerminationDate: platform.DatePtr(r.TerminationDate),
 			Status: status(r.TerminationDate, today),
 		})
@@ -166,11 +166,11 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 		EmployeeFields: EmployeeFields{
 			FullName: e.FullName, DateOfBirth: platform.DatePtr(e.DateOfBirth), Gender: platform.TextPtr(e.Gender),
 			Phone: platform.TextPtr(e.Phone), Email: platform.TextPtr(e.Email), Address: platform.TextPtr(e.Address), OrgUnitID: e.OrgUnitID,
-			ManagerID: platform.Int8Ptr(e.ManagerID), UserLogin: platform.TextPtr(e.UserLogin), HireDate: *platform.DatePtr(e.HireDate),
+			JobTitleID: platform.Int8Ptr(e.JobTitleID), ManagerID: platform.Int8Ptr(e.ManagerID), UserLogin: platform.TextPtr(e.UserLogin), HireDate: *platform.DatePtr(e.HireDate),
 			TerminationDate: platform.DatePtr(e.TerminationDate),
 		},
 		ShiftTypeID: platform.Int8Ptr(e.ShiftTypeID), AttendanceCode: platform.TextPtr(e.AttendanceCode),
-		OrgUnitName: e.OrgUnitName, ManagerCode: platform.TextPtr(e.ManagerCode), ManagerName: platform.TextPtr(e.ManagerName), Status: status(e.TerminationDate, today),
+		OrgUnitName: e.OrgUnitName, JobTitleName: platform.TextPtr(e.JobTitleName), ManagerCode: platform.TextPtr(e.ManagerCode), ManagerName: platform.TextPtr(e.ManagerName), Status: status(e.TerminationDate, today),
 		Sensitive: SensitivePresence{
 			NationalID: e.NationalID != nil, SocialInsuranceNo: e.SocialInsuranceNo != nil,
 			TaxCode: e.TaxCode != nil, BankAccount: e.BankAccount != nil,
@@ -227,7 +227,7 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 			Email: row.Email, Address: row.Address, OrgUnitID: row.OrgUnitID, ManagerID: row.ManagerID, UserID: row.UserID,
 			HireDate: row.HireDate, TerminationDate: row.TerminationDate, NationalID: row.NationalID,
 			SocialInsuranceNo: row.SocialInsuranceNo, TaxCode: row.TaxCode, BankAccount: row.BankAccount,
-			ShiftTypeID: row.ShiftTypeID, AttendanceCode: row.AttendanceCode,
+			ShiftTypeID: row.ShiftTypeID, AttendanceCode: row.AttendanceCode, JobTitleID: row.JobTitleID,
 		})
 		if err != nil {
 			return writeErr(err)
@@ -252,7 +252,7 @@ func (s *Service) PatchEmployee(ctx context.Context, id int64, p EmployeePatch, 
 		in := EmployeeInput{EmployeeFields: EmployeeFields{
 			FullName: cur.FullName, DateOfBirth: platform.DatePtr(cur.DateOfBirth), Gender: platform.TextPtr(cur.Gender),
 			Phone: platform.TextPtr(cur.Phone), Email: platform.TextPtr(cur.Email), Address: platform.TextPtr(cur.Address),
-			OrgUnitID: cur.OrgUnitID, ManagerID: platform.Int8Ptr(cur.ManagerID), UserLogin: platform.TextPtr(cur.UserLogin),
+			OrgUnitID: cur.OrgUnitID, JobTitleID: platform.Int8Ptr(cur.JobTitleID), ManagerID: platform.Int8Ptr(cur.ManagerID), UserLogin: platform.TextPtr(cur.UserLogin),
 			HireDate: *platform.DatePtr(cur.HireDate), TerminationDate: platform.DatePtr(cur.TerminationDate),
 		}, Sensitive: p.Sensitive}
 		f := &in.EmployeeFields
@@ -276,6 +276,7 @@ func (s *Service) PatchEmployee(ctx context.Context, id int64, p EmployeePatch, 
 		set("phone", func() { f.Phone = p.Phone })
 		set("email", func() { f.Email = p.Email })
 		set("address", func() { f.Address = p.Address })
+		set("job_title_id", func() { f.JobTitleID = p.JobTitleID })
 		set("manager_id", func() { f.ManagerID = p.ManagerID })
 		set("user_login", func() { f.UserLogin = p.UserLogin })
 		return in
@@ -339,7 +340,7 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store
 			ID: row.ID, FullName: row.FullName, DateOfBirth: row.DateOfBirth, Gender: row.Gender, Phone: row.Phone, Email: row.Email,
 			Address: row.Address, OrgUnitID: row.OrgUnitID, ManagerID: row.ManagerID, UserID: row.UserID, HireDate: row.HireDate,
 			TerminationDate: row.TerminationDate, NationalID: row.NationalID, SocialInsuranceNo: row.SocialInsuranceNo, TaxCode: row.TaxCode,
-			BankAccount: row.BankAccount, ShiftTypeID: row.ShiftTypeID, AttendanceCode: row.AttendanceCode,
+			BankAccount: row.BankAccount, ShiftTypeID: row.ShiftTypeID, AttendanceCode: row.AttendanceCode, JobTitleID: row.JobTitleID,
 		}); err != nil {
 			return writeErr(err)
 		}
@@ -364,7 +365,10 @@ func (s *Service) prepare(ctx context.Context, old store.HrmEmployee, in Employe
 		Phone: platform.NullText(in.Phone), Email: platform.NullText(in.Email), Address: platform.NullText(in.Address), OrgUnitID: in.OrgUnitID,
 		ManagerID: platform.NullInt8(in.ManagerID), HireDate: platform.NullDate(&in.HireDate), TerminationDate: platform.NullDate(in.TerminationDate),
 		NationalID: old.NationalID, SocialInsuranceNo: old.SocialInsuranceNo, TaxCode: old.TaxCode, BankAccount: old.BankAccount,
-		ShiftTypeID: old.ShiftTypeID, AttendanceCode: old.AttendanceCode,
+		ShiftTypeID: old.ShiftTypeID, AttendanceCode: old.AttendanceCode, JobTitleID: platform.NullInt8(in.JobTitleID),
+	}
+	if err := checkJobTitle(ctx, old.JobTitleID, in.JobTitleID); err != nil {
+		return old, err
 	}
 	// A manager outside the actor's view scope is treated as missing, so ids cannot be probed.
 	if in.ManagerID != nil && (old.ID == 0 || !old.ManagerID.Valid || old.ManagerID.Int64 != *in.ManagerID) {
@@ -434,6 +438,17 @@ func (s *Service) recordChanges(ctx context.Context, action string, id int64, ol
 		{Field: "termination_date", Old: platform.DatePtr(old.TerminationDate), New: platform.DatePtr(row.TerminationDate)},
 		{Field: "shift_type_id", Old: platform.Int8Ptr(old.ShiftTypeID), New: platform.Int8Ptr(row.ShiftTypeID)},
 		{Field: "attendance_code", Old: platform.TextPtr(old.AttendanceCode), New: platform.TextPtr(row.AttendanceCode)},
+	}
+	if old.JobTitleID != row.JobTitleID {
+		o, err := jobTitleName(ctx, old.JobTitleID)
+		if err != nil {
+			return err
+		}
+		n, err := jobTitleName(ctx, row.JobTitleID)
+		if err != nil {
+			return err
+		}
+		changes = append(changes, audit.Change{Field: "job_title", Old: o, New: n})
 	}
 	before, after := sealedOf(old), sealedOf(row)
 	for _, f := range sensitiveFields {

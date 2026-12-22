@@ -9,6 +9,7 @@ import { formatDate, today } from '@/shared/i18n'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { MissingValue } from '@/shared/ui/MissingValue'
 import { icon } from '@/shared/ui/theme'
+import { useJobTitles } from '../hooks/useJobTitles'
 import { useShiftTypes } from '../hooks/useShifts'
 import { tenure } from '../tenure'
 import { EmployeeLink } from './EmployeeLink'
@@ -38,6 +39,7 @@ export const blank: EmployeeEdit = {
   phone: null,
   email: null,
   address: null,
+  job_title_id: null,
   manager_id: null,
   user_login: null,
   shift_type_id: null,
@@ -54,6 +56,7 @@ export function editModel(e: Employee): EmployeeEdit {
     email: e.email ?? null,
     address: e.address ?? null,
     org_unit_id: e.org_unit_id,
+    job_title_id: e.job_title_id ?? null,
     manager_id: e.manager_id ?? null,
     user_login: e.user_login ?? null,
     hire_date: e.hire_date,
@@ -65,6 +68,7 @@ export function editModel(e: Employee): EmployeeEdit {
 // API errors shown at the field they are about.
 export const errorFields: Record<string, keyof EmployeeEdit> = {
   employee_code_taken: 'code',
+  job_title_inactive: 'job_title_id',
   user_not_found: 'user_login',
   user_already_linked: 'user_login',
   manager_not_found: 'manager_id',
@@ -92,6 +96,7 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
   const { t } = useTranslation()
   const me = useMe()
   const shifts = useShiftTypes().data ?? []
+  const jobTitles = useJobTitles().data ?? []
   const { edit, attendance, canSensitive, all = false, setAll } = ctx
   const now = today(me.timezone)
   const manager = e?.manager_id && e.manager_code && e.manager_name ? { id: e.manager_id, code: e.manager_code, name: e.manager_name } : undefined
@@ -161,6 +166,12 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
           access: edit,
           required: true,
           display: () => e?.org_unit_name,
+        }),
+        // A retired title stays on offer only to who has it.
+        f.field('job_title_id', kinds.selectId(jobTitles.filter((x) => x.active || x.id === e?.job_title_id).map((x) => ({ value: x.id, label: x.name }))), {
+          label: t('hrm.employee.job_title'),
+          access: edit,
+          display: () => e?.job_title_name,
         }),
         f.field('hire_date', kinds.date(), { label: t('hrm.employee.hire_date'), access: edit, required: true }),
         // Leaving is recorded by a termination; the date shows once there is one.
@@ -265,7 +276,7 @@ export function useNewEmployeeFields(actions: string[] = []) {
   })
   // Asked in the order HR has them: the job first, what creating needs; the rest can wait.
   const groups = arrange(own, [
-    { key: 'work', title: t('hrm.employee.section.work'), fields: ['full_name', 'code', 'org_unit_id', 'hire_date', 'manager_id'] },
+    { key: 'work', title: t('hrm.employee.section.work'), fields: ['full_name', 'code', 'org_unit_id', 'job_title_id', 'hire_date', 'manager_id'] },
     { key: 'contact', title: t('hrm.employee.section.contact'), fields: ['phone', 'email', 'address'], optional: true },
     { key: 'personal', title: t('hrm.employee.section.personal_details'), fields: ['date_of_birth', 'gender'] },
     { key: 'account', title: t('hrm.employee.section.account'), fields: ['user_login'] },
@@ -282,6 +293,7 @@ export function useNewEmployeeFields(actions: string[] = []) {
       email: v.email ?? null,
       address: v.address ?? null,
       org_unit_id: v.org_unit_id!,
+      job_title_id: v.job_title_id ?? null,
       manager_id: v.manager_id ?? null,
       user_login: v.user_login ?? null,
       hire_date: v.hire_date!,

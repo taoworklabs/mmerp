@@ -251,6 +251,10 @@ test('seed the Demo demo company', async ({ baseURL }) => {
   const ascii = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
   type Emp = { id: number; code: string; unit: Unit; company: number; head: boolean; hire: string; end?: string; n: number }
   const emps: Record<string, Emp> = {}
+  const titles: Record<string, number> = {}
+  for (const name of ['Giám đốc', 'Trưởng phòng', 'Nhân viên']) {
+    titles[name] = await created(admin.post('/api/hrm/job-titles', { data: { name, active: true } }))
+  }
   const heads: Partial<Record<Unit, number>> = {}
   for (const [code, full_name, gender, dob, u, hire, end, login] of people) {
     const n = Number(code.slice(2))
@@ -267,6 +271,7 @@ test('seed the Demo demo company', async ({ baseURL }) => {
       email: `${words.at(-1)}.${words.slice(0, -1).map((w) => w[0]).join('')}${n}@example.com`,
       address: `${n * 3 + 1} ${city === 'hn' ? 'phố' : 'đường'} số ${n}, ${streets[city][n % 5]}, ${city === 'hn' ? 'Hà Nội' : 'TP.HCM'}`,
       org_unit_id: units[u],
+      job_title_id: titles[code === 'NV0001' ? 'Giám đốc' : head ? 'Trưởng phòng' : 'Nhân viên'],
       manager_id,
       user_login: login ?? null,
       hire_date: hire,

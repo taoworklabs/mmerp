@@ -73,7 +73,7 @@ func TestEmployeeExportColumns(t *testing.T) {
 
 	rows := f.exportEmployees(hr, `{"q":"E1"}`)
 	want := []string{"Mã NV", "Họ tên", "Ngày sinh", "Giới tính", "SĐT", "Email", "Địa chỉ", "Phòng ban", "Mã người quản lý trực tiếp",
-		"Ngày vào làm", "Ngày nghỉ việc", "CCCD/Hộ chiếu", "Số sổ BHXH", "Mã số thuế", "Số tài khoản"}
+		"Ngày vào làm", "Ngày nghỉ việc", "CCCD/Hộ chiếu", "Số sổ BHXH", "Mã số thuế", "Số tài khoản", "Chức danh"}
 	if !slices.Equal(rows[0], want) {
 		t.Fatalf("header %v", rows[0])
 	}
@@ -81,7 +81,7 @@ func TestEmployeeExportColumns(t *testing.T) {
 	for len(got) < len(want) {
 		got = append(got, "")
 	}
-	exp := []string{"E1", "Nhân viên E1", "03/02/1990", "Nữ", "", "", "", "A", "E0", "05/01/2026", "", "", "", "", ""}
+	exp := []string{"E1", "Nhân viên E1", "03/02/1990", "Nữ", "", "", "", "A", "E0", "05/01/2026", "", "", "", "", "", ""}
 	if !slices.Equal(got, exp) {
 		t.Fatalf("row %q, want %q", got, exp)
 	}
@@ -98,7 +98,7 @@ func TestEmployeeSheetTextColumns(t *testing.T) {
 	tx, err := excelize.OpenReader(bytes.NewReader(tmpl))
 	f.check(err)
 	for name, x := range map[string]*excelize.File{"export": f.exportEmployeesFile(hr, `{}`), "template": tx} {
-		for c := 1; c <= 15; c++ {
+		for c := 1; c <= 16; c++ {
 			col, _ := excelize.ColumnNumberToName(c)
 			id, err := x.GetColStyle("Sheet1", col)
 			f.check(err)
@@ -316,11 +316,11 @@ func TestEmployeeImportNotFoundMessage(t *testing.T) {
 }
 
 var employeeHeader = []any{"Mã NV", "Họ tên", "Ngày sinh", "Giới tính", "SĐT", "Email", "Địa chỉ", "Phòng ban", "Mã người quản lý trực tiếp",
-	"Ngày vào làm", "Ngày nghỉ việc", "CCCD/Hộ chiếu", "Số sổ BHXH", "Mã số thuế", "Số tài khoản"}
+	"Ngày vào làm", "Ngày nghỉ việc", "CCCD/Hộ chiếu", "Số sổ BHXH", "Mã số thuế", "Số tài khoản", "Chức danh"}
 
 // eRow is an import row with the code and the given cells, by column index.
 func eRow(code string, cells map[int]any) []any {
-	r := make([]any, 15)
+	r := make([]any, 16)
 	r[0] = code
 	for i, v := range cells {
 		r[i] = v
