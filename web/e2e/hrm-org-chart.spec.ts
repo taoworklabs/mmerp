@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 import { created, createUser, password, signedInApi, runId } from './api'
 import { signedIn, signInAs } from './helpers'
 

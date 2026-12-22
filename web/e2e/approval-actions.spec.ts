@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Browser } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Browser } from './test'
 import { created, createUser, password, signedInApi, runId, toFlow } from './api'
 import { admin, as, cancelDocument, openApproval, status } from './helpers'
 

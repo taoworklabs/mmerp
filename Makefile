@@ -47,9 +47,10 @@ test: db web/node_modules
 	go test ./...
 	pnpm -C web test
 
-# Builds the app, serves it on a fresh mmerp_e2e database and runs Playwright.
+# Builds the app, serves it on a fresh mmerp_e2e database and runs Playwright;
+# make e2e file=payroll runs only the files whose name matches. CI runs the whole suite.
 e2e: db web/node_modules
-	pnpm -C web e2e
+	E2E_FILE='$(file)' pnpm -C web e2e $(file)
 
 # Empties the dev database and creates root (password "1234@Abcd", no forced change); a running make dev reconnects.
 reset-db: db

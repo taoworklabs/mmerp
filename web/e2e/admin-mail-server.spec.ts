@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 import { signedIn } from './helpers'
 
 test('an administrator sets the mail server; its password never shows again', async ({ browser }) => {
