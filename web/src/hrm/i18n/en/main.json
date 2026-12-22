@@ -7,7 +7,7 @@
   "hrm.employees.create": "Create employee",
   "hrm.employees.no_results": "No results.",
   "hrm.employees.search": "Search",
-  "hrm.employees.search_hint": "Code or name, then Enter",
+  "hrm.employees.search_hint": "Code, name, phone or email, then Enter",
   "hrm.employees.all": "All",
   "hrm.employee.code": "Employee code",
   "hrm.employee.full_name": "Full name",

@@ -1,5 +1,5 @@
 import { Button } from '@mmerp/ui'
-import { IconCircleDot, IconFileExport, IconFileImport, IconPlus } from '@tabler/icons-react'
+import { IconCircleDot, IconId, IconFileExport, IconFileImport, IconPlus } from '@tabler/icons-react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -15,14 +15,17 @@ import { FilterChip, OrgUnitFilter, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
 import { ListPage } from '@/shared/ui/page'
 import { icon } from '@/shared/ui/theme'
-import { useListParams } from '@/shared/url/listParams'
+import { idFilter, useListParams } from '@/shared/url/listParams'
+import { ManagerFilter } from '../components/EmployeeField'
 import { EmployeeStatus } from '../components/EmployeeStatus'
 import { useEmployeeActions } from '../hooks/useEmployeeActions'
+import { useJobTitles } from '../hooks/useJobTitles'
 import { hrmKeys } from '../keys'
 
 // Every sort the API offers; `satisfies` fails tsc if the API drops one.
 const sorts = ['code', '-code', 'full_name', '-full_name', 'hire_date', '-hire_date'] as const satisfies readonly EmployeeSort[]
-const defaults = { filters: { q: '', status: '', org_unit_id: '' }, sort: 'code', sorts: [...sorts], pageSize: 50 }
+// Who works here now is the everyday list; clearing the status shows those who left too.
+const defaults = { filters: { q: '', status: 'active', org_unit_id: '', job_title_id: '', manager_id: '' }, sort: 'code', sorts: [...sorts], pageSize: 50 }
 
 export function EmployeesPage() {
   const { t } = useTranslation()
@@ -31,8 +34,9 @@ export function EmployeesPage() {
   const canCreate = actions.includes('create')
   const [importing, setImporting] = useState<'hrm.employees' | 'hrm.leave_balance' | null>(null)
   const [params, set, filterBar] = useListParams(defaults)
-  const { q, status, org_unit_id } = params.filters as typeof defaults.filters
-  const query = { q, status, org_unit_id, sort: params.sort, page: params.page, pageSize: params.pageSize }
+  const { q, status, org_unit_id, job_title_id, manager_id } = params.filters as typeof defaults.filters
+  const jobTitles = useJobTitles().data ?? []
+  const query = { q, status, org_unit_id, job_title_id, manager_id, sort: params.sort, page: params.page, pageSize: params.pageSize }
   const list = useQuery({
     queryKey: hrmKeys.employees.list(query),
     queryFn: () =>
@@ -42,7 +46,9 @@ export function EmployeesPage() {
             query: {
               q: q || undefined,
               status: (status || undefined) as 'active' | 'terminated' | undefined,
-              org_unit_id: org_unit_id ? Number(org_unit_id) : undefined,
+              org_unit_id: idFilter(org_unit_id),
+              job_title_id: idFilter(job_title_id),
+              manager_id: idFilter(manager_id),
               sort: params.sort as EmployeeSort,
               page: params.page,
               page_size: params.pageSize as 50,
@@ -53,7 +59,7 @@ export function EmployeesPage() {
     placeholderData: keepPreviousData,
   })
 
-  const exportParams = { org_unit_id: org_unit_id ? Number(org_unit_id) : undefined, status: status || undefined, q: q || undefined }
+  const exportParams = { org_unit_id: idFilter(org_unit_id), job_title_id: idFilter(job_title_id), manager_id: idFilter(manager_id), status: status || undefined, q: q || undefined }
 
   const columns: Column<EmployeeListItem>[] = [
     { key: 'full_name', header: t('hrm.employee.full_name'), role: 'title', kind: 'person', sortable: true, render: (e) => <PersonName name={e.full_name} /> },
@@ -116,6 +122,14 @@ export function EmployeesPage() {
             permission="hrm.employee.view"
             {...filterBar.bind('org_unit_id')}
           />
+          <FilterChip
+            label={t('hrm.employee.job_title')}
+            icon={IconId}
+            searchable
+            data={jobTitles.map((x) => ({ value: String(x.id), label: x.name }))}
+            {...filterBar.bind('job_title_id')}
+          />
+          <ManagerFilter {...filterBar.bind('manager_id')} />
         </>
       }
       onClearFilters={filterBar.active ? filterBar.clear : undefined}

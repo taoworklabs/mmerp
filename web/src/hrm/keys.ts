@@ -8,7 +8,7 @@ export const employeeDocType = 'hrm.employee'
 export const terminationDocType = 'hrm.termination'
 
 // Query keys of the hrm area; every parameter that changes a result is part of its key.
-export type EmployeeQuery = { q: string; status: string; org_unit_id: string; sort: string; page: number; pageSize: number }
+export type EmployeeQuery = { q: string; status: string; org_unit_id: string; job_title_id: string; manager_id: string; sort: string; page: number; pageSize: number }
 export type LeaveQuery = { q: string; status: string; orgUnit: string; month: string; sort: string; page: number; pageSize: number }
 export type OvertimeQuery = LeaveQuery
 export type TimesheetQuery = { month: string; org_unit_id: string; status: string; sort: string; page: number; pageSize: number }

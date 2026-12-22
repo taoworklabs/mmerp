@@ -12,7 +12,7 @@ var employeeList = data.Register(data.List[store.EmployeeListBaseRow]{
 	Name:   "hrm.EmployeeList",
 	Base:   store.EmployeeListBase,
 	Scope:  data.ByColumn("org_unit_id"),
-	Search: []string{"code", "full_name"},
+	Search: []string{"code", "full_name", "phone", "email"},
 	Sorts: map[string][]data.Order{
 		"code":       {data.Asc("code").Lower()},
 		"-code":      {data.Desc("code").Lower()},
@@ -32,6 +32,8 @@ func employeeQuery(sc data.Scope, f EmployeeFilter, today pgtype.Date) data.Quer
 		Scope: sc, Q: f.Q, Sort: f.Sort, Paging: f.Paging,
 		Where: data.And(
 			data.When(f.OrgUnitID != 0, data.Eq("org_unit_id", f.OrgUnitID)),
+			data.When(f.JobTitleID != 0, data.Eq("job_title_id", f.JobTitleID)),
+			data.When(f.ManagerID != 0, data.Eq("manager_id", f.ManagerID)),
 			data.When(f.Status == "active", data.Or(data.IsNull("termination_date"), data.Gte("termination_date", today))),
 			data.When(f.Status == "terminated", data.SQL(`b."termination_date" < `).Arg(today).Cond()),
 			// manager_of drops that employee and everyone under them, who cannot become their manager.
@@ -46,7 +48,7 @@ var employeeExportList = data.Register(data.List[store.EmployeeExportBaseRow]{
 	Name:     "hrm.EmployeeExport",
 	Base:     store.EmployeeExportBase,
 	Scope:    data.ByColumn("org_unit_id"),
-	Search:   []string{"code", "full_name"},
+	Search:   []string{"code", "full_name", "phone", "email"},
 	Sorts:    map[string][]data.Order{},
 	Default:  []data.Order{data.Asc("code").Lower()},
 	Tiebreak: data.Asc("id"),

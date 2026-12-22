@@ -11691,8 +11691,12 @@ export interface operations {
     "list-employees": {
         parameters: {
             query?: {
+                /** @description Part of the code, name, phone or email */
                 q?: string;
                 org_unit_id?: number;
+                job_title_id?: number;
+                /** @description Only who reports directly to this employee */
+                manager_id?: number;
                 status?: "active" | "terminated";
                 /** @description Only who may become this employee's direct manager: neither the employee nor anyone under them */
                 manager_of?: number;

@@ -21165,10 +21165,12 @@
         "operationId": "list-employees",
         "parameters": [
           {
+            "description": "Part of the code, name, phone or email",
             "explode": false,
             "in": "query",
             "name": "q",
             "schema": {
+              "description": "Part of the code, name, phone or email",
               "maxLength": 200,
               "type": "string"
             }
@@ -21178,6 +21180,26 @@
             "in": "query",
             "name": "org_unit_id",
             "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "job_title_id",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only who reports directly to this employee",
+            "explode": false,
+            "in": "query",
+            "name": "manager_id",
+            "schema": {
+              "description": "Only who reports directly to this employee",
               "format": "int64",
               "type": "integer"
             }

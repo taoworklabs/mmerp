@@ -357,7 +357,7 @@ function ListScreen({ go }: { go: (route: Route) => void }) {
             <>
               <FilterBar.Search
                 aria-label="Tìm kiếm"
-                placeholder="Mã hoặc họ tên, nhấn Enter"
+                placeholder="Mã, họ tên, điện thoại hoặc email, nhấn Enter"
                 value={q}
                 onChange={(e) => {
                   setQ(e.currentTarget.value)

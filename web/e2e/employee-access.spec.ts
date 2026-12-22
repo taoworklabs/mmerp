@@ -110,7 +110,7 @@ test('status comes from the API, and the manager picker keeps one stable label',
     api.post('/api/hrm/employees', { data: employee(`L${run}`, ids.a, { manager_id: boss, termination_date: '2026-02-01' }) }),
   )
 
-  await signInAs(page, hrA, `/hrm/employees?q=L${run}`)
+  await signInAs(page, hrA, `/hrm/employees?status=&q=L${run}`)
   await expect(page.getByRole('table', { name: 'Nhân viên' }).getByText('Đã nghỉ việc')).toBeVisible()
 
   let searches = 0
