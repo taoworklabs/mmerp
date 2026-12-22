@@ -1,6 +1,6 @@
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox'
 import type * as React from 'react'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { cx } from '../../internal/cx.ts'
 import { useControllable } from '../../internal/useControllable.ts'
 import { CloseIcon } from '../../internal/icons.tsx'
@@ -44,6 +44,7 @@ export function MultiSelect({
   ...props
 }: MultiSelectProps) {
   const [value, onChange] = useControllable(valueProp, defaultValue, onChangeProp)
+  const [open, setOpen] = useState(false)
   const descriptionId = useId()
   const errorId = useId()
   const describedBy = cx(description !== undefined && descriptionId, error !== undefined && errorId) || undefined
@@ -66,6 +67,9 @@ export function MultiSelect({
         value={value}
         onValueChange={onChange}
         filter={filterByLabel}
+        // Base UI locks only the value of a read-only list; here the list stays shut too.
+        open={open && !readOnly}
+        onOpenChange={(next) => setOpen(next && !readOnly)}
         disabled={disabled}
         readOnly={readOnly}
       >

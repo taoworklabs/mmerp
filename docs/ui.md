@@ -89,7 +89,7 @@ A document type may change the **label**, never the colour, through the translat
 - Font: **Inter** (variable font, with full Vietnamese diacritics), self-hosted through `@fontsource-variable/inter`. Fonts are never loaded from a CDN.
 - Base font size **14px** for tables, forms and content. Minimum 12px, reserved for captions, column headers and badges. Lines sit on a 4px grid: 12/16, 14/20, 16/24.
 - Page title 24px, weight 650. Section title 16px, sub-section 14px, weight 650. No more than three heading levels on a page.
-- Field label 12px, weight 600, colour `text-secondary`: a label is lighter than the value it names.
+- Field label 12px, colour `text-secondary`: weight 600 over an input, 400 over a value being read (`FieldValue`), whose value is 14px, weight 500 unless empty, so it stands out. In a side-by-side list (`FieldList`) both are weight 400 and only the label is dimmed.
 - Every number, money, code and date column uses `font-variant-numeric: tabular-nums`, so digits line up.
 
 ### Spacing, radius, shadow
@@ -201,7 +201,7 @@ Storybook includes individual variants and `Data display/Table/Appearance playgr
 Use the fields of `shared/ui/form`, already wired to React Hook Form.
 
 - **Labels always sit above the input** and are always visible. Placeholders never replace labels: a placeholder only shows a format, `dd/mm/yyyy` in every date field (which also carries a calendar icon) or a sample starting "VD:" where the label does not make the format plain ("VD: 0912 345 678"), and never in a read-only field. Required fields have a `*`. Help text sits below the input.
-- **A read-only field in a form is a grey fill without an edge**, in the input's place so rows keep their height and the layout does not move between viewing and editing: no `*`, no help text (`FormSection` applies it). Where a record's values are only read, they are label–value pairs (`FieldGroups`, `FieldList`), not read-only inputs; so is a read-only field on a document's page or a new document's page (`DocumentForms`), which shows its value as text.
+- **A read-only field in a form is a grey fill without an edge**, in the input's place so rows keep their height and the layout does not move between viewing and editing: no `*`, no help text (`FormSection` applies it), and no list or calendar opens from it. Where a record's values are only read, they are label–value pairs (`FieldGroups`, `FieldList`), not read-only inputs; so is a read-only field on a document's page or a new document's page (`DocumentForms`), which shows its value as text.
 - Layout: split into sections (`FormSection`) with a title (16px, weight 650, like a section heading), a one-sentence description (12px, quieter than the field labels) and an optional icon; sections are separated by thin dividers, unframed. From 1280px, the title and description sit in the left column and the fields in the right column (on a document's page and a new document's page, the title stays over the fields), on six columns: a field takes half a row, a short one (`short`: a date, a choice, a phone number) a third, long text the whole row. What identifies the record comes first, its required fields together; what is rarely known at creation (sensitive details) can stay folded behind an "Add …" button there.
 - **A list's filter bar** is the only exception to the label rule: the search box's name is its placeholder, attached with `aria-label`, with an icon, and each filter is a chip that carries its own name ("Trạng thái", then "Trạng thái: Đã duyệt"). The search box looks like the `default` buttons beside it: the light `border` edge, 500 weight, the same hover tint; `ListPage` applies it. Every data-entry form still has visible labels above.
 - **Validation:** validate on leaving a field and on submit. The error appears right under the field, linked to the input with `aria-describedby`, and does not repeat the field name because the label is right above ("Chưa nhập" (Not entered), not "Nhập Mã nhân viên" (Enter Employee code)). On failed submit there is no summary box at the top of the form: focus and scroll to the first invalid field; next to the submit button a `role="alert"` line "Còn N trường cần sửa · Đến trường tiếp theo" (N fields to fix · Go to next field) cycles through the invalid fields and disappears when no errors remain; the title of each `FormSection` with errors carries that section's error count. `Form`, `FormActions` and `FormSection` do this already.
@@ -305,7 +305,7 @@ Dates and times are shown in the tenant's time zone, not the browser's ([techsta
 
 ## Keyboard and accessibility
 
-- Every action can be done with the keyboard. Keep the kit's focus ring, never remove it.
+- Every action can be done with the keyboard. Keep the kit's focus ring, never remove it. The kit itself quiets it on a read-only field: none when clicked, a thin grey one when reached by keyboard.
 - Tab order follows reading order. Opening a modal moves focus into it; closing it returns focus to where it was.
 - Shortcuts, and only these: `/` to go to a list's search box; `Ctrl+S` to save a form; `Esc` to close a modal or menu.
 - Minimum touch target 30×30px on desktop, 44×44px on self-service screens on small devices.

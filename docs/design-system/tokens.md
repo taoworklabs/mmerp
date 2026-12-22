@@ -92,9 +92,9 @@ Font: Inter Variable, self-hosted. Lines sit on a 4px grid.
 | `h2` (`<Title order={2}>`) | 16 / 20, weight 650 | Section title |
 | `h3` (`<Title order={3}>`) | 14 / 20, weight 650 | Sub-section title |
 
-Weights: 400 body, 500 buttons, tabs, navigation and identifiers; 600 field labels, column headers, totals, emphasis; 650 headings and modal titles. In CSS: `var(--mmerp-font-weight-regular|medium|semibold|heading)`, never the number. At most three heading levels on a page.
+Weights: 400 body, 500 buttons, tabs, navigation, identifiers and read field values; 600 input labels, column headers, totals, emphasis; 650 headings and modal titles. In CSS: `var(--mmerp-font-weight-regular|medium|semibold|heading)`, never the number. At most three heading levels on a page.
 
-Field labels are 12px, weight 600, `dimmed`: lighter than the value they name. The theme sets this on every input; a screen sets nothing.
+Field labels are 12px, `dimmed`: weight 600 over an input, 400 over a value being read (`FieldValue`), whose value is weight 500 unless empty. The kit sets this; a screen sets nothing.
 
 Numbers and money use `font-variant-numeric: tabular-nums` (`DataTable` `number`, `code` and `date` columns, `MoneyField` and `DecimalField` already do).
 

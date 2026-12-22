@@ -34,8 +34,18 @@
 /* Zero-specificity too: a primitive that draws its ring elsewhere (an input inside its box, a popup)
    keeps its outline: none whichever order the built sheets come in. */
 :where(:focus-visible) {
-  outline: 2px solid var(--mmerp-color-primary-6);
+  outline: var(--mmerp-focus-ring, 2px solid var(--mmerp-color-primary-6));
   outline-offset: 2px;
+}
+
+/* A read-only field takes no input, so a click draws no ring; reached by keyboard it keeps a thin
+   grey one, or the reader would lose their place. */
+[data-read-only] {
+  --mmerp-focus-ring: 1px solid var(--mmerp-color-gray-5);
+}
+
+[data-read-only][data-pointer-focus] {
+  --mmerp-focus-ring: none;
 }
 
 /* Tabbing scrolls the next control just into view; the margin brings its ring along, or the edge of
@@ -49,7 +59,7 @@
 /* A select is a button, but its box looks like an input: it keeps an input's ring when clicked, and
    while its list holds the focus. */
 [data-mmerp-control]:has(button[role='combobox']:is(:focus, [aria-expanded='true'])) {
-  outline: 2px solid var(--mmerp-color-primary-6);
+  outline: var(--mmerp-focus-ring, 2px solid var(--mmerp-color-primary-6));
   outline-offset: 2px;
 }
 

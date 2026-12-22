@@ -107,7 +107,9 @@ export function Combobox({
         // Base UI can't resolve a plain string value back to its label on its own; this is
         // what it uses internally to restore the input text once the popup closes.
         itemToStringLabel={(itemValue) => data.find((item) => item.value === itemValue)?.label ?? ''}
-        onOpenChange={(next) => setOpen(next)}
+        // Base UI locks only the value of a read-only list; here the list stays shut too.
+        open={open && !readOnly}
+        onOpenChange={(next) => setOpen(next && !readOnly)}
         disabled={disabled}
         readOnly={readOnly}
       >
