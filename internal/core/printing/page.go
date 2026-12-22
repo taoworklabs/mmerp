@@ -240,6 +240,25 @@ func (p *Page) Block(key string, values map[string]string) {
 	}
 }
 
+// Signatures ends a paper two parties sign: the place and date to fill in by hand, then who
+// signs on each side, the right one with a seal, over blank space. It never splits across pages.
+func (p *Page) Signatures(left, right string) {
+	const half, space = width / 2, 80
+	p.y += 14
+	p.room(20 + 16 + 15 + space)
+	p.font("regular", textSize)
+	p.write(margin+half, p.T("printing.signature.date", nil), gopdf.Center, half)
+	p.y += 20
+	p.font("bold", textSize)
+	p.write(margin, left, gopdf.Center, half)
+	p.write(margin+half, right, gopdf.Center, half)
+	p.y += 16
+	p.font("regular", textSize)
+	p.write(margin, p.T("printing.signature.sign", nil), gopdf.Center, half)
+	p.write(margin+half, p.T("printing.signature.sign_seal", nil), gopdf.Center, half)
+	p.y += 15 + space
+}
+
 // Gap leaves a blank line.
 func (p *Page) Gap() { p.y += 10 }
 

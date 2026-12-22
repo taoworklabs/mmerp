@@ -18,7 +18,7 @@ func (s *Service) registerTerminationPrint() {
 				Placeholders: []string{"employee_name", "termination_date"}},
 			{Key: "footer", Label: "hrm.print.termination.block.footer", Default: "hrm.print.termination.block.footer.default"},
 		},
-		Data: s.terminationPrint, Layouts: []printing.Layout{terminationLayout1}})
+		Data: s.terminationPrint, Layouts: []printing.Layout{terminationLayout1, signed(terminationLayout1)}})
 }
 
 // terminationPrint is what a termination's decision shows; frozen as is once posted. It

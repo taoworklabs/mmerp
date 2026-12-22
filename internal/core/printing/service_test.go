@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	pdfread "github.com/ledongthuc/pdf"
@@ -218,5 +219,26 @@ func TestOwnPartPrint(t *testing.T) {
 	if err := h.pool.QueryRow(h.admin, `SELECT count(*) FROM audit.log WHERE action = 'printing.printed' AND doc_id = $1
 		AND actor_id = $2 AND data->'parts' = '[7]'::jsonb`, h.doc.ID, actor).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("audited %d: %v", n, err)
+	}
+}
+
+// Wherever the text above ends, both parties and the space they sign in stay on one page.
+func TestSignaturesStayTogether(t *testing.T) {
+	for lines := range 60 {
+		p := must[*Page](t)(newPage("vi", "", nil))
+		p.next()
+		for range lines {
+			p.Text("Dòng")
+		}
+		p.Signatures("EMPLOYEE", "COMPANY")
+		if p.y > pageH-margin {
+			t.Fatalf("after %d lines the space to sign ends at %.0f, below the margin", lines, p.y)
+		}
+		b := must[[]byte](t)(p.bytes())
+		r := must[*pdfread.Reader](t)(pdfread.NewReader(bytes.NewReader(b), int64(len(b))))
+		last := must[string](t)(r.Page(r.NumPage()).GetPlainText(nil))
+		if !strings.Contains(last, "EMPLOYEE") || !strings.Contains(last, "COMPANY") {
+			t.Fatalf("after %d lines the last page reads %q", lines, last)
+		}
 	}
 }

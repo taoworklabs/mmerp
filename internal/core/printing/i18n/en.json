@@ -2,5 +2,8 @@
   "printing.watermark.draft": "DRAFT",
   "printing.watermark.cancelled": "CANCELLED",
   "printing.legal_entity.tax_code": "Tax code",
-  "printing.legal_entity.address": "Address"
+  "printing.legal_entity.address": "Address",
+  "printing.signature.date": "............, date ..... / ..... / ........",
+  "printing.signature.sign": "(Signature, full name)",
+  "printing.signature.sign_seal": "(Signature, full name, seal)"
 }

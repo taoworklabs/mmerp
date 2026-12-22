@@ -18,7 +18,7 @@ func (s *Service) registerTransferPrint() {
 				Placeholders: []string{"employee_name", "effective_date", "org_unit"}},
 			{Key: "footer", Label: "hrm.print.transfer.block.footer", Default: "hrm.print.transfer.block.footer.default"},
 		},
-		Data: s.transferPrint, Layouts: []printing.Layout{transferLayout1}})
+		Data: s.transferPrint, Layouts: []printing.Layout{transferLayout1, signed(transferLayout1)}})
 }
 
 // transferPrint is what a transfer's decision shows; frozen as is once posted.

@@ -148,6 +148,8 @@
   "hrm.print.payslip.adjustments": "Truy lĩnh / truy thu theo kỳ",
   "hrm.print.payslip.net": "Thực lĩnh",
   "hrm.print.payslip.currency": "Đơn vị tiền: đồng Việt Nam.",
+  "hrm.print.signature.employee": "Người lao động",
+  "hrm.print.signature.employer": "Đại diện công ty",
   "hrm.print.contract.name": "Hợp đồng lao động",
   "hrm.print.payslip.name": "Phiếu lương",
   "hrm.print.contract.clauses": "Điều khoản",

@@ -22,11 +22,22 @@ func (s *Service) registerPrints() {
 				Placeholders: []string{"employee_name", "employer_name"}},
 			{Key: "footer", Label: "hrm.print.contract.block.footer", Default: "hrm.print.contract.block.footer.default"},
 		},
-		Data: s.contractPrint, Layouts: []printing.Layout{contractLayout1}})
+		Data: s.contractPrint, Layouts: []printing.Layout{contractLayout1, signed(contractLayout1)}})
 	s.d.Printing.Register(printing.Template{Code: "hrm.payslip", Name: "hrm.print.payslip.name", DocType: payrollType,
 		Data: s.payslips, Owner: s.payslipOwner, Layouts: []printing.Layout{payslipLayout1}})
 	s.registerTerminationPrint()
 	s.registerTransferPrint()
+}
+
+// signed adds to a layout the place where the employee and the company sign.
+func signed(layout printing.Layout) printing.Layout {
+	return func(p *printing.Page, raw json.RawMessage) error {
+		if err := layout(p, raw); err != nil {
+			return err
+		}
+		p.Signatures(p.T("hrm.print.signature.employee", nil), p.T("hrm.print.signature.employer", nil))
+		return nil
+	}
 }
 
 // payslipOwner is the actor's employee when they have a line on the payroll, else 0.

@@ -148,6 +148,8 @@
   "hrm.print.payslip.adjustments": "Back pay and clawback by period",
   "hrm.print.payslip.net": "Net pay",
   "hrm.print.payslip.currency": "Amounts in Vietnamese đồng.",
+  "hrm.print.signature.employee": "Employee",
+  "hrm.print.signature.employer": "For the company",
   "hrm.print.contract.name": "Employment contract",
   "hrm.print.payslip.name": "Payslip",
   "hrm.print.contract.clauses": "Terms",
