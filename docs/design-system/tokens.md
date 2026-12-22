@@ -157,7 +157,7 @@ Everything that holds information has a background it reads from a token, so a t
 | `--mmerp-section-radius` | `0` | A section's corners |
 | `--mmerp-section-rule` | 1px `border` | The rule between two sections; `none` when they are filled |
 
-Set them on `:root`, not on an element inside the page: tokens that follow another one are resolved there. `KeyFacts` tiles keep the sunken surface. The page header, a list page's table with its paging, and the inbox are sections too. Sections inside a card, a dialog or a drawer stay flat on it.
+Set them on `:root`, not on an element inside the page: tokens that follow another one are resolved there. `KeyFacts` tiles and the page's own sections in a context column (`SectionStack filled`, which sets the section tokens itself, none of them followed by another) keep the sunken surface. The page header, a list page's table with its paging, and the inbox are sections too. Sections inside a card, a dialog or a drawer stay flat on it.
 
 A new card or section carries `data-mmerp-surface` (`card`, `section` or `overlay`) and paints `background: var(--mmerp-surface)`. What must cover something under it (a sticky cell or bar, a timeline bullet) paints `var(--mmerp-surface)` too, which is always the colour it sits on.
 

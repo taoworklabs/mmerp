@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { AppShell } from '../../primitives/layout/AppShell.tsx'
 import { Panel } from './Panel.tsx'
 import { ActionBar, RecordColumns } from './RecordLayout.tsx'
+import { SectionStack } from './SectionStack.tsx'
 import '../../styles/index.css'
 
 describe('RecordColumns', () => {
@@ -38,6 +39,27 @@ describe('RecordColumns', () => {
     const [first, second] = [...container.querySelectorAll('section')]
     expect(getComputedStyle(first!).borderTopStyle).toBe('none')
     expect(getComputedStyle(second!).borderTopStyle).toBe('solid')
+  })
+
+  it('draws no rule after filled cards, and keeps those between the flat parts under them', async () => {
+    const { container } = await render(
+      <RecordColumns
+        main={<div>Main</div>}
+        side={
+          <>
+            <SectionStack filled>
+              <Panel plain title="Quan hệ">a</Panel>
+            </SectionStack>
+            <Panel plain title="Đính kèm">b</Panel>
+            <Panel plain title="Hoạt động">c</Panel>
+          </>
+        }
+      />,
+    )
+    const parts = [...container.querySelectorAll('section')].map((s) => getComputedStyle(s))
+    expect(parts.map((s) => s.borderTopStyle)).toEqual(['none', 'none', 'solid'])
+    expect(parts[1]!.backgroundColor).not.toBe(parts[0]!.backgroundColor)
+    expect(parts[2]!.backgroundColor).toBe(parts[1]!.backgroundColor)
   })
 })
 

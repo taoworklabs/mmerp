@@ -1,4 +1,4 @@
-import { Anchor, Group, KeyFacts, Panel, RecordColumns, Stack } from '@mmerp/ui'
+import { Anchor, Group, KeyFacts, Panel, RecordColumns, SectionStack, Stack } from '@mmerp/ui'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -224,13 +224,17 @@ function Sheet({ tabs, sections, header, error, notice, activity, overview, cont
 type Overview = { body: ReactNode; own?: ReactNode; files: Files; activity?: DocRef }
 
 // ContextOverview is the overview of a record on the record layout: its values as sections, and
-// beside them the page's own sections, then its files and its recent activity. The files are read
+// beside them the page's own sections as filled cards, then, flat, its files and its recent activity. The files are read
 // and added in place; the activity opens its tab beside tabs, else in place (`full` from the start
 // when a link asked for it). With nothing beside them the values take the width.
 function ContextOverview({ body, own, files, activity, tabbed, aliases }: Overview & { tabbed: boolean; aliases?: Record<string, string> }) {
   const target = useLinkedPart(aliases)
   const side = [
-    own,
+    own && (
+      <SectionStack key="own" filled>
+        {own}
+      </SectionStack>
+    ),
     files && !files.blank && (
       <Panel key={files.key} plain id={partId(files.key)} title={files.title} actions={files.showAll && <ShowAll onClick={files.showAll} />}>
         {files.content}

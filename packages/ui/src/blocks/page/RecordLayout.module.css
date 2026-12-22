@@ -18,13 +18,18 @@
   min-width: 0;
 }
 
-/* The side column's parts are unframed, so the values read first; rules part them.
+/* The side column's flat parts are unframed, so the values read first; rules part them.
    The [data-plain] arm outranks the plain Panel's own `border: none`. */
 .side > * + *,
 .side > [data-plain]:not(:first-child) {
   margin-top: var(--mmerp-section-gap);
   border-top: var(--mmerp-section-rule);
   border-radius: var(--mmerp-section-radius);
+}
+
+/* Cards end by themselves: no rule against their edge, nor over the first part when they are all empty. */
+.side > [data-filled] + [data-plain] {
+  border-top: none;
 }
 
 /* Below 64em the actions stay reachable at the bottom of the screen instead of in the header. */
