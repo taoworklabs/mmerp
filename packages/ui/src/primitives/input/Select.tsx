@@ -135,7 +135,7 @@ export function Select({
                     {nothingFound}
                   </div>
                 )}
-                <BaseSelect.List>
+                <BaseSelect.List className={optionStyles.list}>
                   {data.map((item) => (
                     <BaseSelect.Item key={item.value} value={item.value} disabled={item.disabled} className={optionStyles.option}>
                       {item.label}

@@ -175,9 +175,9 @@ export function Combobox({
         <BaseCombobox.Portal>
           <BaseCombobox.Positioner sideOffset={4} className={optionStyles.positioner}>
             <BaseCombobox.Popup className={optionStyles.popup}>
-              <BaseCombobox.Status>{loading ? loadingLabel : null}</BaseCombobox.Status>
+              <BaseCombobox.Status className={optionStyles.empty}>{loading ? loadingLabel : null}</BaseCombobox.Status>
               <BaseCombobox.Empty className={optionStyles.empty}>{nothingFound}</BaseCombobox.Empty>
-              <BaseCombobox.List>
+              <BaseCombobox.List className={optionStyles.list}>
                 {(item: SelectItem) => (
                   <BaseCombobox.Item key={item.value} value={item.value} disabled={item.disabled} className={optionStyles.option}>
                     {renderOption ? renderOption(item) : item.label}

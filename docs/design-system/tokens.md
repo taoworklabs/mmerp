@@ -173,6 +173,7 @@ A new card or section carries `data-mmerp-surface` (`card`, `section` or `overla
 | Table row / header row | 40px / 36px; `density="compact"` 32 / 28, `"comfortable"` 48 / 40 | `--mmerp-table-row-height[-compact\|-comfortable]`, `--mmerp-table-header-height[-compact\|-comfortable]`; the kit's `Table`, `LinesTable` |
 | Grid cell (timesheet) | 30px | `CellGrid.module.css` |
 | Scrollbar (`ScrollArea`) | 8px; in a table it runs between the sticky header and footer | the kit's `ScrollArea`, `DataTable.module.css` |
+| Scrollbar (option list) | 8px, inside the popup and clear of its rounded corners; a search box above the list does not scroll | the kit's `options.module.css` |
 | Inbox list | 360px | `--mmerp-side-width` |
 | Content width (form sections, a form page) | 1200px | `--mmerp-content-width`, applied by `FormSection` and `Page centered` |
 | A new master record's form (`NewRecordView`) | 840px, its section list 200px beside it from 1280px | `--mmerp-form-width`, `--mmerp-form-nav-width`, `layoutWidth.form`/`formNav`; `FormColumns` |
@@ -184,7 +185,7 @@ A new card or section carries `data-mmerp-surface` (`card`, `section` or `overla
 
 Stacking order (`--mmerp-z-index-*`, `zIndex` in the kit tokens; the kit applies it, screens set none): `action-bar` 100 (a record's actions at the bottom of a narrow screen), `navigation` 101 (the navigation drawer, over that bar), `modal` 200 (dialogs and drawers), `popup` 300 (menus, option lists, tooltips, toasts, over any dialog they open from). A `z-index` of 1 or 2 inside one component (sticky table cells) stays a literal.
 
-Filter bar sizes live in `--mmerp-filter-width-*` (`filterWidth` in the kit tokens) and only the filter components read them: `search` 280 and `searchMin` 160 (the search box, narrowing when the bar is full), `chip` 320 (the widest a filter chip grows before its value truncates), `menu` 240 (a chip's dropdown). Areas set no size apart from the column widths of a lines table (`forms.md`).
+Filter bar sizes live in `--mmerp-filter-width-*` (`filterWidth` in the kit tokens) and only the filter components read them: `search` 280 and `searchMin` 160 (the search box, narrowing when the bar is full), `chip` 320 (the widest a filter chip grows before its value truncates), `menu` 240 (a chip's dropdown), `menuSearch` 320 (a chip's dropdown with a search box, whose names run longer). Areas set no size apart from the column widths of a lines table (`forms.md`).
 
 ## Icons
 

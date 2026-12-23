@@ -81,7 +81,7 @@ export const tokens = {
   // form and formNav are a new record's form and the section list beside it.
   // context and contextMax bound a record page's aside (relations, files, activity), which grows with the page.
   layoutWidth: { content: 1200, form: 840, formNav: 200, side: 360, aside: 480, context: 340, contextMax: 560 },
-  filterWidth: { search: 280, searchMin: 160, chip: 320, menu: 240 },
+  filterWidth: { search: 280, searchMin: 160, chip: 320, menu: 240, menuSearch: 320 },
   // The app's top bar; toasts sit right under it.
   headerHeight: 48,
   motionDuration: 150,
