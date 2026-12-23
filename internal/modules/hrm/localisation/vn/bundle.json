@@ -85,7 +85,7 @@
     },
     {
       "id": "vn.union",
-      "names": {"vi": "Kinh phí công đoàn", "en": "Trade union fee"},
+      "names": {"vi": "KPCĐ", "en": "Union fee"},
       "class": "contribution",
       "from": "2026-01-01",
       "base": {"include": ["vn.insured"], "cap": {"of": "$vn.base_salary", "times": "$vn.insurance_cap_multiplier"}},

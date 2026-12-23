@@ -194,7 +194,7 @@ type Bracket struct {
 }
 
 type bracketText struct {
-	Upper *string `json:"upper"`
+	Upper *string `json:"upper,omitempty"`
 	Rate  string  `json:"rate"`
 }
 
@@ -217,4 +217,13 @@ func (b *Bracket) UnmarshalJSON(raw []byte) error {
 		b.Upper = &upper
 	}
 	return nil
+}
+
+// MarshalJSON writes both numbers as text, as they are read.
+func (b Bracket) MarshalJSON() ([]byte, error) {
+	t := bracketText{Rate: b.Rate.String()}
+	if b.Upper != nil {
+		t.Upper = new(b.Upper.String())
+	}
+	return json.Marshal(t)
 }

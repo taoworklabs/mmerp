@@ -6,6 +6,7 @@ import (
 
 	"github.com/taoworklabs/mmerp/internal/core/iam"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 )
 
 // yearTax is the 2026 schedule on a year's assessable income: 5/10/20/30/35% above
@@ -44,7 +45,7 @@ func TestPITYear(t *testing.T) {
 	gone := f.hire("F", f.a, "2026-01-05", 20_000_000)
 	f.setIdentifiers(gone, "", "", "001099000002")
 	f.terminate(gone, "2026-06-30", "mutual_agreement", 0)
-	sums := map[int64]*hrm.PayrollAmounts{f.emp: {}, gone: {}}
+	sums := map[int64]*vn.AmountsV1{f.emp: {}, gone: {}}
 	for m := 1; m <= 12; m++ {
 		month := "2026-" + pad2(m)
 		days := map[int64][]string{f.emp: worked(month)}
@@ -52,7 +53,7 @@ func TestPITYear(t *testing.T) {
 			days[gone] = worked(month)
 		}
 		id := f.close(f.c, month, map[int64]map[int64][]string{f.a: days})
-		for _, l := range f.payrollDoc(id).Lines {
+		for _, l := range f.lines(id) {
 			s := sums[l.EmployeeID]
 			s.Gross += l.Gross
 			s.Exempt += l.Exempt

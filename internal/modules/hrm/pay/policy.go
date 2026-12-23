@@ -13,6 +13,7 @@ import (
 // Policy is a bundle resolved for one period and jurisdiction, ready to compute.
 type Policy struct {
 	jurisdiction string
+	resolved     Resolved
 	params       map[string]Param
 	elements     []element // contributions, then taxes
 }
@@ -46,7 +47,11 @@ type condition struct {
 
 // Unsupported is a situation the policy cannot price. It is always an error: a value guessed
 // in its place would look right and be wrong.
-type Unsupported struct{ Code, Object string }
+type Unsupported struct {
+	Code, Object string
+	Jurisdiction string // of the param or element, when it has one of its own
+	From         string // the version that begins within the period
+}
 
 const (
 	// PolicyChangesWithinPeriod: Object has one version on the period's first day, another on its last.
@@ -81,7 +86,8 @@ func (b Bundle) Resolve(ext Extension, start, end, jurisdiction string) (*Policy
 	if err != nil {
 		return nil, err
 	}
-	p := &Policy{jurisdiction: jurisdiction, params: make(map[string]Param, len(params))}
+	p := &Policy{jurisdiction: jurisdiction, params: make(map[string]Param, len(params)),
+		resolved: Resolved{Jurisdiction: jurisdiction, Params: params, Elements: elements}}
 	for _, v := range params {
 		p.params[v.ID] = v
 	}
@@ -135,7 +141,7 @@ func inForce[T any](all []T, start, end, jurisdiction string, key func(T) versio
 			continue
 		}
 		if j, ok := first[id]; !ok || j != i {
-			return nil, &Unsupported{Code: PolicyChangesWithinPeriod, Object: id}
+			return nil, &Unsupported{Code: PolicyChangesWithinPeriod, Object: id, Jurisdiction: key(o).jurisdiction, From: key(o).from}
 		}
 		out = append(out, o)
 	}

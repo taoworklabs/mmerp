@@ -1,6 +1,6 @@
 # Kiến trúc HRM và Payroll đa quốc gia: rà soát thiết kế
 
-> **Trạng thái: kiến trúc đã duyệt (2026-12-24), đang xây theo ba PR.** PR 1 là engine, kiểu chính sách và bundle Việt Nam. Phần chưa xây là thiết kế, không phải hành vi đang chạy: hành vi nằm ở [products/hrm.md](../products/hrm.md), quy tắc đang áp dụng ở [backend.md](./backend.md#localisation). Phần [A](#a-đánh-giá-hiện-trạng) mô tả code ở commit `75c47cab`, trước PR 1. Tài liệu viết bằng tiếng Việt theo yêu cầu của chủ sản phẩm; định danh và contract giữ tiếng Anh. Khi một phần được xây xong, nội dung của nó chuyển sang các tài liệu trên (tiếng Anh) và bị xóa khỏi đây.
+> **Trạng thái: kiến trúc đã duyệt (2026-12-24), đang xây theo ba PR.** PR 1 (engine, kiểu chính sách, bundle Việt Nam) đã vào `main` ở #283; PR 2 (lưu trữ) theo sau. Phần chưa xây là thiết kế, không phải hành vi đang chạy: hành vi nằm ở [products/hrm.md](../products/hrm.md), quy tắc đang áp dụng ở [backend.md](./backend.md#localisation). Phần [A](#a-đánh-giá-hiện-trạng) mô tả code ở commit `75c47cab`, trước PR 1. Tài liệu viết bằng tiếng Việt theo yêu cầu của chủ sản phẩm; định danh và contract giữ tiếng Anh. Khi một phần được xây xong, nội dung của nó chuyển sang các tài liệu trên (tiếng Anh) và bị xóa khỏi đây.
 
 Mục lục: [Tóm tắt](#tóm-tắt) · [A. Hiện trạng](#a-đánh-giá-hiện-trạng) · [B. Kiến trúc đích](#b-kiến-trúc-đích) · [C. Mô hình miền](#c-mô-hình-miền) · [D. Gói localisation](#d-đặc-tả-gói-localisation) · [E. Ví dụ cấu hình](#e-ví-dụ-cấu-hình-và-ux) · [F. Luồng tính](#f-luồng-tính-lương) · [G. So sánh phương án](#g-so-sánh-phương-án) · [H. Lộ trình](#h-lộ-trình) · [I. Quyết định](#i-quyết-định-kiến-trúc) · [J. Quyết định và câu hỏi mở](#j-quyết-định-và-câu-hỏi-mở) · [Nguồn](#nguồn)
 
@@ -351,15 +351,15 @@ erDiagram
 | `hrm.payroll_adjustments` | `+ item`, `+ proposal_id` |
 | `hrm.payrolls` | `+ pay_date date NOT NULL`, `+ kind` CHECK `regular, off_cycle`, `+ policy jsonb` (ảnh chụp, không nhạy cảm; [F.4](#f4-trace-và-ảnh-chụp)) |
 | `hrm.legal_params` | Chuyển sang lớp chính sách theo [bằng chứng nguồn gốc](#kế-thừa-ghi-đè-và-không-rõ-nguồn), rồi bỏ |
-| `hrm.payroll_lines.data` | JSON phiên bản 2: `items`, `trace`; vẫn đọc được phiên bản 1 |
+| `hrm.payroll_lines.data` | JSON `format` 2: `items` (PR 2), trace (N7); vẫn đọc được dòng không có `format` |
 
 **Bảng mới**
 
 | Bảng | Trường chính | Ghi chú |
 | --- | --- | --- |
-| `hrm.policy_bundles` | `country`, `revision`, `source` CHECK `builtin, imported`, `digest`, `content jsonb`, `installed_at`, `installed_by` | Chỉ thêm. Khóa `(country, revision)` |
+| `hrm.policy_bundles` | `publisher`, `country`, `revision`, `digest`, `content jsonb`, `installed_at` | **PR 2.** Chỉ thêm. Khóa `(country, digest)`. Ghi khi một bảng lương dùng nó lần đầu. Nguồn và người cài thêm ở C3 |
 | `hrm.policy_reviews` | `bundle_id`, `decision` CHECK `approved, deferred, rejected`, `decided_at`, `decided_by`, `reason` | Chỉ thêm; bundle `approved` mới nhất đang dùng |
-| `hrm.policy_changes` | `kind`, `legal_entity_id` (trống: cả tenant), `object_id`, `jurisdiction`, `effective_from`, `effective_to`, `content jsonb`, `base_digest`, `basis jsonb`, `origin` CHECK `user, legacy_unknown`, `status` CHECK `draft, approved, withdrawn, returned`, người soạn, người duyệt | Bất biến sau khi duyệt; xem [B.6](#b6-phân-giải-và-quản-trị-ghi-đè) |
+| `hrm.policy_changes` | `object_id`, `jurisdiction`, `effective_from`, `content jsonb`, `origin` CHECK `user, legacy_unknown`, người sửa | **PR 2.** Giá trị tham số của khách. PR 3 thêm `kind`, căn cứ, người soạn và người duyệt, `status`, `base_digest`, và làm nó bất biến sau khi duyệt; C2 thêm pháp nhân và `effective_to`. Xem [B.6](#b6-phân-giải-và-quản-trị-ghi-đè) |
 | `hrm.adjustment_proposals` | `employee_id`, `source_period_id`, `item`, `amount` mã hóa, `cause jsonb`, `entitled_digest`, `recognized_digest`, `status` | [F.5](#f5-sửa-sai-và-hồi-tố) |
 | `hrm.persons` | `id` | Chỉ là danh tính. Trường cá nhân ở lại `employees` đến khi trùng lặp gây hại |
 | `hrm.pay_components` | `id`, `object_id`, `active` | Chỉ là danh tính để hợp đồng và khoản nhập tham chiếu. Định nghĩa là một `Element` trong lớp chính sách, nên có cùng phiên bản, duyệt, mô phỏng |
@@ -377,22 +377,25 @@ erDiagram
 ```go
 package pay
 
-type Class string
+type ItemClass string
 
 const (
-	Earning   Class = "earning"   // cộng vào gross và cost
-	Deduction Class = "deduction" // người lao động đóng, trừ khỏi net
-	Tax       Class = "tax"       // khấu trừ thuế, trừ khỏi net
-	Employer  Class = "employer"  // cộng vào cost, không chạm net
-	Info      Class = "info"      // căn cứ, giảm trừ: hiện ra, không cộng
+	EarningItem          ItemClass = "earning"           // cộng vào gross và cost
+	ContributionBaseItem ItemClass = "contribution_base" // căn cứ đóng: hiện ra, không cộng
+	ContributionItem     ItemClass = "contribution"      // người lao động đóng, trừ khỏi net
+	TaxBaseItem          ItemClass = "tax_base"          // miễn thuế, giảm trừ, thu nhập tính thuế
+	TaxItem              ItemClass = "tax"               // khấu trừ thuế, trừ khỏi net
+	EmployerItem         ItemClass = "employer"          // cộng vào cost, không chạm net
 )
 
-type Item struct {
-	Code   string `json:"code"` // "earned", "vn.si", "vn.si_employer", "c:12" (khoản lương)
-	Class  Class  `json:"class"`
-	Amount int64  `json:"amount"` // đơn vị nhỏ nhất của tiền tệ
+type PayItem struct {
+	Code   string    `json:"code"` // "earned", "vn.si"
+	Class  ItemClass `json:"class"`
+	Amount int64     `json:"amount"` // đơn vị nhỏ nhất của tiền tệ
 }
 ```
+
+`code` và `class` cùng nhau định danh một khoản: hai phần của BHXH là cùng `vn.si`, khác `class`. Khoản căn cứ tách làm hai loại để giao diện xếp được vào đúng nhóm mà không cần biết tên khoản. `gross`, `net`, `cost` chỉ được cộng ở một hàm, `pay.NewAmounts`.
 
 ### C.4 Các mốc thời gian
 

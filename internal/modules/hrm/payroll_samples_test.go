@@ -14,6 +14,7 @@ import (
 
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
@@ -291,11 +292,11 @@ func TestPayrollSamples(t *testing.T) {
 	if f.auditCount("hrm.dependents_viewed") == 0 {
 		t.Fatal("computing read the dependents unaudited")
 	}
-	lines := map[int64]hrm.PayrollLine{}
-	for _, l := range f.payrollDoc(id).Lines {
+	lines := map[int64]flatLine{}
+	for _, l := range f.lines(id) {
 		lines[l.EmployeeID] = l
 	}
-	for _, l := range f.payrollDoc(f.payroll("2026-07")).Lines {
+	for _, l := range f.lines(f.payroll("2026-07")) {
 		lines[l.EmployeeID] = l
 	}
 
@@ -334,6 +335,23 @@ func cmpOr(p *string, def string) *string {
 		return &def
 	}
 	return p
+}
+
+// flatLine is a payroll line with its amounts by name.
+type flatLine struct {
+	hrm.PayrollLine
+	vn.AmountsV1
+}
+
+func flat(l hrm.PayrollLine) flatLine { return flatLine{l, hrm.Flat(l.Amounts)} }
+
+func (f *payrollFixture) lines(id int64) []flatLine {
+	f.t.Helper()
+	var out []flatLine
+	for _, l := range f.payrollDoc(id).Lines {
+		out = append(out, flat(l))
+	}
+	return out
 }
 
 func (f *payrollFixture) payrollDoc(id int64) hrm.Payroll {

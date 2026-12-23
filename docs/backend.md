@@ -257,7 +257,7 @@ Where each module stands:
 | `shared/tax` | VAT rates with the dates each applies (`tax.vat_rates`) | A rate is a percent; two rates with the same percent but a different treatment (such as not declared) cannot be told apart |
 | `sales`, `purchase` | Account mapping of their business lines (chart templates) | A supplier invoice's symbol and number follow the Vietnamese invoice format |
 | `accounting` | Circular 133 and 99 charts, rules, closing accounts and statement forms (`templates/*.json`) | |
-| `hrm` | Legal parameters; insurance and PIT rules (policy bundle) | Pay for the days worked, overtime and the statutory reports; payroll amounts carry one field per Vietnamese fund; business line types name the funds ([hrm.md](../products/hrm.md#localisation)) |
+| `hrm` | Legal parameters; insurance and PIT rules (policy bundle) | Pay for the days worked, overtime and the statutory reports; business line types name the funds ([hrm.md](../products/hrm.md#localisation)) |
 
 No country seam is built before a second country needs it: an interface with one implementation would be shaped wrongly. Until then, changes keep the way open:
 

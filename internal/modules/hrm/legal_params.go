@@ -1,28 +1,21 @@
 package hrm
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"slices"
 	"time"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/shopspring/decimal"
 
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
-
-// legalParamKeys are every legal parameter a payroll reads; a payroll needs a version of each.
-var legalParamKeys = []string{
-	"base_salary", "min_wage_region_1", "min_wage_region_2", "min_wage_region_3", "min_wage_region_4",
-	"si_employee", "hi_employee", "ui_employee", "si_employer", "hi_employer", "ui_employer", "union_employer",
-	"insurance_cap_multiplier", "personal_deduction", "dependent_deduction", "pit_brackets",
-	"ot_exempt_hours_month", "ot_exempt_hours_year", "ot_hours_per_day", "insurance_skip_days",
-}
 
 // bracketsKey is the one parameter that is a schedule, not a number.
 const bracketsKey = "pit_brackets"
@@ -60,32 +53,75 @@ func parseRaw[T ~string](s *T) (decimal.Decimal, bool) {
 	return d, ok && !d.IsNegative()
 }
 
-// checkLegalParam refuses an unknown key or a value of the wrong shape.
-func checkLegalParam(key, value string) error {
-	if !slices.Contains(legalParamKeys, key) {
-		return platform.ErrNotFound
-	}
-	ok := false
+// legalContent reads a value in the API's shape; ok is false for one of the wrong shape.
+func legalContent(key, value string) (c paramContent, ok bool) {
 	if key == bracketsKey {
-		_, ok = parseBrackets(value)
-	} else {
-		_, ok = parseRaw(&value)
+		b, ok := parseBrackets(value)
+		return paramContent{Brackets: b}, ok
 	}
-	if !ok {
-		return ErrLegalParam
+	_, ok = parseRaw(&value)
+	return paramContent{Value: value}, ok
+}
+
+// legalParam is a param in the API's shape: a schedule as JSON [[upper bound or null, rate], …].
+func legalParam(p pay.Param) (LegalParam, error) {
+	out := LegalParam{Key: vn.LegalKey(p.ID, p.Jurisdiction), EffectiveFrom: p.From, Value: p.Value}
+	if p.Brackets == nil {
+		return out, nil
 	}
-	return nil
+	steps := make([][2]*json.Number, len(p.Brackets))
+	for i, b := range p.Brackets {
+		steps[i][1] = new(json.Number(b.Rate.String()))
+		if b.Upper != nil {
+			steps[i][0] = new(json.Number(b.Upper.String()))
+		}
+	}
+	raw, err := json.Marshal(steps)
+	out.Value = string(raw)
+	return out, err
+}
+
+// legalParams are every version in force of every param, the customer's over the bundle's, by
+// key and date.
+func (r policyRules) legalParams() ([]LegalParam, error) {
+	out := make([]LegalParam, len(r.merged.Params))
+	for i, p := range r.merged.Params {
+		var err error
+		if out[i], err = legalParam(p); err != nil {
+			return nil, err
+		}
+	}
+	slices.SortFunc(out, func(a, b LegalParam) int {
+		return cmp.Or(cmp.Compare(a.Key, b.Key), cmp.Compare(a.EffectiveFrom, b.EffectiveFrom))
+	})
+	return out, nil
+}
+
+// legalParamsAt is each key's version in force at date.
+func legalParamsAt(ctx context.Context, date string) (map[string]LegalParam, error) {
+	r, err := readPolicy(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all, err := r.legalParams()
+	out := map[string]LegalParam{}
+	for _, p := range all {
+		if p.EffectiveFrom <= date {
+			out[p.Key] = p
+		}
+	}
+	return out, err
 }
 
 // LegalParams lists every version of every legal parameter.
 func (s *Service) LegalParams(ctx context.Context) (LegalParams, error) {
 	out := LegalParams{Items: []LegalParam{}, AllowedActions: []string{}}
-	rows, err := store.ListLegalParams.Run(ctx)
+	r, err := readPolicy(ctx)
 	if err != nil {
 		return out, err
 	}
-	for _, r := range rows {
-		out.Items = append(out.Items, LegalParam{Key: r.Key, EffectiveFrom: *platform.DatePtr(r.EffectiveFrom), Value: r.Value})
+	if out.Items, err = r.legalParams(); err != nil {
+		return out, err
 	}
 	sc, err := s.d.IAM.Scope(ctx, "hrm", PermLegalParamManage)
 	if sc.All && platform.ProductGate(ctx, "hrm", platform.ClassWrite) == nil {
@@ -94,31 +130,56 @@ func (s *Service) LegalParams(ctx context.Context) (LegalParams, error) {
 	return out, err
 }
 
-// SaveLegalParam adds a version of a legal parameter or changes one. It is a payroll source
-// from its date to the next version, for every legal entity, so it is refused over any
-// closed payroll period.
+// SaveLegalParam adds a version of a legal parameter or changes one. What is saved is the
+// customer's own from then on, even where it equals the bundle's. It is a payroll source from
+// its date to the next version, for every legal entity, so it is refused over any closed
+// payroll period.
 func (s *Service) SaveLegalParam(ctx context.Context, p LegalParam) error {
-	if err := checkLegalParam(p.Key, p.Value); err != nil {
+	shipped, err := vn.Bundle()
+	if err != nil {
 		return err
 	}
+	i := slices.IndexFunc(shipped.Params, func(q pay.Param) bool { return vn.LegalKey(q.ID, q.Jurisdiction) == p.Key })
+	if i < 0 {
+		return platform.ErrNotFound
+	}
+	of := shipped.Params[i]
+	content, ok := legalContent(p.Key, p.Value)
 	from := platform.NullDate(&p.EffectiveFrom)
-	if !from.Valid {
+	if !ok || !from.Valid {
 		return ErrLegalParam
 	}
 	if err := s.d.IAM.RequireTenantWide(ctx, "hrm", PermLegalParamManage); err != nil {
 		return err
 	}
 	return platform.InTx(ctx, func(ctx context.Context) error {
-		rows, err := store.ListLegalParams.Run(ctx)
+		rules, err := readPolicy(ctx)
 		if err != nil {
 			return err
 		}
+		all, err := rules.legalParams()
+		if err != nil {
+			return err
+		}
+		old := ""
 		var to *string
-		for _, r := range rows {
-			if r.Key == p.Key && r.EffectiveFrom.Time.After(from.Time) {
-				to = new(r.EffectiveFrom.Time.AddDate(0, 0, -1).Format(time.DateOnly))
+		for _, r := range all {
+			if r.Key == p.Key && r.EffectiveFrom == p.EffectiveFrom {
+				old = r.Value
+			}
+			if r.Key == p.Key && r.EffectiveFrom > p.EffectiveFrom {
+				to = new(dayOf(r.EffectiveFrom).AddDate(0, 0, -1).Format(time.DateOnly))
 				break
 			}
+		}
+		// The rules must still fit together with it. Ones that did not before are let through,
+		// or there would be no way to mend them.
+		with, err := rules.merged.With([]pay.Param{{ID: of.ID, Jurisdiction: of.Jurisdiction, From: p.EffectiveFrom, Value: content.Value, Brackets: content.Brackets}})
+		if err != nil {
+			return err
+		}
+		if with.Check(vn.Extension) != nil && rules.merged.Check(vn.Extension) == nil {
+			return ErrLegalParam
 		}
 		entities, err := store.LegalEntities.Run(ctx)
 		if err != nil {
@@ -129,14 +190,15 @@ func (s *Service) SaveLegalParam(ctx context.Context, p LegalParam) error {
 				return err
 			}
 		}
-		old, err := store.GetLegalParam.Run(ctx, store.GetLegalParamParams{Key: p.Key, EffectiveFrom: from})
-		if errors.Is(err, pgx.ErrNoRows) {
-			old, err = "", nil
-		}
+		raw, err := json.Marshal(content)
 		if err != nil {
 			return err
 		}
-		if err := store.SaveLegalParam.Run(ctx, store.SaveLegalParamParams{Key: p.Key, EffectiveFrom: from, Value: p.Value}); err != nil {
+		change := store.SavePolicyChangeParams{ObjectID: of.ID, Jurisdiction: of.Jurisdiction, EffectiveFrom: from, Content: raw}
+		if actor, ok := platform.ActorFrom(ctx); ok {
+			change.ChangedBy = pgtype.Int8{Int64: actor, Valid: true}
+		}
+		if err := store.SavePolicyChange.Run(ctx, change); err != nil {
 			return err
 		}
 		return s.d.Audit.Record(ctx, "hrm.legal_param_changed", map[string]any{"key": p.Key, "effective_from": p.EffectiveFrom, "old": old, "new": p.Value})

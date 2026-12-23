@@ -44,11 +44,12 @@ export function PayrollPage() {
   const computing = job !== null && !finished(status.data) && !status.isError
   // What an approver reads first: what is paid out, what it costs, and for how many.
   const totals = (x: Payroll): Facts => {
-    const of = (k: 'net' | 'cost' | 'income_tax' | 'employees') => formatNumber(x.totals.reduce((n, r) => n + r[k], 0))
+    const of = (k: 'net' | 'cost' | 'employees') => formatNumber(x.totals.reduce((n, r) => n + r[k], 0))
+    const tax = x.totals.reduce((n, r) => n + r.items.reduce((m, i) => (i.class === 'tax' ? m + i.amount : m), 0), 0)
     return [
       { label: t('hrm.payroll.col.net'), value: of('net') },
       { label: t('hrm.payroll.col.cost'), value: of('cost') },
-      { label: t('hrm.payroll.col.income_tax'), value: of('income_tax') },
+      { label: t('hrm.payroll.band.tax'), value: formatNumber(tax) },
       { label: t('hrm.payroll.employees'), value: of('employees') },
     ]
   }

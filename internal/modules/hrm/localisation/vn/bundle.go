@@ -4,10 +4,8 @@ package vn
 
 import (
 	_ "embed"
-	"slices"
+	"strings"
 	"sync"
-
-	"github.com/shopspring/decimal"
 
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 )
@@ -21,36 +19,14 @@ var Extension = pay.Extension{Provides: []pay.Capability{pay.AnnualReconciliatio
 // Bundle is the policy shipped with this version.
 var Bundle = sync.OnceValues(func() (pay.Bundle, error) { return pay.Parse(bundleFile, Extension) })
 
-// elementsFrom is when the bundle's elements begin. Each has one version so far.
-const elementsFrom = "2026-01-01"
+// Region is the jurisdiction of a minimum wage region (1-4).
+func Region(region string) string { return "vn.r" + region }
 
-// Policy resolves the bundle for a minimum wage region (1-4), with the tenant's parameters in
-// place of the bundle's: values by stored key, already the versions in force for the period.
-func Policy(values map[string]decimal.Decimal, brackets []pay.Bracket, region string) (*pay.Policy, error) {
-	b, err := Bundle()
-	if err != nil {
-		return nil, err
-	}
-	params := []pay.Param{{ID: "vn.pit_brackets", Kind: pay.Brackets, From: elementsFrom, Brackets: brackets}}
-	for _, p := range b.Params {
-		if p.Kind == pay.Brackets || slices.ContainsFunc(params, func(q pay.Param) bool { return q.ID == p.ID && q.Jurisdiction == p.Jurisdiction }) {
-			continue
-		}
-		v, ok := values[StoredKey(p)]
-		if !ok {
-			return nil, &pay.Unsupported{Code: pay.ParamMissing, Object: p.ID}
-		}
-		params = append(params, pay.Param{ID: p.ID, Kind: p.Kind, Jurisdiction: p.Jurisdiction, From: elementsFrom, Value: v.String()})
-	}
-	b.Params = params
-	return b.Resolve(Extension, elementsFrom, elementsFrom, "vn.r"+region)
-}
-
-// StoredKey is a param's key in hrm.legal_params, where a region is part of the key.
-func StoredKey(p pay.Param) string {
-	key := p.ID[len("vn."):]
-	if p.Jurisdiction != "" {
-		return key + "_region_" + p.Jurisdiction[len("vn.r"):]
+// LegalKey is the name the legal parameters API gives a param, where a region is part of it.
+func LegalKey(id, jurisdiction string) string {
+	key := strings.TrimPrefix(id, "vn.")
+	if region, ok := strings.CutPrefix(jurisdiction, "vn.r"); ok {
+		return key + "_region_" + region
 	}
 	return key
 }

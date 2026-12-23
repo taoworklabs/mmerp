@@ -15,6 +15,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/dataio"
 	"github.com/taoworklabs/mmerp/internal/core/iam"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
@@ -40,14 +41,15 @@ func sumPIT(months []reportMonth) map[int64]*pitPerson {
 				p = &pitPerson{}
 				out[id] = p
 			}
-			a := l.Result.PayrollAmounts
-			p.TNCT += a.Gross - a.Exempt
-			p.Exempt += a.Exempt
-			p.Insurance += a.EmployeeInsurance()
-			p.Deductions += a.PersonalDeduction + a.DependentDeduction
-			p.DependentDeduction += a.DependentDeduction
-			p.Assessable += a.Taxable
-			p.Tax += a.IncomeTax
+			a := l.Result.Amounts
+			base := func(code string) int64 { return a.Of(code, pay.TaxBaseItem) }
+			p.TNCT += a.Gross - base(vn.Exempt)
+			p.Exempt += base(vn.Exempt)
+			p.Insurance += a.Sum(pay.ContributionItem)
+			p.Deductions += base(vn.PersonalDeduction) + base(vn.DependentDeduction)
+			p.DependentDeduction += base(vn.DependentDeduction)
+			p.Assessable += base(vn.Taxable)
+			p.Tax += a.Of(vn.IncomeTax, pay.TaxItem)
 			p.Dependents = l.Input.Dependents
 		}
 	}
@@ -194,7 +196,7 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 	if err != nil {
 		return y, err
 	}
-	brackets, ok := parseBrackets(lp["pit_brackets"].Value)
+	brackets, ok := parseBrackets(lp[bracketsKey].Value)
 	if !ok {
 		return y, fmt.Errorf("hrm: stored legal parameters are malformed")
 	}

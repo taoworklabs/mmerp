@@ -267,8 +267,10 @@ func TestPrintPayslips(t *testing.T) {
 			EmployeeID   int64  `json:"employee_id"`
 			EmployeeName string `json:"employee_name"`
 			Gross, Net   int64
-			IncomeTax    int64 `json:"income_tax"`
-			Social       int64 `json:"social_insurance"`
+			Items        []struct {
+				Code, Class string
+				Amount      int64
+			}
 		}
 	}
 	_ = json.Unmarshal(f.ok(pay, "GET", path, "", 200), &p)
@@ -279,7 +281,16 @@ func TestPrintPayslips(t *testing.T) {
 		t.Fatalf("%d pages", len(pages))
 	}
 	for i, l := range p.Lines {
-		for _, want := range []string{"PHIẾU LƯƠNG", l.EmployeeName, money(l.Gross), money(l.Net), money(l.Social), "BẢN NHÁP"} {
+		var social int64
+		for _, x := range l.Items {
+			if x.Code == "vn.si" && x.Class == "contribution" {
+				social = x.Amount
+			}
+		}
+		if social == 0 {
+			t.Fatalf("no social insurance in %+v", l.Items)
+		}
+		for _, want := range []string{"PHIẾU LƯƠNG", l.EmployeeName, money(l.Gross), money(l.Net), "BHXH", money(social), "Thuế TNCN", "Tổng khấu trừ", "BẢN NHÁP"} {
 			if !strings.Contains(pages[i], want) {
 				t.Errorf("page %d: no %q in %q", i+1, want, pages[i])
 			}

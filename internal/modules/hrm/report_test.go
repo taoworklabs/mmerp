@@ -406,7 +406,7 @@ func TestPIT05KK(t *testing.T) {
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-12-31")
 	low := f.hire("L", f.a, "2026-01-05", 6_000_000)
-	var lines []hrm.PayrollLine
+	var lines []flatLine
 	for _, m := range []string{"2026-07", "2026-08", "2026-09"} {
 		f.timesheet(f.a, m, map[int64][]string{f.emp: full(m), low: full(m)})
 		p, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: m})
@@ -419,7 +419,7 @@ func TestPIT05KK(t *testing.T) {
 			f.wantJob(job, "completed")
 		}
 		f.check(f.send(p.ID))
-		lines = append(lines, f.payrollDoc(p.ID).Lines...)
+		lines = append(lines, f.lines(p.ID)...)
 	}
 	var tnct, exempt, taxed, assessable, tax int64
 	for _, l := range lines {

@@ -19,17 +19,41 @@ func dec(s string) decimal.Decimal { return decimal.RequireFromString(s) }
 
 func whole(n int64) decimal.Decimal { return decimal.NewFromInt(n) }
 
-// policyOf is the engine's policy for the parameters of the old calculation.
+// policyOf is the engine's policy for the parameters of the old calculation: the shipped
+// bundle with every value a customer's own.
 func policyOf(t *testing.T, p params) *pay.Policy {
 	t.Helper()
+	b, err := vn.Bundle()
+	if err != nil {
+		t.Fatal(err)
+	}
 	other := p.MinWage.Add(whole(1)) // the other regions': a mix-up shows
-	policy, err := vn.Policy(map[string]decimal.Decimal{
+	values := map[string]decimal.Decimal{
 		"base_salary": p.BaseSalary, "min_wage_region_1": other, "min_wage_region_2": p.MinWage, "min_wage_region_3": other, "min_wage_region_4": other,
 		"si_employee": p.SIEmployee, "hi_employee": p.HIEmployee, "ui_employee": p.UIEmployee,
 		"si_employer": p.SIEmployer, "hi_employer": p.HIEmployer, "ui_employer": p.UIEmployer, "union_employer": p.UnionEmployer,
 		"insurance_cap_multiplier": p.CapMultiplier, "personal_deduction": p.Personal, "dependent_deduction": p.Dependent,
 		"ot_exempt_hours_month": p.OTMonth, "ot_exempt_hours_year": p.OTYear, "ot_hours_per_day": p.HoursPerDay, "insurance_skip_days": p.SkipDays,
-	}, p.Brackets, "2")
+	}
+	var own []pay.Param
+	for _, q := range b.Params {
+		if q.From != "2026-01-01" {
+			continue
+		}
+		if q.Brackets != nil {
+			q.Brackets = p.Brackets
+		} else {
+			q.Value = values[vn.LegalKey(q.ID, q.Jurisdiction)].String()
+		}
+		own = append(own, q)
+	}
+	if len(own) != len(values)+1 {
+		t.Fatalf("%d params laid over the bundle, want %d", len(own), len(values)+1)
+	}
+	if b, err = b.With(own); err != nil {
+		t.Fatal(err)
+	}
+	policy, err := b.Resolve(vn.Extension, "2026-04-01", "2026-04-30", vn.Region("2"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,8 +77,13 @@ func same(t *testing.T, name string, p params, mode platform.Rounding, in []vn.P
 		t.Fatalf("%s: %v", name, err)
 	}
 	want := calcPayroll(p, mode, in)
-	for i := range want {
-		if g, w := text(t, got[i]), text(t, want[i]); g != w {
+	for i, w := range want {
+		as := vn.PayResult{Amounts: w.Amounts(), PaidDays: w.PaidDays, OvertimeHours: w.OvertimeHours, Warnings: w.Warnings}
+		// The items add up to the totals the old calculation gave.
+		if as.Gross != w.Gross || as.Net != w.Net || as.Cost != w.Cost {
+			t.Fatalf("%s, %s, person %d: items come to %d, %d, %d, not %d, %d, %d", name, mode, i, as.Gross, as.Net, as.Cost, w.Gross, w.Net, w.Cost)
+		}
+		if g, w := text(t, got[i]), text(t, as); g != w {
 			t.Fatalf("%s, %s, person %d:\ninput %s\nparams %+v\n got %s\nwant %s", name, mode, i, text(t, in[i]), p, g, w)
 		}
 	}
@@ -176,13 +205,13 @@ func TestMatchesOldCalculation(t *testing.T) {
 					} else {
 						suspended++
 					}
-					if r.IncomeTax > 0 {
+					if r.Of(vn.IncomeTax, pay.TaxItem) > 0 {
 						taxed++
 					}
 					if r.Gross < 0 {
 						negative++
 					}
-					if r.Exempt > 0 {
+					if r.Of(vn.Exempt, pay.TaxBaseItem) > 0 {
 						exempt++
 					}
 				}
@@ -238,8 +267,9 @@ func TestBoundaries(t *testing.T) {
 	} {
 		for _, mode := range modes {
 			r := same(t, c.name, params2026(), mode, []vn.PayInput{c.in})[0]
-			if r.SocialInsurance != c.social || r.UnemploymentIns != c.unemployed || r.Taxable != c.taxable || r.IncomeTax != c.tax || r.Net != c.net {
-				t.Errorf("%s, %s: %+v", c.name, mode, r.PayrollAmounts)
+			if r.Of(vn.SocialInsurance, pay.ContributionItem) != c.social || r.Of(vn.UnemploymentInsurance, pay.ContributionItem) != c.unemployed ||
+				r.Of(vn.Taxable, pay.TaxBaseItem) != c.taxable || r.Of(vn.IncomeTax, pay.TaxItem) != c.tax || r.Net != c.net {
+				t.Errorf("%s, %s: %+v", c.name, mode, r.Amounts)
 			}
 		}
 	}
@@ -251,8 +281,8 @@ func TestBoundaries(t *testing.T) {
 			x := absent("14") // no insurance between the pay and the tax
 			x.Segments[0].Terms.Salary = 15_500_000 + b.Upper.IntPart() + d
 			for _, mode := range modes {
-				if r := same(t, "tax step", p, mode, []vn.PayInput{x})[0]; r.Taxable != b.Upper.IntPart()+d {
-					t.Errorf("taxable %d, want %s%+d", r.Taxable, b.Upper, d)
+				if r := same(t, "tax step", p, mode, []vn.PayInput{x})[0]; r.Of(vn.Taxable, pay.TaxBaseItem) != b.Upper.IntPart()+d {
+					t.Errorf("taxable %d, want %s%+d", r.Of(vn.Taxable, pay.TaxBaseItem), b.Upper, d)
 				}
 			}
 		}
@@ -294,5 +324,36 @@ func TestDeterministic(t *testing.T) {
 	}
 	if text(t, in) != before {
 		t.Error("the calculation changed its input")
+	}
+}
+
+// resultsOfEngine1 is a fingerprint of the results below under engine version 1.
+const resultsOfEngine1 = "817cf5331184910b75d86721177802ed25fe39382940bdf59137b31d369d4b10"
+
+// The same input must give the same result for as long as pay.EngineVersion stands. When this
+// fails on purpose, raise the version, say there what changed, and put the new fingerprint here.
+func TestEngineVersion(t *testing.T) {
+	if pay.EngineVersion != 1 {
+		t.Fatalf("engine version %d: give it a fingerprint of its own", pay.EngineVersion)
+	}
+	g := gen{rand.New(rand.NewPCG(1, 1))}
+	var all []vn.PayResult
+	for range 100 {
+		p := g.params()
+		in := []vn.PayInput{g.input(p), g.input(p), g.input(p)}
+		for _, mode := range modes {
+			r, err := vn.Calc(policyOf(t, p), mode, in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			all = append(all, r...)
+		}
+	}
+	got, err := pay.Digest(all)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != resultsOfEngine1 {
+		t.Errorf("results changed: %s", got)
 	}
 }

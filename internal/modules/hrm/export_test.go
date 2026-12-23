@@ -5,6 +5,8 @@ import (
 
 	"github.com/taoworklabs/mmerp/internal/core/iam"
 	"github.com/taoworklabs/mmerp/internal/core/printing"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 )
 
 func (s *Service) ContractAt(ctx context.Context, employeeID int64, date string) (ContractTerms, bool, error) {
@@ -27,3 +29,19 @@ func ResolveUnit(units []iam.OrgUnit, cell string) (int64, int) {
 }
 
 var PunchAllowed = punchAllowed
+
+// Flat is amounts field by field, as they were before items, for tests to name them.
+func Flat(a pay.Amounts) vn.AmountsV1 {
+	of := a.Of
+	base := func(code string) int64 { return a.Of(code, pay.TaxBaseItem) }
+	return vn.AmountsV1{
+		Earned: of(vn.Earned, pay.EarningItem), Overtime: of(vn.Overtime, pay.EarningItem), UnusedLeave: of(vn.UnusedLeavePay, pay.EarningItem),
+		Adjustment: of(vn.Adjustment, pay.EarningItem), Severance: of(vn.SeverancePay, pay.EarningItem), Gross: a.Gross, Net: a.Net, Cost: a.Cost,
+		Exempt: base(vn.Exempt), PersonalDeduction: base(vn.PersonalDeduction), DependentDeduction: base(vn.DependentDeduction), Taxable: base(vn.Taxable),
+		InsuranceBase:   of(vn.InsuredSalary, pay.ContributionBaseItem),
+		SocialInsurance: of(vn.SocialInsurance, pay.ContributionItem), HealthInsurance: of(vn.HealthInsurance, pay.ContributionItem),
+		UnemploymentIns: of(vn.UnemploymentInsurance, pay.ContributionItem), IncomeTax: of(vn.IncomeTax, pay.TaxItem),
+		EmployerSocial: of(vn.SocialInsurance, pay.EmployerItem), EmployerHealth: of(vn.HealthInsurance, pay.EmployerItem),
+		EmployerUnemploy: of(vn.UnemploymentInsurance, pay.EmployerItem), EmployerUnion: of(vn.UnionFee, pay.EmployerItem),
+	}
+}

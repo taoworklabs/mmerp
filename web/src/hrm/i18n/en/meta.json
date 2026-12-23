@@ -142,6 +142,7 @@
   "hrm.error.not_a_legal_entity": "This org unit is not a legal entity.",
   "hrm.error.invalid_legal_param": "The parameter value is not valid.",
   "hrm.error.legal_param_missing": "No legal parameter \"{{key}}\" is in force on {{date}}.",
+  "hrm.error.policy_changes_within_period": "Legal parameter \"{{key}}\" changes on {{date}}, inside the pay period. Make it effective from the first day of a period, then compute again.",
   "hrm.error.payroll_timesheets_missing": "Some org units have no posted timesheet for this period. Post them before creating the payroll.",
   "hrm.error.payroll_not_computed": "The payroll is not computed. Compute it before sending.",
   "hrm.error.payroll_sources_changed": "The source data changed since the computation. Compute again, then send.",

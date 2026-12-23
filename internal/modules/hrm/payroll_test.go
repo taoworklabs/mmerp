@@ -145,7 +145,7 @@ func TestPayrollLifecycle(t *testing.T) {
 	}
 	first, second := f.payroll("2026-04"), f.payroll("2026-04")
 	p := f.payrollDoc(first)
-	if p.Number != "BL-2026-00001" || p.ComputedAt == nil || p.SourcesChanged || len(p.Lines) != 1 || p.Lines[0].Earned != 22_000_000 ||
+	if p.Number != "BL-2026-00001" || p.ComputedAt == nil || p.SourcesChanged || len(p.Lines) != 1 || flat(p.Lines[0]).Earned != 22_000_000 ||
 		!slices.Equal(p.AllowedActions, []string{"edit", "delete", "submit", "print", "export", "compute", "adjust"}) {
 		t.Fatalf("payroll %+v", p)
 	}
@@ -180,7 +180,7 @@ func TestPayrollLifecycle(t *testing.T) {
 	job, err := f.hrm.RecomputePayroll(f.pay, first, f.payrollDoc(first).Version)
 	f.check(err)
 	f.wantJob(job, "completed")
-	if p := f.payrollDoc(first); p.SourcesChanged || p.Lines[0].Overtime != 375_000 {
+	if p := f.payrollDoc(first); p.SourcesChanged || flat(p.Lines[0]).Overtime != 375_000 {
 		t.Fatalf("after computing: %+v", p.Lines)
 	}
 	f.check(f.send(first))
@@ -210,7 +210,7 @@ func TestPayrollLifecycle(t *testing.T) {
 		// Owed per fund, employee and employer shares together: 8 + 17.5 %, 1.5 + 3 %, 1 + 1 %, 2 %.
 		{"social_insurance_payable", f.c, 22_000_000 * 255 / 1000}, {"health_insurance_payable", f.c, 22_000_000 * 45 / 1000},
 		{"unemployment_insurance_payable", f.c, 22_000_000 * 20 / 1000}, {"union_fee_payable", f.c, 22_000_000 * 20 / 1000},
-		{"pit_payable", f.c, p.Totals[0].IncomeTax}}
+		{"pit_payable", f.c, hrm.Flat(p.Totals[0].Amounts).IncomeTax}}
 	if !slices.Equal(lines, want) {
 		t.Fatalf("posting lines %+v, want %+v", lines, want)
 	}
@@ -302,7 +302,7 @@ func TestPayrollAdjustments(t *testing.T) {
 	wantErr(t, f.send(id), "payroll_not_computed")
 	f.wantJob(job, "completed")
 	p := f.payrollDoc(id)
-	if p.Lines[0].Adjustment != -500_000 || p.Lines[0].Gross != 21_500_000 || len(p.Adjustments) != 1 || p.Adjustments[0].Reason != "Trả thừa" {
+	if flat(p.Lines[0]).Adjustment != -500_000 || p.Lines[0].Gross != 21_500_000 || len(p.Adjustments) != 1 || p.Adjustments[0].Reason != "Trả thừa" {
 		t.Fatalf("after: %+v %+v", p.Lines, p.Adjustments)
 	}
 	if n := f.auditCount("hrm.payroll_adjusted"); n != 1 {
@@ -323,7 +323,7 @@ func TestPayrollSixDayWeek(t *testing.T) {
 		}
 	}
 	f.timesheet(f.a, "2026-07", map[int64][]string{f.emp: days})
-	l := f.payrollDoc(f.payroll("2026-07")).Lines[0]
+	l := f.lines(f.payroll("2026-07"))[0]
 	if l.StandardDays != 26 || l.PaidDays != "26" || l.Earned != 26_000_000 || l.SocialInsurance == 0 {
 		t.Fatalf("%+v", l)
 	}

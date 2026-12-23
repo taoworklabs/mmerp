@@ -11,6 +11,8 @@ import (
 
 	"github.com/taoworklabs/mmerp/internal/core/dataio"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 )
 
 // d02ltFrom is the first month of the QĐ 366/2026 form.
@@ -176,7 +178,7 @@ func base(l payrollLine, ok bool) int64 {
 	if !ok {
 		return 0
 	}
-	return l.Result.InsuranceBase
+	return l.Result.Of(vn.InsuredSalary, pay.ContributionBaseItem)
 }
 
 // contractOn is the posted contract row of emp in force on date: the latest started, an
@@ -253,7 +255,7 @@ func insuredBefore(ctx context.Context, entity int64, from time.Time, emps []sto
 			if err != nil {
 				return nil, err
 			}
-			if l.Result.InsuranceBase > 0 {
+			if base(l, true) > 0 {
 				out[r.EmployeeID] = true
 				delete(open, r.EmployeeID)
 			}

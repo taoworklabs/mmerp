@@ -15,32 +15,35 @@ import (
 
 func dec(s string) decimal.Decimal { return decimal.RequireFromString(s) }
 
-// policy2026 is the policy of the migration's defaults for April 2026, region I.
+// policy2026 is the shipped policy for April 2026, region I.
 func policy2026(t *testing.T) *pay.Policy {
 	t.Helper()
-	stored := map[string]LegalParam{}
-	for k, v := range map[string]string{
-		"base_salary": "2340000", "min_wage_region_1": "5310000", "min_wage_region_2": "4730000", "min_wage_region_3": "4140000", "min_wage_region_4": "3700000",
-		"si_employee": "0.08", "hi_employee": "0.015", "ui_employee": "0.01",
-		"si_employer": "0.175", "hi_employer": "0.03", "ui_employer": "0.01", "union_employer": "0.02", "insurance_cap_multiplier": "20",
-		"personal_deduction": "15500000", "dependent_deduction": "6200000", "ot_exempt_hours_month": "40", "ot_exempt_hours_year": "200",
-		"ot_hours_per_day": "8", "insurance_skip_days": "14",
-		"pit_brackets": "[[10000000,0.05],[30000000,0.1],[60000000,0.2],[100000000,0.3],[null,0.35]]",
-	} {
-		stored[k] = LegalParam{Key: k, Value: v}
+	b, err := vn.Bundle()
+	if err != nil {
+		t.Fatal(err)
 	}
-	p, err := payPolicy(stored, "1")
+	p, err := b.Resolve(vn.Extension, "2026-04-01", "2026-04-30", vn.Region("1"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return p
 }
 
-func calc(t *testing.T, p *pay.Policy, mode platform.Rounding, in []vn.PayInput) []vn.PayResult {
+// result is a calculated pay with its amounts by name.
+type result struct {
+	vn.AmountsV1
+	of vn.PayResult
+}
+
+func calc(t *testing.T, p *pay.Policy, mode platform.Rounding, in []vn.PayInput) []result {
 	t.Helper()
-	out, err := vn.Calc(p, mode, in)
+	res, err := vn.Calc(p, mode, in)
 	if err != nil {
 		t.Fatal(err)
+	}
+	out := make([]result, len(res))
+	for i, r := range res {
+		out[i] = result{AmountsV1: Flat(r.Amounts), of: r}
 	}
 	return out
 }
@@ -67,17 +70,17 @@ func TestCalcItems(t *testing.T) {
 	free.Segments[0].Terms.Lines = []ContractLine{{Kind: "support", Name: "Ăn ca", Amount: 730_000}}
 	got := calc(t, p, platform.RoundLine, []vn.PayInput{night, yearly, skip, free})
 
-	if got[0].Overtime != 125_000*(2*27+2*39+2*15+2*21)/10 || got[0].OvertimeHours.String() != "8" || len(got[0].Warnings) != 0 {
-		t.Errorf("night rates: %d %s %v", got[0].Overtime, got[0].OvertimeHours, got[0].Warnings)
+	if got[0].Overtime != 125_000*(2*27+2*39+2*15+2*21)/10 || got[0].of.OvertimeHours.String() != "8" || len(got[0].of.Warnings) != 0 {
+		t.Errorf("night rates: %d %s %v", got[0].Overtime, got[0].of.OvertimeHours, got[0].of.Warnings)
 	}
-	if got[1].Overtime != 1_500_000 || got[1].Exempt != 750_000 || !slices.Equal(got[1].Warnings, []string{"overtime_year_limit"}) {
-		t.Errorf("yearly limit: %d exempt %d %v", got[1].Overtime, got[1].Exempt, got[1].Warnings)
+	if got[1].Overtime != 1_500_000 || got[1].Exempt != 750_000 || !slices.Equal(got[1].of.Warnings, []string{"overtime_year_limit"}) {
+		t.Errorf("yearly limit: %d exempt %d %v", got[1].Overtime, got[1].Exempt, got[1].of.Warnings)
 	}
 	if got[2].InsuranceBase != 0 || got[2].SocialInsurance != 0 || got[2].EmployerUnion != 0 || got[2].Earned != 8_000_000 {
-		t.Errorf("14 days: %+v", got[2].PayrollAmounts)
+		t.Errorf("14 days: %+v", got[2].AmountsV1)
 	}
 	if got[3].Earned != 10_730_000 || got[3].Exempt != 730_000 || got[3].InsuranceBase != 10_000_000 {
-		t.Errorf("tax-free support: %+v", got[3].PayrollAmounts)
+		t.Errorf("tax-free support: %+v", got[3].AmountsV1)
 	}
 }
 
@@ -95,12 +98,12 @@ func TestCalcRoundingModes(t *testing.T) {
 	for _, mode := range []platform.Rounding{platform.RoundLine, platform.RoundTotal} {
 		res := calc(t, p, mode, in)
 		lines := make([]PayrollLine, len(res))
-		var sum PayrollAmounts
+		var sum pay.Amounts
 		for i, r := range res {
-			lines[i] = PayrollLine{OrgUnitID: int64(1 + i%2), PayrollAmounts: r.PayrollAmounts}
-			sum.Add(r.PayrollAmounts)
-			if r.Gross != r.Net+r.EmployeeInsurance()+r.IncomeTax || r.Cost != r.Gross+r.EmployerInsurance() {
-				t.Errorf("%s: line %d does not add up: %+v", mode, i, r.PayrollAmounts)
+			lines[i] = PayrollLine{OrgUnitID: int64(1 + i%2), Amounts: r.of.Amounts}
+			sum = sum.Plus(r.of.Amounts)
+			if r.Gross != r.Net+(r.SocialInsurance+r.HealthInsurance+r.UnemploymentIns)+r.IncomeTax || r.Cost != r.Gross+(r.EmployerSocial+r.EmployerHealth+r.EmployerUnemploy+r.EmployerUnion) {
+				t.Errorf("%s: line %d does not add up: %+v", mode, i, r.AmountsV1)
 			}
 		}
 		var debit, credit int64
@@ -122,8 +125,8 @@ func TestCalcRoundingModes(t *testing.T) {
 		for _, x := range in {
 			raw = raw.Add(decimal.NewFromInt(x.Segments[0].Terms.Salary).Mul(x.Segments[0].PaidDays).Div(dec("22")))
 		}
-		if sum.Earned != platform.Round(raw) {
-			t.Errorf("total: earned %d, want %d", sum.Earned, platform.Round(raw))
+		if earned := sum.Of(vn.Earned, pay.EarningItem); earned != platform.Round(raw) {
+			t.Errorf("total: earned %d, want %d", earned, platform.Round(raw))
 		}
 	}
 }
@@ -136,7 +139,7 @@ func payInUnits(n map[int64]int) []PayrollLine {
 	var out []PayrollLine
 	for unit, k := range n {
 		for range k {
-			out = append(out, PayrollLine{OrgUnitID: unit, PayrollAmounts: PayrollAmounts{Gross: 100, Net: 80, Cost: 100}})
+			out = append(out, PayrollLine{OrgUnitID: unit, Amounts: pay.Amounts{Gross: 100, Net: 80, Cost: 100}})
 		}
 	}
 	return out
@@ -180,7 +183,7 @@ func TestPostingLinesMinimumGroup(t *testing.T) {
 // People with nothing to post do not hide the one who is paid.
 func TestPostingLinesCountOnlyPaidPeople(t *testing.T) {
 	lines := payInUnits(map[int64]int{3: 3})
-	lines[0].PayrollAmounts, lines[1].PayrollAmounts = PayrollAmounts{}, PayrollAmounts{}
+	lines[0].Amounts, lines[1].Amounts = pay.Amounts{}, pay.Amounts{}
 	got := expenseByUnit(postingLines(1, postingTree, lines))
 	if want := map[int64]int64{1: 100}; !maps.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
@@ -192,7 +195,7 @@ func TestPostingLinesConserveAmounts(t *testing.T) {
 	for i := range lines {
 		lines[i].Gross += int64(i)
 		lines[i].Net += int64(2 * i)
-		lines[i].IncomeTax = int64(i)
+		lines[i].Items = []pay.PayItem{{Code: vn.IncomeTax, Class: pay.TaxItem, Amount: int64(i)}}
 		lines[i].Cost = lines[i].Gross + int64(10*i)
 	}
 	want := map[posting.Kind]int64{}

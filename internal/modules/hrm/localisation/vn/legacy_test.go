@@ -49,13 +49,29 @@ func total(t pay.ContractTerms) (total, taxFree decimal.Decimal) {
 	return decimal.NewFromInt(n), decimal.NewFromInt(free)
 }
 
+// legacyResult is a result as it was kept, a field per fund.
+type legacyResult struct {
+	vn.AmountsV1
+	PaidDays      decimal.Decimal
+	OvertimeHours decimal.Decimal
+	Warnings      []string
+}
+
+func employeeInsurance(a *vn.AmountsV1) int64 {
+	return a.SocialInsurance + a.HealthInsurance + a.UnemploymentIns
+}
+
+func employerInsurance(a *vn.AmountsV1) int64 {
+	return a.EmployerSocial + a.EmployerHealth + a.EmployerUnemploy + a.EmployerUnion
+}
+
 // calcPayroll computes every employee's pay of one payroll. In line mode each employee's
 // amount of each item is rounded on its own; in total mode each item is summed unrounded
 // over the payroll and allocated back with platform.Allocate, item by item, so later items
 // (insurance, then tax) build on amounts already rounded.
-func calcPayroll(p params, mode platform.Rounding, in []vn.PayInput) []vn.PayResult {
+func calcPayroll(p params, mode platform.Rounding, in []vn.PayInput) []legacyResult {
 	n := len(in)
-	out := make([]vn.PayResult, n)
+	out := make([]legacyResult, n)
 	col := func(f func(i int) decimal.Decimal) []int64 {
 		raw := make([]decimal.Decimal, n)
 		for i := range raw {
@@ -139,7 +155,7 @@ func calcPayroll(p params, mode platform.Rounding, in []vn.PayInput) []vn.PayRes
 
 	personal := platform.Round(p.Personal)
 	for i, x := range in {
-		a := &out[i].PayrollAmounts
+		a := &out[i].AmountsV1
 		a.Earned, a.Overtime, a.UnusedLeave, a.Adjustment = earned[i], ot[i], leave[i], x.Adjustment
 		a.Gross = a.Earned + a.Overtime + a.UnusedLeave + a.Adjustment
 		a.Exempt = exemptOT[i] + a.UnusedLeave + taxFree[i]
@@ -152,17 +168,17 @@ func calcPayroll(p params, mode platform.Rounding, in []vn.PayInput) []vn.PayRes
 			a.PersonalDeduction = personal
 		}
 		a.DependentDeduction = platform.Round(p.Dependent.Mul(decimal.NewFromInt(int64(x.Dependents))))
-		a.Taxable = max(0, a.Gross-a.Exempt-a.EmployeeInsurance()-a.PersonalDeduction-a.DependentDeduction)
+		a.Taxable = max(0, a.Gross-a.Exempt-employeeInsurance(a)-a.PersonalDeduction-a.DependentDeduction)
 		for _, s := range x.Segments {
 			out[i].PaidDays = out[i].PaidDays.Add(s.PaidDays)
 		}
 	}
 	tax := col(func(i int) decimal.Decimal { return incomeTax(p.Brackets, decimal.NewFromInt(out[i].Taxable)) })
 	for i := range out {
-		a := &out[i].PayrollAmounts
+		a := &out[i].AmountsV1
 		a.IncomeTax = tax[i]
-		a.Net = a.Gross - a.EmployeeInsurance() - a.IncomeTax
-		a.Cost = a.Gross + a.EmployerInsurance()
+		a.Net = a.Gross - employeeInsurance(a) - a.IncomeTax
+		a.Cost = a.Gross + employerInsurance(a)
 	}
 	return out
 }
