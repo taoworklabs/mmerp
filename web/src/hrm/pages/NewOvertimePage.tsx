@@ -20,6 +20,7 @@ export function NewOvertimePage() {
       openAt={paths.open}
       description={t('hrm.overtimes.create_description')}
       created={t('hrm.overtime.created')}
+      send="primary"
     >
       {(onCreated, allowed) => (
         // The employee picker shows only when the API allows filing for others; it still checks each choice.

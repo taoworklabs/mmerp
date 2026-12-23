@@ -1,6 +1,6 @@
 import { Anchor, Badge, Button, FormBar, FormSection as KitFormSection, Group, Stack, Text } from '@mmerp/ui'
 import { IconAlertCircle, type Icon as TablerIcon } from '@tabler/icons-react'
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { FormProvider, useFormContext, useFormState, type FieldErrors, type FieldValues, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useBlocker } from 'react-router'
@@ -10,6 +10,7 @@ import { useConfirm } from '../confirm'
 import { ModalFooter } from '../ModalFooter'
 import { Notice } from '../Notice'
 import { icon } from '../theme'
+import { CreateSendContext } from './createSend'
 import { useDocumentForms, useLockedForm } from './DocumentForms'
 import { fieldOfError, type ErrorFields } from './errorFields'
 import classes from './Form.module.css'
@@ -102,7 +103,8 @@ export function Form<T extends FieldValues>({ form, onSubmit, errorFields, id, c
   // SensitiveField) makes isDirty true although nothing was edited.
   const { dirtyFields, isSubmitting } = form.formState
 
-  const submit = form.handleSubmit(
+  const createSend = useContext(CreateSendContext)
+  const save = form.handleSubmit(
     async (values) => {
       setBanner(null)
       try {
@@ -116,6 +118,12 @@ export function Form<T extends FieldValues>({ form, onSubmit, errorFields, id, c
     // After React Hook Form's own focus, which follows registration order rather than the page.
     (errors) => void requestAnimationFrame(() => focusInvalid(errors, null)),
   )
+  const submit = (e?: FormEvent) => {
+    // Ctrl+S while the draft is being created and sent would send it a second time.
+    if (createSend && isSubmitting) return e?.preventDefault()
+    createSend?.begin()
+    return save(e)
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -220,11 +228,13 @@ export function InputRow({ children }: { children: ReactNode }) {
 // which only modals pass) the footer sticks to the bottom of the screen, its rule across the
 // page. Editing a record, it shows only once something is edited or a
 // submit failed, says so and offers to discard the changes; creating one (cancelTo, the list to
-// go back to) it shows from the start, with Cancel.
-export function FormActions({ submitLabel, onCancel, cancelLabel, cancelTo }: { submitLabel: string; onCancel?: () => void; cancelLabel?: string; cancelTo?: string }) {
+// go back to) it shows from the start, with Cancel, and with "create and send" where the page offers
+// it; noSend hides that while what is being created cannot be sent yet.
+export function FormActions({ submitLabel, onCancel, cancelLabel, cancelTo, noSend }: { submitLabel: string; onCancel?: () => void; cancelLabel?: string; cancelTo?: string; noSend?: boolean }) {
   const { t } = useTranslation()
   const { formState, reset } = useFormContext()
   const { errors, submitCount, dirtyFields } = useFormState()
+  const offered = useContext(CreateSendContext)
   const [slow, setSlow] = useState(false)
   const last = useRef<HTMLElement | null>(null)
   const [ask, dialog] = useConfirm()
@@ -239,6 +249,21 @@ export function FormActions({ submitLabel, onCancel, cancelLabel, cancelTo }: { 
   async function discard() {
     if (await ask({ title: t('shared.form.discard_title'), message: t('shared.form.discard_message'), confirmLabel: t('shared.form.discard'), danger: true })) reset()
   }
+  const send = page && cancelTo && !noSend ? offered : null
+  const sendButton = send && (
+    // Not a submit button: Enter in a field presses the form's first one, which must stay the draft's.
+    <Button
+      variant={send.primary ? undefined : 'default'}
+      loading={slow && send.sending}
+      disabled={formState.isSubmitting}
+      onClick={(e) => {
+        send.arm()
+        e.currentTarget.form?.requestSubmit()
+      }}
+    >
+      {send.label}
+    </Button>
+  )
   // Cancel is quiet beside the primary button; the buttons keep together, the error line wraps first.
   const alert = invalid > 0 && (
     <Group gap="xxs" role="alert" wrap={false} className={classes.alert}>
@@ -252,7 +277,7 @@ export function FormActions({ submitLabel, onCancel, cancelLabel, cancelTo }: { 
     </Group>
   )
   const actions = (
-    <Group gap="sm" wrap={false}>
+    <Group gap="sm" justify="end" wrap={!!send}>
       {dirty && (
         <Button variant="default" onClick={() => void discard()}>
           {t('shared.form.discard')}
@@ -268,9 +293,11 @@ export function FormActions({ submitLabel, onCancel, cancelLabel, cancelTo }: { 
           {t('shared.form.cancel')}
         </Button>
       )}
-      <Button type="submit" loading={slow} disabled={formState.isSubmitting}>
+      {!send?.primary && sendButton}
+      <Button type="submit" variant={send?.primary ? 'default' : undefined} loading={slow && !send?.sending} disabled={formState.isSubmitting}>
         {submitLabel}
       </Button>
+      {send?.primary && sendButton}
     </Group>
   )
   if (!page)

@@ -10,6 +10,7 @@
   "purchase.payment.name": "Phiếu chi",
   "purchase.supplier.name": "Nhà cung cấp",
   "purchase.order.status.posted": "Đã xác nhận",
+  "purchase.order.action.post": "Xác nhận",
   "purchase.order.items": "Mặt hàng",
   "purchase.supplier.code_series": "Nhà cung cấp",
   "purchase.error.supplier_code_taken": "Mã nhà cung cấp đã được dùng.",

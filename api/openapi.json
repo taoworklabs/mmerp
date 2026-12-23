@@ -4943,6 +4943,10 @@
           "instance": {
             "$ref": "#/components/schemas/Instance",
             "description": "The latest submission; absent when never sent for approval"
+          },
+          "send_needs_approval": {
+            "description": "Sending the draft as it stands waits for approval; false posts it at once",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -16321,6 +16325,36 @@
         ],
         "type": "object"
       },
+      "Submission": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/Submission.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "approval": {
+            "enum": [
+              "never",
+              "sometimes",
+              "always"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "allowed",
+          "approval"
+        ],
+        "type": "object"
+      },
       "TemplateInfo": {
         "additionalProperties": false,
         "properties": {
@@ -17441,10 +17475,25 @@
           "held": {
             "description": "The cancel awaits approval; the document is unchanged until then",
             "type": "boolean"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "description": "The status after the transition: posted at once, or pending_approval",
+            "enum": [
+              "draft",
+              "pending_approval",
+              "posted",
+              "cancelled"
+            ],
+            "type": "string"
           }
         },
         "required": [
-          "held"
+          "held",
+          "number",
+          "status"
         ],
         "type": "object"
       },
@@ -20601,6 +20650,48 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "core",
+          "core"
+        ]
+      }
+    },
+    "/documents/{type}/submission": {
+      "get": {
+        "description": "Whether the caller may send a new document of the type, and whether that waits for approval.",
+        "operationId": "get-document-type-submission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Submission"
+                }
+              }
+            },
+            "description": "OK"
           },
           "default": {
             "content": {

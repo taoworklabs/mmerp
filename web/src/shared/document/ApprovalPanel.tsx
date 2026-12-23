@@ -41,7 +41,8 @@ type PanelProps = {
   decideElsewhere?: boolean
 }
 
-function useApproval(docType: string, id: number) {
+// useApproval reads the latest submission and, on a draft, whether sending it needs approval.
+export function useApproval(docType: string, id: number) {
   return useQuery({
     queryKey: documentKeys.approval(docType, id),
     queryFn: () => unwrap(api.GET('/documents/{type}/{id}/approval', { params: { path: { type: docType, id } } })),

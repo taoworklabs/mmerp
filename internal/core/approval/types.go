@@ -148,6 +148,22 @@ type Instance struct {
 	AllowedActions []string `json:"allowed_actions" nullable:"false"`
 }
 
+// SubmissionApproval says whether sending a document of a type waits for approval.
+type SubmissionApproval string
+
+const (
+	NeverApproved     SubmissionApproval = "never"
+	SometimesApproved SubmissionApproval = "sometimes" // it depends on the document's values
+	AlwaysApproved    SubmissionApproval = "always"
+)
+
+// Submission is what the actor may expect of sending a new document of a type.
+type Submission struct {
+	// The actor may send some document of the type; each one is still checked when sent.
+	Allowed  bool               `json:"allowed"`
+	Approval SubmissionApproval `json:"approval" enum:"never,sometimes,always"`
+}
+
 // Delegation lets a delegate vote for a user in approval steps while it lasts.
 type Delegation struct {
 	ID           int64  `json:"id"`

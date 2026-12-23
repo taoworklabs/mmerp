@@ -119,7 +119,7 @@ test('the order is invoiced in two parts; a third invoice beyond what is left is
   await page.getByRole('button', { name: 'Tạo bản nháp' }).click()
   const heading = page.getByRole('heading', { name: /^HB-\d{4}-/ })
   await expect(heading).toBeVisible()
-  await page.getByRole('button', { name: 'Gửi duyệt' }).click()
+  await page.getByRole('button', { name: 'Ghi sổ' }).click()
   await status(page, 'Đã ghi sổ')
   // 4 × 100 000 + 10 % and 1 × 500 000 + 8 %: 400 000 + 40 000 + 500 000 + 40 000.
   await expect(page.getByText('980.000').first()).toBeVisible()
@@ -171,7 +171,7 @@ test('one receipt settles the first invoice and part of the second; payment show
   await page.getByRole('button', { name: 'Tạo bản nháp' }).click()
   await expect(page.getByRole('heading', { name: /^PT-\d{4}-/ })).toBeVisible()
   receipt = Number(page.url().split('/').pop())
-  await page.getByRole('button', { name: 'Gửi duyệt' }).click()
+  await page.getByRole('button', { name: 'Ghi sổ' }).click()
   await status(page, 'Đã ghi sổ')
 
   await page.goto(`/sales/invoices/${inv[0]!.id}`)

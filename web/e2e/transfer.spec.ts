@@ -31,7 +31,7 @@ test('HR moves an employee through a transfer, and the profile then shows the ne
   await expect(page.getByRole('heading', { name: /^LC-\d{4}-/ })).toBeVisible()
 
   // No approval rule: sending puts it in force at once.
-  await page.getByRole('button', { name: 'Gửi duyệt' }).click()
+  await page.getByRole('button', { name: 'Đưa vào hiệu lực' }).click()
   await expect(page.getByRole('main').getByText('Có hiệu lực', { exact: true }).first()).toBeVisible()
 
   await page.goto(`/hrm/employees/${emp}?tab=work-history`)

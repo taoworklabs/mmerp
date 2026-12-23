@@ -83,7 +83,7 @@ test('opening stock in a new lot, delivered from the order, leaves the rest on h
   await page.getByRole('textbox', { name: 'Đơn giá (1)' }).fill('150000')
   await page.getByRole('button', { name: 'Tạo bản nháp' }).click()
   await expect(page.getByRole('heading', { name: /^DC-\d{4}-/ })).toBeVisible()
-  await page.getByRole('button', { name: 'Gửi duyệt' }).click()
+  await page.getByRole('button', { name: 'Ghi sổ' }).click()
   await status(page, 'Đã ghi sổ')
 
   const onHand = async (quantity: string) => {
@@ -100,7 +100,7 @@ test('opening stock in a new lot, delivered from the order, leaves the rest on h
   await expect(page.getByRole('textbox', { name: 'Số lượng (1)' })).toHaveValue('4')
   await page.getByRole('button', { name: 'Tạo bản nháp' }).click()
   await expect(page.getByRole('heading', { name: /^GH-\d{4}-/ })).toBeVisible()
-  await page.getByRole('button', { name: 'Gửi duyệt' }).click()
+  await page.getByRole('button', { name: 'Ghi sổ' }).click()
   await status(page, 'Đã ghi sổ')
 
   await onHand('6')

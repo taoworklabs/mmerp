@@ -24,8 +24,16 @@ type documentInput struct {
 type instanceOutput struct {
 	Body struct {
 		Instance *Instance `json:"instance,omitempty" doc:"The latest submission; absent when never sent for approval"`
+		// Absent unless the document is a draft.
+		SendNeedsApproval *bool `json:"send_needs_approval,omitempty" doc:"Sending the draft as it stands waits for approval; false posts it at once"`
 	}
 }
+
+type docTypeOnlyInput struct {
+	Type string `path:"type"`
+}
+
+type submissionOutput struct{ Body Submission }
 
 // Step in each body is the step the actor saw; another step fails with approval_closed.
 type approveInput struct {
@@ -115,10 +123,24 @@ func registerHandlers(api huma.API, s *Service) {
 			if _, ok := s.d.Record.TypeOf(in.Type); !ok {
 				return nil, platform.ErrNotFound
 			}
-			inst, err := s.DocumentInstance(ctx, record.Ref{Type: in.Type, ID: in.ID})
+			ref := record.Ref{Type: in.Type, ID: in.ID}
+			inst, err := s.DocumentInstance(ctx, ref)
+			if err != nil {
+				return nil, err
+			}
 			out := &instanceOutput{}
 			out.Body.Instance = inst
+			out.Body.SendNeedsApproval, err = s.SendNeedsApproval(ctx, ref)
 			return out, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "get-document-type-submission", Method: http.MethodGet, Path: "/documents/{type}/submission",
+		Description: "Whether the caller may send a new document of the type, and whether that waits for approval."},
+		func(ctx context.Context, in *docTypeOnlyInput) (*submissionOutput, error) {
+			if t, ok := s.d.Record.TypeOf(in.Type); !ok || t.Kind != record.Document {
+				return nil, platform.ErrNotFound
+			}
+			out, err := s.Submission(ctx, in.Type)
+			return &submissionOutput{Body: out}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "approve", Method: http.MethodPost, Path: "/approvals/{id}/approve", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *approveInput) (*struct{}, error) {

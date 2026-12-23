@@ -31,7 +31,7 @@
   "sales.quotes.title": "Quotations",
   "sales.quotes.description": "Quotations of the org units assigned to you",
   "sales.quotes.create": "New quotation",
-  "sales.quotes.create_description": "Save a draft, send it for approval, then print it for the customer",
+  "sales.quotes.create_description": "Save a draft or send it right away, then print it for the customer",
   "sales.quotes.back": "Back to quotations",
   "sales.quotes.empty": "No quotations yet",
   "sales.quotes.empty_description": "Quotations made out to customers show here.",

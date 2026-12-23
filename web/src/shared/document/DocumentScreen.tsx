@@ -1,10 +1,12 @@
 import { Group } from '@mmerp/ui'
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { DetailView, type Fact, type Facts } from '@/shared/detail'
 import type { Crumb, DocumentSection, RecordTab } from '@/shared/ui/page'
 import { ApprovalDecision, ApprovalStatus, useApprovalFact } from './ApprovalPanel'
 import { DocumentActions } from './DocumentActions'
 import { DocumentStatus, type DocStatus } from './DocumentStatus'
+import type { SendErrorState } from './useCreateAndSend'
 
 type Doc = { id: number; version: number; number: string; status: DocStatus; allowed_actions: string[] }
 
@@ -45,7 +47,14 @@ type Props = {
 // the first key fact, its steps behind the status badge, then the page's sections, attachments and
 // activity in the side column. Without the edit action its forms only read.
 export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts = [], aside, subject, attachments, short, extraActions, actions, printLabel, printKind, tabs, notice, children }: Props) {
-  const [error, setError] = useState<string | null>(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const sendError = (location.state as SendErrorState)?.sendError
+  const [error, setError] = useState<string | null>(sendError ?? null)
+  // Shown once: reloading the page must not bring back the reason of an old attempt.
+  useEffect(() => {
+    if (sendError) void navigate({ search: location.search, hash: location.hash }, { replace: true, state: null })
+  }, [sendError, navigate, location.search, location.hash])
   const waiting = useApprovalFact(docType, d.id)
   // A sheet keeps whom it waits on behind its status badge.
   const shown = [...(waiting && !tabs ? [waiting] : []), ...facts].slice(0, 4) as Facts

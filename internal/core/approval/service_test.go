@@ -277,6 +277,68 @@ func TestConditionsPickTheSteps(t *testing.T) {
 	}
 }
 
+// What the send button promises must be what sending does, for the same draft.
+func TestSendNeedsApprovalMatchesSending(t *testing.T) {
+	f := newFixture(t)
+	draft := func(days string) record.Doc {
+		d, err := f.rec.Create(f.as("submitter"), "test.doc", record.Header{Date: "2026-03-10", OrgUnitID: f.unit, Subject: f.users["submitter"],
+			Fields: map[string]string{"days": days, "kind": "a"}})
+		f.check(err)
+		return d
+	}
+	expect := func(d record.Doc, want bool) {
+		t.Helper()
+		got, err := f.appr.SendNeedsApproval(f.as("submitter"), d.Ref)
+		f.check(err)
+		if got == nil || *got != want {
+			t.Fatalf("needs approval = %v, want %v", got, want)
+		}
+		_, err = f.rec.Transition(f.as("submitter"), d.Ref, 1, record.Posted)
+		f.check(err)
+		if pending := f.status(d) == record.PendingApproval; pending != want {
+			t.Fatalf("pending = %v, want %v", pending, want)
+		}
+		if got, err := f.appr.SendNeedsApproval(f.as("submitter"), d.Ref); err != nil || got != nil {
+			t.Fatalf("once sent: %v, %v", got, err)
+		}
+	}
+	expect(draft("5"), false) // no rule
+	f.rule(split(approval.ChooseOne, nil, when(leaf("days", "gt", "3"), f.user("boss"))))
+	expect(draft("3"), false)
+	expect(draft("3.5"), true)
+}
+
+func TestSubmission(t *testing.T) {
+	f := newFixture(t)
+	expect := func(want approval.SubmissionApproval) {
+		t.Helper()
+		got, err := f.appr.Submission(f.admin, "test.doc")
+		f.check(err)
+		if !got.Allowed || got.Approval != want {
+			t.Fatalf("submission = %+v, want %s", got, want)
+		}
+	}
+	long := when(leaf("days", "gt", "3"), f.user("big_boss"))
+	expect(approval.NeverApproved)
+	f.rule(split(approval.ChooseOne, nil, long))
+	expect(approval.SometimesApproved)
+	f.rule(split(approval.Parallel, nil, long))
+	expect(approval.SometimesApproved)
+	f.rule(split(approval.ChooseOne, approval.Flow{f.user("boss")}, long))
+	expect(approval.AlwaysApproved)
+	f.rule(f.user("boss"), split(approval.ChooseOne, nil, long))
+	expect(approval.AlwaysApproved)
+
+	// Anyone may send their own test.doc; other.doc takes a permission c1 holds nowhere.
+	for docType, want := range map[string]bool{"test.doc": true, "other.doc": false} {
+		got, err := f.appr.Submission(f.as("c1"), docType)
+		f.check(err)
+		if got.Allowed != want {
+			t.Fatalf("%s: %+v", docType, got)
+		}
+	}
+}
+
 func TestRejectReturnsToDraft(t *testing.T) {
 	f := newFixture(t)
 	f.rule(f.user("boss"))

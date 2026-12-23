@@ -66,22 +66,76 @@ func (s *Service) HeldInPeriod(ctx context.Context, legalEntity int64, until pgt
 	return out, err
 }
 
-// open resolves the flow of the rule for (d's type, action) into a plan, opens an
-// instance with one step per resolved step, and starts the first ones. No rule, or a
-// flow resolving to no step, needs no approval.
-func (s *Service) open(ctx context.Context, d record.Doc, action record.Action, params json.RawMessage) (int64, bool, error) {
-	rule, err := store.GetRule.Run(ctx, store.GetRuleParams{DocType: d.Type, Action: string(action)})
+// ruleFlow reads the rule for (docType, action) and its flow; false without a rule.
+func ruleFlow(ctx context.Context, docType string, action record.Action) (rule store.ApprovalRule, flow Flow, ok bool, err error) {
+	rule, err = store.GetRule.Run(ctx, store.GetRuleParams{DocType: docType, Action: string(action)})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, false, nil
+		return rule, nil, false, nil
 	}
 	if err != nil {
-		return 0, false, err
+		return rule, nil, false, err
 	}
-	var flow Flow
 	if err := json.Unmarshal(rule.Flow, &flow); err != nil {
-		return 0, false, err
+		return rule, nil, false, err
 	}
-	plan, steps, err := resolve(flow.normalize(), func(e Expr, doubt bool) (bool, error) { return s.holds(ctx, d, e, doubt) })
+	return rule, flow.normalize(), true, nil
+}
+
+// plan resolves the rule for (d's type, action) for d as it stands. No rule, or a flow
+// resolving to no step, gives no steps: the action needs no approval.
+func (s *Service) plan(ctx context.Context, d record.Doc, action record.Action) (store.ApprovalRule, Plan, []StepDef, error) {
+	rule, flow, ok, err := ruleFlow(ctx, d.Type, action)
+	if err != nil || !ok {
+		return rule, Plan{}, nil, err
+	}
+	plan, steps, err := resolve(flow, func(e Expr, doubt bool) (bool, error) { return s.holds(ctx, d, e, doubt) })
+	return rule, plan, steps, err
+}
+
+// SendNeedsApproval says whether sending the draft ref as it stands would wait for approval;
+// nil when it is not a draft. The caller has checked the actor may view it.
+func (s *Service) SendNeedsApproval(ctx context.Context, ref record.Ref) (*bool, error) {
+	if t, _ := s.d.Record.TypeOf(ref.Type); t.Kind != record.Document {
+		return nil, nil
+	}
+	d, err := s.d.Record.Get(ctx, ref)
+	if err != nil || d.Status != record.Draft {
+		return nil, err
+	}
+	_, _, steps, err := s.plan(ctx, d, record.Post)
+	if err != nil {
+		return nil, err
+	}
+	needed := len(steps) > 0
+	return &needed, nil
+}
+
+// Submission says what sending a new document of a type would do, before there is one.
+func (s *Service) Submission(ctx context.Context, docType string) (Submission, error) {
+	out := Submission{Approval: NeverApproved}
+	allowed, err := s.d.Record.MaySend(ctx, docType)
+	if err != nil {
+		return out, err
+	}
+	out.Allowed = allowed
+	if !allowed {
+		return out, nil
+	}
+	_, flow, ok, err := ruleFlow(ctx, docType, record.Post)
+	if err != nil || !ok {
+		return out, err
+	}
+	out.Approval = SometimesApproved
+	if flow.always() {
+		out.Approval = AlwaysApproved
+	}
+	return out, nil
+}
+
+// open resolves the rule for (d's type, action), opens an instance with one step per
+// resolved step, and starts the first ones; without steps no approval is needed.
+func (s *Service) open(ctx context.Context, d record.Doc, action record.Action, params json.RawMessage) (int64, bool, error) {
+	rule, plan, steps, err := s.plan(ctx, d, action)
 	if err != nil || len(steps) == 0 {
 		return 0, false, err
 	}

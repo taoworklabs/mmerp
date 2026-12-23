@@ -84,6 +84,8 @@ Status colours are fixed for every document type. `<DocumentStatus>` is the only
 
 A document type may change the **label**, never the colour, through the translation key `<doc_type>.status.<status>` in the area's `meta` translation file. Examples: a `posted` leave request is "Đã duyệt" (Approved), a `posted` payroll is "Đã chốt" (Finalised), a `posted` contract is "Có hiệu lực" (In effect). A module's own progress status (delivery, payment…) uses a grey or `info` `<Badge>`, not the four colours above.
 
+The verb of sending a document that needs no approval is set the same way, through `<doc_type>.action.post`.
+
 ### Type
 
 - Font: **Inter** (variable font, with full Vietnamese diacritics), self-hosted through `@fontsource-variable/inter`. Fonts are never loaded from a CDN.

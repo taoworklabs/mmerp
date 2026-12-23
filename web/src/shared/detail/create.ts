@@ -21,11 +21,12 @@ export function useOpenCreated(docType: string, created: string, openAt?: (id: n
   const navigate = useNavigate()
   const invalidate = useInvalidateRecord()
   const link = useRecordLinks()
-  return async (id: number) => {
+  // message replaces the created toast; state goes to the record's page with the navigation.
+  return async (id: number, opts?: { message?: string; state?: unknown }) => {
     await invalidate(docType, id)
-    notifySuccess(created)
+    notifySuccess(opts?.message ?? created)
     const to = openAt ? openAt(id) : link(docType, id)
     // The form is clean after a successful save, so leaving is not blocked.
-    if (to) setTimeout(() => navigate(to, { replace: true }))
+    if (to) setTimeout(() => navigate(to, { replace: true, state: opts?.state }))
   }
 }

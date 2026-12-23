@@ -42,7 +42,7 @@ test('HR terminates an employee through a termination, and the profile then show
   expect(await employeeDate()).toBeNull()
 
   // No approval rule: sending puts it in force at once.
-  await page.getByRole('button', { name: 'Gửi duyệt' }).click()
+  await page.getByRole('button', { name: 'Đưa vào hiệu lực' }).click()
   await expect(page.getByRole('main').getByText('Có hiệu lực', { exact: true }).first()).toBeVisible()
   expect(await employeeDate()).toBe('2026-12-31')
 

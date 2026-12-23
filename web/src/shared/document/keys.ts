@@ -4,6 +4,7 @@ export const documentKeys = {
   document: (docType: string, id: number) => ['core', 'documents', docType, id] as const,
   history: (docType: string, id: number) => ['core', 'documents', docType, id, 'history'] as const,
   approval: (docType: string, id: number) => ['core', 'documents', docType, id, 'approval'] as const,
+  submission: (docType: string) => ['core', 'document-submission', docType] as const,
   // Under the document's key, so every write to the record refreshes them too.
   attachments: (docType: string, id: number) => ['core', 'documents', docType, id, 'attachments'] as const,
   discussion: (docType: string, id: number) => ['core', 'documents', docType, id, 'discussion'] as const,

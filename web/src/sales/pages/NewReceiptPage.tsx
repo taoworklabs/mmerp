@@ -33,6 +33,7 @@ function Direct() {
       breadcrumbs={[{ label: t('sales.receipts.title'), to: list }]}
       description={t('sales.receipts.create_description')}
       created={t('sales.receipt.created')}
+      send="secondary"
     >
       {(onCreated) => <ReceiptForm cancelTo={list} onCreated={onCreated} />}
     </CreatePage>
@@ -60,6 +61,7 @@ function FromInvoice({ id }: { id: number }) {
       ]}
       description={t('sales.receipts.create_from_invoice', { number: d.number, customer: d.customer.name })}
       created={t('sales.receipt.created')}
+      send="secondary"
     >
       {(onCreated) => (
         <ReceiptForm

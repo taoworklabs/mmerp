@@ -15,6 +15,7 @@ export function NewDocPage({ kind }: { kind: Kind }) {
       breadcrumbs={[{ label: t(`sales.${pathOf(kind)}.title`), to: `/sales/${pathOf(kind)}` }]}
       description={t(`sales.${pathOf(kind)}.create_description`)}
       created={t(`sales.${kind}.created`)}
+      send="secondary"
     >
       {(onCreated) => <DocForm kind={kind} onCreated={onCreated} />}
     </CreatePage>

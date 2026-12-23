@@ -36,16 +36,18 @@ A document moves between `draft`, `pending_approval`, `posted`, `cancelled` only
 
 | Button | Look | Confirms |
 | --- | --- | --- |
-| Submit for approval ("Gửi duyệt") | Primary | No |
+| Send: "Gửi duyệt" when the draft as saved needs approval, else the type's own verb for taking effect ("Ghi sổ", "Xác nhận", "Chốt") | Primary | No |
 | Withdraw ("Rút lại") | Secondary | Yes: it undoes the approvals given so far |
 | Delete draft ("Xóa nháp") | Red, in the "…" menu | Yes, names the document |
 | Cancel document ("Hủy chứng từ") | Red, in the "…" menu | Yes, names the document |
 | Approve / Reject | In the document page's header (`ApprovalDecision`) and the inbox's sticky decision bar; Reject asks for a reason | Reject yes |
 
+- The send button says what sending does, from `send_needs_approval` of the document's approval; the toast says what it did, from the status the transition returns (`useSendText`). A type names its verb with `<doc_type>.action.post` in its area's `meta` translations; the default is "Ghi sổ".
+- A create page may offer to create and send in one press (`CreatePage send`): `primary` where sending is the usual next step (leave, overtime), `secondary` for sales, purchasing and stock documents, left out where a draft should be read again first (contracts, terminations, employee transfers, journal and closing entries). Enter and Ctrl/Cmd+S always create the draft only. A draft that cannot be sent is kept and opened with the reason.
 - Status changes are explicit verbs, never a status dropdown: the next step depends on approval rules and permissions the server decides.
 - When no lifecycle step is left, the area's follow-up action (Create order from a posted quotation) may be the page's primary button.
 - Every lifecycle action answers with a toast on success and a banner at the top of the page on failure (`onError`).
-- A document with unsaved edits must be saved before Submit or Withdraw: `DocumentActions` shows "Lưu thay đổi trước khi gửi duyệt hoặc rút lại." in the page banner instead of acting, while the save bar stays on screen. It knows through `UnsavedProvider` (set up by `DocumentPage`; every `Form` inside reports to it), so screens add nothing.
+- A document with unsaved edits must be saved before Submit or Withdraw: `DocumentActions` shows "Lưu thay đổi trước khi gửi hoặc rút lại." in the page banner instead of acting, while the save bar stays on screen. It knows through `UnsavedProvider` (set up by `DocumentPage`; every `Form` inside reports to it), so screens add nothing.
 
 ## Confirm or undo
 

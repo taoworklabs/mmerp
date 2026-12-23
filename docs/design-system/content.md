@@ -51,7 +51,8 @@ Errors come from the API as codes with parameters; the frontend maps each code t
 | Create button on a list | "Tạo" + the record | "Tạo khách hàng" / "Create customer" |
 | Submit of a create form | The outcome | "Tạo bản nháp" / "Create draft" |
 | Submit of an edit form | "Lưu" | "Lưu" / "Save" |
-| Lifecycle | The fixed verbs | "Gửi duyệt", "Rút lại", "Duyệt", "Từ chối", "Xóa nháp", "Hủy chứng từ" |
+| Create and send | "Tạo và" + what sending does; "Tạo và gửi" when it depends on the values | "Tạo và gửi duyệt", "Tạo và ghi sổ" |
+| Lifecycle | The fixed verbs; without approval, sending is the type's verb | "Gửi duyệt", "Ghi sổ", "Rút lại", "Duyệt", "Từ chối", "Xóa nháp", "Hủy chứng từ" |
 | Menu item ("…") | Verb + object, sentence case, no ellipsis unless it opens a dialog that asks for more | "Tạo đơn bán hàng", "In phiếu lương…" |
 | Bulk action | Verb + what it acts on, the count shown by the bar | "Gửi duyệt", "Xuất Excel" |
 | Icon-only | The action as `aria-label` and tooltip | "Xóa dòng 2", "Thao tác khác" |

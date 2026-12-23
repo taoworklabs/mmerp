@@ -34,6 +34,7 @@ function NewGoodsReceipt({ order: id }: { order: number }) {
       ]}
       description={t('purchase.goods_receipts.create_description', { number: order.number, supplier: order.supplier.name })}
       created={t('purchase.goods_receipt.created')}
+      send="secondary"
     >
       {(onCreated) => <GoodsReceiptForm order={order.id} onCreated={onCreated} />}
     </CreatePage>

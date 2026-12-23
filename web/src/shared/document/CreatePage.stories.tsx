@@ -1,0 +1,111 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useForm } from 'react-hook-form'
+import { useLocation } from 'react-router'
+import { expect, userEvent, within } from 'storybook/test'
+import { submissions } from '@/shared/storybook/api'
+import { DateField, Form, FormActions, FormSection, TextField } from '@/shared/ui/form'
+import { CreatePage } from './CreatePage'
+import { DocumentScreen } from './DocumentScreen'
+
+const docType = 'hrm.leave_request'
+
+function RequestForm({ onCreated }: { onCreated: (id: number) => Promise<void> }) {
+  const form = useForm({ defaultValues: { date: '2026-03-10', reason: '' } })
+  return (
+    <Form form={form} onSubmit={() => onCreated(submissions.draft)}>
+      <FormSection title="Thông tin nghỉ" compact>
+        <DateField name="date" label="Từ ngày" required />
+        <TextField name="reason" label="Lý do" required />
+      </FormSection>
+      <FormActions submitLabel="Tạo bản nháp" cancelTo="/" />
+    </Form>
+  )
+}
+
+// NewRequest is a create page, then the created document's own page, as an area routes them.
+function NewRequest({ send }: { send?: 'primary' | 'secondary' }) {
+  const { pathname } = useLocation()
+  if (pathname === '/created')
+    return (
+      <DocumentScreen
+        docType={docType}
+        doc={{ id: submissions.draft, version: 1, number: 'NP-2026-00002', status: 'draft', allowed_actions: ['submit'] }}
+        list={{ label: 'Nghỉ phép', to: '/' }}
+        subtitle={['Nguyễn Văn An']}
+      />
+    )
+  return (
+    <CreatePage
+      docType={docType}
+      actions={['create']}
+      title="Tạo đơn nghỉ phép"
+      breadcrumbs={[{ label: 'Nghỉ phép', to: '/' }]}
+      description="Tạo bản nháp để kiểm tra lại, hoặc gửi luôn."
+      created="Đã tạo bản nháp."
+      openAt={() => '/created'}
+      send={send}
+    >
+      {(onCreated) => <RequestForm onCreated={onCreated} />}
+    </CreatePage>
+  )
+}
+
+const meta = {
+  title: 'App/Document/CreatePage',
+  component: NewRequest,
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component: [
+          "A new document's page: its form, saved as a draft, and where the page offers it (`send`) sent in the same press.",
+          '**Use when** creating a document.',
+          '**Avoid** `send` where a draft should be read again before it takes effect (a contract, a journal entry).',
+        ].join('\n\n'),
+      },
+    },
+  },
+  beforeEach: () => submissions.reset(),
+} satisfies Meta<typeof NewRequest>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+// Sending is the usual next step, so it is the primary button; it says no one will approve.
+export const SendAtOnce: Story = {
+  args: { send: 'primary' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.type(await page.findByRole('textbox', { name: /^Lý do/ }), 'Khám bệnh')
+    await userEvent.click(await page.findByRole('button', { name: 'Tạo và xác nhận' }))
+    await expect(await page.findByText('Đã gửi NP-2026-00002: đã duyệt.')).toBeVisible()
+    await expect(submissions.sent).toBe(1)
+  },
+}
+
+// Enter creates the draft only, even after a press of the send button that a missing field stopped.
+export const EnterDrafts: Story = {
+  tags: ['!dev', '!autodocs'],
+  args: { send: 'secondary' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await page.findByRole('button', { name: 'Tạo và xác nhận' }))
+    await expect(await page.findByText('Chưa nhập.')).toBeVisible()
+    await userEvent.type(page.getByRole('textbox', { name: /^Lý do/ }), 'Khám bệnh{Enter}')
+    await expect(await page.findByRole('heading', { name: 'NP-2026-00002' })).toBeVisible()
+    await expect(submissions.sent).toBe(0)
+  },
+}
+
+// A draft that cannot be sent is kept, and its page says why.
+export const NotSent: Story = {
+  args: { send: 'primary' },
+  play: async ({ canvasElement }) => {
+    submissions.refuse = 'no_approver'
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.type(await page.findByRole('textbox', { name: /^Lý do/ }), 'Khám bệnh')
+    await userEvent.click(await page.findByRole('button', { name: 'Tạo và xác nhận' }))
+    await expect(await page.findByRole('heading', { name: 'NP-2026-00002' })).toBeVisible()
+    await expect(await page.findByText(/^Đã tạo bản nháp nhưng chưa gửi được: Không tìm được người duyệt/)).toBeVisible()
+  },
+}
