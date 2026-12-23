@@ -234,5 +234,6 @@
   "hrm.error.rehire_before_left": "Ngày vào làm phải sau ngày nghỉ việc trên hồ sơ trước ({{date}}).",
   "hrm.error.rehire_overlaps": "Ngày vào làm trùng với thời gian làm việc trước đó của nhân viên này.",
   "hrm.error.employee_rehired": "Nhân viên này đã có hồ sơ mới tiếp nối.",
+  "hrm.error.identity_rehired": "Nhân viên đã có hồ sơ mới tiếp nối, và tài khoản hoặc mã chấm công này sẽ chuyển sang đó. Bạn cần có quyền sửa ở cả đơn vị của hồ sơ mới.",
   "hrm.error.termination_rehired": "Nhân viên đã có hồ sơ mới tiếp nối, nên ngày nghỉ việc phải trước ngày vào làm trên hồ sơ mới và không thể hủy."
 }

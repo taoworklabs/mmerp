@@ -6,9 +6,6 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
-
 	"github.com/taoworklabs/mmerp/internal/core/printing"
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
@@ -40,21 +37,16 @@ func signed(layout printing.Layout) printing.Layout {
 	}
 }
 
-// payslipOwner is the actor's employee when they have a line on the payroll, else 0.
-func (s *Service) payslipOwner(ctx context.Context, payrollID int64) (int64, error) {
-	actor, _ := platform.ActorFrom(ctx)
-	self, err := store.EmployeeByUser.Run(ctx, pgtype.Int8{Int64: actor, Valid: true})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, nil
+// payslipOwner is the actor's profiles with a line on the payroll.
+func (s *Service) payslipOwner(ctx context.Context, payrollID int64) ([]int64, error) {
+	ids, err := myProfiles(ctx)
+	if errors.Is(err, ErrNotAnEmployee) {
+		return nil, nil
 	}
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	has, err := store.PayrollHasLine.Run(ctx, store.PayrollHasLineParams{PayrollID: payrollID, EmployeeID: self.ID})
-	if err != nil || !has {
-		return 0, err
-	}
-	return self.ID, nil
+	return store.PayrollEmployeesAmong.Run(ctx, store.PayrollEmployeesAmongParams{PayrollID: payrollID, Ids: ids})
 }
 
 // contractPrint is what a contract's print shows; frozen as is once the contract is posted.

@@ -18,7 +18,8 @@ type myDaysOutput struct{ Body MyDays }
 type myPayslipsOutput struct{ Body []MyPayslipSummary }
 
 type myPayslipInput struct {
-	PayrollID int64 `path:"payroll_id"`
+	PayrollID  int64 `path:"payroll_id"`
+	EmployeeID int64 `query:"employee_id" doc:"Which of the actor's profiles, when the payroll pays two; the newest by default"`
 }
 
 type myPayslipOutput struct{ Body MyPayslip }
@@ -37,7 +38,7 @@ func registerMeHandlers(api huma.API, s *Service) {
 			return &myDaysOutput{Body: d}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "list-my-payslips", Method: http.MethodGet, Path: "/hrm/me/payslips",
-		Description: "The actor's payslips of posted payrolls, newest first; every read is audited."},
+		Description: "The actor's payslips of posted payrolls, those of earlier profiles included, newest first; every read is audited."},
 		func(ctx context.Context, _ *struct{}) (*myPayslipsOutput, error) {
 			l, err := s.MyPayslips(ctx)
 			return &myPayslipsOutput{Body: l}, err
@@ -45,7 +46,7 @@ func registerMeHandlers(api huma.API, s *Service) {
 	huma.Register(api, huma.Operation{OperationID: "get-my-payslip", Method: http.MethodGet, Path: "/hrm/me/payslips/{payroll_id}",
 		Description: "The actor's part of a posted payroll; every read is audited."},
 		func(ctx context.Context, in *myPayslipInput) (*myPayslipOutput, error) {
-			p, err := s.MyPayslip(ctx, in.PayrollID)
+			p, err := s.MyPayslip(ctx, in.PayrollID, in.EmployeeID)
 			return &myPayslipOutput{Body: p}, err
 		})
 }

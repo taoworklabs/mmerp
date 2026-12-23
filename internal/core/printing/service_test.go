@@ -177,9 +177,9 @@ func TestOwnPartPrint(t *testing.T) {
 	stranger := platform.WithActor(h.admin, must[int64](t)(h.ids.CreateUser(h.admin, "stranger", "Stranger", "long enough")))
 	plain := h.prn.templates["test.doc"]
 	owned := plain
-	owned.Owner = func(context.Context, int64) (int64, error) { return 7, nil }
+	owned.Owner = func(context.Context, int64) ([]int64, error) { return []int64{6, 7}, nil }
 	nobody := plain
-	nobody.Owner = func(context.Context, int64) (int64, error) { return 0, nil }
+	nobody.Owner = func(context.Context, int64) ([]int64, error) { return nil, nil }
 	raw := func(parts string) json.RawMessage {
 		return json.RawMessage(fmt.Sprintf(`{"id":%d%s}`, h.doc.ID, parts))
 	}

@@ -99,28 +99,32 @@ func (q *Queries) MyOvertime(ctx context.Context, arg MyOvertimeParams) ([]MyOve
 }
 
 const myPayrollLine = `-- name: MyPayrollLine :one
-SELECT p.id, d.number, p.period_start, l.data
+SELECT p.id, l.employee_id, d.number, p.period_start, l.data
 FROM hrm.payroll_lines l JOIN hrm.payrolls p ON p.id = l.payroll_id JOIN record.documents d ON d.id = p.id
-WHERE l.employee_id = $1 AND p.id = $2 AND d.status = 'posted'
+WHERE l.employee_id = ANY($1::bigint[]) AND p.id = $2 AND d.status = 'posted'
+ORDER BY l.employee_id DESC LIMIT 1
 `
 
 type MyPayrollLineParams struct {
-	EmployeeID int64
-	PayrollID  int64
+	Ids       []int64
+	PayrollID int64
 }
 
 type MyPayrollLineRow struct {
 	ID          int64
+	EmployeeID  int64
 	Number      string
 	PeriodStart pgtype.Date
 	Data        []byte
 }
 
+// The newest of the profiles on the payroll.
 func (q *Queries) MyPayrollLine(ctx context.Context, arg MyPayrollLineParams) (MyPayrollLineRow, error) {
-	row := q.db.QueryRow(ctx, myPayrollLine, arg.EmployeeID, arg.PayrollID)
+	row := q.db.QueryRow(ctx, myPayrollLine, arg.Ids, arg.PayrollID)
 	var i MyPayrollLineRow
 	err := row.Scan(
 		&i.ID,
+		&i.EmployeeID,
 		&i.Number,
 		&i.PeriodStart,
 		&i.Data,
@@ -129,22 +133,24 @@ func (q *Queries) MyPayrollLine(ctx context.Context, arg MyPayrollLineParams) (M
 }
 
 const myPostedPayrollLines = `-- name: MyPostedPayrollLines :many
-SELECT p.id, d.number, p.period_start, l.data
+SELECT p.id, l.employee_id, u.name AS employer, p.period_start, l.data
 FROM hrm.payroll_lines l JOIN hrm.payrolls p ON p.id = l.payroll_id JOIN record.documents d ON d.id = p.id
-WHERE l.employee_id = $1 AND d.status = 'posted'
-ORDER BY p.period_start DESC, p.id DESC
+JOIN iam.org_units u ON u.id = d.legal_entity_id
+WHERE l.employee_id = ANY($1::bigint[]) AND d.status = 'posted'
+ORDER BY p.period_start DESC, p.id DESC, l.employee_id DESC
 `
 
 type MyPostedPayrollLinesRow struct {
 	ID          int64
-	Number      string
+	EmployeeID  int64
+	Employer    string
 	PeriodStart pgtype.Date
 	Data        []byte
 }
 
-// The employee's lines on posted payrolls, newest period first.
-func (q *Queries) MyPostedPayrollLines(ctx context.Context, employeeID int64) ([]MyPostedPayrollLinesRow, error) {
-	rows, err := q.db.Query(ctx, myPostedPayrollLines, employeeID)
+// The profiles' lines on posted payrolls, newest period first.
+func (q *Queries) MyPostedPayrollLines(ctx context.Context, ids []int64) ([]MyPostedPayrollLinesRow, error) {
+	rows, err := q.db.Query(ctx, myPostedPayrollLines, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +160,8 @@ func (q *Queries) MyPostedPayrollLines(ctx context.Context, employeeID int64) ([
 		var i MyPostedPayrollLinesRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.Number,
+			&i.EmployeeID,
+			&i.Employer,
 			&i.PeriodStart,
 			&i.Data,
 		); err != nil {
@@ -200,6 +207,38 @@ func (q *Queries) MyTimesheetLines(ctx context.Context, arg MyTimesheetLinesPara
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ownProfiles = `-- name: OwnProfiles :many
+WITH RECURSIVE own (id, previous_id, depth) AS (
+    SELECT e.id, e.previous_id, 0 FROM hrm.employees e WHERE e.user_id = $1::bigint
+    UNION ALL
+    SELECT p.id, p.previous_id, own.depth + 1 FROM own JOIN hrm.employees p ON p.id = own.previous_id
+    WHERE p.former_user_id = $1::bigint
+)
+SELECT own.id FROM own ORDER BY own.depth
+`
+
+// The user's profile and the ones before it that their account has held, newest first. The
+// account is checked at each, so linking one to a profile does not open another person's past.
+func (q *Queries) OwnProfiles(ctx context.Context, userID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, ownProfiles, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

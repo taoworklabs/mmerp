@@ -1332,7 +1332,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The actor's payslips of posted payrolls, newest first; every read is audited. */
+        /** @description The actor's payslips of posted payrolls, those of earlier profiles included, newest first; every read is audited. */
         get: operations["list-my-payslips"];
         put?: never;
         post?: never;
@@ -5969,6 +5969,8 @@ export interface components {
             readonly $schema?: string;
             adjustments: components["schemas"]["PayrollAdjustmentInput"][];
             amounts: components["schemas"]["PayrollAmounts"];
+            /** Format: int64 */
+            employee_id: number;
             number: string;
             overtime_hours: string;
             paid_days: string;
@@ -5980,6 +5982,13 @@ export interface components {
             standard_days: number;
         };
         MyPayslipSummary: {
+            /**
+             * Format: int64
+             * @description The actor's profile it pays, perhaps one they had before
+             */
+            employee_id: number;
+            /** @description The legal entity that paid */
+            employer: string;
             /** Format: int64 */
             net: number;
             /** Format: int64 */
@@ -12993,7 +13002,10 @@ export interface operations {
     };
     "get-my-payslip": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Which of the actor's profiles, when the payroll pays two; the newest by default */
+                employee_id?: number;
+            };
             header?: never;
             path: {
                 payroll_id: number;

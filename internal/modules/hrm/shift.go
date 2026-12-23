@@ -282,6 +282,11 @@ func (s *Service) SetEmployeeAttendance(ctx context.Context, id int64, in Employ
 				return err
 			}
 		}
+		if code.Valid && code != old.AttendanceCode {
+			if err := s.mayHandOver(ctx, id, PermTimesheetEdit); err != nil {
+				return err
+			}
+		}
 		if err := store.SetEmployeeAttendance.Run(ctx, store.SetEmployeeAttendanceParams{ID: id, ShiftTypeID: platform.NullInt8(in.ShiftTypeID), AttendanceCode: code}); err != nil {
 			return writeErr(err)
 		}

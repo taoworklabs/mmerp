@@ -23,6 +23,8 @@ var (
 	ErrRehireOverlaps = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "rehire_overlaps"}
 	// ErrTerminationRehired: the date would reach into the profile that follows.
 	ErrTerminationRehired = &platform.Error{Status: http.StatusConflict, Code: "termination_rehired"}
+	// ErrIdentityRehired: the account or time clock code would move on to a profile the actor may not edit.
+	ErrIdentityRehired = &platform.Error{Status: http.StatusForbidden, Code: "identity_rehired"}
 )
 
 // EmployeeRef names another profile of the same person.
@@ -82,6 +84,60 @@ func hiredAfter(hire pgtype.Date, prev store.HrmEmployee) error {
 		return &platform.Error{Status: http.StatusUnprocessableEntity, Code: "rehire_before_left", Params: map[string]any{"date": *platform.DatePtr(prev.TerminationDate)}}
 	}
 	return nil
+}
+
+// takeOver moves the account and the time clock code of the profile id follows to it, those it
+// has none of its own of, once it is hired by date.
+func (s *Service) takeOver(ctx context.Context, id int64, date pgtype.Date) error {
+	e, err := store.LockEmployee.Run(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !e.PreviousID.Valid || e.HireDate.Time.After(date.Time) {
+		return nil
+	}
+	prev, err := store.LockEmployee.Run(ctx, e.PreviousID.Int64)
+	if err != nil {
+		return err
+	}
+	to, from := e, prev
+	if !e.UserID.Valid && prev.UserID.Valid {
+		to.UserID, from.UserID, from.FormerUserID = prev.UserID, pgtype.Int8{}, prev.UserID
+	}
+	if !e.AttendanceCode.Valid {
+		to.AttendanceCode, from.AttendanceCode = prev.AttendanceCode, pgtype.Text{}
+	}
+	if to.UserID == e.UserID && to.AttendanceCode == e.AttendanceCode {
+		return nil
+	}
+	// Both are unique, so the old profile lets go first.
+	for _, c := range []struct{ old, row store.HrmEmployee }{{prev, from}, {e, to}} {
+		if err := store.SetEmployeeIdentity.Run(ctx, store.SetEmployeeIdentityParams{ID: c.row.ID, UserID: c.row.UserID, AttendanceCode: c.row.AttendanceCode, FormerUserID: c.row.FormerUserID}); err != nil {
+			return err
+		}
+		if err := s.recordChanges(ctx, "hrm.employee_updated", c.row.ID, c.old, c.row); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// mayHandOver refuses giving the locked employee an account or time clock code unless the actor
+// has perm at the unit of every profile that follows: takeOver would move it on to them.
+func (s *Service) mayHandOver(ctx context.Context, id int64, perm string) error {
+	for {
+		next, err := store.FollowingEmployee.Run(ctx, pgtype.Int8{Int64: id, Valid: true})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if ok, err := s.allowed(ctx, perm, next.OrgUnitID); err != nil || !ok {
+			return platform.OrErr(err, ErrIdentityRehired)
+		}
+		id = next.ID
+	}
 }
 
 // copyDependents gives the new profile the dependants of the one it follows.

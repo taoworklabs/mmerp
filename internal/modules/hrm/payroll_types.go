@@ -62,7 +62,7 @@ type PayrollLine struct {
 	StandardDays  int    `json:"standard_days"`
 	PaidDays      string `json:"paid_days"`
 	OvertimeHours string `json:"overtime_hours"`
-	// overtime_month_limit, overtime_year_limit, work_on_leave_day.
+	// overtime_month_limit, overtime_year_limit, work_on_leave_day, deducted_at_previous.
 	Warnings []string `json:"warnings" nullable:"false"`
 	PayrollAmounts
 }

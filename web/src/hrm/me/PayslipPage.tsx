@@ -2,7 +2,7 @@ import { FieldList, Stack } from '@mmerp/ui'
 import { IconPrinter } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { api, unwrap } from '@/shared/api/hrm'
 import { formatDecimal, formatMoney, formatMonth, formatMonthShort } from '@/shared/i18n'
 import { ExportButton } from '@/shared/jobs'
@@ -10,14 +10,13 @@ import { loaded } from '@/shared/ui/loaded'
 import { Page } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
 import { hrmKeys } from '../keys'
-import { useLeaveSelf } from '../hooks/useLeave'
 
 // PayslipPage shows one payslip with the sections of the printed one, and its PDF.
 export function PayslipPage() {
   const { t } = useTranslation()
   const id = Number(useParams().payrollId)
-  const self = useLeaveSelf().data
-  const q = useQuery({ queryKey: hrmKeys.me.payslip(id), queryFn: () => unwrap(api.GET('/hrm/me/payslips/{payroll_id}', { params: { path: { payroll_id: id } } })) })
+  const employee = Number(useSearchParams()[0].get('employee')) || undefined
+  const q = useQuery({ queryKey: hrmKeys.me.payslip(id, employee), queryFn: () => unwrap(api.GET('/hrm/me/payslips/{payroll_id}', { params: { path: { payroll_id: id }, query: { employee_id: employee } } })) })
   const list = { to: '/me/payslips', label: t('hrm.me.payslips.title') }
   const state = loaded(q, { to: list.to, label: t('hrm.me.payslips.back') })
   if (!state.ok) return state.fallback
@@ -32,9 +31,7 @@ export function PayslipPage() {
       title={p('title')}
       breadcrumbs={[list]}
       description={`${t('hrm.print.payslip.period', { month: formatMonthShort(s.period_start.slice(0, 7)) })} · ${t('hrm.print.payslip.payroll', { number: s.number })}`}
-      actions={
-        self && <ExportButton kind="printing.hrm.payslip" params={{ id, parts: [self.id] }} label={t('hrm.me.payslips.print')} icon={IconPrinter} />
-      }
+      actions={<ExportButton kind="printing.hrm.payslip" params={{ id, parts: [s.employee_id] }} label={t('hrm.me.payslips.print')} icon={IconPrinter} />}
     >
       <Stack gap="lg">
         <FieldList

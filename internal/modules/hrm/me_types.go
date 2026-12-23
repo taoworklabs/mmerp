@@ -56,6 +56,8 @@ type MyDayLeave struct {
 
 type MyPayslipSummary struct {
 	PayrollID   int64  `json:"payroll_id"`
+	EmployeeID  int64  `json:"employee_id" doc:"The actor's profile it pays, perhaps one they had before"`
+	Employer    string `json:"employer" doc:"The legal entity that paid"`
 	PeriodStart string `json:"period_start" format:"date"`
 	Net         int64  `json:"net"`
 }
@@ -63,6 +65,7 @@ type MyPayslipSummary struct {
 // MyPayslip is the actor's part of a posted payroll, as its print shows it.
 type MyPayslip struct {
 	PayrollID     int64                    `json:"payroll_id"`
+	EmployeeID    int64                    `json:"employee_id"`
 	Number        string                   `json:"number"`
 	PeriodStart   string                   `json:"period_start" format:"date"`
 	StandardDays  int                      `json:"standard_days"`

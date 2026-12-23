@@ -7680,6 +7680,10 @@
           "amounts": {
             "$ref": "#/components/schemas/PayrollAmounts"
           },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
           "number": {
             "type": "string"
           },
@@ -7704,6 +7708,7 @@
         },
         "required": [
           "payroll_id",
+          "employee_id",
           "number",
           "period_start",
           "standard_days",
@@ -7717,6 +7722,15 @@
       "MyPayslipSummary": {
         "additionalProperties": false,
         "properties": {
+          "employee_id": {
+            "description": "The actor's profile it pays, perhaps one they had before",
+            "format": "int64",
+            "type": "integer"
+          },
+          "employer": {
+            "description": "The legal entity that paid",
+            "type": "string"
+          },
           "net": {
             "format": "int64",
             "type": "integer"
@@ -7732,6 +7746,8 @@
         },
         "required": [
           "payroll_id",
+          "employee_id",
+          "employer",
           "period_start",
           "net"
         ],
@@ -23312,7 +23328,7 @@
     },
     "/hrm/me/payslips": {
       "get": {
-        "description": "The actor's payslips of posted payrolls, newest first; every read is audited.",
+        "description": "The actor's payslips of posted payrolls, those of earlier profiles included, newest first; every read is audited.",
         "operationId": "list-my-payslips",
         "responses": {
           "200": {
@@ -23358,6 +23374,17 @@
             "name": "payroll_id",
             "required": true,
             "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Which of the actor's profiles, when the payroll pays two; the newest by default",
+            "explode": false,
+            "in": "query",
+            "name": "employee_id",
+            "schema": {
+              "description": "Which of the actor's profiles, when the payroll pays two; the newest by default",
               "format": "int64",
               "type": "integer"
             }

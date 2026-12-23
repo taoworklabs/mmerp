@@ -122,6 +122,49 @@ func (q *Queries) PITAuthorised(ctx context.Context, arg PITAuthorisedParams) ([
 	return items, nil
 }
 
+const pITAuthorisedByOtherProfile = `-- name: PITAuthorisedByOtherProfile :many
+WITH RECURSIVE earlier (employee_id, id) AS (
+    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = ANY($3::bigint[]) AND e.previous_id IS NOT NULL
+    UNION ALL
+    SELECT x.employee_id, p.previous_id FROM earlier x JOIN hrm.employees p ON p.id = x.id WHERE p.previous_id IS NOT NULL
+), later (employee_id, id) AS (
+    SELECT n.previous_id, n.id FROM hrm.employees n WHERE n.previous_id = ANY($3::bigint[])
+    UNION ALL
+    SELECT x.employee_id, n.id FROM later x JOIN hrm.employees n ON n.previous_id = x.id
+), other (employee_id, id) AS (
+    SELECT employee_id, id FROM earlier UNION ALL SELECT employee_id, id FROM later
+)
+SELECT DISTINCT o.employee_id::bigint AS employee_id FROM other o JOIN hrm.pit_authorisations a ON a.employee_id = o.id
+WHERE a.year = $1::int AND a.legal_entity_id <> $2::bigint
+`
+
+type PITAuthorisedByOtherProfileParams struct {
+	Year          int32
+	LegalEntityID int64
+	Ids           []int64
+}
+
+// The employees among @ids who authorised another legal entity for the year on another profile.
+func (q *Queries) PITAuthorisedByOtherProfile(ctx context.Context, arg PITAuthorisedByOtherProfileParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, pITAuthorisedByOtherProfile, arg.Year, arg.LegalEntityID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var employee_id int64
+		if err := rows.Scan(&employee_id); err != nil {
+			return nil, err
+		}
+		items = append(items, employee_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const reportContracts = `-- name: ReportContracts :many
 SELECT c.employee_id, c.parent_id, c.start_date, coalesce(p.end_date, c.end_date) AS end_date, t.fixed_term
 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id LEFT JOIN hrm.contracts p ON p.id = c.parent_id

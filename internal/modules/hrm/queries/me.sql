@@ -1,14 +1,28 @@
+-- name: OwnProfiles :many
+-- The user's profile and the ones before it that their account has held, newest first. The
+-- account is checked at each, so linking one to a profile does not open another person's past.
+WITH RECURSIVE own (id, previous_id, depth) AS (
+    SELECT e.id, e.previous_id, 0 FROM hrm.employees e WHERE e.user_id = @user_id::bigint
+    UNION ALL
+    SELECT p.id, p.previous_id, own.depth + 1 FROM own JOIN hrm.employees p ON p.id = own.previous_id
+    WHERE p.former_user_id = @user_id::bigint
+)
+SELECT own.id FROM own ORDER BY own.depth;
+
 -- name: MyPostedPayrollLines :many
--- The employee's lines on posted payrolls, newest period first.
-SELECT p.id, d.number, p.period_start, l.data
+-- The profiles' lines on posted payrolls, newest period first.
+SELECT p.id, l.employee_id, u.name AS employer, p.period_start, l.data
 FROM hrm.payroll_lines l JOIN hrm.payrolls p ON p.id = l.payroll_id JOIN record.documents d ON d.id = p.id
-WHERE l.employee_id = $1 AND d.status = 'posted'
-ORDER BY p.period_start DESC, p.id DESC;
+JOIN iam.org_units u ON u.id = d.legal_entity_id
+WHERE l.employee_id = ANY(@ids::bigint[]) AND d.status = 'posted'
+ORDER BY p.period_start DESC, p.id DESC, l.employee_id DESC;
 
 -- name: MyPayrollLine :one
-SELECT p.id, d.number, p.period_start, l.data
+-- The newest of the profiles on the payroll.
+SELECT p.id, l.employee_id, d.number, p.period_start, l.data
 FROM hrm.payroll_lines l JOIN hrm.payrolls p ON p.id = l.payroll_id JOIN record.documents d ON d.id = p.id
-WHERE l.employee_id = @employee_id AND p.id = @payroll_id AND d.status = 'posted';
+WHERE l.employee_id = ANY(@ids::bigint[]) AND p.id = @payroll_id AND d.status = 'posted'
+ORDER BY l.employee_id DESC LIMIT 1;
 
 -- name: MyTimesheetLines :many
 -- The employee's worked days on the month's timesheets that are not cancelled.

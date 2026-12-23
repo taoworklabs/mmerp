@@ -260,7 +260,14 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 		if err := s.recordChanges(ctx, "hrm.employee_created", id, store.HrmEmployee{}, row); err != nil || in.PreviousID == nil {
 			return err
 		}
-		return s.copyDependents(ctx, *in.PreviousID, id)
+		if err := s.copyDependents(ctx, *in.PreviousID, id); err != nil {
+			return err
+		}
+		today, err := s.d.Setting.Today(ctx)
+		if err != nil {
+			return err
+		}
+		return s.takeOver(ctx, id, today)
 	})
 	return id, err
 }
@@ -342,6 +349,11 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store
 		row, err := s.prepare(ctx, old, in)
 		if err != nil {
 			return err
+		}
+		if row.UserID.Valid && row.UserID != old.UserID {
+			if err := s.mayHandOver(ctx, id, PermEdit); err != nil {
+				return err
+			}
 		}
 		if row.HireDate != old.HireDate {
 			moved, err := store.FirstMove.Run(ctx, id)

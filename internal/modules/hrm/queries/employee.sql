@@ -51,7 +51,33 @@ WHERE id = $1;
 
 -- name: FollowingEmployee :one
 -- The profile that follows this one, of the same person.
-SELECT id, hire_date FROM hrm.employees WHERE previous_id = $1;
+SELECT id, hire_date, org_unit_id FROM hrm.employees WHERE previous_id = $1;
+
+-- name: ProfilesToTakeOver :many
+-- Profiles hired by a date that have yet to take the account or time clock code of the one before.
+SELECT e.id FROM hrm.employees e JOIN hrm.employees p ON p.id = e.previous_id
+WHERE e.hire_date <= @on_date::date
+  AND (e.user_id IS NULL AND p.user_id IS NOT NULL OR e.attendance_code IS NULL AND p.attendance_code IS NOT NULL)
+ORDER BY e.id;
+
+-- name: SetEmployeeIdentity :exec
+UPDATE hrm.employees SET user_id = $2, attendance_code = $3, former_user_id = $4, version = version + 1 WHERE id = $1;
+
+-- name: LockPersonProfiles :exec
+-- Every profile of the people among @ids who have more than one, the newest first as edits do.
+WITH RECURSIVE earlier (id, previous_id) AS (
+    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = ANY(@ids::bigint[])
+    UNION
+    SELECT p.id, p.previous_id FROM earlier x JOIN hrm.employees p ON p.id = x.previous_id
+), person (id) AS (
+    SELECT x.id FROM earlier x
+    UNION
+    SELECT n.id FROM person x JOIN hrm.employees n ON n.previous_id = x.id
+)
+SELECT e.id FROM hrm.employees e
+WHERE e.id IN (SELECT person.id FROM person)
+  AND (e.previous_id IS NOT NULL OR EXISTS (SELECT 1 FROM hrm.employees n WHERE n.previous_id = e.id))
+ORDER BY e.id DESC FOR NO KEY UPDATE OF e;
 
 -- name: EmployeeCodeTaken :one
 SELECT EXISTS (SELECT 1 FROM hrm.employees WHERE lower(code) = lower($1));
