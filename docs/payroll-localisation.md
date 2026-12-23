@@ -1324,13 +1324,15 @@ Mỗi dòng một PR.
 | Việc | Nội dung | Sửa |
 | --- | --- | --- |
 | N1 | **Đã xây**, xem [products/hrm.md](../products/hrm.md#pay-date). Ngày trả lương `pay_date`, `Recognition`; quý kê khai theo ngày ghi nhận. Dòng cũ nhận `period_end` | V1 |
-| N2 | Tính chất hợp đồng, điều kiện bảo hiểm, tách TNLĐ-BNN, sàn căn cứ | V3, V4, V6 |
-| N3 | `employee_facts`; khấu trừ 10% và 20%; trả sau nghỉ việc. Cần N1 | V2, V3 |
-| N4 | `persons`, việc làm song song, ưu tiên hợp đồng, trả thay bảo hiểm | V5 |
+| N2 | **Diện tham gia và căn cứ đóng**: tính chất hợp đồng, điều kiện bảo hiểm, tách TNLĐ-BNN, sàn căn cứ | V3, V4, V6 |
+| N3 | **Phân loại thuế và cách khấu trừ**: `employee_facts`, khấu trừ 10% và 20%, trả sau nghỉ việc. Cần N1 | V2, V3 |
+| N8 | **Lũy kế thuế và nhiều lần trả**: đợt trả ngoài kỳ, cộng dồn thu nhập và giảm trừ theo kỳ tính thuế | V2, thưởng, [giới hạn của N1](#giới-hạn-còn-lại-sau-n1) |
+| N4 | **Nhiều việc làm**: `persons`, việc làm song song, ưu tiên hợp đồng, trả thay bảo hiểm | V5 |
+| N10 | **Số dư đầu kỳ của lương** ([dưới đây](#n10-số-dư-đầu-kỳ-của-lương)). Cần N8 | Bắt đầu dùng giữa năm |
+| N11 | **Lịch trả lương**: nguồn xác định kỳ và ngày trả dự kiến; suy từ kỳ trước chỉ còn là phương án dự phòng | N1 |
 | N5 | Khoản lương là `Element`: `fixed`, `per_unit`, `rate`, `table_rate`, thứ tự theo `Base`; khoản nhập theo kỳ | V8 |
 | N6 | `item` trong `posting.lines` và `accounting.rules`, ngưỡng riêng tư theo `item` | [D.9](#d9-hạch-toán) |
 | N7 | Trace từng bước và ngăn "Vì sao có số này" | V7 |
-| N8 | Đợt trả ngoài kỳ, cộng dồn thuế trong tháng | V2, thưởng |
 | N9 | Vùng lương theo đơn vị | [B.5](#b5-jurisdiction) |
 | T1 | Chuyển phép, trợ cấp, báo cáo, lý do nghỉ việc vào `vn` | Chỉ di chuyển file; làm lúc nào cũng được |
 
@@ -1347,6 +1349,29 @@ Làm khi có nước thứ hai hoặc đối tác thật: chọn quốc gia và 
 #### Tránh đến khi có bằng chứng
 
 Công thức, quy tắc nhiều tầng, marketplace và chữ ký bundle, dimension hạch toán, tờ khai dạng dữ liệu, bảng lũy kế, scope nhóm nhân viên, tách module payroll, shadow payroll, net sang gross, trả lương qua ngân hàng.
+
+#### Giới hạn còn lại sau N1
+
+| Giới hạn | Hiện nay | Xử lý ở |
+| --- | --- | --- |
+| Hai kỳ trả trong một tháng: mỗi bảng lương trừ đủ giảm trừ, thuế có thể khấu trừ thiếu | Cảnh báo `paid_same_month` | N8 |
+| Năm chuyển sang trả vào tháng sau có 11 lần trả, nên chỉ có 11 tháng giảm trừ | Ghi trong tài liệu | N8, sau khi trả lời K6 |
+| Bắt đầu dùng giữa chừng và trả vào tháng sau: không lập được tờ khai quý đầu | Từ chối, nêu tháng thiếu | N10 |
+| Ngày trả gợi ý theo bảng lương trước | Người dùng sửa được | N11 |
+
+**Không suy ra số tháng được giảm trừ từ số lần trả lương.** Thời gian làm việc, kỳ lương, ngày trả, kỳ tính thuế và quyền được giảm trừ là năm khái niệm riêng. Cách tính cụ thể thuộc gói quốc gia, và chỉ xây khi đã xác minh căn cứ pháp lý (K6).
+
+N3 thiết kế cho N8 từ đầu: giảm trừ thuộc về *người nộp thuế trong một kỳ tính thuế*, không thuộc về một bảng lương.
+
+#### N10. Số dư đầu kỳ của lương
+
+Doanh nghiệp bắt đầu dùng mmerp giữa năm nhập số liệu từ hệ thống cũ, đủ chi tiết cho báo cáo tháng, quý và quyết toán năm:
+
+- thu nhập chịu thuế lũy kế, thuế đã khấu trừ, các khoản đóng, các khoản giảm trừ;
+- ngày trả và số tiền của từng lần trả trước đó;
+- nghĩa vụ lương còn phải trả.
+
+Số dư đầu kỳ **không phải bảng lương**: không đi qua engine, không khóa kỳ, không sinh dòng nghiệp vụ, để không trùng chi phí, nghĩa vụ và bút toán mà số dư đầu kỳ của sổ cái đã ghi.
 
 #### Lưu ý cho N3
 
@@ -1382,7 +1407,7 @@ Repo không giữ ADR riêng ([agents/domain.md](./agents/domain.md)); khi đư�
 
 ### ADR-7: `pay_date` là mốc riêng, bắt buộc
 
-**Phương án khác:** suy từ setting "trả ngày N tháng sau". **Vì sao:** ngày này quyết định thuế, nên phải nằm trên chứng từ được duyệt. **Khi xây:** form điền sẵn theo bảng lương gần nhất của pháp nhân (cùng ngày, cùng độ trễ) thay cho setting: không phải cấu hình gì, và người làm lương thường không có quyền sửa thiết lập pháp nhân.
+**Phương án khác:** suy từ setting "trả ngày N tháng sau". **Vì sao:** ngày này quyết định thuế, nên phải nằm trên chứng từ được duyệt. **Khi xây:** form điền sẵn theo bảng lương gần nhất của pháp nhân (cùng ngày, cùng độ trễ) thay cho setting: không phải cấu hình gì, và người làm lương thường không có quyền sửa thiết lập pháp nhân. Về lâu dài lịch trả lương (N11) là nguồn của ngày trả dự kiến, suy từ kỳ trước chỉ là phương án dự phòng.
 
 ### ADR-8: `Coverage` là lý do, không phải `bool`
 
@@ -1439,7 +1464,7 @@ PR 1 không khóa gì.
 
 ### Câu hỏi mở
 
-Cần kế toán hoặc chuyên gia xác nhận **trước N2 và N3**. Đợt 1 không đụng tới câu nào.
+Cần kế toán hoặc chuyên gia xác nhận **trước khi xây N2, N3 và N8**. Đợt 1 và N1 không đụng tới câu nào. "Mặc định tạm" chỉ để thiết kế: **không giả định chưa xác nhận nào trở thành quy tắc mặc định khi chạy thật.**
 
 | # | Câu hỏi | Mặc định tạm |
 | --- | --- | --- |
@@ -1448,6 +1473,7 @@ Cần kế toán hoặc chuyên gia xác nhận **trước N2 và N3**. Đợt 1
 | K3 | Hợp đồng thứ hai có tính vào kinh phí công đoàn 2%? | Không |
 | K4 | Khoản hỗ trợ trả đều hằng tháng có phải đóng BHXH? Điều 31.1.b tính cả khoản bổ sung thường xuyên, ổn định [3] | HR chọn; cảnh báo khi không đánh dấu |
 | K5 | Chênh lệch bảo hiểm hồi tố: chỉ liệt kê để làm hồ sơ truy đóng, hay trừ luôn vào kỳ mở? | Chỉ liệt kê |
+| K6 | Năm chỉ có 11 lần trả lương: quyết toán được giảm trừ bản thân mấy tháng, theo căn cứ nào? | Chưa có; giữ cách tính hiện nay |
 
 ## Nguồn
 
