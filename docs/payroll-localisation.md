@@ -1,6 +1,6 @@
 # Kiến trúc HRM và Payroll đa quốc gia: rà soát thiết kế
 
-> **Trạng thái: kiến trúc đã duyệt (2026-12-24), đang xây theo ba PR.** PR 1 (engine, kiểu chính sách, bundle Việt Nam) đã vào `main` ở #283; PR 2 (lưu trữ) theo sau. Phần chưa xây là thiết kế, không phải hành vi đang chạy: hành vi nằm ở [products/hrm.md](../products/hrm.md), quy tắc đang áp dụng ở [backend.md](./backend.md#localisation). Phần [A](#a-đánh-giá-hiện-trạng) mô tả code ở commit `75c47cab`, trước PR 1. Tài liệu viết bằng tiếng Việt theo yêu cầu của chủ sản phẩm; định danh và contract giữ tiếng Anh. Khi một phần được xây xong, nội dung của nó chuyển sang các tài liệu trên (tiếng Anh) và bị xóa khỏi đây.
+> **Trạng thái: kiến trúc đã duyệt (2026-12-24), đang xây theo ba PR.** PR 1 (engine, kiểu chính sách, bundle Việt Nam) đã vào `main` ở #283, PR 2 (lưu trữ) ở #285; PR 3 (cấu hình, hai người duyệt) theo sau và hoàn tất đợt 1. Phần chưa xây là thiết kế, không phải hành vi đang chạy: hành vi nằm ở [products/hrm.md](../products/hrm.md), quy tắc đang áp dụng ở [backend.md](./backend.md#localisation). Phần [A](#a-đánh-giá-hiện-trạng) mô tả code ở commit `75c47cab`, trước PR 1. Tài liệu viết bằng tiếng Việt theo yêu cầu của chủ sản phẩm; định danh và contract giữ tiếng Anh. Khi một phần được xây xong, nội dung của nó chuyển sang các tài liệu trên (tiếng Anh) và bị xóa khỏi đây.
 
 Mục lục: [Tóm tắt](#tóm-tắt) · [A. Hiện trạng](#a-đánh-giá-hiện-trạng) · [B. Kiến trúc đích](#b-kiến-trúc-đích) · [C. Mô hình miền](#c-mô-hình-miền) · [D. Gói localisation](#d-đặc-tả-gói-localisation) · [E. Ví dụ cấu hình](#e-ví-dụ-cấu-hình-và-ux) · [F. Luồng tính](#f-luồng-tính-lương) · [G. So sánh phương án](#g-so-sánh-phương-án) · [H. Lộ trình](#h-lộ-trình) · [I. Quyết định](#i-quyết-định-kiến-trúc) · [J. Quyết định và câu hỏi mở](#j-quyết-định-và-câu-hỏi-mở) · [Nguồn](#nguồn)
 
@@ -358,7 +358,7 @@ erDiagram
 | Bảng | Trường chính | Ghi chú |
 | --- | --- | --- |
 | `hrm.policy_bundles` | `publisher`, `country`, `revision`, `digest`, `content jsonb`, `installed_at` | **PR 2.** Chỉ thêm. Khóa `(country, digest)`. Ghi khi một bảng lương dùng nó lần đầu. Nguồn và người cài thêm ở C3 |
-| `hrm.policy_reviews` | `bundle_id`, `decision` CHECK `approved, deferred, rejected`, `decided_at`, `decided_by`, `reason` | Chỉ thêm; bundle `approved` mới nhất đang dùng |
+| `hrm.policy_reviews` | `bundle_id`, `decision` CHECK `approved, deferred`, `until`, `decided_at`, `decided_by`, `reason` | **PR 3.** Chỉ thêm; bundle `approved` mới nhất đang dùng |
 | `hrm.policy_changes` | `object_id`, `jurisdiction`, `effective_from`, `content jsonb`, `origin` CHECK `user, legacy_unknown`, người sửa | **PR 2.** Giá trị tham số của khách. PR 3 thêm `kind`, căn cứ, người soạn và người duyệt, `status`, `base_digest`, và làm nó bất biến sau khi duyệt; C2 thêm pháp nhân và `effective_to`. Xem [B.6](#b6-phân-giải-và-quản-trị-ghi-đè) |
 | `hrm.adjustment_proposals` | `employee_id`, `source_period_id`, `item`, `amount` mã hóa, `cause jsonb`, `entitled_digest`, `recognized_digest`, `status` | [F.5](#f5-sửa-sai-và-hồi-tố) |
 | `hrm.persons` | `id` | Chỉ là danh tính. Trường cá nhân ở lại `employees` đến khi trùng lặp gây hại |
@@ -818,7 +818,7 @@ Kiểm khi đọc bundle: khai `taxation` mà không có sắc thuế nào, ho�
 | Quyền | Phạm vi | Làm được |
 | --- | --- | --- |
 | `hrm.policy.company` | Pháp nhân | Soạn `company_policy`, tạo khoản lương; có hiệu lực ngay khi qua kiểm tra, hoặc qua duyệt nếu công ty bật |
-| `hrm.policy.statutory` (thay `hrm.legal_param.manage`) | Cả tenant | Soạn `statutory_update`, `bundle_correction`, `exception`; cài bundle |
+| `hrm.policy.edit` (thay `hrm.legal_param.manage`) | Cả tenant | Soạn `statutory_update`, `bundle_correction`, `exception`; cài bundle |
 | `hrm.policy.approve` | Cả tenant | Duyệt, hoãn, từ chối ba loại trên và bundle; duyệt đề xuất hồi tố |
 
 Người soạn không tự duyệt được, dù giữ cả hai quyền. Màn hình hỏi "vì sao bạn đổi?" bằng bốn lựa chọn tiếng Việt thường, không hiện tên kỹ thuật của `kind`: *Luật mới* · *Bộ quy định ghi sai* · *Chính sách công ty* · *Được phép làm khác luật chung*. Lựa chọn nào không hợp với trường đang sửa thì mờ đi, kèm lý do.
@@ -1301,11 +1301,11 @@ Phát hành chung cũng để bảng lương nháp chỉ phải tính lại mộ
 
 `feat(hrm): edit statutory policy with approval`
 
-- `/hrm/policies` thay `/hrm/legal-params`; màn hình "Quy định & mức đóng": ô nhập theo kiểu, dòng thời gian, nguồn của từng giá trị, danh sách `legacy_unknown`.
+- `/hrm/policy` thay `/hrm/legal-params`; màn hình "Quy định & mức đóng": ô nhập theo kiểu, dòng thời gian, nguồn của từng giá trị, danh sách `legacy_unknown`.
 - `statutory_update` và `bundle_correction`: soạn, duyệt bởi người khác, rút lại.
 - `policy_reviews`: duyệt, hoãn có hạn bundle đã cài; chặn gửi duyệt bảng lương theo [ba điều kiện](#bốn-ngày-khác-nhau).
 
-So sánh ba chiều đầy đủ chưa nằm ở đây: mới có một bundle. Nó phải xong (C3) **trước khi phát hành bundle thứ hai**.
+So sánh ba chiều đầy đủ chưa nằm ở đây: mới có một bundle. Nó phải xong (C3) **trước khi phát hành bundle thứ hai**. PR 3 mới giữ an toàn: bundle mới đụng vào giá trị khách đang ghi đè thì chưa duyệt được cho đến khi khách xử lý từng giá trị.
 
 ### Rủi ro
 

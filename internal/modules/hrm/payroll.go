@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"net/http"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -209,14 +210,10 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		if err != nil {
 			return err
 		}
-		kept, err := b.rules.snapshot(b)
-		if err != nil {
+		if err := keepBundle(ctx, b.rules); err != nil {
 			return err
 		}
-		if err := installBundle(ctx, b.rules.shipped, kept.Bundle.Digest); err != nil {
-			return err
-		}
-		policy, err := json.Marshal(kept)
+		policy, err := json.Marshal(b.rules.snapshot(b))
 		if err != nil {
 			return err
 		}
@@ -254,11 +251,14 @@ func (s *Service) payrollBeforeSubmit(ctx context.Context, d record.Doc) error {
 	if !p.ComputedAt.Valid {
 		return ErrPayrollNotComputed
 	}
-	changed, err := s.sourcesChanged(ctx, p)
-	if err == nil && changed {
-		return ErrPayrollSourceChanged
+	if changed, err := s.sourcesChanged(ctx, p); err != nil || changed {
+		return platform.OrErr(err, ErrPayrollSourceChanged)
 	}
-	return err
+	waiting, err := s.waitingUpdates(ctx, p)
+	if err != nil || len(waiting) == 0 {
+		return err
+	}
+	return &platform.Error{Status: http.StatusConflict, Code: "policy_updates_waiting", Params: map[string]any{"count": len(waiting)}}
 }
 
 // payrollTransition closes the period when a payroll is posted and reopens it when the
@@ -629,10 +629,15 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		}
 		out = Payroll{ID: id, Number: d.Number, Status: string(d.Status), Version: d.Version, LegalEntityID: p.LegalEntityID,
 			LegalEntityName: p.LegalEntityName, PeriodStart: *platform.DatePtr(p.PeriodStart), PeriodEnd: *platform.DatePtr(p.PeriodEnd),
-			ComputedAt: platform.Instant(p.ComputedAt), AllowedActions: actions}
+			ComputedAt: platform.Instant(p.ComputedAt), PolicyUpdates: []WaitingUpdate{}, AllowedActions: actions}
 		if p.ComputedAt.Valid && (d.Status == record.Draft || d.Status == record.PendingApproval) {
 			if out.SourcesChanged, err = s.sourcesChanged(ctx, p); err != nil {
 				return err
+			}
+			if d.Status == record.Draft && !out.SourcesChanged {
+				if out.PolicyUpdates, err = s.waitingUpdates(ctx, p); err != nil {
+					return err
+				}
 			}
 		}
 		lines, err := s.payrollLines(ctx, id)

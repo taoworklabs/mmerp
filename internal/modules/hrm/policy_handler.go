@@ -1,0 +1,72 @@
+package hrm
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/taoworklabs/mmerp/internal/platform"
+)
+
+type policyOutput struct{ Body Policy }
+
+type policyHistoryOutput struct {
+	Body struct {
+		Items []PolicyChange `json:"items" nullable:"false"`
+	}
+}
+
+type newPolicyChangeInput struct{ Body NewPolicyChange }
+
+type policyDecisionInput struct {
+	ID   int64 `path:"id"`
+	Body PolicyDecision
+}
+
+type policyUpdateDecisionInput struct{ Body PolicyUpdateDecision }
+
+func registerPolicyHandlers(api huma.API, s *Service) {
+	huma.Register(api, huma.Operation{OperationID: "get-policy", Method: http.MethodGet, Path: "/hrm/policy",
+		Summary:     "Read the statutory policy",
+		Description: "Insurance rates, caps, deductions, tax brackets and the other values payrolls are computed with, by effective date, each with where it comes from; the changes waiting for a second person; and a new bundle not in force yet. allowed_actions has propose and approve. Needs hrm.policy.edit or hrm.policy.approve, at any org unit."},
+		func(ctx context.Context, _ *struct{}) (*policyOutput, error) {
+			p, err := s.Policy(ctx)
+			return &policyOutput{Body: p}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "get-policy-history", Method: http.MethodGet, Path: "/hrm/policy/values/{key}/history",
+		Summary:     "Read the history of a statutory value",
+		Description: "Every change decided to one value, newest first, with who proposed and who decided it. Needs hrm.policy.edit or hrm.policy.approve, at any org unit. Errors: not_found."},
+		func(ctx context.Context, in *struct {
+			Key string `path:"key"`
+		}) (*policyHistoryOutput, error) {
+			items, err := s.PolicyHistory(ctx, in.Key)
+			out := &policyHistoryOutput{}
+			out.Body.Items = items
+			return out, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "propose-policy-change", Method: http.MethodPost, Path: "/hrm/policy/changes", DefaultStatus: http.StatusCreated,
+		Summary:     "Propose a change to a statutory value",
+		Description: "Takes effect once another person approves it. Needs hrm.policy.edit tenant-wide. Errors: invalid_policy_value, policy_basis_required, policy_nothing_own, policy_change_waiting, payroll_period_closed."},
+		func(ctx context.Context, in *newPolicyChangeInput) (*platform.CreatedOutput, error) {
+			return platform.Created(s.ProposePolicyChange(ctx, in.Body))
+		})
+	huma.Register(api, huma.Operation{OperationID: "withdraw-policy-change", Method: http.MethodDelete, Path: "/hrm/policy/changes/{id}", DefaultStatus: http.StatusNoContent,
+		Summary:     "Withdraw a proposed change",
+		Description: "Only by who proposed it, while it is pending. Errors: policy_change_decided."},
+		func(ctx context.Context, in *platform.IDInput) (*struct{}, error) {
+			return nil, s.WithdrawPolicyChange(ctx, in.ID)
+		})
+	huma.Register(api, huma.Operation{OperationID: "decide-policy-change", Method: http.MethodPost, Path: "/hrm/policy/changes/{id}/decision", DefaultStatus: http.StatusNoContent,
+		Summary:     "Approve, reject or defer a proposed change",
+		Description: "Never by who proposed it. An approved change applies from its effective date; a deferred one lets payrolls be sent without it through a day. Needs hrm.policy.approve tenant-wide. Errors: policy_own_change, policy_change_decided, policy_reason_required, invalid_policy_deferral, invalid_policy_value, payroll_period_closed."},
+		func(ctx context.Context, in *policyDecisionInput) (*struct{}, error) {
+			return nil, s.DecidePolicyChange(ctx, in.ID, in.Body)
+		})
+	huma.Register(api, huma.Operation{OperationID: "decide-policy-update", Method: http.MethodPost, Path: "/hrm/policy/update/decision", DefaultStatus: http.StatusNoContent,
+		Summary:     "Approve or defer a new policy bundle",
+		Description: "The bundle this version of the app brings is in force once approved. Needs hrm.policy.approve tenant-wide. Errors: policy_change_decided when another was read, policy_update_conflicts, policy_reason_required, invalid_policy_deferral."},
+		func(ctx context.Context, in *policyUpdateDecisionInput) (*struct{}, error) {
+			return nil, s.DecidePolicyUpdate(ctx, in.Body)
+		})
+}

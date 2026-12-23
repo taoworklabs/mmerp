@@ -32,7 +32,7 @@ export const hrm: AreaManifest = {
     { label: 'hrm.nav.leave_types', path: 'leave-types', icon: IconCategory, permission: 'hrm.leave_type.manage', group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.shift_types', path: 'shift-types', icon: IconClockCog, permission: 'hrm.shift.manage', group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.work_calendar', path: 'work-calendar', icon: IconCalendarCog, permission: 'hrm.calendar.manage', group: 'hrm.nav.group_config' },
-    { label: 'hrm.nav.legal_params', path: 'legal-params', icon: IconScale, permission: 'hrm.legal_param.manage', group: 'hrm.nav.group_config' },
+    { label: 'hrm.nav.policy', path: 'policy', icon: IconScale, permission: ['hrm.policy.edit', 'hrm.policy.approve'], group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.approval_rules', path: 'approval-rules', icon: IconGitBranch, permission: ['hrm.approval.manage', 'core.approval.manage'], group: 'hrm.nav.group_config' },
   ],
   collapsibleGroups: ['hrm.nav.group_config'],

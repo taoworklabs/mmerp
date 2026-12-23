@@ -13,10 +13,7 @@ import (
 // It holds the legal entity's payroll lock FOR SHARE until commit, so the set of
 // closed periods cannot change under the caller.
 func checkPayrollPeriods(ctx context.Context, legalEntity int64, from string, to *string) error {
-	if err := store.EnsurePayrollLock.Run(ctx, legalEntity); err != nil {
-		return err
-	}
-	if err := store.SharePayrollLock.Run(ctx, legalEntity); err != nil {
+	if err := sharePayrollLock(ctx, legalEntity); err != nil {
 		return err
 	}
 	rows, err := store.ClosedPeriods.Run(ctx, store.ClosedPeriodsParams{LegalEntityID: legalEntity, FromDate: platform.NullDate(&from), ToDate: platform.NullDate(to)})
@@ -28,4 +25,12 @@ func checkPayrollPeriods(ctx context.Context, legalEntity int64, from string, to
 		periods[i] = Period{Start: *platform.DatePtr(r.PeriodStart), End: *platform.DatePtr(r.PeriodEnd)}
 	}
 	return &platform.Error{Status: http.StatusConflict, Code: "payroll_period_closed", Params: map[string]any{"periods": periods}}
+}
+
+// sharePayrollLock keeps the legal entity's payrolls from closing until the transaction ends.
+func sharePayrollLock(ctx context.Context, legalEntity int64) error {
+	if err := store.EnsurePayrollLock.Run(ctx, legalEntity); err != nil {
+		return err
+	}
+	return store.SharePayrollLock.Run(ctx, legalEntity)
 }

@@ -40,16 +40,6 @@ type holidayRefInput struct {
 	Date        string `path:"date" format:"date"`
 }
 
-type legalParamsOutput struct{ Body LegalParams }
-
-type legalParamInput struct {
-	Key           string `path:"key"`
-	EffectiveFrom string `path:"effective_from" format:"date"`
-	Body          struct {
-		Value string `json:"value" minLength:"1" maxLength:"500"`
-	}
-}
-
 func registerSetupHandlers(api huma.API, s *Service) {
 	huma.Register(api, huma.Operation{OperationID: "get-work-calendar", Method: http.MethodGet, Path: "/hrm/calendars/{legal_entity}",
 		Description: "Weekly days off by version and the holidays of a year; allowed_actions has manage."},
@@ -72,15 +62,5 @@ func registerSetupHandlers(api huma.API, s *Service) {
 	huma.Register(api, huma.Operation{OperationID: "delete-holiday", Method: http.MethodDelete, Path: "/hrm/calendars/{legal_entity}/holidays/{date}", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *holidayRefInput) (*struct{}, error) {
 			return nil, s.DeleteHoliday(ctx, in.LegalEntity, in.Date)
-		})
-	huma.Register(api, huma.Operation{OperationID: "list-legal-params", Method: http.MethodGet, Path: "/hrm/legal-params",
-		Description: "Every version of every legal parameter; allowed_actions has manage."},
-		func(ctx context.Context, _ *struct{}) (*legalParamsOutput, error) {
-			l, err := s.LegalParams(ctx)
-			return &legalParamsOutput{Body: l}, err
-		})
-	huma.Register(api, huma.Operation{OperationID: "save-legal-param", Method: http.MethodPut, Path: "/hrm/legal-params/{key}/{effective_from}", DefaultStatus: http.StatusNoContent},
-		func(ctx context.Context, in *legalParamInput) (*struct{}, error) {
-			return nil, s.SaveLegalParam(ctx, LegalParam{Key: in.Key, EffectiveFrom: in.EffectiveFrom, Value: in.Body.Value})
 		})
 }

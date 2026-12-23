@@ -119,6 +119,7 @@ func workdays(from, to string, holidays ...string) []string {
 type payrollFixture struct {
 	*leaveFixture
 	pay                 context.Context
+	boss                context.Context
 	fixed, sick, unpaid int64
 	employees           map[string]int64
 }

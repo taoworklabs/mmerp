@@ -164,12 +164,12 @@ func (s *Service) OvertimeHours(ctx context.Context, id int64) (OvertimeHours, e
 		return OvertimeHours{}, err
 	}
 	monthEnd := time.Date(r.Date.Time.Year(), r.Date.Time.Month()+1, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
-	params, err := legalParamsAt(ctx, monthEnd)
+	rules, err := s.readPolicy(ctx)
 	if err != nil {
 		return OvertimeHours{}, err
 	}
 	limit := func(key string) *string {
-		if p, ok := params[key]; ok {
+		if p := rules.valueAt(key, monthEnd); p != nil {
 			return &p.Value
 		}
 		return nil

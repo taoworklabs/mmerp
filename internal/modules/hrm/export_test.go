@@ -30,6 +30,14 @@ func ResolveUnit(units []iam.OrgUnit, cell string) (int64, int) {
 
 var PunchAllowed = punchAllowed
 
+// Ship makes b the policy bundle this version of the app brings.
+func (s *Service) Ship(b pay.Bundle) {
+	s.shipped = func() (pay.Bundle, string, error) {
+		digest, err := pay.Digest(b)
+		return b, digest, err
+	}
+}
+
 // Flat is amounts field by field, as they were before items, for tests to name them.
 func Flat(a pay.Amounts) vn.AmountsV1 {
 	of := a.Of

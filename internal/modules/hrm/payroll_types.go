@@ -85,6 +85,9 @@ type Payroll struct {
 	ComputedAt *string `json:"computed_at" format:"date-time"`
 	// The sources changed since the computation: compute again before sending.
 	SourcesChanged bool `json:"sources_changed"`
+	// Statutory changes not decided yet that would change this payroll: a draft is not sent
+	// before each is approved, rejected or deferred.
+	PolicyUpdates []WaitingUpdate `json:"policy_updates" nullable:"false"`
 	// The items of the totals and lines, in the order to show them.
 	Columns []PayColumn    `json:"columns" nullable:"false"`
 	Totals  []PayrollTotal `json:"totals" nullable:"false"`

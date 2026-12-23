@@ -6824,81 +6824,6 @@
         ],
         "type": "object"
       },
-      "LegalParam": {
-        "additionalProperties": false,
-        "properties": {
-          "effective_from": {
-            "format": "date",
-            "type": "string"
-          },
-          "key": {
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "key",
-          "effective_from",
-          "value"
-        ],
-        "type": "object"
-      },
-      "LegalParamInputBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "/api/schemas/LegalParamInputBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "value": {
-            "maxLength": 500,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "value"
-        ],
-        "type": "object"
-      },
-      "LegalParams": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "/api/schemas/LegalParams.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "allowed_actions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/LegalParam"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "items",
-          "allowed_actions"
-        ],
-        "type": "object"
-      },
       "Line": {
         "additionalProperties": false,
         "properties": {
@@ -8858,6 +8783,69 @@
         ],
         "type": "object"
       },
+      "NewPolicyChange": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/NewPolicyChange.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "content": {
+            "$ref": "#/components/schemas/PolicyContent",
+            "description": "Ignored on a return"
+          },
+          "document": {
+            "description": "The legal document; not needed on a return",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "effective_from": {
+            "format": "date",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "kind": {
+            "description": "The law changed; the bundle has it wrong; go back to the bundle's value",
+            "enum": [
+              "statutory_update",
+              "bundle_correction",
+              "return"
+            ],
+            "type": "string"
+          },
+          "note": {
+            "description": "What the bundle has wrong; needed on a bundle_correction",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "promulgated_on": {
+            "description": "Needed on a statutory_update",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "effective_from",
+          "kind",
+          "content",
+          "document",
+          "promulgated_on",
+          "note"
+        ],
+        "type": "object"
+      },
       "NewPunch": {
         "additionalProperties": false,
         "properties": {
@@ -10613,6 +10601,12 @@
             "format": "date",
             "type": "string"
           },
+          "policy_updates": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingUpdate"
+            },
+            "type": "array"
+          },
           "sources_changed": {
             "type": "boolean"
           },
@@ -10647,6 +10641,7 @@
           "period_end",
           "computed_at",
           "sources_changed",
+          "policy_updates",
           "columns",
           "totals",
           "lines",
@@ -11113,6 +11108,475 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "Policy": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/Policy.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "revision": {
+            "description": "Of the bundle in force",
+            "type": "string"
+          },
+          "update": {
+            "$ref": "#/components/schemas/PolicyUpdate"
+          },
+          "values": {
+            "description": "Every version of every param, by key and date",
+            "items": {
+              "$ref": "#/components/schemas/PolicyValue"
+            },
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyChange"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "publisher",
+          "revision",
+          "values",
+          "waiting",
+          "allowed_actions"
+        ],
+        "type": "object"
+      },
+      "PolicyBracket": {
+        "additionalProperties": false,
+        "properties": {
+          "rate": {
+            "description": "A fraction",
+            "type": "string"
+          },
+          "upper": {
+            "description": "Up to this amount; null on the last step, which has no limit",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "upper",
+          "rate"
+        ],
+        "type": "object"
+      },
+      "PolicyChange": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "content": {
+            "$ref": "#/components/schemas/PolicyContent"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "$ref": "#/components/schemas/PolicyContent"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "defer_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deferred_until": {
+            "description": "Payrolls may be sent without waiting for it through this day",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "document": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effective_from": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "Null for a value saved before changes were approved",
+            "enum": [
+              "statutory_update",
+              "bundle_correction",
+              "return"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "promulgated_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "replaced"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "effective_from",
+          "kind",
+          "status",
+          "document",
+          "promulgated_on",
+          "note",
+          "created_by",
+          "created_at",
+          "decided_by",
+          "decided_at",
+          "decision_note",
+          "deferred_until",
+          "defer_reason",
+          "allowed_actions"
+        ],
+        "type": "object"
+      },
+      "PolicyContent": {
+        "additionalProperties": false,
+        "properties": {
+          "brackets": {
+            "description": "The steps of a schedule, rising; null for a number",
+            "items": {
+              "$ref": "#/components/schemas/PolicyBracket"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "value": {
+            "description": "A plain decimal; a rate is a fraction (0.08). Null for a schedule",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "brackets"
+        ],
+        "type": "object"
+      },
+      "PolicyDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PolicyDecision.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "reject",
+              "defer"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "description": "Needed to reject or defer",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "until": {
+            "description": "Last day of a deferral, after today",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "decision",
+          "reason",
+          "until"
+        ],
+        "type": "object"
+      },
+      "PolicyDiff": {
+        "additionalProperties": false,
+        "properties": {
+          "effective_from": {
+            "format": "date",
+            "type": "string"
+          },
+          "key": {
+            "description": "A param's key, or an element's ID",
+            "type": "string"
+          },
+          "name": {
+            "description": "An element's name; null for a param",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "new": {
+            "$ref": "#/components/schemas/PolicyContent",
+            "description": "Left out when the version is gone, and for an element"
+          },
+          "old": {
+            "$ref": "#/components/schemas/PolicyContent",
+            "description": "Left out when the version is new, and for an element"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "effective_from"
+        ],
+        "type": "object"
+      },
+      "PolicyHistoryOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PolicyHistoryOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyChange"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "PolicyUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyDiff"
+            },
+            "type": "array"
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyDiff"
+            },
+            "type": "array"
+          },
+          "defer_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deferred_until": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "digest": {
+            "description": "Sent back with the decision, so it is on what was read",
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest",
+          "revision",
+          "changes",
+          "conflicts",
+          "deferred_until",
+          "defer_reason"
+        ],
+        "type": "object"
+      },
+      "PolicyUpdateDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PolicyUpdateDecision.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "defer"
+            ],
+            "type": "string"
+          },
+          "digest": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "until": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "digest",
+          "decision",
+          "reason",
+          "until"
+        ],
+        "type": "object"
+      },
+      "PolicyValue": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "description": "The legal document",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bundle": {
+            "$ref": "#/components/schemas/PolicyContent"
+          },
+          "content": {
+            "$ref": "#/components/schemas/PolicyContent"
+          },
+          "effective_from": {
+            "format": "date",
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "amount",
+              "rate",
+              "number",
+              "brackets"
+            ],
+            "type": "string"
+          },
+          "source": {
+            "description": "own: the company's, even where it equals the bundle's; legacy_unknown: the company's, found at an upgrade with no trace of who set it",
+            "enum": [
+              "bundle",
+              "own",
+              "legacy_unknown"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "effective_from",
+          "content",
+          "source",
+          "basis"
+        ],
         "type": "object"
       },
       "PostPendingInputBody": {
@@ -17486,6 +17950,38 @@
         ],
         "type": "object"
       },
+      "WaitingUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "effective_from": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "description": "The value to change; null for a new bundle",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "description": "Of the new bundle",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "effective_from",
+          "revision"
+        ],
+        "type": "object"
+      },
       "Warehouse": {
         "additionalProperties": false,
         "properties": {
@@ -22986,91 +23482,6 @@
         ]
       }
     },
-    "/hrm/legal-params": {
-      "get": {
-        "description": "Every version of every legal parameter; allowed_actions has manage.",
-        "operationId": "list-legal-params",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LegalParams"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "tags": [
-          "hrm",
-          "hrm"
-        ]
-      }
-    },
-    "/hrm/legal-params/{key}/{effective_from}": {
-      "put": {
-        "operationId": "save-legal-param",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "key",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "effective_from",
-            "required": true,
-            "schema": {
-              "format": "date",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LegalParamInputBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "tags": [
-          "hrm",
-          "hrm"
-        ]
-      }
-    },
     "/hrm/me": {
       "get": {
         "description": "The actor's own employee record, without sensitive fields.",
@@ -24073,6 +24484,245 @@
             "description": "Error"
           }
         },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/policy": {
+      "get": {
+        "description": "Insurance rates, caps, deductions, tax brackets and the other values payrolls are computed with, by effective date, each with where it comes from; the changes waiting for a second person; and a new bundle not in force yet. allowed_actions has propose and approve. Needs hrm.policy.edit or hrm.policy.approve, at any org unit.",
+        "operationId": "get-policy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Policy"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Read the statutory policy",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/policy/changes": {
+      "post": {
+        "description": "Takes effect once another person approves it. Needs hrm.policy.edit tenant-wide. Errors: invalid_policy_value, policy_basis_required, policy_nothing_own, policy_change_waiting, payroll_period_closed.",
+        "operationId": "propose-policy-change",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPolicyChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedOutputBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Propose a change to a statutory value",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/policy/changes/{id}": {
+      "delete": {
+        "description": "Only by who proposed it, while it is pending. Errors: policy_change_decided.",
+        "operationId": "withdraw-policy-change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Withdraw a proposed change",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/policy/changes/{id}/decision": {
+      "post": {
+        "description": "Never by who proposed it. An approved change applies from its effective date; a deferred one lets payrolls be sent without it through a day. Needs hrm.policy.approve tenant-wide. Errors: policy_own_change, policy_change_decided, policy_reason_required, invalid_policy_deferral, invalid_policy_value, payroll_period_closed.",
+        "operationId": "decide-policy-change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Approve, reject or defer a proposed change",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/policy/update/decision": {
+      "post": {
+        "description": "The bundle this version of the app brings is in force once approved. Needs hrm.policy.approve tenant-wide. Errors: policy_change_decided when another was read, policy_update_conflicts, policy_reason_required, invalid_policy_deferral.",
+        "operationId": "decide-policy-update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyUpdateDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Approve or defer a new policy bundle",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/policy/values/{key}/history": {
+      "get": {
+        "description": "Every change decided to one value, newest first, with who proposed and who decided it. Needs hrm.policy.edit or hrm.policy.approve, at any org unit. Errors: not_found.",
+        "operationId": "get-policy-history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyHistoryOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Read the history of a statutory value",
         "tags": [
           "hrm",
           "hrm"
