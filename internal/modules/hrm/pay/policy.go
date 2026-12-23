@@ -117,9 +117,8 @@ func inForce[T any](all []T, start, end, jurisdiction string, key func(T) versio
 			if k.from > day || !within(jurisdiction, k.jurisdiction) {
 				continue
 			}
-			j, ok := best[k.id]
-			if had := (version{}); ok {
-				had = key(all[j])
+			if j, ok := best[k.id]; ok {
+				had := key(all[j])
 				if len(k.jurisdiction) < len(had.jurisdiction) || k.jurisdiction == had.jurisdiction && k.from < had.from {
 					continue
 				}
