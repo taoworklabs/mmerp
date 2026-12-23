@@ -27,11 +27,9 @@ test('HR moves an employee through a transfer, and the profile then shows the ne
   await page.getByRole('textbox', { name: 'Ngày hiệu lực' }).fill('01/06/2020')
   await page.getByRole('combobox', { name: 'Phòng ban' }).click()
   await page.getByRole('option', { name: `Phòng mới ${run}` }).click()
-  await page.getByRole('button', { name: 'Tạo bản nháp' }).click()
+  // No approval rule: created and in force in one press.
+  await page.getByRole('button', { name: 'Tạo và đưa vào hiệu lực' }).click()
   await expect(page.getByRole('heading', { name: /^LC-\d{4}-/ })).toBeVisible()
-
-  // No approval rule: sending puts it in force at once.
-  await page.getByRole('button', { name: 'Đưa vào hiệu lực' }).click()
   await expect(page.getByRole('main').getByText('Có hiệu lực', { exact: true }).first()).toBeVisible()
 
   await page.goto(`/hrm/employees/${emp}?tab=work-history`)
