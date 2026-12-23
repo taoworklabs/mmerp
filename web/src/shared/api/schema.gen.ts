@@ -6922,6 +6922,15 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        PITAuthorisation: {
+            /** Format: int64 */
+            employee_id: number;
+            /**
+             * Format: int64
+             * @description Months a foreigner was in Vietnam; none for the whole year
+             */
+            present_months?: number | null;
+        };
         PITAuthorisationPerson: {
             authorised: boolean;
             code: string;
@@ -6929,9 +6938,27 @@ export interface components {
             december: boolean;
             /** @description Authorised another legal entity for the year */
             elsewhere: boolean;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Their newest profile it paid
+             */
             employee_id: number;
             full_name: string;
+            /**
+             * @description Why they may not authorise it, when something known prevents it
+             * @enum {string}
+             */
+            ineligible?: "other_income" | "left" | "short_contract";
+            /**
+             * Format: int64
+             * @description Months of the year it paid them in
+             */
+            months_paid: number;
+            /**
+             * Format: int64
+             * @description Months a foreigner was in Vietnam, when not the whole year
+             */
+            present_months: number | null;
         };
         PITAuthorisations: {
             /**
@@ -8691,7 +8718,7 @@ export interface components {
              * @example /api/schemas/SavePITAuthorisationsInputBody.json
              */
             readonly $schema?: string;
-            employee_ids: number[];
+            authorised: components["schemas"]["PITAuthorisation"][];
         };
         SavePunchNetworksInputBody: {
             /**

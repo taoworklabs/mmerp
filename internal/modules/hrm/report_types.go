@@ -21,4 +21,8 @@ var (
 	ErrReportFormNotSupported = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "report_form_not_supported"}
 	// An employee authorised another legal entity for the year; params: employees, their codes.
 	ErrPITAuthorisedElsewhere = &platform.Error{Status: http.StatusConflict, Code: "pit_authorised_elsewhere"}
+	// An employee may not have the legal entity finalise their year; params: employees, their codes.
+	ErrPITIneligible = &platform.Error{Status: http.StatusConflict, Code: "pit_authorisation_ineligible"}
+	// The rules in force do not say what a year gives, a waiting update does; params: revision.
+	ErrReportPolicyWaiting = &platform.Error{Status: http.StatusConflict, Code: "report_policy_waiting"}
 )

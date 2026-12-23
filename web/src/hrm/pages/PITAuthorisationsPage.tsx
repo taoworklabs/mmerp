@@ -7,7 +7,7 @@ import { api, unwrap, type PITAuthorisationPerson } from '@/shared/api/hrm'
 import { useMe } from '@/shared/auth/me'
 import { currentYear } from '@/shared/i18n'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
-import { LegalEntityFilter, useLegalEntities, YearFilter } from '@/shared/ui/form'
+import { LegalEntityFilter, RowSelect, useLegalEntities, YearFilter } from '@/shared/ui/form'
 import { ListPage } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
 import { ContentSkeleton, EmptyState, ErrorState } from '@/shared/ui/states'
@@ -78,14 +78,18 @@ function Authorisations({ entity, year, people, edit }: { entity: number; year: 
   const action = useAction()
   const stored = new Set<string | number>(people.filter((p) => p.authorised).map((p) => p.employee_id))
   const [picked, setPicked] = useState(stored)
-  // Who authorised another legal entity cannot be picked here.
-  const elsewhere = new Set<string | number>(people.filter((p) => p.elsewhere).map((p) => p.employee_id))
-  const changed = picked.size !== stored.size || [...picked].some((id) => !stored.has(id))
+  // Months a foreigner was in the country, by employee; none for the whole year.
+  const [present, setPresent] = useState(() => new Map(people.map((p) => [p.employee_id, p.present_months])))
+  const barred = (p: PITAuthorisationPerson) => p.elsewhere || p.ineligible !== undefined
+  // One recorded before what bars them can still be taken off.
+  const disabled = new Set<string | number>(people.filter((p) => barred(p) && !p.authorised).map((p) => p.employee_id))
+  const changed =
+    picked.size !== stored.size || people.some((p) => picked.has(p.employee_id) && (!stored.has(p.employee_id) || present.get(p.employee_id) !== p.present_months))
 
   const save = () =>
     action.run(
       async () => {
-        await unwrap(api.PUT('/hrm/pit-authorisations/{legal_entity}/{year}', { params: { path: { legal_entity: entity, year } }, body: { employee_ids: [...picked].map(Number) } }))
+        await unwrap(api.PUT('/hrm/pit-authorisations/{legal_entity}/{year}', { params: { path: { legal_entity: entity, year } }, body: { authorised: [...picked].map((id) => ({ employee_id: Number(id), present_months: present.get(Number(id)) })) } }))
         await qc.invalidateQueries({ queryKey: hrmKeys.pitAuthorisations(entity, year) })
       },
       { success: t('hrm.pit_authorisations.saved') },
@@ -94,13 +98,40 @@ function Authorisations({ entity, year, people, edit }: { entity: number; year: 
   const columns: Column<PITAuthorisationPerson>[] = [
     { key: 'code', header: t('hrm.employee.code'), role: 'title', kind: 'code', render: (p) => p.code },
     { key: 'name', header: t('hrm.employee.full_name'), role: 'meta', render: (p) => p.full_name },
+    { key: 'months', header: t('hrm.pit_authorisations.months_paid'), role: 'meta', kind: 'number', render: (p) => p.months_paid },
     { key: 'december', header: t('hrm.pit_authorisations.december'), role: 'meta', render: (p) => (p.december ? t('hrm.pit_authorisations.yes') : '–') },
     {
       key: 'status',
       header: t('hrm.pit_authorisations.status'),
       role: 'status',
       render: (p) =>
-        p.elsewhere ? t('hrm.pit_authorisations.elsewhere') : picked.has(p.employee_id) ? t('hrm.pit_authorisations.authorised') : t('hrm.pit_authorisations.not_authorised'),
+        p.elsewhere
+          ? t('hrm.pit_authorisations.elsewhere')
+          : p.ineligible
+            ? t(`hrm.pit_authorisations.ineligible.${p.ineligible}`)
+            : picked.has(p.employee_id)
+              ? t('hrm.pit_authorisations.authorised')
+              : t('hrm.pit_authorisations.not_authorised'),
+    },
+    {
+      key: 'present',
+      header: t('hrm.pit_authorisations.present'),
+      role: 'meta',
+      render: (p) => {
+        const months = present.get(p.employee_id)
+        if (!edit || !picked.has(p.employee_id)) return months ? t('hrm.pit_authorisations.present_months', { months }) : '–'
+        return (
+          <RowSelect
+            label={t('hrm.pit_authorisations.present_of', { name: p.full_name })}
+            options={[
+              { value: '12', label: t('hrm.pit_authorisations.present_all') },
+              ...Array.from({ length: 11 }, (_, i) => ({ value: String(11 - i), label: t('hrm.pit_authorisations.present_months', { months: 11 - i }) })),
+            ]}
+            value={String(months ?? 12)}
+            onChange={(v) => setPresent(new Map(present).set(p.employee_id, v === '12' ? null : Number(v)))}
+          />
+        )
+      },
     },
   ]
 
@@ -111,7 +142,7 @@ function Authorisations({ entity, year, people, edit }: { entity: number; year: 
       actions={
         edit && (
           <Group gap="xs">
-            <Button variant="default" onClick={() => setPicked(new Set(people.filter((p) => p.december && !p.elsewhere).map((p) => p.employee_id)))}>
+            <Button variant="default" onClick={() => setPicked(new Set(people.filter((p) => p.december && !barred(p)).map((p) => p.employee_id)))}>
               {t('hrm.pit_authorisations.pick_december')}
             </Button>
             <Button disabled={!changed} onClick={() => void save()}>
@@ -127,7 +158,7 @@ function Authorisations({ entity, year, people, edit }: { entity: number; year: 
         columns={columns}
         rows={people}
         rowKey={(p) => p.employee_id}
-        selection={edit ? { selected: picked, onChange: setPicked, disabled: elsewhere } : undefined}
+        selection={edit ? { selected: picked, onChange: setPicked, disabled } : undefined}
       />
     </Section>
   )

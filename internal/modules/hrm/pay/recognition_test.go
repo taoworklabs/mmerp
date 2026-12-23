@@ -3,6 +3,7 @@ package pay_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/shopspring/decimal"
@@ -158,5 +159,42 @@ func TestElementGoesByPayDate(t *testing.T) {
 		if levies != want[0] || allowances != want[1] {
 			t.Errorf("paid %s: %d new taxes, the old one with %d allowances; want %v", paid, levies, allowances, want)
 		}
+	}
+}
+
+// A value for settling a year is no part of a payroll's policy: neither one that comes nor one
+// that changes, even within the period.
+func TestAnnualParam(t *testing.T) {
+	annual := func(from, value string) pay.Param {
+		return pay.Param{ID: "xx.months_given", Kind: pay.Number, From: from, Value: value, Use: pay.Annual}
+	}
+	at := pay.Period{Start: "2026-09-01", End: "2026-09-30", PayDate: "2026-10-05"}
+	digest := func(b pay.Bundle) string {
+		t.Helper()
+		p, err := b.Resolve(pay.Extension{}, at, "xx.north")
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := pay.Digest(p.Resolved())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	b := recognised(t, annual("2026-01-01", "12"), annual("2026-09-15", "13"))
+	if digest(b) != digest(recognised(t)) {
+		t.Error("it moves a payroll")
+	}
+	if period, payDate := b.ReadBy("xx.months_given"); period || payDate {
+		t.Errorf("read by the period %v, by the pay date %v", period, payDate)
+	}
+	own, err := b.With([]pay.Param{{ID: "xx.months_given", From: "2027-01-01", Value: "11"}})
+	if err != nil || own.Check(pay.Extension{}) != nil || digest(own) != digest(b) {
+		t.Errorf("a customer's own value: %v, %v", err, own.Check(pay.Extension{}))
+	}
+	mixed := b
+	mixed.Params = append(slices.Clone(b.Params), pay.Param{ID: "xx.months_given", Kind: pay.Number, From: "2028-01-01", Value: "12"})
+	if err := mixed.Check(pay.Extension{}); err == nil || !strings.Contains(err.Error(), "changes use") {
+		t.Errorf("one version for the year, another for payrolls: %v", err)
 	}
 }

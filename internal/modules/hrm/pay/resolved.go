@@ -57,7 +57,7 @@ func (b Bundle) With(changes []Param) (Bundle, error) {
 		if i < 0 {
 			return b, fmt.Errorf("pay: %s is no param of the bundle", c.ID)
 		}
-		c.Kind = b.Params[i].Kind
+		c.Kind, c.Use = b.Params[i].Kind, b.Params[i].Use
 		j := slices.IndexFunc(params, func(p Param) bool {
 			return p.ID == c.ID && p.Jurisdiction == c.Jurisdiction && p.From == c.From
 		})

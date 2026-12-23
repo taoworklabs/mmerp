@@ -172,8 +172,12 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 }
 
 // ReadBy tells which dates pick a param's version: the pay date when an element recognised by
-// it reads the param, the period when another does, or none, as a country's code may.
+// it reads the param, the period when another does, or none, as a country's code may. No date
+// of a period picks an annual one.
 func (b Bundle) ReadBy(param string) (period, payDate bool) {
+	if slices.ContainsFunc(b.Params, func(p Param) bool { return p.ID == param && p.Use == Annual }) {
+		return false, false
+	}
 	for _, e := range b.Elements {
 		if !e.reads(param) {
 			continue

@@ -59,14 +59,17 @@ func (b Bundle) check(ext Extension) error {
 			seen[v] = true
 		}
 	}
-	kinds := map[string]ParamKind{}
+	kinds, uses := map[string]ParamKind{}, map[string]Use{}
 	for _, v := range b.Params {
 		identity(v.ID, v.Jurisdiction, v.From)
 		v.check(&p)
 		if k, ok := kinds[v.ID]; ok && k != v.Kind {
 			p.add(v.ID, "changes kind from %s to %s", k, v.Kind)
 		}
-		kinds[v.ID] = v.Kind
+		if u, ok := uses[v.ID]; ok && u != v.Use {
+			p.add(v.ID, "changes use from %q to %q", u, v.Use)
+		}
+		kinds[v.ID], uses[v.ID] = v.Kind, v.Use
 	}
 	for _, e := range b.Elements {
 		if _, ok := kinds[e.ID]; ok {
@@ -74,6 +77,11 @@ func (b Bundle) check(ext Extension) error {
 		}
 		identity(e.ID, e.Jurisdiction, e.From)
 		b.checkElement(e, ext, &p)
+		for id, use := range uses {
+			if use == Annual && e.reads(id) {
+				p.add(e.ID, "reads %s, which is only for settling a year", id)
+			}
+		}
 	}
 	if len(p) == 0 {
 		b.checkResolved(ext, &p)
@@ -82,6 +90,9 @@ func (b Bundle) check(ext Extension) error {
 }
 
 func (v Param) check(p *problems) {
+	if v.Use != "" && v.Use != Annual {
+		p.add(v.ID, "unknown use %q", v.Use)
+	}
 	if v.Kind == Brackets {
 		if err := ValidBrackets(v.Brackets); err != nil {
 			p.add(v.ID, "%v", err)

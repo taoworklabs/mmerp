@@ -38,7 +38,15 @@ type Param struct {
 	Value        string    `json:"value,omitempty"` // a plain decimal, kept as text so no float is involved
 	Brackets     []Bracket `json:"brackets,omitempty"`
 	Basis        string    `json:"basis,omitempty"` // the legal document
+	Use          Use       `json:"use,omitempty"`
 }
+
+// Use is what reads a param; empty is the computation of a period.
+type Use string
+
+// Annual: read when a whole year is settled, as of its last day. No period resolves it, so a
+// new one neither changes nor holds up a payroll.
+const Annual Use = "annual"
 
 type ParamKind string
 

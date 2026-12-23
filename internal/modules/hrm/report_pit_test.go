@@ -65,7 +65,7 @@ func TestPITYear(t *testing.T) {
 	}
 	e, fl := sums[f.emp], sums[gone]
 	params := `{"legal_entity_id":` + itoa(f.c) + `,"year":2026}`
-	f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, []int64{f.emp}))
+	f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, authorise(f.emp)))
 
 	rows, name := f.exportReport(f.rep, "hrm.report.pit_05_1bk", params)
 	if name != "05-1BK-QTT-TNCN C 2026.xlsx" {
@@ -104,13 +104,12 @@ func TestPITYear(t *testing.T) {
 		"[37]": 1, "[38]": e.IncomeTax, "[39]": 0, "[40]": due, "[41]": waived,
 		"[44]": max(0, due-e.IncomeTax-waived), "[45]": max(0, e.IncomeTax-due)})
 
-	// Being on December's payroll is not authorising; F, gone since June, is what was recorded.
+	// Being on December's payroll is not authorising, and F, gone since June, may not.
 	t.Run("authorised as recorded", func(t *testing.T) {
-		f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, []int64{gone}))
+		wantErr(t, f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, authorise(gone)), "pit_authorisation_ineligible")
+		f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, authorise()))
 		rows, _ := f.exportReport(f.rep, "hrm.report.pit_05_1bk", params)
-		wantCells(t, rowOf(t, rows, 1, "Nhân viên E"), map[int]string{bk(10): "", bk(22): ""})
-		fDue := yearTax(fl.Gross - fl.Exempt - fl.PersonalDeduction - fl.SocialInsurance)
-		wantCells(t, rowOf(t, rows, 1, "Nhân viên F"), map[int]string{bk(10): "x", bk(22): itoa(fDue)})
+		wantCells(t, rowOf(t, rows, 1, "Nhân viên E"), map[int]string{bk(10): "", bk(16): itoa(e.PersonalDeduction), bk(22): ""})
 	})
 }
 
@@ -184,8 +183,17 @@ func TestPIT05_3BK(t *testing.T) {
 	}
 }
 
-// E is paid by C until April, then by C2; X only by C2. Each authorises one legal entity a year,
-// among those that paid them in it.
+// authorise is people authorising, each here for the whole year.
+func authorise(ids ...int64) []hrm.PITAuthorisation {
+	out := []hrm.PITAuthorisation{}
+	for _, id := range ids {
+		out = append(out, hrm.PITAuthorisation{EmployeeID: id})
+	}
+	return out
+}
+
+// E is paid by C in April, authorises it, and is paid by C2 from then on; X only by C2. One
+// authorises one legal entity a year, and none once two have paid them in it.
 func TestPITAuthorisations(t *testing.T) {
 	f := newReportFixture(t)
 	c2 := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{Kind: "company", Name: "C2"}))
@@ -196,9 +204,6 @@ func TestPITAuthorisations(t *testing.T) {
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-04-30")
 	x := f.hire("X", d2, "2026-01-05", 9_000_000)
 	f.close(f.c, "2026-04", map[int64]map[int64][]string{f.a: {f.emp: full("2026-04")}})
-	f.place(f.emp, d2)
-	f.contract(f.emp, sample{salary: 24_000_000}, "2026-05-01", "2026-12-31")
-	f.close(c2, "2026-12", map[int64]map[int64][]string{d2: {x: full("2026-12"), f.emp: full("2026-12")}})
 
 	list := func(entity int64) hrm.PITAuthorisations {
 		t.Helper()
@@ -206,29 +211,37 @@ func TestPITAuthorisations(t *testing.T) {
 		f.check(err)
 		return a
 	}
-	if a := list(f.c); len(a.People) != 1 || a.People[0] != (hrm.PITAuthorisationPerson{EmployeeID: f.emp, Code: "E", FullName: "Nhân viên E"}) ||
+	save := func(entity int64, ids ...int64) error {
+		return f.hrm.SavePITAuthorisations(f.rep, entity, 2026, authorise(ids...))
+	}
+	if a := list(f.c); len(a.People) != 1 || a.People[0] != (hrm.PITAuthorisationPerson{EmployeeID: f.emp, Code: "E", FullName: "Nhân viên E", MonthsPaid: 1}) ||
 		!slices.Equal(a.AllowedActions, []string{"edit"}) {
 		t.Fatalf("C: %+v", a)
 	}
-	f.check(f.hrm.SavePITAuthorisations(f.rep, c2, 2026, []int64{f.emp, x, f.emp}))
-	if a := list(c2); len(a.People) != 2 || !a.People[0].Authorised || !a.People[0].December || !a.People[1].Authorised {
+	f.check(save(f.c, f.emp, f.emp))
+	f.place(f.emp, d2)
+	f.contract(f.emp, sample{salary: 24_000_000}, "2026-05-01", "2026-12-31")
+	f.close(c2, "2026-12", map[int64]map[int64][]string{d2: {x: full("2026-12"), f.emp: full("2026-12")}})
+
+	wantErr(t, save(c2, x, f.emp), "pit_authorised_elsewhere")
+	f.check(save(c2, x))
+	if a := list(c2); len(a.People) != 2 || !a.People[0].Elsewhere || a.People[0].Ineligible != "other_income" || !a.People[1].December || !a.People[1].Authorised || a.People[1].Ineligible != "" {
 		t.Errorf("C2: %+v", a)
 	}
-	if a := list(f.c); !a.People[0].Elsewhere || a.People[0].Authorised {
-		t.Errorf("C after C2: %+v", a)
+	if a := list(f.c); !a.People[0].Authorised || a.People[0].Ineligible != "other_income" {
+		t.Errorf("C after C2 paid too: %+v", a)
 	}
-	if err := f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, []int64{f.emp}); errCode(err) != "pit_authorised_elsewhere" {
-		t.Errorf("authorised twice: %v", err)
+	wantErr(t, save(f.c, f.emp), "pit_authorisation_ineligible")
+	wantErr(t, save(f.c, x), "invalid_request") // not paid by C
+	f.check(save(f.c))
+	wantErr(t, save(c2, x, f.emp), "pit_authorisation_ineligible")
+	if a := list(c2); !a.People[1].Authorised {
+		t.Errorf("a refused save changed %+v", a)
 	}
-	if err := f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, []int64{x}); errCode(err) != "invalid_request" {
-		t.Errorf("not paid by C: %v", err)
-	}
-	f.check(f.hrm.SavePITAuthorisations(f.rep, c2, 2026, []int64{}))
-	f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, []int64{f.emp}))
 	if _, err := f.hrm.PITAuthorisations(f.hr, f.c, 2026); errCode(err) != "forbidden" {
 		t.Errorf("without the salary permission: %v", err)
 	}
-	if err := f.hrm.SavePITAuthorisations(f.hr, f.c, 2026, []int64{}); errCode(err) != "forbidden" {
+	if err := f.hrm.SavePITAuthorisations(f.hr, f.c, 2026, authorise()); errCode(err) != "forbidden" {
 		t.Errorf("without the payroll permission: %v", err)
 	}
 }

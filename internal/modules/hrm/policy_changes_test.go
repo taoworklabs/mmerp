@@ -306,12 +306,13 @@ func set(b *pay.Bundle, id, value string) {
 func TestPolicyUpdate(t *testing.T) {
 	f := payrollAprilFixture(t)
 	id := f.payroll("2026-04") // records the bundle in force
+	shipped := f.policy(f.pay).Revision
 	f.hrm.Ship(next(t, func(b *pay.Bundle) {
 		set(b, "vn.ui_employee", "0.02")
 		b.Params = append(b.Params, pay.Param{ID: "vn.base_salary", Kind: pay.Amount, From: "2027-01-01", Value: "2700000"})
 	}))
 	p := f.policy(f.pay)
-	if p.Revision != "2026-12" || p.Update == nil || p.Update.Revision != "2027-01" || len(p.Update.Changes) != 2 || len(p.Update.Conflicts) != 0 {
+	if p.Revision != shipped || p.Update == nil || p.Update.Revision != "2027-01" || len(p.Update.Changes) != 2 || len(p.Update.Conflicts) != 0 {
 		t.Fatalf("policy %s, update %+v", p.Revision, p.Update)
 	}
 	if got := f.value("ui_employee", "2026-01-01"); got != "0.01 bundle" {
@@ -345,7 +346,7 @@ func TestPolicyUpdate(t *testing.T) {
 	b, err := vn.Bundle()
 	f.check(err)
 	f.hrm.Ship(b)
-	if p := f.policy(f.pay); p.Revision != "2027-01" || p.Update == nil || p.Update.Revision != "2026-12" {
+	if p := f.policy(f.pay); p.Revision != "2027-01" || p.Update == nil || p.Update.Revision != shipped {
 		t.Errorf("an older app: %s, %+v", p.Revision, p.Update)
 	}
 }

@@ -2,6 +2,7 @@ package hrm
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -20,17 +21,17 @@ func (s *Service) PITAuthorisations(ctx context.Context, legalEntity int64, year
 	if err := s.require(ctx, PermSalaryView, legalEntity); err != nil {
 		return out, err
 	}
-	rows, err := store.PITAuthorisationCandidates.Run(ctx, store.PITAuthorisationCandidatesParams{LegalEntityID: legalEntity, Year: int32(year)})
+	people, err := pitPeople(ctx, legalEntity, year)
 	if err != nil {
 		return out, err
 	}
-	elsewhere, err := authorisedElsewhere(ctx, rows, legalEntity, year)
-	if err != nil {
-		return out, err
-	}
-	for _, r := range rows {
-		out.People = append(out.People, PITAuthorisationPerson{EmployeeID: r.ID, Code: r.Code, FullName: r.FullName, December: r.December,
-			Authorised: r.AuthorisedTo.Valid && r.AuthorisedTo.Int64 == legalEntity, Elsewhere: elsewhere[r.ID]})
+	for _, r := range people {
+		p := PITAuthorisationPerson{EmployeeID: r.ID, Code: r.Code, FullName: r.FullName, MonthsPaid: int(r.MonthsPaid),
+			December: r.December, Authorised: r.Authorised, Elsewhere: r.Elsewhere, Ineligible: ineligible(r)}
+		if r.PresentMonths > 0 {
+			p.PresentMonths = new(int(r.PresentMonths))
+		}
+		out.People = append(out.People, p)
 	}
 	if ok, err := s.allowed(ctx, PermPayrollEdit, legalEntity); err != nil {
 		return out, err
@@ -40,25 +41,31 @@ func (s *Service) PITAuthorisations(ctx context.Context, legalEntity int64, year
 	return out, nil
 }
 
-// authorisedElsewhere tells who of rows authorised another legal entity for the year, on this
-// profile or on another one of the same person.
-func authorisedElsewhere(ctx context.Context, rows []store.PITAuthorisationCandidatesRow, legalEntity int64, year int) (map[int64]bool, error) {
-	out := map[int64]bool{}
-	ids := make([]int64, len(rows))
-	for i, r := range rows {
-		ids[i] = r.ID
-		out[r.ID] = r.AuthorisedTo.Valid && r.AuthorisedTo.Int64 != legalEntity
-	}
-	others, err := store.PITAuthorisedByOtherProfile.Run(ctx, store.PITAuthorisedByOtherProfileParams{Ids: ids, Year: int32(year), LegalEntityID: legalEntity})
-	for _, id := range others {
-		out[id] = true
-	}
-	return out, err
+func pitPeople(ctx context.Context, legalEntity int64, year int) ([]store.PITPeopleRow, error) {
+	return store.PITPeople.Run(ctx, store.PITPeopleParams{LegalEntityID: legalEntity, Year: int32(year)})
 }
 
-// SavePITAuthorisations replaces who authorised the legal entity for the year. Each must be on
-// one of its posted payrolls of the year and not have authorised another legal entity.
-func (s *Service) SavePITAuthorisations(ctx context.Context, legalEntity int64, year int, employeeIDs []int64) error {
+// ineligible is why the law, or what mmerp can add up, keeps a person from having the legal
+// entity finalise their year; empty when nothing known does. Pay from outside mmerp is not known.
+func ineligible(r store.PITPeopleRow) string {
+	switch {
+	case r.PaidElsewhere:
+		return "other_income"
+	case r.HasLeft:
+		return "left"
+	case r.ShortContract:
+		return "short_contract"
+	}
+	return ""
+}
+
+func errPITIneligible(codes []string) error {
+	return &platform.Error{Status: ErrPITIneligible.Status, Code: ErrPITIneligible.Code, Params: map[string]any{"employees": strings.Join(codes, ", ")}}
+}
+
+// SavePITAuthorisations replaces who authorised the legal entity for the year. Each must have
+// been paid by it in the year, may authorise it, and has not authorised another legal entity.
+func (s *Service) SavePITAuthorisations(ctx context.Context, legalEntity int64, year int, in []PITAuthorisation) error {
 	return platform.InTx(ctx, func(ctx context.Context) error {
 		if err := s.checkLegalEntity(ctx, legalEntity); err != nil {
 			return err
@@ -66,48 +73,71 @@ func (s *Service) SavePITAuthorisations(ctx context.Context, legalEntity int64, 
 		if err := s.require(ctx, PermPayrollEdit, legalEntity); err != nil {
 			return err
 		}
+		asked := make([]int64, len(in))
+		for i, a := range in {
+			asked[i] = a.EmployeeID
+		}
 		// Two legal entities may record two profiles of one person at once.
-		if err := store.LockPersonProfiles.Run(ctx, employeeIDs); err != nil {
+		if err := store.LockPersonProfiles.Run(ctx, asked); err != nil {
 			return err
 		}
-		rows, err := store.PITAuthorisationCandidates.Run(ctx, store.PITAuthorisationCandidatesParams{LegalEntityID: legalEntity, Year: int32(year)})
+		people, err := pitPeople(ctx, legalEntity, year)
 		if err != nil {
 			return err
 		}
-		taken, err := authorisedElsewhere(ctx, rows, legalEntity, year)
-		if err != nil {
-			return err
-		}
-		ids := slices.Compact(slices.Sorted(slices.Values(employeeIDs)))
-		var elsewhere []string
-		for _, id := range ids {
-			i := slices.IndexFunc(rows, func(r store.PITAuthorisationCandidatesRow) bool { return r.ID == id })
+		// By person: whichever of their profiles is named, one authorisation is kept.
+		months := map[int64]int32{}
+		var elsewhere, barred []string
+		for _, a := range in {
+			i := slices.IndexFunc(people, func(r store.PITPeopleRow) bool { return slices.Contains(r.Profiles, a.EmployeeID) })
 			if i < 0 {
-				return &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Params: map[string]any{"fields": []string{"employee_ids"}}}
+				return &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Params: map[string]any{"fields": []string{"authorised"}}}
 			}
-			if taken[id] {
-				elsewhere = append(elsewhere, rows[i].Code)
+			r := people[i]
+			if _, again := months[r.ID]; again {
+				continue
+			}
+			months[r.ID] = 0
+			if a.PresentMonths != nil {
+				months[r.ID] = int32(*a.PresentMonths)
+			}
+			if r.Elsewhere {
+				elsewhere = append(elsewhere, r.Code)
+			} else if ineligible(r) != "" {
+				barred = append(barred, r.Code)
 			}
 		}
 		if elsewhere != nil {
 			return &platform.Error{Status: ErrPITAuthorisedElsewhere.Status, Code: ErrPITAuthorisedElsewhere.Code,
 				Params: map[string]any{"employees": strings.Join(elsewhere, ", ")}}
 		}
-		key := store.PITAuthorisedParams{LegalEntityID: legalEntity, Year: int32(year)}
-		old, err := store.PITAuthorised.Run(ctx, key)
-		if err != nil {
+		if barred != nil {
+			return errPITIneligible(barred)
+		}
+		if err := store.DeletePITAuthorisations.Run(ctx, store.DeletePITAuthorisationsParams{LegalEntityID: legalEntity, Year: int32(year)}); err != nil {
 			return err
 		}
-		if err := store.DeletePITAuthorisations.Run(ctx, store.DeletePITAuthorisationsParams(key)); err != nil {
+		ids := slices.Sorted(maps.Keys(months))
+		present := make([]int32, len(ids))
+		partYear := map[int64]int32{}
+		for i, id := range ids {
+			if present[i] = months[id]; present[i] > 0 {
+				partYear[id] = present[i]
+			}
+		}
+		if err := store.InsertPITAuthorisations.Run(ctx, store.InsertPITAuthorisationsParams{EmployeeIds: ids, Year: int32(year), LegalEntityID: legalEntity, PresentMonths: present}); err != nil {
 			return err
 		}
-		if err := store.InsertPITAuthorisations.Run(ctx, store.InsertPITAuthorisationsParams{EmployeeIds: ids, Year: int32(year), LegalEntityID: legalEntity}); err != nil {
-			return err
+		added, removed := []int64{}, []int64{}
+		for _, r := range people {
+			if _, now := months[r.ID]; now && !r.Authorised {
+				added = append(added, r.ID)
+			} else if !now && r.Authorised {
+				removed = append(removed, r.ID)
+			}
 		}
-		added := slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return slices.Contains(old, id) })
-		removed := slices.DeleteFunc(old, func(id int64) bool { return slices.Contains(ids, id) })
 		return s.d.Audit.Record(ctx, "hrm.pit_authorisations_changed", map[string]any{
-			"legal_entity_id": legalEntity, "year": year, "added": added, "removed": removed})
+			"legal_entity_id": legalEntity, "year": year, "added": added, "removed": removed, "present_months": partYear})
 	})
 }
 
@@ -117,11 +147,21 @@ type PITAuthorisations struct {
 	AllowedActions []string                 `json:"allowed_actions" nullable:"false"`
 }
 
+// PITAuthorisationPerson is one person, whatever profiles the legal entity paid them on.
 type PITAuthorisationPerson struct {
-	EmployeeID int64  `json:"employee_id"`
-	Code       string `json:"code"`
-	FullName   string `json:"full_name"`
-	December   bool   `json:"december" doc:"On the posted payroll of December"`
-	Authorised bool   `json:"authorised"`
-	Elsewhere  bool   `json:"elsewhere" doc:"Authorised another legal entity for the year"`
+	EmployeeID    int64  `json:"employee_id" doc:"Their newest profile it paid"`
+	Code          string `json:"code"`
+	FullName      string `json:"full_name"`
+	MonthsPaid    int    `json:"months_paid" doc:"Months of the year it paid them in"`
+	December      bool   `json:"december" doc:"On the posted payroll of December"`
+	Authorised    bool   `json:"authorised"`
+	Elsewhere     bool   `json:"elsewhere" doc:"Authorised another legal entity for the year"`
+	PresentMonths *int   `json:"present_months" doc:"Months a foreigner was in Vietnam, when not the whole year"`
+	Ineligible    string `json:"ineligible,omitempty" enum:"other_income,left,short_contract" doc:"Why they may not authorise it, when something known prevents it"`
+}
+
+// PITAuthorisation is one person's, to record.
+type PITAuthorisation struct {
+	EmployeeID    int64 `json:"employee_id"`
+	PresentMonths *int  `json:"present_months,omitempty" nullable:"true" minimum:"1" maximum:"11" doc:"Months a foreigner was in Vietnam; none for the whole year"`
 }

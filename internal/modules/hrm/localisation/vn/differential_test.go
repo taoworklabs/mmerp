@@ -37,7 +37,7 @@ func policyOf(t *testing.T, p params) *pay.Policy {
 	}
 	var own []pay.Param
 	for _, q := range b.Params {
-		if q.From != "2026-01-01" {
+		if q.From != "2026-01-01" || q.Use == pay.Annual {
 			continue
 		}
 		if q.Brackets != nil {

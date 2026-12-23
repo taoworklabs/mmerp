@@ -9955,6 +9955,29 @@
         ],
         "type": "object"
       },
+      "PITAuthorisation": {
+        "additionalProperties": false,
+        "properties": {
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "present_months": {
+            "description": "Months a foreigner was in Vietnam; none for the whole year",
+            "format": "int64",
+            "maximum": 11,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "employee_id"
+        ],
+        "type": "object"
+      },
       "PITAuthorisationPerson": {
         "additionalProperties": false,
         "properties": {
@@ -9973,20 +9996,45 @@
             "type": "boolean"
           },
           "employee_id": {
+            "description": "Their newest profile it paid",
             "format": "int64",
             "type": "integer"
           },
           "full_name": {
             "type": "string"
+          },
+          "ineligible": {
+            "description": "Why they may not authorise it, when something known prevents it",
+            "enum": [
+              "other_income",
+              "left",
+              "short_contract"
+            ],
+            "type": "string"
+          },
+          "months_paid": {
+            "description": "Months of the year it paid them in",
+            "format": "int64",
+            "type": "integer"
+          },
+          "present_months": {
+            "description": "Months a foreigner was in Vietnam, when not the whole year",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
           "employee_id",
           "code",
           "full_name",
+          "months_paid",
           "december",
           "authorised",
-          "elsewhere"
+          "elsewhere",
+          "present_months"
         ],
         "type": "object"
       },
@@ -15409,17 +15457,16 @@
             "readOnly": true,
             "type": "string"
           },
-          "employee_ids": {
+          "authorised": {
             "items": {
-              "format": "int64",
-              "type": "integer"
+              "$ref": "#/components/schemas/PITAuthorisation"
             },
             "maxItems": 10000,
             "type": "array"
           }
         },
         "required": [
-          "employee_ids"
+          "authorised"
         ],
         "type": "object"
       },

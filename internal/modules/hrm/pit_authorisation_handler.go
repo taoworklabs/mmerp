@@ -18,7 +18,7 @@ type savePITAuthorisationsInput struct {
 	LegalEntity int64 `path:"legal_entity"`
 	Year        int   `path:"year" minimum:"2000" maximum:"2100"`
 	Body        struct {
-		EmployeeIDs []int64 `json:"employee_ids" nullable:"false" maxItems:"10000"`
+		Authorised []PITAuthorisation `json:"authorised" nullable:"false" maxItems:"10000"`
 	}
 }
 
@@ -32,6 +32,6 @@ func registerPITAuthorisationHandlers(api huma.API, s *Service) {
 	huma.Register(api, huma.Operation{OperationID: "save-pit-authorisations", Method: http.MethodPut, Path: "/hrm/pit-authorisations/{legal_entity}/{year}", DefaultStatus: http.StatusNoContent,
 		Description: "Replaces who authorised the legal entity to finalise their PIT for the year."},
 		func(ctx context.Context, in *savePITAuthorisationsInput) (*struct{}, error) {
-			return nil, s.SavePITAuthorisations(ctx, in.LegalEntity, in.Year, in.Body.EmployeeIDs)
+			return nil, s.SavePITAuthorisations(ctx, in.LegalEntity, in.Year, in.Body.Authorised)
 		})
 }

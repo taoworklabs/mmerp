@@ -207,18 +207,23 @@ func TestRehirePay(t *testing.T) {
 	rows, _ := f.exportReport(f.rep, "hrm.report.pit_05_3bk", `{"legal_entity_id":`+itoa(c2)+`,"year":2026}`)
 	wantCells(t, rowOf(t, rows, bk(9), "Con E"), map[int]string{bk(15): "05/2026", bk(16): "12/2026"})
 
-	f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, []int64{f.emp}))
-	wantErr(t, f.hrm.SavePITAuthorisations(f.rep, c2, 2026, []int64{id}), "pit_authorised_elsewhere")
+	// Two employers paid them, so neither may finalise the year.
+	wantErr(t, f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, authorise(f.emp)), "pit_authorisation_ineligible")
+	wantErr(t, f.hrm.SavePITAuthorisations(f.rep, c2, 2026, authorise(id)), "pit_authorisation_ineligible")
+	f.exec(`INSERT INTO hrm.pit_authorisations (employee_id, year, legal_entity_id) VALUES ($1, 2026, $2)`, f.emp, f.c)
+	wantErr(t, f.hrm.SavePITAuthorisations(f.rep, c2, 2026, authorise(id)), "pit_authorised_elsewhere")
 	a, err := f.hrm.PITAuthorisations(f.rep, c2, 2026)
 	f.check(err)
 	for _, p := range a.People {
-		if p.Elsewhere != (p.EmployeeID == id) || p.Authorised {
+		if p.Elsewhere != (p.EmployeeID == id) || p.Authorised || (p.Ineligible == "other_income") != (p.EmployeeID == id) {
 			t.Fatalf("C2 lists %+v", p)
 		}
 	}
-	f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, []int64{}))
-	f.check(f.hrm.SavePITAuthorisations(f.rep, c2, 2026, []int64{id}))
-	wantErr(t, f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, []int64{f.emp}), "pit_authorised_elsewhere")
+	// One recorded before the other legal entity paid them is not finalised on part of the year.
+	f.exec(`UPDATE hrm.pit_authorisations SET employee_id = $1, legal_entity_id = $2`, id, c2)
+	for _, kind := range []string{"hrm.report.pit_05_1bk", "hrm.report.pit_05qtt", "hrm.report.pit_05_3bk"} {
+		f.reportJob(f.rep, kind, f.yearParams(c2), "pit_authorisation_ineligible")
+	}
 
 	// Linking another account to the new profile does not open the old one's payslips.
 	other := f.ctxFor("other")
