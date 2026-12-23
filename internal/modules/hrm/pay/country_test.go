@@ -88,7 +88,7 @@ func TestXlandNeedsNoCode(t *testing.T) {
 		{"no pay owes nothing, floor or not", "2026-09-01", "2026-09-30", person("xx.north", "0", "30", "2"), shares{
 			"xx.pension": {}, "xx.health": {}, "xx.unemployment": {}, "xx.training": {}, "xx.national_tax": {}, "xx.local_tax": {}}},
 	} {
-		p, err := b.Resolve(pay.Extension{}, c.start, c.end, c.in.Jurisdiction)
+		p, err := b.Resolve(pay.Extension{}, pay.Period{Start: c.start, End: c.end, PayDate: c.end}, c.in.Jurisdiction)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -129,7 +129,7 @@ func totalThenSplit(raw json.RawMessage, p *pay.Policy) (pay.Calc, error) {
 // method in Go, everything else data.
 func TestSingaporeAddsOneMethod(t *testing.T) {
 	ext := pay.Extension{Methods: map[string]pay.Method{"total_then_split": totalThenSplit}}
-	p, err := bundle(t, "singapore.json", ext).Resolve(ext, "2026-01-01", "2026-01-31", "sg")
+	p, err := bundle(t, "singapore.json", ext).Resolve(ext, pay.Period{Start: "2026-01-01", End: "2026-01-31", PayDate: "2026-01-31"}, "sg")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,10 +160,10 @@ func TestSingaporeAddsOneMethod(t *testing.T) {
 func TestUnsupportedIsNamed(t *testing.T) {
 	b := bundle(t, "xland.json", pay.Extension{})
 	resolve := func(start, end, place string) error {
-		_, err := b.Resolve(pay.Extension{}, start, end, place)
+		_, err := b.Resolve(pay.Extension{}, pay.Period{Start: start, End: end, PayDate: end}, place)
 		return err
 	}
-	north, err := b.Resolve(pay.Extension{}, "2026-09-01", "2026-09-30", "xx.north")
+	north, err := b.Resolve(pay.Extension{}, pay.Period{Start: "2026-09-01", End: "2026-09-30", PayDate: "2026-09-30"}, "xx.north")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestUnsupportedIsNamed(t *testing.T) {
 
 // A result says which rule applied and what the base was made of.
 func TestResultExplainsItself(t *testing.T) {
-	p, err := bundle(t, "xland.json", pay.Extension{}).Resolve(pay.Extension{}, "2026-09-01", "2026-09-30", "xx.north")
+	p, err := bundle(t, "xland.json", pay.Extension{}).Resolve(pay.Extension{}, pay.Period{Start: "2026-09-01", End: "2026-09-30", PayDate: "2026-09-30"}, "xx.north")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -71,6 +71,7 @@ type MyPayslip struct {
 	Employer      string                   `json:"employer_name" doc:"The legal entity that paid"`
 	Number        string                   `json:"number"`
 	PeriodStart   string                   `json:"period_start" format:"date"`
+	PayDate       string                   `json:"pay_date" format:"date"`
 	StandardDays  int                      `json:"standard_days"`
 	PaidDays      string                   `json:"paid_days"`
 	OvertimeHours string                   `json:"overtime_hours"`

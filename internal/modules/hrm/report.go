@@ -37,6 +37,8 @@ func (s *Service) registerReports() {
 // reportMonth is one posted payroll of the legal entity: each employee's decrypted line.
 type reportMonth struct {
 	Start time.Time
+	// Paid is its pay date; only the reports by pay date have it.
+	Paid  time.Time
 	Lines map[int64]payrollLine
 }
 
@@ -45,50 +47,143 @@ type reportBasis struct {
 	Months []reportMonth
 }
 
-// reportBasis reads the posted payrolls of months months from first. Every one must exist:
-// a report built on part of the data would look right and be wrong.
-func (s *Service) reportBasis(ctx context.Context, entityID int64, first time.Time, months int) (reportBasis, error) {
-	var b reportBasis
+// reportEntity is the legal entity of a report whose pay the actor may see.
+func (s *Service) reportEntity(ctx context.Context, id int64) (iam.OrgUnit, error) {
 	units, err := s.d.IAM.OrgUnits(ctx, "", "")
 	if err != nil {
-		return b, err
+		return iam.OrgUnit{}, err
 	}
-	i := slices.IndexFunc(units, func(u iam.OrgUnit) bool { return u.ID == entityID && u.Kind == "company" })
+	i := slices.IndexFunc(units, func(u iam.OrgUnit) bool { return u.ID == id && u.Kind == "company" })
 	if i < 0 {
-		return b, dataio.ErrInvalidParams
+		return iam.OrgUnit{}, dataio.ErrInvalidParams
 	}
-	b.Entity = units[i]
-	if err := s.require(ctx, PermSalaryView, entityID); err != nil {
+	return units[i], s.require(ctx, PermSalaryView, id)
+}
+
+// reportBasis reads the posted payrolls of months pay periods from first. Every one must
+// exist: a report built on part of the data would look right and be wrong.
+func (s *Service) reportBasis(ctx context.Context, entityID int64, first time.Time, months int) (reportBasis, error) {
+	var b reportBasis
+	var err error
+	if b.Entity, err = s.reportEntity(ctx, entityID); err != nil {
 		return b, err
 	}
-	var missing []string
+	var missing []time.Time
 	for m := range months {
 		start := first.AddDate(0, m, 0)
 		id, err := store.PostedPayroll.Run(ctx, store.PostedPayrollParams{LegalEntityID: entityID, PeriodStart: pgtype.Date{Time: start, Valid: true}})
 		if errors.Is(err, pgx.ErrNoRows) || err == nil && !id.Valid {
-			missing = append(missing, start.Format(monthLayout))
+			missing = append(missing, start)
 			continue
 		}
 		if err != nil {
 			return b, err
 		}
-		rows, err := store.PayrollLines.Run(ctx, id.Int64)
-		if err != nil {
+		rm := reportMonth{Start: start}
+		if rm.Lines, err = reportLines(ctx, id.Int64); err != nil {
 			return b, err
-		}
-		rm := reportMonth{Start: start, Lines: make(map[int64]payrollLine, len(rows))}
-		for _, r := range rows {
-			if rm.Lines[r.EmployeeID], err = openLine(ctx, r.Data); err != nil {
-				return b, err
-			}
 		}
 		b.Months = append(b.Months, rm)
 	}
+	return b, payrollsMissing(missing)
+}
+
+// paidBasis reads the posted payrolls paid in months months from first, in the order they were
+// paid: what the tax returns of those months report. It refuses while a period that would be
+// paid in them has none.
+func (s *Service) paidBasis(ctx context.Context, entityID int64, first time.Time, months int) (reportBasis, error) {
+	var b reportBasis
+	var err error
+	if b.Entity, err = s.reportEntity(ctx, entityID); err != nil {
+		return b, err
+	}
+	all, err := store.PayDates.Run(ctx, entityID)
+	if err != nil {
+		return b, err
+	}
+	paid, missing := paidIn(all, first, months)
 	if missing != nil {
-		return b, &platform.Error{Status: ErrReportPayrollMissing.Status, Code: ErrReportPayrollMissing.Code,
-			Params: map[string]any{"months": strings.Join(missing, ", ")}}
+		return b, payrollsMissing(missing)
+	}
+	for _, p := range paid {
+		rm := reportMonth{Start: p.PeriodStart.Time, Paid: p.PayDate.Time}
+		if rm.Lines, err = reportLines(ctx, p.ID); err != nil {
+			return b, err
+		}
+		b.Months = append(b.Months, rm)
 	}
 	return b, nil
+}
+
+// maxPayDelay is how many months after its period a payroll may pay at most, as payDate allows.
+const maxPayDelay = 12
+
+// paidIn picks the posted payrolls paid in months months from first, and the periods without
+// one that belong there: with a draft, by its pay date; without, as long after the period as
+// the nearest posted payroll pays, the next one before the last. all is sorted by period.
+func paidIn(all []store.PayDatesRow, first time.Time, months int) (paid []store.PayDatesRow, missing []time.Time) {
+	end := first.AddDate(0, months, 0)
+	in := func(d time.Time) bool { return !d.Before(first) && d.Before(end) }
+	var posted []store.PayDatesRow
+	drafts := map[time.Time][]time.Time{}
+	for _, p := range all {
+		if !p.Posted {
+			drafts[p.PeriodStart.Time] = append(drafts[p.PeriodStart.Time], p.PayDate.Time)
+			continue
+		}
+		posted = append(posted, p)
+		if in(p.PayDate.Time) {
+			paid = append(paid, p)
+		}
+	}
+	slices.SortStableFunc(paid, func(a, b store.PayDatesRow) int { return a.PayDate.Time.Compare(b.PayDate.Time) })
+	for m := first.AddDate(0, -maxPayDelay, 0); m.Before(end); m = m.AddDate(0, 1, 0) {
+		i, found := slices.BinarySearchFunc(posted, m, func(p store.PayDatesRow, m time.Time) int { return p.PeriodStart.Time.Compare(m) })
+		if found {
+			continue
+		}
+		expected := drafts[m]
+		if expected == nil {
+			delay := 0
+			if len(posted) > 0 {
+				near := posted[min(i, len(posted)-1)]
+				from, to := near.PeriodStart.Time, near.PayDate.Time
+				delay = 12*(to.Year()-from.Year()) + int(to.Month()) - int(from.Month())
+			}
+			expected = []time.Time{m.AddDate(0, delay, 0)}
+		}
+		if slices.ContainsFunc(expected, in) {
+			missing = append(missing, m)
+		}
+	}
+	return paid, missing
+}
+
+func payrollsMissing(periods []time.Time) error {
+	if len(periods) == 0 {
+		return nil
+	}
+	months := make([]string, len(periods))
+	for i, p := range periods {
+		months[i] = p.Format(monthLayout)
+	}
+	return &platform.Error{Status: ErrReportPayrollMissing.Status, Code: ErrReportPayrollMissing.Code,
+		Params: map[string]any{"months": strings.Join(months, ", ")}}
+}
+
+// reportLines decrypts a payroll's lines by employee.
+func reportLines(ctx context.Context, payrollID int64) (map[int64]payrollLine, error) {
+	rows, err := store.PayrollLines.Run(ctx, payrollID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]payrollLine, len(rows))
+	for _, r := range rows {
+		if out[r.EmployeeID], err = openLine(ctx, r.Data); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // employeeIDs lists everyone with a line in any of the months.

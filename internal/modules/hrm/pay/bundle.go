@@ -57,10 +57,22 @@ type Element struct {
 	Class        Class             `json:"class"`
 	Jurisdiction string            `json:"jurisdiction,omitempty"`
 	From         string            `json:"from"`
-	Base         Base              `json:"base"`
+	// Recognition is the date the element goes by: which version of it and of its params applies.
+	Recognition Recognition `json:"recognition,omitempty"`
+	Base        Base        `json:"base"`
 	// Read from the top: the first rule whose conditions all hold applies. The last has none.
 	Who []Rule `json:"who"`
 }
+
+// Recognition is one of the dates of a period; empty is ByPeriod.
+type Recognition string
+
+const (
+	// ByPeriod: what is in force over the whole period worked.
+	ByPeriod Recognition = "period_end"
+	// ByPayDate: what is in force on the day the pay is handed over.
+	ByPayDate Recognition = "pay_date"
+)
 
 // Class orders the computation: taxes come after contributions and may deduct them.
 type Class string

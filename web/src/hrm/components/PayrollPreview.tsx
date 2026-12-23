@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { DocumentPreview } from '@/shared/document'
-import { formatMoney, formatMonth, formatNumber } from '@/shared/i18n'
+import { formatDate, formatMoney, formatMonth, formatNumber } from '@/shared/i18n'
 import { Notice } from '@/shared/ui/Notice'
 import { usePayroll } from '../hooks/usePayroll'
 import { payrollDocType } from '../keys'
@@ -23,6 +23,7 @@ export default function PayrollPreview({ id }: { id: number }) {
         return [
           [t('hrm.payroll.legal_entity'), p.legal_entity_name],
           [t('hrm.payroll.month'), formatMonth(p.period_start.slice(0, 7))],
+          [t('hrm.payroll.pay_date'), formatDate(p.pay_date)],
           [t('hrm.payroll.employees'), formatNumber(sum('employees'))],
           [t('hrm.payroll.gross'), formatMoney(sum('gross'))],
           [t('hrm.payroll.net'), formatMoney(sum('net'))],

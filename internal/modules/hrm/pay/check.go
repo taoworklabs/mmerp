@@ -120,6 +120,9 @@ func (b Bundle) checkElement(e Element, ext Extension, p *problems) {
 	if e.Class != Contribution && e.Class != Tax {
 		p.add(e.ID, "unknown class %q", e.Class)
 	}
+	if r := e.Recognition; r != "" && r != ByPeriod && r != ByPayDate {
+		p.add(e.ID, "unknown recognition %q", r)
+	}
 	if len(e.Names) == 0 || slices.Contains(slices.Collect(maps.Values(e.Names)), "") {
 		p.add(e.ID, "needs a name in every language it lists")
 	}
@@ -218,14 +221,15 @@ func (b Bundle) checkResolved(ext Extension, p *problems) {
 		days = append(days, e.From)
 	}
 	slices.Sort(days)
+	days = slices.Compact(days)
 	all := b.jurisdictions()
 	for _, j := range all {
 		// One with parts of its own may leave values to them, as a country does to its regions.
 		if slices.ContainsFunc(all, func(o string) bool { return o != j && within(o, j) }) {
 			continue
 		}
-		for _, day := range slices.Compact(days) {
-			if _, err := b.Resolve(ext, day, day, j); err != nil {
+		for _, day := range days {
+			if _, err := b.Resolve(ext, Period{Start: day, End: day, PayDate: day}, j); err != nil {
 				p.add(j+" on "+day, "%v", err)
 			}
 		}

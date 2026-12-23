@@ -311,7 +311,7 @@ func TestPolicyUpdate(t *testing.T) {
 		b.Params = append(b.Params, pay.Param{ID: "vn.base_salary", Kind: pay.Amount, From: "2027-01-01", Value: "2700000"})
 	}))
 	p := f.policy(f.pay)
-	if p.Revision != "2026-07" || p.Update == nil || p.Update.Revision != "2027-01" || len(p.Update.Changes) != 2 || len(p.Update.Conflicts) != 0 {
+	if p.Revision != "2026-12" || p.Update == nil || p.Update.Revision != "2027-01" || len(p.Update.Changes) != 2 || len(p.Update.Conflicts) != 0 {
 		t.Fatalf("policy %s, update %+v", p.Revision, p.Update)
 	}
 	if got := f.value("ui_employee", "2026-01-01"); got != "0.01 bundle" {
@@ -345,7 +345,7 @@ func TestPolicyUpdate(t *testing.T) {
 	b, err := vn.Bundle()
 	f.check(err)
 	f.hrm.Ship(b)
-	if p := f.policy(f.pay); p.Revision != "2027-01" || p.Update == nil || p.Update.Revision != "2026-07" {
+	if p := f.policy(f.pay); p.Revision != "2027-01" || p.Update == nil || p.Update.Revision != "2026-12" {
 		t.Errorf("an older app: %s, %+v", p.Revision, p.Update)
 	}
 }

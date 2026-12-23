@@ -64,7 +64,7 @@ func (f *reportFixture) close(entity int64, month string, units map[int64]map[in
 	for unit, worked := range units {
 		f.timesheet(unit, month, worked)
 	}
-	p, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: entity, Month: month})
+	p, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: entity, Month: month, PayDate: lastDay(month)})
 	f.check(err)
 	f.wantJob(p.JobID, "completed")
 	f.check(f.send(p.ID))
@@ -409,7 +409,7 @@ func TestPIT05KK(t *testing.T) {
 	var lines []flatLine
 	for _, m := range []string{"2026-07", "2026-08", "2026-09"} {
 		f.timesheet(f.a, m, map[int64][]string{f.emp: full(m), low: full(m)})
-		p, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: m})
+		p, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: m, PayDate: lastDay(m)})
 		f.check(err)
 		f.wantJob(p.JobID, "completed")
 		if m == "2026-08" {

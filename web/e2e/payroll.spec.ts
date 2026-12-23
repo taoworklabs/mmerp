@@ -48,11 +48,23 @@ test('payroll: computed by a job, refused while sources changed, computed again,
   await pay.getByRole('option', { name: company }).click()
   await create.getByRole('button', { name: /^Kỳ/ }).click()
   await pay.getByRole('gridcell', { name: /^(thg|Tháng) 3$/i }).click()
+  // The first payroll of the company: the last day of its month, until someone says otherwise.
+  await expect(create.getByRole('textbox', { name: 'Ngày trả lương' })).toHaveValue('31/03/2026')
   await create.getByRole('button', { name: 'Lập và tính lương' }).click()
   await expect(pay.getByRole('heading', { name: /^BL-2026-/ })).toBeVisible()
   const lines = pay.getByRole('table', { name: 'Lương từng nhân viên' })
   await expect(lines.getByRole('row', { name: new RegExp(`^PRE${run}`) })).toContainText('22.000.000')
   const number = (await pay.getByRole('heading', { name: /^BL-2026-/ }).textContent())!
+
+  // Paid in April instead: tax goes by that date, so it computes again.
+  await expect(pay.getByText('Trả ngày 31/03/2026')).toBeVisible()
+  await pay.getByRole('button', { name: 'Đổi ngày trả' }).click()
+  const move = pay.getByRole('dialog')
+  await move.getByRole('textbox', { name: 'Ngày trả lương' }).fill('05/04/2026')
+  await move.getByRole('button', { name: 'Lưu và tính lại' }).click()
+  await expect(move).toBeHidden()
+  await expect(pay.getByText('Trả ngày 05/04/2026')).toBeVisible()
+  await expect(lines.getByRole('row', { name: new RegExp(`^PRE${run}`) })).toContainText('22.000.000')
 
   // An overtime request approved since: warned, and sending is refused until computed again.
   const ot = await created(api.post('/api/hrm/overtimes', { data: { employee_id: emp, date: '2026-03-16', day_kind: 'weekday', day_hours: '2', night_hours: '0', reason: null } }))

@@ -289,9 +289,17 @@ func (r policyRules) fits(ctx context.Context, p pay.Param, from pgtype.Date, co
 	if err != nil {
 		return err
 	}
+	byPeriod, byPayDate := after.merged.ReadBy(p.ID)
 	for _, le := range entities {
-		if err := checkPayrollPeriods(ctx, le, day, to); err != nil {
-			return err
+		if byPeriod {
+			if err := checkPayrollPeriods(ctx, le, day, to); err != nil {
+				return err
+			}
+		}
+		if byPayDate {
+			if err := checkPaidPeriods(ctx, le, day, to); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -561,18 +569,22 @@ func rulesOnly(e pay.Element) pay.Element {
 }
 
 // effect is a fingerprint of what a policy computes, whatever its values are called, cite or
-// started on.
+// started on, and whichever date picked them.
 func effect(p *pay.Policy) (string, error) {
 	r := p.Resolved()
 	r.Params, r.Elements = slices.Clone(r.Params), slices.Clone(r.Elements)
+	slices.SortFunc(r.Params, func(a, b pay.Param) int { return cmp.Or(cmp.Compare(a.ID, b.ID), cmp.Compare(a.From, b.From)) })
 	for i := range r.Params {
 		r.Params[i].Basis, r.Params[i].From = "", ""
 	}
+	// Two versions of one param, by the period and by the pay date, may hold the same value.
+	r.Params = slices.CompactFunc(r.Params, func(a, b pay.Param) bool {
+		return a.ID == b.ID && a.Jurisdiction == b.Jurisdiction && contentOf(a).equal(contentOf(b))
+	})
 	for i := range r.Elements {
 		r.Elements[i] = rulesOnly(r.Elements[i])
-		r.Elements[i].From = ""
+		r.Elements[i].From, r.Elements[i].Recognition = "", ""
 	}
-	slices.SortFunc(r.Params, func(a, b pay.Param) int { return cmp.Compare(a.ID, b.ID) })
 	return pay.Digest(r)
 }
 
@@ -581,7 +593,7 @@ func effect(p *pay.Policy) (string, error) {
 // counts too.
 func (s *Service) waitingUpdates(ctx context.Context, p store.GetPayrollRow) ([]WaitingUpdate, error) {
 	out := []WaitingUpdate{}
-	b, err := s.readBasis(ctx, p.LegalEntityID, p.ID, p.PeriodStart.Time, p.PeriodEnd.Time)
+	b, err := s.readBasis(ctx, p.LegalEntityID, p.ID, p.PeriodStart.Time, p.PeriodEnd.Time, p.PayDate.Time)
 	if err != nil {
 		return nil, err
 	}
@@ -593,7 +605,7 @@ func (s *Service) waitingUpdates(ctx context.Context, p store.GetPayrollRow) ([]
 		if err != nil {
 			return false, err
 		}
-		after, err := r.resolve(b.Start, b.End, b.region)
+		after, err := r.resolve(b.period(), b.region)
 		if err != nil {
 			if _, ok := errors.AsType[*platform.Error](err); ok {
 				return true, nil

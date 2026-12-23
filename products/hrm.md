@@ -43,7 +43,7 @@ A single module `internal/modules/hrm`, schema `hrm`, belonging to the `hrm` pro
 | `hrm.punch_networks` | Per legal entity, the networks web clock-ins must come from; none: anywhere |
 | `hrm.payroll_locks` | One row per legal entity, used only for locking (see [Payroll lock](#payroll-lock)) |
 | `hrm.payroll_periods` | Pay periods per legal entity, with `posted_payroll_id`: the payroll currently in effect for the period |
-| `hrm.payrolls`, `hrm.payroll_lines`, `hrm.payroll_sources` | Payrolls per period and legal entity, with `inputs_hash` (see [Input snapshot](#input-snapshot)) and `policy`, the rules it was computed with; captured inputs; list of source documents with their versions |
+| `hrm.payrolls`, `hrm.payroll_lines`, `hrm.payroll_sources` | Payrolls per period and legal entity, with `pay_date` (see [Pay date](#pay-date)), `inputs_hash` (see [Input snapshot](#input-snapshot)) and `policy`, the rules it was computed with; captured inputs; list of source documents with their versions |
 | `hrm.payroll_adjustments` | Back-pay and clawback amounts on a draft payroll; amount and reason encrypted |
 | `hrm.policy_bundles` | The policy bundles payrolls were computed with, as shipped; never edited |
 | `hrm.policy_changes` | A customer's own values of policy params, by date, over the bundle's ([Statutory policy](#statutory-policy)), with their basis, who proposed and who decided each. `hrm.legal_params`, which they replace, is no longer read |
@@ -177,10 +177,20 @@ Shifts and punches are plain data, not documents: payroll never reads them, so t
 - A payroll covers every employee with a `posted` original contract with that legal entity that is in effect during the period and who is employed during the period; plus everyone with an adjustment on that payroll.
 - A payroll can only be created once every org unit with employees on the list has a `posted` timesheet for that period.
 
+### Pay date
+
+Every payroll has a pay date (`pay_date`): the day its pay is handed over, entered when it is created and editable while it is a draft (`PUT /hrm/payrolls/{id}/pay-date`, which computes again). It is from the first day of the period to a year after its last (`invalid_pay_date`). The form suggests the same day and delay as the legal entity's last payroll before it, or the month's last day for the first one.
+
+- **Income tax goes by the pay date**: the deductions and the schedule in force that day, the dependants deducted in that month, and the quarter and year it is reported in.
+- **Everything else goes by the pay period**: workdays, overtime and its tax-free hours, insurance, the minimum wage region, D02-LT, closing the period, and the document date accounting books by.
+- Which one an element goes by is part of the policy bundle (`recognition`: `period_end`, the default, or `pay_date`).
+- Two periods paid in one calendar month each take the month's full personal and dependent deductions, so too little may be withheld; until they are posted, such payrolls show a warning (`paid_same_month`).
+- Payrolls from before there was a pay date have the last day of their period: they were taxed and reported in it.
+
 ### Input snapshot
 
 - On creation, the payroll reads contracts, timesheets, overtime requests (from the start of the year, to accumulate the year's tax-exempt hours), leave requests and legal parameters, then stores all inputs in `payroll_lines`.
-- `inputs_hash` is a hash of every non-sensitive input: a digest of the policy in force (rules, legal parameters, minimum wage region), the engine's version, work calendar, rounding mode, hire and termination dates, dependants hash, whether an earlier profile takes the month's deductions, source documents with their `version`, actual days worked, leave requests, overtime requests. The policy itself is kept too, readable, in `payrolls.policy` ([Policy kept with a payroll](#policy-kept-with-a-payroll)).
+- `inputs_hash` is a hash of every non-sensitive input: a digest of the policy in force (rules, legal parameters, minimum wage region), the engine's version, work calendar, rounding mode, the pay date, hire and termination dates, dependants hash, whether an earlier profile takes the month's deductions, source documents with their `version`, actual days worked, leave requests, overtime requests. The policy itself is kept too, readable, in `payrolls.policy` ([Policy kept with a payroll](#policy-kept-with-a-payroll)).
 - The list of source documents and each one's `version` is also written to `payroll_sources`, but not used for comparison.
 
 ### When sources change
@@ -258,7 +268,7 @@ How the first release calculates. Every figure below is checked by the **payroll
 
 - Everyone is withheld monthly under the progressive schedule, with the full personal deduction even in the month of hire or termination, taken once by someone paid on two profiles (see [Rehire](#rehire-and-moving-to-another-legal-entity)). Non-residents and contracts under 3 months are not in the first release.
 - Tax-exempt income: overtime and night-work pay within the limit (40 hours/month, 200 hours/year, or 300 hours for permitted industries); pay for untaken annual leave paid on termination; benefits with the tax-exempt flag. Overtime beyond the limit is fully taxable, so the payroll accumulates overtime hours over the year and warns when the limit is exceeded.
-- Taxable income is recognised in the period it is paid.
+- Taxable income is recognised on the [pay date](#pay-date).
 
 ### Termination
 
@@ -279,7 +289,7 @@ Per the [Rounding](#rounding-1) section: pay by workdays, each overtime amount, 
 
 Needs an accountant's review before a company relies on payroll:
 
-- **A payroll has no pay date.** Tax is taken as recognised in the payroll's own month, so pay handed over in a later month is reported in the wrong month or quarter.
+- **Tax is not cumulated within a month.** Two payrolls paid in one month, or an earlier profile paid in another month than this one, each take or skip the deductions on their own; the year's finalisation settles it.
 - **Pay after leaving** is taxed by the progressive schedule with the full personal deduction. Decree 253/2026, Article 50.2 is reported to require 10 % from 5,000,000 đồng per payment; the official wording is still to be checked.
 - **Every contract is insured and taxed alike.** A separate probation contract, a service contract, one under 3 months, and insurance already paid under another employer's contract cannot be told apart. The occupational accident fund, due under every contract, is part of `si_employer`.
 - **The insured salary has a cap but no floor**; Law 41/2024/QH15, Article 31.1 sets it at the reference level.
@@ -368,8 +378,8 @@ An employee eligible for a pension (`pension_eligible`) gets no severance allowa
 - Contribution rates for BHXH, BHYT, BHTN and the trade union fee (employee and employer shares), contribution caps, base salary, regional minimum wage, family deduction amounts, the progressive PIT schedule and the tax-exempt overtime hour limit are **not hard-coded**. They are params with effective dates.
 - Their values ship in Vietnam's policy bundle ([Payroll engine](#payroll-engine)). A tenant's own values are kept apart, in `hrm.policy_changes`: one of the same date takes the bundle's place, any other is a version of its own.
 - **A saved value is the tenant's, even where it equals the bundle's.** No row means the bundle's value is inherited and follows later bundles; a row never does. The upgrade told the two apart in the old `hrm.legal_params` by the audit log, not by value: saved in the app is the tenant's (`user`); never saved and as seeded is inherited; anything else is `legacy_unknown` and kept.
-- A payroll picks parameters by pay period, not by creation date. A value that changes between the first and the last day of the period is refused (`policy_changes_within_period`, naming the parameter and the date): the law, not the app, says which one a month takes. Vietnamese values change on the first of a month.
-- A value that no longer fits the rest (a rate above 1, a schedule that falls) is refused, as is one whose range, from its effective date until before the next version, overlaps a closed pay period of any legal entity. Both are checked when it is proposed and again when it is approved.
+- A payroll picks insurance parameters by pay period and tax parameters by [pay date](#pay-date), never by creation date. A value read by the period that changes between the first and the last day of the period is refused (`policy_changes_within_period`, naming the parameter and the date): the law, not the app, says which one a month takes. Vietnamese values change on the first of a month.
+- A value that no longer fits the rest (a rate above 1, a schedule that falls) is refused, as is one whose range, from its effective date until before the next version, overlaps a closed pay period of any legal entity; for a tax value, the pay date of a closed period falling in that range. Both are checked when it is proposed and again when it is approved.
 - **Two people make every change.** One with `hrm.policy.edit` proposes it, another with `hrm.policy.approve` (role `policy_approver`) approves, rejects or defers it; both permissions count only tenant-wide. Reading the policy, its proposals and history needs either of them, at any org unit. Whoever proposed a change never decides on it, even holding both; the database refuses it too, and no setting turns this off. The proposer may withdraw it while it waits. A value and date have one waiting change at most.
 - A change is one of three kinds: `statutory_update` (the law changed: the document and its date of issue are required), `bundle_correction` (the bundle has it wrong: the document and what is wrong), `return` (drop the tenant's own value and inherit the bundle's again). Each approved change replaces the one before it on the same date and keeps it in the value's history; every step is audited.
 - **A new bundle waits for approval.** A version of the app that brings another bundle keeps computing with the one last approved, until someone with `hrm.policy.approve` approves the new one; an installation's first bundle needs none. The tenant's own values stay. Approval is refused (`policy_update_conflicts`) while the new bundle changes a value the tenant replaced, or brings a later version that would end one: each is settled first, by a value of the tenant's own on that date or by dropping the old one.
@@ -445,10 +455,11 @@ Excel files of the statutory filings, one legal entity and one period each, thro
 | `hrm.report.pit_05_1bk` | 05-1/BK-QTT-TNCN, table 1 | Year |
 | `hrm.report.pit_05_3bk` | 05-3/BK-QTT-TNCN | Year |
 
-- Figures come only from the posted payrolls of the period (D02-LT: the month and the one before) and the employee profiles; a month without a posted payroll refuses the report (`report_payroll_missing`, naming the months). Nothing is stored.
+- Figures come only from posted payrolls and the employee profiles; nothing is stored. D02-LT takes the pay periods of the month and the one before. The PIT forms take the payrolls whose [pay date](#pay-date) falls in the quarter or year: a March payroll paid on 5 April is in the second quarter.
+- A period without a posted payroll that belongs in the report refuses it (`report_payroll_missing`, naming the months). For the PIT forms, where a missing period belongs is told by its draft's pay date, else by the delay of the nearest posted payroll (the next one, else the last): a company paying on the 5th of the next month needs June to August for the third quarter.
 - Flat sheets: list forms have the official column headings, with their codes, as the first row; declaration forms are rows of indicator, code and value under the header fields. Each form version is its own layout in code; earlier periods are refused (`report_form_not_supported`).
 - D02-LT: insured salary positive now and not before is an increase ("Đi làm lại" only for who was insured on an earlier posted payroll of the legal entity), the reverse a decrease (the termination date, a move to another legal entity, or the 14-day rule), a changed amount an adjustment.
-- Finalisation: the authorising employees are those HR recorded for the legal entity and year (`hrm.pit_authorisations`, one legal entity per person per year, all their profiles counted, chosen among those on its posted payrolls of the year; the signed 08/UQ-QTT-TNCN is attached to the employee profile;); the year's tax uses the schedule in force on 31/12 with its monthly bounds × 12; at most 50,000 đồng still due is waived.
+- Finalisation: the authorising employees are those HR recorded for the legal entity and year (`hrm.pit_authorisations`, one legal entity per person per year, all their profiles counted, chosen among those on its posted payrolls paid in the year; the signed 08/UQ-QTT-TNCN is attached to the employee profile;); the year's tax uses the schedule in force on 31/12 with its monthly bounds × 12; at most 50,000 đồng still due is waived.
 - Every report needs `hrm.salary.view` at the legal entity and `hrm.employee.sensitive` at each employee's current unit, when it runs and at every download; identifiers read are audited (`hrm.employee_sensitive_exported`, `hrm.dependents_viewed`).
 - Not built: withholding certificates (electronic documents with a registered series and a digital signature, Decree 123/2020, Decree 70/2025), electronic filing.
 
@@ -459,7 +470,8 @@ Excel files of the statutory filings, one legal entity and one period each, thro
 - Whether [16] of 05-1/BK includes the personal deduction (assumed yes), and the formula of [36] of 05/KK.
 - The employer's finalisation deadline for 2026 under Law 108/2025/QH15.
 - The TT 89 forms were read from form files and secondary sources; the accountant checks the mapping against the official text.
-- A company starting mid-year cannot finalise that year from mmerp: its earlier months are not there.
+- A company starting mid-year cannot finalise that year from mmerp: its earlier months are not there. One paying in the next month cannot file its first quarter either when the first pay of that quarter was for a month before mmerp.
+- The year a company moves from paying within the month to paying in the next has eleven payrolls, and so eleven months of personal deductions.
 
 ## Personal data
 

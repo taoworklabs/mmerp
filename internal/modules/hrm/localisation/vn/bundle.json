@@ -2,9 +2,9 @@
   "format": 1,
   "publisher": "mmerp",
   "country": "vn",
-  "revision": "2026-07",
+  "revision": "2026-12",
   "capabilities": {
-    "payroll_calculation": {"support": "partial", "missing": "bonuses, payments outside the monthly payroll, a pay date"},
+    "payroll_calculation": {"support": "partial", "missing": "bonuses, payments outside the monthly payroll"},
     "taxation": {"support": "partial", "missing": "non-residents, contracts under 3 months, pay after leaving"},
     "statutory_contributions": {"support": "partial", "missing": "several employers, contracts not insured, the floor of the insured salary"},
     "annual_reconciliation": {"support": "partial", "missing": "income of two profiles of one person"},
@@ -99,6 +99,7 @@
       "names": {"vi": "Thuế TNCN", "en": "Personal income tax"},
       "class": "tax",
       "from": "2026-01-01",
+      "recognition": "pay_date",
       "base": {
         "include": ["vn.taxable"],
         "deduct": ["contributions"],

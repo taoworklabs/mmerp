@@ -49,7 +49,7 @@ func TestWriteAuditJobCommitTogether(t *testing.T) {
 	}
 	write := func(fail error) error {
 		return platform.InTx(ctx, func(ctx context.Context) error {
-			if _, err := h.CreatePayroll(ctx, hrm.NewPayroll{LegalEntityID: company, Month: "2026-03"}); err != nil {
+			if _, err := h.CreatePayroll(ctx, hrm.NewPayroll{LegalEntityID: company, Month: "2026-03", PayDate: "2026-03-31"}); err != nil {
 				return err
 			}
 			return fail

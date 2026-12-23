@@ -31,7 +31,7 @@ async function company(name: string, userLogin: string | null) {
   }
   await ok(api.put(`/api/hrm/timesheets/${ts}`, { data: { version: 1, month: '2026-03', lines } }))
   await ok(api.post(`/api/documents/hrm.timesheet/${ts}/transitions`, { data: { to: 'posted', version: 2 } }))
-  const { id, job_id } = await (await api.post('/api/hrm/payrolls', { data: { legal_entity_id: c, month: '2026-03' } })).json()
+  const { id, job_id } = await (await api.post('/api/hrm/payrolls', { data: { legal_entity_id: c, month: '2026-03', pay_date: '2026-03-31' } })).json()
   await expect.poll(async () => (await (await api.get(`/api/jobs/${job_id}`)).json()).state, { timeout: 30_000 }).toBe('completed')
   const doc = await (await api.get(`/api/hrm/payrolls/${id}`)).json()
   await ok(api.post(`/api/documents/hrm.payroll/${id}/transitions`, { data: { to: 'posted', version: doc.version } }))

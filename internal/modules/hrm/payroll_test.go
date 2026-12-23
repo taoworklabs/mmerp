@@ -38,7 +38,7 @@ func TestPayrollRecordContract(t *testing.T) {
 			f.timesheet(f.a, "2026-"+m, map[int64][]string{f.emp: workdays("2026-"+m+"-01", "2026-"+m+"-07")})
 		}
 		create := func(ctx context.Context, month, requestID string) (record.Ref, error) {
-			p, err := f.hrm.CreatePayroll(ctx, hrm.NewPayroll{RequestID: requestID, LegalEntityID: f.c, Month: month})
+			p, err := f.hrm.CreatePayroll(ctx, hrm.NewPayroll{RequestID: requestID, LegalEntityID: f.c, Month: month, PayDate: lastDay(month)})
 			if err == nil && p.JobID != 0 {
 				f.wantJob(p.JobID, "completed")
 			}
@@ -128,12 +128,12 @@ func TestPayrollLifecycle(t *testing.T) {
 	viewer := f.ctxFor("accounting", "payroll_viewer@*")
 
 	// May has no timesheet yet.
-	_, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: "2026-05"})
+	_, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: "2026-05", PayDate: "2026-05-31"})
 	wantErr(t, err, "payroll_timesheets_missing")
 	if units := errParams(err)["org_units"].([]map[string]any); len(units) != 1 || units[0]["id"] != f.a {
 		t.Fatalf("units %v", units)
 	}
-	_, err = f.hrm.CreatePayroll(f.hr, hrm.NewPayroll{LegalEntityID: f.c, Month: "2026-04"})
+	_, err = f.hrm.CreatePayroll(f.hr, hrm.NewPayroll{LegalEntityID: f.c, Month: "2026-04", PayDate: "2026-04-30"})
 	wantErr(t, err, "forbidden")
 
 	// Creating computes, so it needs the salary permission too.

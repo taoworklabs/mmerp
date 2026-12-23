@@ -92,5 +92,7 @@ var (
 	ErrPayrollAlreadyPosted = &platform.Error{Status: http.StatusConflict, Code: "payroll_already_posted"}
 	// Cancelling a posted payroll that does not hold its period.
 	ErrPayrollNotHolding = &platform.Error{Status: http.StatusConflict, Code: "payroll_not_holding_period"}
-	ErrAdjustment        = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_payroll_adjustment"}
+	// A pay date before its period, or more than a year after it.
+	ErrPayDate    = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_pay_date"}
+	ErrAdjustment = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_payroll_adjustment"}
 )

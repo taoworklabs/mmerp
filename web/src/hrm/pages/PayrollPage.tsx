@@ -1,5 +1,5 @@
 import { Anchor, Button, Loader, Stack, Text } from '@mmerp/ui'
-import { IconCalculator, IconPrinter } from '@tabler/icons-react'
+import { IconCalculator, IconCalendarEvent, IconPrinter } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router'
@@ -14,6 +14,7 @@ import { FormModal } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
 import { icon } from '@/shared/ui/theme'
 import { AdjustmentsSection } from '../components/AdjustmentsSection'
+import { PayDateModal } from '../components/PayDateModal'
 import { loaded } from '@/shared/ui/loaded'
 import { ModalFooter } from '@/shared/ui/ModalFooter'
 import { PayrollTable } from '../components/PayrollTable'
@@ -59,9 +60,10 @@ export function PayrollPage() {
       docType={payrollDocType}
       doc={p}
       list={{ label: t('hrm.payrolls.title'), to: '/hrm/payrolls' }}
-      subtitle={[p.legal_entity_name, formatMonth(p.period_start.slice(0, 7))]}
+      subtitle={[p.legal_entity_name, formatMonth(p.period_start.slice(0, 7)), t('hrm.payroll.paid_on', { date: formatDate(p.pay_date) })]}
       extraActions={(onError) => (
         <>
+          {can('compute') && <PayDateButton payroll={p} busy={computing} onQueued={follow} onError={onError} />}
           {can('compute') && <ComputeButton payroll={p} busy={computing} onQueued={follow} onError={onError} />}
           {can('export') && <ExportButton kind={payrollDocType} params={{ payroll_id: p.id }} label={t('hrm.payroll.export')} />}
         </>
@@ -106,25 +108,48 @@ export function PayrollPage() {
   )
 }
 
-// ComputeButton queues a computation from the current sources, at the version on screen. It reloads
-// the payroll, so adjustments not yet saved must be saved first.
-function ComputeButton({ payroll, busy, onQueued, onError }: { payroll: Payroll; busy: boolean; onQueued: (job: number) => void; onError: (e: string | null) => void }) {
+// useSavedFirst refuses what reloads the payroll over unsaved edits; the message goes once they
+// are saved or dropped.
+function useSavedFirst(onError: (e: string | null) => void) {
   const { t } = useTranslation()
-  const mutation = useDocumentMutation(payrollDocType, payroll.id, payroll.version)
-  const [starting, setStarting] = useState(false)
   const unsaved = useUnsaved()
-  // Refused over unsaved edits: the message goes once they are saved or dropped.
   const [refused, setRefused] = useState(false)
   useEffect(() => {
     if (!refused || unsaved) return
     setRefused(false)
     onError(null)
   }, [refused, unsaved, onError])
+  return () => {
+    if (!unsaved) return true
+    setRefused(true)
+    onError(t('hrm.payroll.save_first'))
+    return false
+  }
+}
+
+function PayDateButton({ payroll, busy, onQueued, onError }: { payroll: Payroll; busy: boolean; onQueued: (job: number) => void; onError: (e: string | null) => void }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const savedFirst = useSavedFirst(onError)
+  return (
+    <>
+      <Button variant="default" leftSection={<IconCalendarEvent {...icon.button} />} disabled={busy} onClick={() => savedFirst() && setOpen(true)}>
+        {t('hrm.payroll.change_pay_date')}
+      </Button>
+      {open && <PayDateModal payroll={payroll} onQueued={onQueued} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+// ComputeButton queues a computation from the current sources, at the version on screen. It reloads
+// the payroll, so adjustments not yet saved must be saved first.
+function ComputeButton({ payroll, busy, onQueued, onError }: { payroll: Payroll; busy: boolean; onQueued: (job: number) => void; onError: (e: string | null) => void }) {
+  const { t } = useTranslation()
+  const mutation = useDocumentMutation(payrollDocType, payroll.id, payroll.version)
+  const [starting, setStarting] = useState(false)
+  const savedFirst = useSavedFirst(onError)
   async function compute() {
-    if (unsaved) {
-      setRefused(true)
-      return onError(t('hrm.payroll.save_first'))
-    }
+    if (!savedFirst()) return
     setStarting(true)
     onError(null)
     try {
@@ -180,6 +205,11 @@ function PayrollState({ payroll: p, computing, failed }: { payroll: Payroll; com
         <Notice tone="warning" title={t('hrm.payroll.policy_updates')}>
           {t('hrm.payroll.policy_updates_hint', { names: waiting.join('; ') })}{' '}
           {canPolicy && <Anchor render={<Link to="/hrm/policy" />}>{t('hrm.payroll.policy_updates_open')}</Anchor>}
+        </Notice>
+      )}
+      {p.paid_same_month.length > 0 && (
+        <Notice tone="warning" title={t('hrm.payroll.paid_same_month', { month: formatMonth(p.pay_date.slice(0, 7)) })}>
+          {t('hrm.payroll.paid_same_month_hint', { payrolls: p.paid_same_month.map((o) => `${o.number} (${formatMonth(o.period_start.slice(0, 7))})`).join(', ') })}
         </Notice>
       )}
       {warned.length > 0 && (

@@ -82,6 +82,10 @@ func (s *Service) CreatePayroll(ctx context.Context, in NewPayroll) (PayrollJob,
 	if err != nil {
 		return out, err
 	}
+	paid, err := payDate(in.PayDate, start, end)
+	if err != nil {
+		return out, err
+	}
 	if err := s.checkLegalEntity(ctx, in.LegalEntityID); err != nil {
 		return out, err
 	}
@@ -90,7 +94,7 @@ func (s *Service) CreatePayroll(ctx context.Context, in NewPayroll) (PayrollJob,
 		return out, err
 	}
 	// Fail now rather than in the job when a timesheet or a parameter is missing.
-	if _, err := s.readBasis(ctx, in.LegalEntityID, 0, start.Time, end.Time); err != nil {
+	if _, err := s.readBasis(ctx, in.LegalEntityID, 0, start.Time, end.Time, paid.Time); err != nil {
 		return out, err
 	}
 	err = platform.InTx(ctx, func(ctx context.Context) error {
@@ -99,13 +103,23 @@ func (s *Service) CreatePayroll(ctx context.Context, in NewPayroll) (PayrollJob,
 		if err != nil || d.Reused {
 			return err
 		}
-		if err := store.CreatePayroll.Run(ctx, store.CreatePayrollParams{ID: d.ID, PeriodStart: start, PeriodEnd: end}); err != nil {
+		if err := store.CreatePayroll.Run(ctx, store.CreatePayrollParams{ID: d.ID, PeriodStart: start, PeriodEnd: end, PayDate: paid}); err != nil {
 			return err
 		}
 		out.JobID, err = platform.Enqueue(ctx, payrollComputeArgs{ID: d.ID, Version: d.Version})
 		return err
 	})
 	return out, err
+}
+
+// payDate reads the pay date of a period: not before it begins, since its days are worked by
+// then, nor over a year after it, which is a slip of the keyboard.
+func payDate(v string, start, end pgtype.Date) (pgtype.Date, error) {
+	d := platform.NullDate(&v)
+	if !d.Valid || d.Time.Before(start.Time) || d.Time.After(end.Time.AddDate(1, 0, 0)) {
+		return d, ErrPayDate
+	}
+	return d, nil
 }
 
 // RecomputePayroll queues a computation of a draft at the version the actor saw.
@@ -164,7 +178,7 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		if err := s.require(ctx, PermSalaryView, p.LegalEntityID); err != nil {
 			return err
 		}
-		b, err := s.readBasis(ctx, p.LegalEntityID, ref.ID, p.PeriodStart.Time, p.PeriodEnd.Time)
+		b, err := s.readBasis(ctx, p.LegalEntityID, ref.ID, p.PeriodStart.Time, p.PeriodEnd.Time, p.PayDate.Time)
 		if err != nil {
 			return err
 		}
@@ -229,7 +243,7 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 
 // sourcesChanged reports whether the payroll's sources differ from those it was computed from.
 func (s *Service) sourcesChanged(ctx context.Context, p store.GetPayrollRow) (bool, error) {
-	b, err := s.readBasis(ctx, p.LegalEntityID, p.ID, p.PeriodStart.Time, p.PeriodEnd.Time)
+	b, err := s.readBasis(ctx, p.LegalEntityID, p.ID, p.PeriodStart.Time, p.PeriodEnd.Time, p.PayDate.Time)
 	if err != nil {
 		// A timesheet cancelled since, for one, is a changed source; computing again says which.
 		if e, ok := errors.AsType[*platform.Error](err); ok &&
@@ -506,6 +520,45 @@ func (s *Service) adjustments(ctx context.Context, id int64) ([]PayrollAdjustmen
 	return out, err
 }
 
+// SetPayDate moves the pay date of a draft at the version the actor saw and queues a new
+// computation, since tax goes by it; until it is done the payroll counts as not computed.
+func (s *Service) SetPayDate(ctx context.Context, id int64, in PayDateUpdate) (int64, error) {
+	var job int64
+	err := platform.InTx(ctx, func(ctx context.Context) error {
+		ref := record.Ref{Type: payrollType, ID: id}
+		if _, err := s.d.Record.Read(ctx, ref); err != nil {
+			return err
+		}
+		version, err := s.d.Record.Touch(ctx, ref, in.Version)
+		if err != nil {
+			return err
+		}
+		p, err := store.GetPayroll.Run(ctx, id)
+		if err != nil {
+			return err
+		}
+		// Computing reads salaries.
+		if err := s.require(ctx, PermSalaryView, p.LegalEntityID); err != nil {
+			return err
+		}
+		paid, err := payDate(in.PayDate, p.PeriodStart, p.PeriodEnd)
+		if err != nil {
+			return err
+		}
+		if err := store.SetPayDate.Run(ctx, store.SetPayDateParams{ID: id, PayDate: paid}); err != nil {
+			return err
+		}
+		if err := s.d.Audit.RecordChanges(ctx, "hrm.payroll_pay_date_changed", audit.Ref(ref), []audit.Change{
+			{Field: "pay_date", Old: platform.DatePtr(p.PayDate), New: platform.DatePtr(paid)},
+		}); err != nil {
+			return err
+		}
+		job, err = platform.Enqueue(ctx, payrollComputeArgs{ID: id, Version: version})
+		return err
+	})
+	return job, err
+}
+
 // SavePayrollAdjustments replaces the adjustments of a draft at the version the actor saw and
 // queues a new computation; until it is done the payroll counts as not computed.
 func (s *Service) SavePayrollAdjustments(ctx context.Context, id int64, in PayrollAdjustments) (int64, error) {
@@ -597,7 +650,7 @@ func (s *Service) Payrolls(ctx context.Context, f PayrollFilter) (PayrollList, e
 	for _, r := range page.Items {
 		out.Items = append(out.Items, PayrollListItem{ID: r.ID, Number: r.Number, Status: r.Status, LegalEntityID: r.LegalEntityID,
 			LegalEntityName: r.LegalEntityName, PeriodStart: *platform.DatePtr(r.PeriodStart), PeriodEnd: *platform.DatePtr(r.PeriodEnd),
-			ComputedAt: platform.Instant(r.ComputedAt)})
+			PayDate: *platform.DatePtr(r.PayDate), ComputedAt: platform.Instant(r.ComputedAt)})
 	}
 	return out, nil
 }
@@ -629,7 +682,17 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		}
 		out = Payroll{ID: id, Number: d.Number, Status: string(d.Status), Version: d.Version, LegalEntityID: p.LegalEntityID,
 			LegalEntityName: p.LegalEntityName, PeriodStart: *platform.DatePtr(p.PeriodStart), PeriodEnd: *platform.DatePtr(p.PeriodEnd),
-			ComputedAt: platform.Instant(p.ComputedAt), PolicyUpdates: []WaitingUpdate{}, AllowedActions: actions}
+			PayDate: *platform.DatePtr(p.PayDate), ComputedAt: platform.Instant(p.ComputedAt), PolicyUpdates: []WaitingUpdate{},
+			PaidSameMonth: []OtherPayroll{}, AllowedActions: actions}
+		if d.Status == record.Draft || d.Status == record.PendingApproval {
+			others, err := store.PaidSameMonth.Run(ctx, store.PaidSameMonthParams{LegalEntityID: p.LegalEntityID, PeriodStart: p.PeriodStart, PayDate: p.PayDate})
+			if err != nil {
+				return err
+			}
+			for _, o := range others {
+				out.PaidSameMonth = append(out.PaidSameMonth, OtherPayroll{ID: o.ID, Number: o.Number, PeriodStart: *platform.DatePtr(o.PeriodStart)})
+			}
+		}
 		if p.ComputedAt.Valid && (d.Status == record.Draft || d.Status == record.PendingApproval) {
 			if out.SourcesChanged, err = s.sourcesChanged(ctx, p); err != nil {
 				return err

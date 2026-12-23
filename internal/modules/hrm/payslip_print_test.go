@@ -49,12 +49,12 @@ func TestElementsStartWithTheEarliestValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := merged.Resolve(vn.Extension, "2025-11-01", "2025-11-30", vn.Region("1")); err != nil {
+	if _, err := merged.Resolve(vn.Extension, pay.Period{Start: "2025-11-01", End: "2025-11-30", PayDate: "2025-11-30"}, vn.Region("1")); err != nil {
 		t.Fatal(err)
 	}
 	r := policyRules{bundle: b, merged: merged}
 	r.merged.Elements = startingBy(merged.Elements, early)
-	p, err := r.resolve("2025-11-01", "2025-11-30", "1")
+	p, err := r.resolve(pay.Period{Start: "2025-11-01", End: "2025-11-30", PayDate: "2025-11-30"}, "1")
 	if err != nil || len(p.Resolved().Elements) != len(b.Elements) {
 		t.Errorf("%d elements in November 2025 (%v)", len(p.Resolved().Elements), err)
 	}
@@ -65,7 +65,7 @@ func TestElementsStartWithTheEarliestValue(t *testing.T) {
 	r = policyRules{bundle: b, merged: b}
 	r.merged.Elements = startingBy(b.Elements, []pay.Param{{ID: "vn.si_employee", From: "2025-10-01"}})
 	var e *platform.Error
-	if _, err := r.resolve("2025-11-01", "2025-11-30", "1"); !errors.As(err, &e) || e.Code != errLegalParamMissing || e.Params["date"] != "2025-11-30" {
+	if _, err := r.resolve(pay.Period{Start: "2025-11-01", End: "2025-11-30", PayDate: "2025-11-30"}, "1"); !errors.As(err, &e) || e.Code != errLegalParamMissing || e.Params["date"] != "2025-11-30" {
 		t.Errorf("missing values: %v", err)
 	}
 }

@@ -16,8 +16,8 @@ import (
 //	1  the first engine
 const EngineVersion = 1
 
-// Resolved is what a policy was made of: one version of each param and element, in the
-// bundle's order.
+// Resolved is what a policy was made of, in the bundle's order: one version of each element,
+// and of each param, or two when it differs between the period and the pay date and is read by both.
 type Resolved struct {
 	Jurisdiction string    `json:"jurisdiction"`
 	Params       []Param   `json:"params"`

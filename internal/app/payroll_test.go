@@ -78,7 +78,7 @@ func (f *jobsFixture) createPayroll(c *client) int64 {
 		ID    int64 `json:"id"`
 		JobID int64 `json:"job_id"`
 	}
-	_ = json.Unmarshal(f.ok(c, "POST", "/api/hrm/payrolls", fmt.Sprintf(`{"legal_entity_id":%d,"month":"2026-03"}`, f.legalEntity()), 201), &out)
+	_ = json.Unmarshal(f.ok(c, "POST", "/api/hrm/payrolls", fmt.Sprintf(`{"legal_entity_id":%d,"month":"2026-03","pay_date":"2026-03-31"}`, f.legalEntity()), 201), &out)
 	if j := f.wait(c, out.JobID); j.State != "completed" {
 		f.t.Fatalf("compute: %+v", j)
 	}

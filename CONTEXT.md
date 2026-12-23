@@ -116,6 +116,7 @@ Product description: [products/hrm.md](./products/hrm.md).
 - **Attendance code** (vi: "Mã chấm công"): an employee's ID on the time clock, unique, used to match a clock's file to employees.
 - **Attendance** (vi: "Chấm công"): what an employee's shift and punches give per day: days worked (0.5 or 1) and whether they were late, left early or miss a punch. A draft timesheet takes it with "Fill from attendance".
 - **Payroll** (`hrm.payroll`, vi: "Bảng lương"): pay for a pay period of a legal entity. `posted` means pay is finalized. Stores all inputs used for the computation.
+- **Pay date** (`pay_date`, vi: "Ngày trả lương"): the day a payroll's pay is handed over. Income tax is computed and reported by it; insurance and accounting go by the pay period.
 - **Payslip** (vi: "Phiếu lương"): the print of one employee's line of a payroll (`hrm.payslip`).
 - **Personal space** (vi: "Cá nhân"): the home tile where a user linked to an employee profile (`hrm.employees.user_id`) sees their own HRM data: attendance, payslips, leave and overtime, profile. It is the only HRM home of anyone without an HRM role, direct managers included.
 - **Pay period** (vi: "Kỳ lương"): the date range `period_start`–`period_end`. The first version is always a calendar month.
@@ -128,6 +129,7 @@ Product description: [products/hrm.md](./products/hrm.md).
 - **Own value** (`hrm.policy_changes`, vi: "Giá trị riêng"): a param's value an organisation saved over the policy bundle's. It stands even where it equals the bundle's; without one the bundle's value is inherited. `legacy_unknown` marks one found at the upgrade with no trace of who set it.
 - **Policy change** (`hrm.policy_changes`, vi: "Thay đổi quy định"): a proposal to set a statutory value from a date, or to drop an own value; in force once a second person approves it. Kinds: **law change** (`statutory_update`, vi: "Luật thay đổi"), **bundle correction** (`bundle_correction`, vi: "Bộ quy định ghi sai"), **return** (`return`, vi: "Bỏ giá trị riêng").
 - **Deferral** (vi: "Hoãn"): a decision to send payrolls without a waiting policy change or a new bundle through a day, with a reason. After that day it holds payrolls up again.
+- **Recognition** (`recognition`, vi: "Mốc ghi nhận"): the date an element goes by, which picks its version and its params': the pay period (`period_end`) or the pay date (`pay_date`).
 - **Coverage** (vi: "Diện tham gia"): why an element is or is not paid for someone: `covered`, `covered_elsewhere`, `not_covered` or `suspended`.
 - **Jurisdiction** (vi: "Nơi áp dụng luật"): where a rule applies, as a path from the country down (`vn`, `vn.r1` for minimum wage region I). Not a language, currency or time zone.
 - **Minimum wage region** (`hrm.wage_region`, vi: "Vùng lương tối thiểu"): region I–IV of a legal entity, a legal-entity setting; decides the unemployment insurance (BHTN) ceiling.
@@ -148,7 +150,7 @@ Product description: [products/hrm.md](./products/hrm.md).
 - **Termination reason** (`reason`, vi: "Lý do nghỉ việc"): one of the fixed grounds of Article 34 of the Labour Code (stable codes such as `mutual_agreement`, `employee_resignation`, `dismissal`, `restructuring`), each deciding which allowance it pays.
 - **Severance allowance** (`severance`, vi: "Trợ cấp thôi việc"): half a month's average salary per year of service not covered by unemployment insurance, for an employee who worked at least 12 months (Article 46). **Job-loss allowance** (`job_loss`, vi: "Trợ cấp mất việc làm"): one month per such year, at least two months, when let go for restructuring (Article 47). Paid by the payroll of the termination month, untaxed and uninsured.
 - **Insurance enrolment list** (D02-LT, vi: "Danh sách tham gia, điều chỉnh BHXH, BHYT, BHTN"): a month's increases, decreases and salary adjustments of a legal entity's insured staff, found by comparing the insured salary on the posted payrolls of that month and the one before.
-- **PIT withholding return** (05/KK-TNCN, vi: "Tờ khai khấu trừ thuế TNCN"): a quarter's totals of taxable income and tax withheld of a legal entity, from its posted payrolls.
+- **PIT withholding return** (05/KK-TNCN, vi: "Tờ khai khấu trừ thuế TNCN"): a quarter's totals of taxable income and tax withheld of a legal entity, from the posted payrolls paid in it.
 - **PIT finalisation** (05/QTT-TNCN, vi: "Quyết toán thuế TNCN"): a year's totals and, for each **authorising employee** (vi: "Cá nhân ủy quyền quyết toán"; who HR recorded as having authorised the legal entity for the year, form 08/UQ-QTT-TNCN, among those it paid that year;), the year's tax due against the tax withheld; listed per employee in 05-1/BK and with dependants in 05-3/BK.
 
 ## Shared master data
