@@ -129,10 +129,10 @@ test.describe('overtime', () => {
     const e = await as(browser, login.e, '/me/requests/overtime/new', small)
     await e.getByRole('textbox', { name: /^Ngày tăng ca/ }).fill('22/09/2026')
     await e.getByRole('textbox', { name: /^Giờ ca đêm/ }).fill('2')
-    await e.getByRole('button', { name: 'Tạo bản nháp' }).click()
+    // Created and sent in one press: every overtime request has the manager's step.
+    await e.getByRole('button', { name: 'Tạo và gửi duyệt' }).click()
     await expect(heading(e, 'TC')).toBeVisible()
     const number = (await heading(e, 'TC').textContent())!
-    await e.getByRole('button', { name: 'Gửi duyệt' }).click()
     await status(e, 'Chờ duyệt')
 
     const m = await as(browser, login.m, '/inbox', small)

@@ -11,3 +11,7 @@ export class ApiError extends Error {
     this.params = params
   }
 }
+
+// isRefusal says the server answered no, so nothing was written. After any other failure (no
+// answer, a proxy's error page, a server error) the write may have gone through.
+export const isRefusal = (err: unknown) => err instanceof ApiError && err.status < 500 && err.code !== 'unexpected_error'

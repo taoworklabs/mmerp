@@ -220,7 +220,7 @@ Lines (wide section: title on top, table full width)
 
 A short request of a few fields uses `FormSection compact`: title on top, four fields to a row; on a document's page or a new document's page, two to a row like its other sections.
 
-After a successful create: toast, then the new record's page.
+After a successful create: toast, then the new record's page. Where the page offers it, "create and send" stands beside "Create draft" ([actions.md](./actions.md#lifecycle-status-changes)).
 
 ### Record create
 

@@ -696,6 +696,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/{type}/submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whether the caller may send a new document of the type, and whether that waits for approval. */
+        get: operations["get-document-type-submission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/{type}/{id}": {
         parameters: {
             query?: never;
@@ -5169,6 +5186,8 @@ export interface components {
             readonly $schema?: string;
             /** @description The latest submission; absent when never sent for approval */
             instance?: components["schemas"]["Instance"];
+            /** @description Sending the draft as it stands waits for approval; false posts it at once */
+            send_needs_approval?: boolean;
         };
         Invoice: {
             /**
@@ -9041,6 +9060,17 @@ export interface components {
             /** Format: int64 */
             warehouse_id: number;
         };
+        Submission: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/Submission.json
+             */
+            readonly $schema?: string;
+            allowed: boolean;
+            /** @enum {string} */
+            approval: "never" | "sometimes" | "always";
+        };
         TemplateInfo: {
             code: string;
             name: {
@@ -9415,6 +9445,12 @@ export interface components {
             readonly $schema?: string;
             /** @description The cancel awaits approval; the document is unchanged until then */
             held: boolean;
+            number: string;
+            /**
+             * @description The status after the transition: posted at once, or pending_approval
+             * @enum {string}
+             */
+            status: "draft" | "pending_approval" | "posted" | "cancelled";
         };
         TrialBalance: {
             /**
@@ -11376,6 +11412,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-document-type-submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Submission"];
+                };
             };
             /** @description Error */
             default: {

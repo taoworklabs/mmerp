@@ -94,7 +94,7 @@ client.setQueryData(documentKeys.attachments(sample.type, sample.id), attachment
 client.setQueryData(documentKeys.discussion(sample.type, sample.id), discussion)
 client.setQueryData(documentKeys.mentionable(sample.type, sample.id), mentionable)
 client.setQueryData(documentKeys.history(sample.type, sample.id), history)
-client.setQueryData(documentKeys.approval(sample.type, sample.id), { instance: approval })
+client.setQueryData(documentKeys.approval(sample.type, sample.id), { instance: approval, send_needs_approval: true })
 
 // SampleDocument gives the document panels (activity, approval, attachments) their sample data.
 export function SampleDocument({ children }: { children: ReactNode }) {

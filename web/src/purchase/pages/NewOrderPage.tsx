@@ -15,6 +15,7 @@ export function NewOrderPage() {
       breadcrumbs={[{ label: t('purchase.orders.title'), to: '/purchase/orders' }]}
       description={t('purchase.orders.create_description')}
       created={t('purchase.order.created')}
+      send="secondary"
     >
       {(onCreated) => <DocForm onCreated={onCreated} />}
     </CreatePage>

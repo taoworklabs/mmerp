@@ -36,6 +36,7 @@ export function NewTransferPage() {
       ]}
       description={t('hrm.transfer.create_description', { name: e.full_name })}
       created={t('hrm.transfer.created')}
+      send="secondary"
     >
       {/* The last move, which may still be ahead, is what this one follows. */}
       {(onCreated) => <TransferForm employeeId={e.id} from={history.data[0]} onCreated={onCreated} />}

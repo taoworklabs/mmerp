@@ -42,9 +42,9 @@ test('submitting a quotation with unsaved edits asks to save first and keeps the
   await signedIn(page, `/sales/quotes/${quote}`)
   const terms = page.getByRole('textbox', { name: 'Điều kiện giao hàng' })
   await terms.fill('Giao trong 3 ngày')
-  await page.getByRole('button', { name: 'Gửi duyệt' }).click()
+  await page.getByRole('button', { name: /^(Gửi duyệt|Xác nhận)$/ }).click()
 
-  await expect(page.getByRole('alert').filter({ hasText: 'Lưu thay đổi trước khi gửi duyệt hoặc rút lại.' })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'Lưu thay đổi trước khi gửi hoặc rút lại.' })).toBeVisible()
   await expect(terms).toHaveValue('Giao trong 3 ngày')
   const saved = (await (await api.get(`/api/sales/quotes/${quote}`)).json()) as { status: string }
   expect(saved.status).toBe('draft')

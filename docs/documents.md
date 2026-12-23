@@ -111,6 +111,8 @@ A module (core or product) whose write depends on a document's state, without ch
 | `Delete(ctx, ref, version)` | as `Edit` | Deletes the row |
 | `Transition(ctx, ref, version, to)` | `Can(post/cancel)`; valid transition; `version` matches; period lock | See below |
 
+Before sending, the frontend asks what it will do, so its buttons never promise an approval nobody gives: `GET /documents/{type}/{id}/approval` answers `send_needs_approval` for a draft, by resolving the rule on the saved values, and `GET /documents/{type}/submission` answers for a type before a document exists: whether the actor may send one, and whether that is approved `never`, `sometimes` or `always`. Both only inform; `Transition` decides, and its response carries the status reached.
+
 `header` holds the date, org unit, amount and the values of the declared approval fields. The module does not pass the legal entity: `record` derives it from the org unit (`iam.LegalEntityOf`). `record` checks that values have the right kind, rejects undeclared fields, then stores them in the `fields` column (jsonb). `version` is sent by the client and is the version the user is looking at. If it does not match, a conflict error is returned and the user must reload the document.
 
 `Transition` runs in this order:

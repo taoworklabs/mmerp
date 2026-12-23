@@ -3,7 +3,7 @@ import { IconArrowBackUp, IconPrinter, IconSend, IconTrash, IconX } from '@table
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import { api, unwrap } from '@/shared/api/core'
+import { api, unwrap, type TransitionResult } from '@/shared/api/core'
 import { errorText } from '@/shared/i18n'
 import { ExportButton } from '@/shared/jobs'
 import { useConfirm } from '@/shared/ui/confirm'
@@ -12,6 +12,8 @@ import { MenuAction } from '@/shared/ui/MenuAction'
 import { MoreActions } from '@/shared/ui/MoreActions'
 import { notifySuccess } from '@/shared/ui/notify'
 import { icon } from '@/shared/ui/theme'
+import { useApproval } from './ApprovalPanel'
+import { useSendText } from './send'
 import { useDocumentMutation } from './useDocumentMutation'
 
 type Props = {
@@ -31,6 +33,8 @@ type Props = {
   printKind?: string
 }
 
+type Outcome = TransitionResult & { held?: boolean }
+
 // DocumentActions draws the lifecycle buttons from allowed_actions and runs them: Submit is the
 // primary button, Delete and Cancel sit in the "…" menu, last as on a record, and ask before acting.
 // Print starts the print of the document's template.
@@ -41,16 +45,19 @@ export function DocumentActions({ docType, id, version, number, actions, listPat
   const [busy, setBusy] = useState(false)
   const unsaved = useUnsaved()
   const navigate = useNavigate()
+  const send = useSendText()
+  const approval = useApproval(docType, id)
 
   // A call answers held when an approval rule makes its action wait for approval instead.
-  async function act(action: string, call: (version: number) => Promise<{ held?: boolean } | void>) {
+  async function act(action: string, call: (version: number) => Promise<Outcome | void>) {
     // Moving on would reload the form at the new version and drop what is not saved yet.
     if (unsaved && (action === 'submit' || action === 'withdraw')) return onError(t('shared.document.save_first'))
     onError(null)
     setBusy(true)
     try {
       const out = await run(call)
-      notifySuccess(out?.held ? t('shared.document.sent_for_approval', { number }) : t(`shared.document.done.${action}`, { number }))
+      if (out?.held) notifySuccess(t('shared.document.sent_for_approval', { number }))
+      else notifySuccess(action === 'submit' && out ? send.done(docType, out) : t(`shared.document.done.${action}`, { number }))
     } catch (err) {
       onError(errorText(t, err))
     } finally {
@@ -67,7 +74,7 @@ export function DocumentActions({ docType, id, version, number, actions, listPat
     navigate(listPath, { replace: true })
   }
 
-  const destructive = async (action: 'cancel' | 'delete', call: (v: number) => Promise<{ held?: boolean } | void>) => {
+  const destructive = async (action: 'cancel' | 'delete', call: (v: number) => Promise<Outcome | void>) => {
     const label = t(`shared.document.action.${action}`)
     if (await ask({ title: label, message: t(`shared.document.confirm.${action}`, { number }), confirmLabel: label, danger: true })) await act(action, call)
   }
@@ -90,9 +97,10 @@ export function DocumentActions({ docType, id, version, number, actions, listPat
         </Button>
       )}
       {has('submit') && (
-        // Sending on is the next step of a draft, so it is the page's primary button.
-        <Button leftSection={<IconSend {...icon.button} />} disabled={busy} onClick={() => void act('submit', transition('posted'))}>
-          {t('shared.document.action.submit')}
+        // Sending on is the next step of a draft, so it is the page's primary button. It waits for
+        // its label, so nobody presses it before it says whether anyone will approve.
+        <Button leftSection={<IconSend {...icon.button} />} disabled={busy || approval.isPending} onClick={() => void act('submit', transition('posted'))}>
+          {send.action(docType, approval.data?.send_needs_approval)}
         </Button>
       )}
       {(has('delete') || has('cancel')) && (

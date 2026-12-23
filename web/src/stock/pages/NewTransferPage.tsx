@@ -14,6 +14,7 @@ export function NewTransferPage() {
       breadcrumbs={[{ label: t('stock.transfers.title'), to: '/stock/transfers' }]}
       description={t('stock.transfers.create_description')}
       created={t('stock.transfer.created')}
+      send="secondary"
     >
       {(onCreated) => <TransferForm onCreated={onCreated} />}
     </CreatePage>

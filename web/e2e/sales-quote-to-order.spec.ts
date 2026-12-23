@@ -130,7 +130,7 @@ test('customer and item, a quotation approved by the manager, printed, then orde
   expect(orderUrl.endsWith(`/sales/orders/${((await again.json()) as { id: number }).id}`)).toBe(true)
 
   // No discount above 10 % on orders' rule: sending confirms it at once.
-  await staff.getByRole('button', { name: 'Gửi duyệt' }).click()
+  await staff.getByRole('button', { name: 'Xác nhận' }).click()
   await expect(staff.getByText('Đã xác nhận').first()).toBeVisible()
   await other.goto(orderUrl)
   await expect(other.getByRole('link', { name: 'Về danh sách đơn bán hàng' })).toBeVisible()

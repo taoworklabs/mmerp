@@ -31,7 +31,7 @@
   "sales.quotes.title": "Báo giá",
   "sales.quotes.description": "Báo giá thuộc các đơn vị bạn được giao",
   "sales.quotes.create": "Lập báo giá",
-  "sales.quotes.create_description": "Lưu nháp, gửi duyệt rồi in gửi khách hàng",
+  "sales.quotes.create_description": "Lưu nháp hoặc gửi luôn, rồi in gửi khách hàng",
   "sales.quotes.back": "Về danh sách báo giá",
   "sales.quotes.empty": "Chưa có báo giá",
   "sales.quotes.empty_description": "Báo giá lập cho khách hàng hiện ở đây.",

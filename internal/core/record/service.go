@@ -327,6 +327,20 @@ func (s *Service) TypeActions(ctx context.Context, code string) ([]string, error
 	return out, nil
 }
 
+// MaySend reports whether the actor may send some document of a type, before there is one:
+// where the post permission holds anywhere, or for oneself when the subject may create.
+func (s *Service) MaySend(ctx context.Context, code string) (bool, error) {
+	t := s.types[code]
+	if gate(ctx, t, platform.ClassWrite) != nil {
+		return false, nil
+	}
+	if t.SubjectCreates {
+		return true, nil
+	}
+	sc, err := s.d.IAM.Scope(ctx, t.Product, t.Perms.of(Post))
+	return sc.Any(), err
+}
+
 // MayCreate checks the product gate and a type's create permission at the header's org
 // unit; the subject the header names may create without it if the type says so. Create
 // checks it too; a module calls it first when its own validation would tell an outsider
