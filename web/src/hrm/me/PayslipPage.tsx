@@ -28,18 +28,20 @@ export function PayslipPage() {
     <Page
       centered
       withBack
-      title={p('title')}
+      title={t('hrm.me.payslip.title', { month: formatMonthShort(s.period_start.slice(0, 7)) })}
       breadcrumbs={[list]}
-      description={`${t('hrm.print.payslip.period', { month: formatMonthShort(s.period_start.slice(0, 7)) })} · ${t('hrm.print.payslip.payroll', { number: s.number })}`}
+      description={`${s.employer_name} · ${t('hrm.print.payslip.payroll', { number: s.number })}`}
       actions={<ExportButton kind="printing.hrm.payslip" params={{ id, parts: [s.employee_id] }} label={t('hrm.me.payslips.print')} icon={IconPrinter} />}
     >
       <Stack gap="lg">
-        <FieldList
-          rows={[
-            [p('paid_days'), t('hrm.print.payslip.days_of', { paid: formatDecimal(s.paid_days), standard: s.standard_days })],
-            [p('overtime_hours'), formatDecimal(s.overtime_hours)],
-          ]}
-        />
+        <Section>
+          <FieldList
+            rows={[
+              [p('paid_days'), t('hrm.print.payslip.days_of', { paid: formatDecimal(s.paid_days), standard: s.standard_days })],
+              [p('overtime_hours'), formatDecimal(s.overtime_hours)],
+            ]}
+          />
+        </Section>
         <Section title={p('income')}>
           <FieldList rows={money(['earned', a.earned], ['overtime', a.overtime], ['unused_leave', a.unused_leave], ['adjustment', a.adjustment], ...(a.severance ? [['severance', a.severance] as [string, number]] : []), ['gross', a.gross])} />
         </Section>

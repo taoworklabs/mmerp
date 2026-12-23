@@ -68,6 +68,8 @@ function Shell({ areas }: { areas: AreaManifest[] }) {
     return () => document.removeEventListener('keydown', onKey, true)
   }, [drawer, closeDrawer])
   const wide = useMediaQuery(`(min-width: ${breakpoint.lg})`, true)
+  // Controls are taller below 1024px and fill the bar, whose top would cut a count at their corner.
+  const badge = useMediaQuery(`(min-width: ${breakpoint.md})`, true) ? 4 : 10
   // Remembered per user; until the user chooses, it collapses below 1280px.
   const [pref, setPref] = useLocalStorage<boolean | null>(`mmerp.nav.collapsed.${me.id}`, null)
   const collapsed = pref ?? !wide
@@ -128,10 +130,10 @@ function Shell({ areas }: { areas: AreaManifest[] }) {
             </Tooltip>
             <Text weight={600} truncate>{t(area?.label ?? 'shared.app.title')}</Text>
           </Group>
-          <Group gap="xs" wrap={false} className={classes.noShrink}>
+          <Group gap="xs" wrap={false} className={cx(classes.noShrink, classes.tools)}>
             {/* Every user has notifications, an inbox and background jobs, wherever they are. */}
             <Tooltip label={t('core.nav.notifications')}>
-              <Indicator label={unread} disabled={unread === 0} offset={4}>
+              <Indicator label={unread} disabled={unread === 0} offset={badge}>
                 <ActionIcon
                   render={<Link to={own('notifications')} />}
                   variant={pathname === own('notifications') ? 'light' : 'subtle'}
@@ -143,7 +145,7 @@ function Shell({ areas }: { areas: AreaManifest[] }) {
               </Indicator>
             </Tooltip>
             <Tooltip label={t('core.nav.inbox')}>
-              <Indicator label={waiting} disabled={waiting === 0} offset={4}>
+              <Indicator label={waiting} disabled={waiting === 0} offset={badge}>
                 <ActionIcon
                   render={<Link to={own('inbox')} />}
                   variant={pathname === own('inbox') ? 'light' : 'subtle'}
@@ -172,7 +174,7 @@ function Shell({ areas }: { areas: AreaManifest[] }) {
                       <Group gap="xs" wrap={false}>
                         <PersonAvatar name={me.name} />
                         <Text truncate weight={500} className={classes.accountName}>{me.name}</Text>
-                        <IconChevronDown {...icon.text} />
+                        <IconChevronDown {...icon.text} className={classes.accountMore} />
                       </Group>
                     </UnstyledButton>
                   }

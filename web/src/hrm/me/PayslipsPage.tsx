@@ -8,7 +8,7 @@ import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
 import { hrmKeys } from '../keys'
 
-type Row = { payroll_id: number; employee_id: number; employer: string; period_start: string; net: number }
+type Row = { payroll_id: number; employee_id: number; employer_name: string; period_start: string; net: number }
 
 // Someone rehired in the month they left has two payslips on one payroll.
 const href = (r: Row, rows: Row[]) =>
@@ -21,7 +21,7 @@ export function PayslipsPage() {
   const list = useQuery({ queryKey: hrmKeys.me.payslips(), queryFn: async () => (await unwrap(api.GET('/hrm/me/payslips'))) ?? [] })
   const columns = (rows: Row[]): Column<Row>[] => [
     { key: 'month', header: t('hrm.me.payslips.month'), role: 'title', render: (r) => formatMonth(r.period_start.slice(0, 7)) },
-    ...(new Set(rows.map((r) => r.employer)).size > 1 ? [{ key: 'employer', header: t('hrm.me.payslips.employer'), role: 'meta', render: (r: Row) => r.employer } as const] : []),
+    ...(new Set(rows.map((r) => r.employer_name)).size > 1 ? [{ key: 'employer', header: t('hrm.me.payslips.employer'), role: 'meta', render: (r: Row) => r.employer_name } as const] : []),
     { key: 'net', header: t('hrm.me.payslips.net'), role: 'meta', kind: 'number', render: (r) => formatNumber(r.net) },
   ]
   return (

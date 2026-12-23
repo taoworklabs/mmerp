@@ -15,6 +15,17 @@
   flex: none;
 }
 
+/* A phone's bar has room for the area's name only without the gaps and the account's chevron. */
+@media (max-width: 47.99em) {
+  .tools.tools {
+    gap: 0;
+  }
+
+  .accountMore {
+    display: none;
+  }
+}
+
 .account {
   flex: none;
   height: 2.25rem;

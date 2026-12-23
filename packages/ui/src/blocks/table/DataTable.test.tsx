@@ -122,6 +122,18 @@ describe('DataTable', () => {
     expect(opened).toHaveLength(0)
   })
 
+  it('leaves a disabled row out of selecting all', async () => {
+    await page.viewport(1300, 900)
+    const two = [rows[0]!, { ...rows[0]!, id: 2 }]
+    let selected: Set<string | number> | undefined
+    await render(
+      <DataTable columns={columns} rows={two} rowKey={(e) => e.id} label="Nhân viên" labels={labels} selection={{ selected: new Set(), onChange: (next) => (selected = next), disabled: new Set([2]) }} />,
+    )
+    await expect.element(page.getByRole('checkbox', { name: 'Chọn dòng' }).nth(1)).toHaveAttribute('aria-disabled', 'true')
+    await page.getByRole('checkbox', { name: labels.selectAll }).click()
+    expect(selected).toEqual(new Set([1]))
+  })
+
   // The parent applies a sort a render later; a second click before then must still toggle.
   it('toggles from the sort it last asked for, not the one still rendered', async () => {
     const asked: string[] = []

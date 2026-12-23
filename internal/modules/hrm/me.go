@@ -219,7 +219,7 @@ func (s *Service) MyPayslip(ctx context.Context, payrollID, employee int64) (MyP
 		if err != nil {
 			return err
 		}
-		out = MyPayslip{PayrollID: payrollID, EmployeeID: r.EmployeeID, Number: r.Number, PeriodStart: *platform.DatePtr(r.PeriodStart), StandardDays: l.Input.StandardDays,
+		out = MyPayslip{PayrollID: payrollID, EmployeeID: r.EmployeeID, Employer: r.Employer, Number: r.Number, PeriodStart: *platform.DatePtr(r.PeriodStart), StandardDays: l.Input.StandardDays,
 			PaidDays: l.Result.PaidDays.String(), OvertimeHours: l.Result.OvertimeHours.String(), Amounts: l.Result.PayrollAmounts,
 			Adjustments: []PayrollAdjustmentInput{}}
 		for _, a := range adjustments {

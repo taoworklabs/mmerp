@@ -79,7 +79,7 @@ function Authorisations({ entity, year, people, edit }: { entity: number; year: 
   const stored = new Set<string | number>(people.filter((p) => p.authorised).map((p) => p.employee_id))
   const [picked, setPicked] = useState(stored)
   // Who authorised another legal entity cannot be picked here.
-  const pickable = (ids: Set<string | number>) => new Set([...ids].filter((id) => !people.some((p) => p.employee_id === id && p.elsewhere)))
+  const elsewhere = new Set<string | number>(people.filter((p) => p.elsewhere).map((p) => p.employee_id))
   const changed = picked.size !== stored.size || [...picked].some((id) => !stored.has(id))
 
   const save = () =>
@@ -111,7 +111,7 @@ function Authorisations({ entity, year, people, edit }: { entity: number; year: 
       actions={
         edit && (
           <Group gap="xs">
-            <Button variant="default" onClick={() => setPicked(pickable(new Set(people.filter((p) => p.december).map((p) => p.employee_id))))}>
+            <Button variant="default" onClick={() => setPicked(new Set(people.filter((p) => p.december && !p.elsewhere).map((p) => p.employee_id)))}>
               {t('hrm.pit_authorisations.pick_december')}
             </Button>
             <Button disabled={!changed} onClick={() => void save()}>
@@ -127,7 +127,7 @@ function Authorisations({ entity, year, people, edit }: { entity: number; year: 
         columns={columns}
         rows={people}
         rowKey={(p) => p.employee_id}
-        selection={edit ? { selected: picked, onChange: (next) => setPicked(pickable(next)) } : undefined}
+        selection={edit ? { selected: picked, onChange: setPicked, disabled: elsewhere } : undefined}
       />
     </Section>
   )

@@ -92,7 +92,7 @@ func TestMyPayslipMatchesPrint(t *testing.T) {
 		t.Fatalf("parts %+v", parts)
 	}
 	f.check(json.Unmarshal(parts[0].Data, &want))
-	want.PayrollID, want.EmployeeID = id, f.emp
+	want.PayrollID, want.EmployeeID, want.Employer = id, f.emp, "C"
 	if !reflect.DeepEqual(got, want) || len(got.Adjustments) != 1 {
 		t.Fatalf("payslip %+v, printed %+v", got, want)
 	}

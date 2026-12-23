@@ -216,7 +216,7 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
           hint: t('hrm.employee.user_login_hint'),
           display: (v) => <RecordLink leading={<IconUserCircle {...icon.text} aria-hidden />} title={v} />,
         }),
-        ...(e?.allowed_actions.includes('view_contracts') ? [currentContract(e)] : []),
+        ...(e?.allowed_actions.includes('view_contracts') && (e.status === 'active' || e.current_contract) ? [currentContract(e)] : []),
         ...(e?.transfer
           ? [
               f.derived('transfer', {

@@ -9,6 +9,7 @@ const catalog: Record<string, string> = {
   'shared.error.network_error': 'Không kết nối được.',
   'shared.error.version_conflict': 'Bản ghi đã thay đổi.',
   'hrm.error.contract_overlaps': 'Hợp đồng trùng với hợp đồng đang hiệu lực.',
+  'hrm.error.rehire_before_left': 'Phải sau ngày {{date}}.',
   'hrm.error.invalid_leave_days': 'Số ngày nghỉ không hợp lệ: {{max}}.',
 }
 const t = ((keys: string | string[], opts?: Record<string, unknown>) => {
@@ -33,6 +34,11 @@ describe('errorText', () => {
   it('fills the parameters of a product code', () => {
     setErrorPrefixes(['hrm', 'core'])
     expect(errorText(t, new ApiError(422, 'invalid_leave_days', { max: 12 }))).toBe('Số ngày nghỉ không hợp lệ: 12.')
+  })
+
+  it('shows a date parameter the way people read it', () => {
+    setErrorPrefixes(['hrm', 'core'])
+    expect(errorText(t, new ApiError(422, 'rehire_before_left', { date: '2026-04-15' }))).toBe('Phải sau ngày 15/04/2026.')
   })
 
   it("falls back to the generic message when the owning area's wording is not loaded", () => {
