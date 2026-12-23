@@ -29,6 +29,7 @@
   "hrm.employee.status": "Trạng thái",
   "hrm.employee.status.active": "Đang làm",
   "hrm.employee.status.terminated": "Đã nghỉ việc",
+  "hrm.employee.status.leaving": "Làm đến {{date}}",
   "hrm.employee.national_id": "Số CCCD hoặc hộ chiếu",
   "hrm.employee.social_insurance_no": "Số sổ BHXH",
   "hrm.employee.tax_code": "Mã số thuế cá nhân",

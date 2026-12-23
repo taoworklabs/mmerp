@@ -30,7 +30,8 @@ export function MonthFilterChip({ label, icon, value: valueProp, defaultValue = 
   const [value, onChange] = useControllable(valueProp, defaultValue, onChangeProp)
   const [open, setOpen] = useState(false)
   const pickerRef = useRef<HTMLDivElement>(null)
-  const variant = value !== null ? 'light' : 'default'
+  const quiet = value === null
+  const variant = quiet ? 'subtle' : 'light'
   const text = value !== null ? valueText(label, value) : label
   return (
     <Button.Group className={cx(styles.chip, className)} {...props}>
@@ -39,6 +40,8 @@ export function MonthFilterChip({ label, icon, value: valueProp, defaultValue = 
           render={
             <Button
               variant={variant}
+              tone={quiet ? 'neutral' : undefined}
+              data-quiet={quiet ? '' : undefined}
               leftSection={icon}
               rightSection={value === null && <ChevronDownIcon />}
               title={value !== null ? text : undefined}

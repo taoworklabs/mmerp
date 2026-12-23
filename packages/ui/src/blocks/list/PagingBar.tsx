@@ -21,8 +21,8 @@ export interface PagingBarProps extends Omit<React.ComponentPropsWithRef<'div'>,
   navigationLabel?: string
 }
 
-// PagingBar sits under a list's table: the total on the left, the pages centred, the page size on
-// the right — all three stay put whatever the total's or the page size's own width.
+// PagingBar sits under a list's table: the total on the left, the pages centred (none when one page
+// holds everything), the page size on the right — all three stay put whatever the total's or the page size's own width.
 export function PagingBar({
   total,
   page,
@@ -39,12 +39,14 @@ export function PagingBar({
   ...props
 }: PagingBarProps) {
   if (total === 0) return null
+  const pages = Math.ceil(total / pageSize)
   return (
     <div className={cx(styles.paging, className)} {...props}>
       <Text size="sm" tone="dimmed">
         {totalText}
       </Text>
-      <Pagination total={Math.ceil(total / pageSize)} value={page} onChange={onPage} labels={labels} aria-label={navigationLabel} className={styles.pages} />
+      {/* Past the end (rows deleted, a shared link) the buttons are the way back. */}
+      {(pages > 1 || page > 1) && <Pagination total={pages} value={page} onChange={onPage} labels={labels} aria-label={navigationLabel} className={styles.pages} />}
       <Select
         aria-label={pageSizeLabel}
         data={pageSizes.map((n) => ({ value: String(n), label: pageSizeText(n) }))}

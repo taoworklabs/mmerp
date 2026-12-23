@@ -29,6 +29,7 @@
   "hrm.employee.status": "Status",
   "hrm.employee.status.active": "Active",
   "hrm.employee.status.terminated": "Terminated",
+  "hrm.employee.status.leaving": "Until {{date}}",
   "hrm.employee.national_id": "National ID or passport number",
   "hrm.employee.social_insurance_no": "Social insurance book number",
   "hrm.employee.tax_code": "Personal tax code",

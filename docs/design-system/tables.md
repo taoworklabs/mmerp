@@ -16,9 +16,10 @@ Every table is `DataTable` (`@/shared/ui/DataTable`); a list screen is `ListPage
 ## Filter bar
 
 - The search box, then one **filter chip** per filter, `xs` (8px) apart, 30px tall; saved views and columns (`tools`) sit at the bar's right end. Order: search, then the record's own choices (status, type), then its dimensions (org unit, legal entity), then the period.
-- A chip is a `default` button named after the filter, with the 18px icon of any page-level button (it takes the icon component and sizes it) and a 16px chevron. Picking a value turns it into "Name: value", tinted (`variant="light"`), with its own ✕ that clears just that filter; a value too long for the chip (320px at most) ends in "…" and shows whole on hover. A filter that always holds a value (the legal entity of settings, a calendar's year: `clearable={false}`) keeps the plain look and has no ✕.
-- An on/off filter ("Expiring in 30 days", "Only failed") is a `Button` that turns `variant="light"` with `aria-pressed` while on.
-- While any filter is set, "Clear filters" (a `default` button) ends the chips: the page passes `onClearFilters` only then, and it resets every filter, search included. `useListParams` gives the page a `filterBar`: `active` (a filter is off its default), `clear`, and `bind(key)`, the `value`/`onChange` pair a chip takes.
+- Only what narrows the list stands out. A chip not set is a quiet word with no edge (`subtle`, grey, weight 400) named after the filter, with the 18px icon of any page-level button (it takes the icon component and sizes it) and a 16px chevron. Picking a value turns it into "Name: value", tinted (`variant="light"`), with its own ✕ that clears just that filter; a value too long for the chip (320px at most) ends in "…" and shows whole on hover. A filter that always holds a value (the legal entity of settings, a calendar's year: `clearable={false}`) is outlined and has no ✕. Views and Columns are as quiet as an unset chip.
+- An on/off filter ("Expiring in 30 days", "Only failed") is a `Button` that turns `variant="light"` with `aria-pressed` while on, and is quiet while off.
+- While any filter is set, "Clear filters" (as quiet as an unset chip) ends the chips: the page passes `onClearFilters` only then, and it resets every filter, search included. `useListParams` gives the page a `filterBar`: `active` (a filter is off its default), `clear`, and `bind(key)`, the `value`/`onChange` pair a chip takes.
+- A list with filters asked for less often passes them as `moreFilters` (the employee list: job title, manager): "+ Bộ lọc" ends the bar, its menu adds a filter's chip and holds "Clear filters" in place of the button. A filter that is set always shows its chip.
 - When the bar is full the search box narrows first (down to 160px); chips keep their full text and wrap to a second line rather than truncate. Below 1024px the search box takes a line of its own and the chips wrap under it, on the page; there is no filter drawer.
 
 | Filter | Component |
@@ -81,7 +82,7 @@ Every column has a `kind`, what it holds (`text`, the default, is left out); `Da
 | `code` | Document numbers, employee or customer codes, logins, tax codes, phones | `dimmed`, tabular figures | One line |
 | `date` | Dates, periods, months (`formatDate`, `formatMonthShort`: 08/2026), date and time | `dimmed`, tabular figures | One line |
 | `number` | Quantities, money, rates | Right-aligned, tabular figures; money in minor units through `formatNumber`, the unit in the header ("Đơn giá (đ)") | One line |
-| `status` | `DocumentStatus`, `StatusBadge` | The badge | One line |
+| `status` | `DocumentStatus`, `StatusBadge`, a `defineState` column | The badge, or a dot and text | One line |
 
 Spare room goes to every column in proportion to its content, so the gaps between columns stay even.
 
@@ -92,6 +93,10 @@ Spare room goes to every column in proportion to its content, so the gaps betwee
 | Results (net pay, total) | Last of the figures, `strong: true` |
 
 - A zero in a `number` column and an empty cell show "–" in `dimmed` (a total row leaves an empty cell blank), so the eye stops on cells that hold something; render `''`, never a dash of your own. A width the user dragged wins over the kind's.
+- A column of people, records, states or contacts comes from its definition: `valueColumn(employee.as('primary'), { …, value: (row) => … })` (`components.md`).
+- A phone or an email is written out, to be read, selected and copied; its copy button shows on hover or focus. Ending a selection does not open the row.
+- A department is its name; when another in sight has the same one, its parent follows (`sharedNames`).
+- `optional: true` leaves a column out until the user turns it on under "Cột": for what is useful but would make the list scroll sideways at 1280px.
 - Each column declares its `role` for the card layout below 1024px: `title`, `status`, `meta` (a line under the title) or `hidden`.
 - `sortable: true` only where the API sorts; sorting is server-side; the header button toggles ascending/descending.
 - Headers hold only the label and the sort button; no filters or buttons in headers.
@@ -148,6 +153,7 @@ const [selected, setSelected] = useState<Set<string | number>>(new Set())
 ## Paging
 
 - Server-side, 50 rows by default, 20/50/100 to choose; one bar under the table: total count on the left, pages in the centre (ghost buttons, the current page filled primary), the page size on the right as a ghost select (no edge or fill until hovered).
+- One page has no page buttons; the total and the page size stay.
 - Small admin lists (users, org units) load whole without paging.
 - Feeds (notifications) use a "Load more" button.
 - Reconciliation tables load whole inside a capped scroll area (a list page's frame, or `maxHeight="70dvh"` on a document page) so group and grand totals are never split across pages.

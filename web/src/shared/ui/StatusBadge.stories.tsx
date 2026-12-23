@@ -1,5 +1,6 @@
 import { Group } from '@mmerp/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { IconCalendarEvent } from '@tabler/icons-react'
 import { StatusBadge } from './StatusBadge'
 
 const meta: Meta<typeof StatusBadge> = {
@@ -24,6 +25,8 @@ export default meta
 type Story = StoryObj<typeof StatusBadge>
 
 export const Default: Story = {}
+
+export const WithIcon: Story = { args: { tone: 'warning', icon: IconCalendarEvent, children: 'Làm đến 31/12/2026' } }
 
 // Every tone, each for one meaning: a record's state or progress.
 export const Tones: Story = {

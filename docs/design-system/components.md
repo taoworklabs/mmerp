@@ -81,7 +81,17 @@ Where each one goes, and how many per place: `actions.md`.
 | `DocumentStatus` (`shared/document`) | A document's `draft` / `pending_approval` / `posted` / `cancelled`. Colours are fixed: neutral, warning, success, danger. A document type may rename the label (`<doc_type>.status.<status>`), never recolour it |
 | `StatusBadge tone=…` (`shared/ui/StatusBadge`) | A catalog record's state or a module's own progress: `success`, `neutral`, `info`, `warning`, `danger` |
 
-Both render a tinted badge: 20px tall, 12px text, weight 500, radius 4, sentence case, no dot, no icon. The label always names the state. The badge is a `span`, so it may sit inside a sentence (the activity feed's "moved to Pending"). Module progress (delivery, payment, ordered) uses `neutral` or `info`, so the four document colours keep their meaning; the area wraps it in its own small component (e.g. `sales/components/DocProgress.tsx`).
+Both render a tinted badge: 20px tall, 12px text, weight 500, radius 4, sentence case, no dot; `StatusBadge` takes an `icon` where the state asks for attention. The label always names the state. The badge is a `span`, so it may sit inside a sentence (the activity feed's "moved to Pending"). Module progress (delivery, payment, ordered) uses `neutral` or `info`, so the four document colours keep their meaning; the area wraps it in its own small component (e.g. `sales/components/DocProgress.tsx`).
+
+A table says a state through its definition (`defineState`, `@/shared/value`), which decides between a dot and a badge:
+
+| The state | In a table, or on a line under a title | On the record's own page |
+| --- | --- | --- |
+| Asks nothing of anyone (at work, cancelled, waiting for someone else) | `DotLabel`: a dot and its name | A badge |
+| Waits for the viewer, or for someone not known | A badge; to the viewer in words of its own ("Chờ bạn duyệt") | The same |
+| Carries a notice the module judged (`warning`, `critical`) | The notice's own badge with an icon, first when critical; an action asked of the viewer stays beside it | Both |
+
+Lists not yet moved to definitions keep `StatusBadge` in every row.
 
 A document list filters by status with `DocumentStatusFilter` (`shared/document`). Any other status label outside the badge comes from `useStatusLabel()` (`shared/document`): `label(docType, status)`, with the same `docType` the area passes to `DocumentStatus` (its record type, e.g. `docTypeOf(kind)` in sales).
 
@@ -146,9 +156,9 @@ To switch between views of one feed (an activity feed's All · Comments · Chang
 
 | Component | Use |
 | --- | --- |
-| `DataTable` | Every table. Columns declare `role` (`title`, `status`, `meta`, `hidden`), `kind` (`text`, the default, `person`, `code`, `date`, `number`, `status`: look and width), `sortable`, `band`, `strong`, `width`; a zero figure or an empty cell shows "–". Framed (1px `border`, radius 6) wherever it is part of a page; as a list page's whole content it fills the page unframed (`ListPage` drops the frame); rows 40px, header 36px on the table header tone (12px, 600) over a rule, row hover tint, cards below 1024px or with `cards` (a narrow place that must not scroll sideways). Props: `href` (first column links the row), `onRowClick` (side panel, settings modal), `menu` (row "…"), `selection` (checkbox column), `onResize` (drag or ←/→ on a column edge), `group`, `footer`, `maxHeight` (without it the table takes the height its parent gives, e.g. a list page's frame). Rules in `tables.md` |
+| `DataTable` | Every table. Columns declare `role` (`title`, `status`, `meta`, `hidden`), `kind` (`text`, the default, `person`, `code`, `date`, `number`, `status`: look and width), `sortable`, `band`, `strong`, `width`; a zero figure or an empty cell shows "–". Framed (1px `border`, radius 6) wherever it is part of a page; as a list page's whole content it fills the page unframed (`ListPage` drops the frame); rows 40px, header 36px on the table header tone (12px, 600) over a rule, row hover tint, cards below 1024px or with `cards` (a narrow place that must not scroll sideways). Props: `href` (first column links the row), `onRowClick` (side panel, settings modal), `menu` (row "…"), `selection` (checkbox column), `onResize` (drag or ←/→ on a column edge), `group`, `footer`, `muted` (rows that step back in the placeholder colour, only where the list is about the others: who left among who works here, never in a list of who left), `maxHeight` (without it the table takes the height its parent gives, e.g. a list page's frame). Rules in `tables.md` |
 | `TreeList` | A hierarchy (the org tree): rows 36px joined to their parent by guide lines, each branch folds (all open at first; from 1024px a folded one says how many units sit directly under it). Props: `nodes` (nested), `render` (the name), `meta` (quiet facts after it), `menu` (row "…"), `toggleLabel`. Unframed; below 1024px rows and toggles are 44px and `meta` is left out |
-| `ListPage` | `tabs` (ways to view the same list, e.g. tree and table: a `Tabs` element under the header, its line replacing the header rule; the choice is on the URL), `filters` (left), `onClearFilters` (given while a filter is set: "Clear filters" ends the chips), `tools` (right: `useListView().tools`), `bulk` (replaces the bar while rows are selected), `list` (the list query, the `DataTable` props but `rows`, the `empty` and `noResults` texts and `paging`: it shows loading, error, empty, no results with "Clear filters", or the table, then the paging bar; children come before it). From 1024px it fills the window and only its content scrolls |
+| `ListPage` | `leading` (a `ListIcon`: the list's menu icon, 40px), `tabs` (ways to view the same list, e.g. tree and table: a `Tabs` element under the header, its line replacing the header rule; the choice is on the URL), `filters` (left), `moreFilters` (behind "+ Bộ lọc", see `tables.md`), `onClearFilters` (given while a filter is set: "Clear filters" ends the chips), `tools` (right: `useListView().tools`), `bulk` (replaces the bar while rows are selected), `list` (the list query, the `DataTable` props but `rows`, the `empty` and `noResults` texts and `paging`: it shows loading, error, empty, no results with "Clear filters", or the table, then the paging bar; children come before it). From 1024px it fills the window and only its content scrolls |
 | `useListView(listKey, columns)` | The user's saved views and column choices for a list, stored on the server; returns `columns`, `onResize`, `tools` |
 | `BulkBar` | "N selected", the bulk actions (children), Clear selection |
 | `SidePanel` + `usePeek` | Read-only preview of a list row on the right, 480px, not modal, with "Open full page"; the open id on the URL (`?peek=`) |
@@ -171,6 +181,8 @@ To switch between views of one feed (an activity feed's All · Comments · Chang
 | `TileGrid`, `LinkTile` | The home page: a destination each |
 | `CountList`, `CountRow` | Overview pages: a figure a row, opening the list it counts; loading without `value`, failed with `onRetry` |
 | `PersonName`, `PersonAvatar` | A person: initials on a colour derived from the name, round |
+| `defineEntity`, `defineState`, `phone`, `email`, `code`, `valueColumn` (`@/shared/value`) | What a value is, said once (`<area>/values.ts`, or `shared/master` for master data), and the table column showing it. An entity declares what tells its records apart (`name-first`, `code-first`, `name-only`, `code-only`), whether it is a person, and its own link; a page says only the part it plays (`as('primary' \| 'reference' \| 'metadata')`). A page never picks the avatar, icon, colour, weight or badge. A missing value says why: absent ("–"), not applicable, no permission |
+| `DotLabel` | A state as an 8px dot and its name; used through `defineState` |
 | `OrgUnitName`, `OrgUnitIcon` | An org unit with its kind icon (square, radius 4); `OrgUnitIcon` is the kind's tinted icon alone (`size`) |
 
 ## Detail pages (`shared/detail`)

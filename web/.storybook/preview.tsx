@@ -25,7 +25,7 @@ function start() {
 }
 
 // Each story gets what the app gives a screen: the user, a fresh query cache, a router, toasts.
-const app: Decorator = (Story, { globals }) => {
+const app: Decorator = (Story, { globals, parameters }) => {
   const locale = (globals.locale ?? 'vi') as Locale
   if (i18n.language !== locale) void i18n.changeLanguage(locale)
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -34,7 +34,7 @@ const app: Decorator = (Story, { globals }) => {
       <MeProvider me={me}>
         <Toasts />
         {/* A data router, as in the app: a page's leave guard blocks navigation through it. */}
-        <RouterProvider router={createMemoryRouter([{ path: '*', element: <Story /> }])} />
+        <RouterProvider router={createMemoryRouter([{ path: '*', element: <Story /> }], { initialEntries: [(parameters.url as string | undefined) ?? '/'] })} />
       </MeProvider>
     </QueryClientProvider>
   )
@@ -63,6 +63,8 @@ const preview: Preview = {
     viewport: {
       options: {
         desktop: { name: 'Desktop', styles: { width: '1300px', height: '800px' }, type: 'desktop' },
+        w1440: { name: '1440px', styles: { width: '1440px', height: '900px' }, type: 'desktop' },
+        w1280: { name: '1280px', styles: { width: '1280px', height: '760px' }, type: 'desktop' },
         tablet: { name: 'Below 1024px', styles: { width: '900px', height: '700px' }, type: 'tablet' },
         mobile: { name: 'Mobile', styles: { width: '375px', height: '740px' }, type: 'mobile' },
       },

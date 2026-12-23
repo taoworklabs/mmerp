@@ -3,6 +3,7 @@
   /* A badge in a column stack must not stretch to the row width. */
   width: fit-content;
   align-items: center;
+  gap: var(--mmerp-space-xxs);
   max-width: 100%;
   min-height: 20px;
   overflow: hidden;
