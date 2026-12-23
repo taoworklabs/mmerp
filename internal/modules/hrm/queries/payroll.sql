@@ -33,7 +33,7 @@ JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id;
 
 -- name: SavePayrollResult :exec
-UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = @inputs_hash WHERE id = @id;
+UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = @inputs_hash, policy = @policy WHERE id = @id;
 
 -- name: ClearPayrollComputed :exec
 UPDATE hrm.payrolls SET computed_at = NULL WHERE id = $1;

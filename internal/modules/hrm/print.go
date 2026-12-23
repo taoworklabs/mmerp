@@ -9,6 +9,8 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/printing"
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
@@ -21,7 +23,7 @@ func (s *Service) registerPrints() {
 		},
 		Data: s.contractPrint, Layouts: []printing.Layout{contractLayout1, signed(contractLayout1)}})
 	s.d.Printing.Register(printing.Template{Code: "hrm.payslip", Name: "hrm.print.payslip.name", DocType: payrollType,
-		Data: s.payslips, Owner: s.payslipOwner, Layouts: []printing.Layout{payslipLayout1}})
+		Data: s.payslips, Owner: s.payslipOwner, Layouts: []printing.Layout{payslipLayout1, payslipLayout2}})
 	s.registerTerminationPrint()
 	s.registerTransferPrint()
 }
@@ -153,6 +155,14 @@ func contractLayout1(p *printing.Page, raw json.RawMessage) error {
 
 // payslipPrint is what one employee's payslip shows; frozen as is once the payroll is posted.
 type payslipPrint struct {
+	payslipHeader
+	Amounts pay.Amounts `json:"amounts"`
+	// Names of the contributions and taxes by code and language: a frozen payslip prints in
+	// the language of its first print.
+	Names map[string]map[string]string `json:"names"`
+}
+
+type payslipHeader struct {
 	Number        string                   `json:"number"`
 	PeriodStart   string                   `json:"period_start"`
 	Employer      printing.LegalEntity     `json:"employer"`
@@ -162,8 +172,13 @@ type payslipPrint struct {
 	StandardDays  int                      `json:"standard_days"`
 	PaidDays      string                   `json:"paid_days"`
 	OvertimeHours string                   `json:"overtime_hours"`
-	Amounts       PayrollAmounts           `json:"amounts"`
 	Adjustments   []PayrollAdjustmentInput `json:"adjustments"`
+}
+
+// payslipPrintV1 is a payslip frozen before items.
+type payslipPrintV1 struct {
+	payslipHeader
+	Amounts vn.AmountsV1 `json:"amounts"`
 }
 
 // payslips reads one payslip per employee of a computed payroll, by department then code:
@@ -200,15 +215,19 @@ func (s *Service) payslips(ctx context.Context, id int64) ([]printing.Part, erro
 	for _, t := range totals {
 		units[t.OrgUnitID] = t.OrgUnitName
 	}
+	names, err := elementNames(p.Policy)
+	if err != nil {
+		return nil, err
+	}
 	parts := make([]printing.Part, 0, len(lines))
 	for _, t := range totals {
 		for _, l := range lines {
 			if l.OrgUnitID != t.OrgUnitID {
 				continue
 			}
-			slip := payslipPrint{Number: d.Number, PeriodStart: *platform.DatePtr(p.PeriodStart), Employer: employer,
+			slip := payslipPrint{Names: names, Amounts: l.Amounts, payslipHeader: payslipHeader{Number: d.Number, PeriodStart: *platform.DatePtr(p.PeriodStart), Employer: employer,
 				EmployeeCode: l.EmployeeCode, EmployeeName: l.EmployeeName, OrgUnit: units[l.OrgUnitID], StandardDays: l.StandardDays,
-				PaidDays: l.PaidDays, OvertimeHours: l.OvertimeHours, Amounts: l.PayrollAmounts, Adjustments: []PayrollAdjustmentInput{}}
+				PaidDays: l.PaidDays, OvertimeHours: l.OvertimeHours, Adjustments: []PayrollAdjustmentInput{}}}
 			for _, a := range adjustments {
 				if a.EmployeeID == l.EmployeeID {
 					slip.Adjustments = append(slip.Adjustments, a.PayrollAdjustmentInput)
@@ -224,14 +243,9 @@ func (s *Service) payslips(ctx context.Context, id int64) ([]printing.Part, erro
 	return parts, nil
 }
 
-// payslipLayout1 prints one employee's pay: attendance, earnings, deductions, net pay.
-func payslipLayout1(p *printing.Page, raw json.RawMessage) error {
-	var s payslipPrint
-	if err := json.Unmarshal(raw, &s); err != nil {
-		return err
-	}
+// payslipHead prints whose pay it is and the attendance; it returns the payslip's own words.
+func payslipHead(p *printing.Page, s payslipHeader) func(string) string {
 	t := func(k string) string { return p.T("hrm.print.payslip."+k, nil) }
-	a := s.Amounts
 	p.Title(t("title"))
 	p.Center(p.T("hrm.print.payslip.period", map[string]any{"month": p.Month(s.PeriodStart)}))
 	p.Center(p.T("hrm.print.payslip.payroll", map[string]any{"number": s.Number}))
@@ -242,7 +256,33 @@ func payslipLayout1(p *printing.Page, raw json.RawMessage) error {
 	p.Field(t("org_unit"), s.OrgUnit)
 	p.Field(t("paid_days"), p.T("hrm.print.payslip.days_of", map[string]any{"paid": p.Decimal(s.PaidDays), "standard": s.StandardDays}))
 	p.Field(t("overtime_hours"), p.Decimal(s.OvertimeHours))
-	cols := []printing.Column{{Title: t("item"), Share: 0.7}, {Title: t("amount"), Share: 0.3, Right: true}}
+	return t
+}
+
+// payslipFoot prints the adjustments by period, then the net pay.
+func payslipFoot(p *printing.Page, s payslipHeader, net int64, t func(string) string) {
+	if len(s.Adjustments) > 0 {
+		p.Heading(t("adjustments"))
+		for _, adj := range s.Adjustments {
+			p.Field(p.Month(adj.SourcePeriod+"-01"), p.Money(adj.Amount)+" · "+adj.Reason)
+		}
+	}
+	p.Table([]printing.Column{{Share: 0.7}, {Share: 0.3, Right: true}}, [][]string{{t("net"), p.Money(net)}}, true)
+	p.Text(t("currency"))
+}
+
+func payslipTable(t func(string) string) []printing.Column {
+	return []printing.Column{{Title: t("item"), Share: 0.7}, {Title: t("amount"), Share: 0.3, Right: true}}
+}
+
+// payslipLayout1 prints a payslip whose first print was before items.
+func payslipLayout1(p *printing.Page, raw json.RawMessage) error {
+	var s payslipPrintV1
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return err
+	}
+	a := s.Amounts
+	t := payslipHead(p, s.payslipHeader)
 	row := func(k string, v int64) []string { return []string{t(k), p.Money(v)} }
 	p.Heading(t("income"))
 	income := [][]string{row("earned", a.Earned), row("overtime", a.Overtime), row("unused_leave", a.UnusedLeave),
@@ -250,9 +290,9 @@ func payslipLayout1(p *printing.Page, raw json.RawMessage) error {
 	if a.Severance != 0 {
 		income = slices.Insert(income, 4, row("severance", a.Severance))
 	}
-	p.Table(cols, income, true)
+	p.Table(payslipTable(t), income, true)
 	p.Heading(t("deductions"))
-	p.Table(cols, [][]string{row("social_insurance", a.SocialInsurance), row("health_insurance", a.HealthInsurance),
+	p.Table(payslipTable(t), [][]string{row("social_insurance", a.SocialInsurance), row("health_insurance", a.HealthInsurance),
 		row("unemployment_insurance", a.UnemploymentIns), row("income_tax", a.IncomeTax),
 		row("total_deductions", a.SocialInsurance+a.HealthInsurance+a.UnemploymentIns+a.IncomeTax)}, true)
 	p.Heading(t("tax"))
@@ -261,13 +301,59 @@ func payslipLayout1(p *printing.Page, raw json.RawMessage) error {
 	p.Field(t("personal_deduction"), p.Money(a.PersonalDeduction))
 	p.Field(t("dependent_deduction"), p.Money(a.DependentDeduction))
 	p.Field(t("taxable"), p.Money(a.Taxable))
-	if len(s.Adjustments) > 0 {
-		p.Heading(t("adjustments"))
-		for _, adj := range s.Adjustments {
-			p.Field(p.Month(adj.SourcePeriod+"-01"), p.Money(adj.Amount)+" · "+adj.Reason)
-		}
-	}
-	p.Table([]printing.Column{{Share: 0.7}, {Share: 0.3, Right: true}}, [][]string{row("net", a.Net)}, true)
-	p.Text(t("currency"))
+	payslipFoot(p, s.payslipHeader, a.Net, t)
 	return nil
+}
+
+// payslipLayout2 prints a payslip item by item: earnings, what is withheld, what the
+// contributions and the tax were worked out on, net pay.
+func payslipLayout2(p *printing.Page, raw json.RawMessage) error {
+	s, err := readPayslip(raw)
+	if err != nil {
+		return err
+	}
+	t := payslipHead(p, s.payslipHeader)
+	name := func(code string) string {
+		if n := s.Names[code]; n != nil {
+			return nameIn(n, p.Locale())
+		}
+		return t(code)
+	}
+	of := func(classes ...pay.ItemClass) [][]string {
+		var rows [][]string
+		for _, c := range classes {
+			for _, i := range s.Amounts.Items {
+				// The allowance on leaving shows only to who gets one.
+				if i.Class == c && (i.Code != vn.SeverancePay || i.Amount != 0) {
+					rows = append(rows, []string{name(i.Code), p.Money(i.Amount)})
+				}
+			}
+		}
+		return rows
+	}
+	p.Heading(t("income"))
+	p.Table(payslipTable(t), append(of(pay.EarningItem), []string{t("gross"), p.Money(s.Amounts.Gross)}), true)
+	p.Heading(t("deductions"))
+	p.Table(payslipTable(t), append(of(pay.ContributionItem, pay.TaxItem), []string{t("total_deductions"), p.Money(s.Amounts.Gross - s.Amounts.Net)}), true)
+	p.Heading(t("tax"))
+	for _, r := range of(pay.ContributionBaseItem, pay.TaxBaseItem) {
+		p.Field(r[0], r[1])
+	}
+	payslipFoot(p, s.payslipHeader, s.Amounts.Net, t)
+	return nil
+}
+
+// readPayslip reads a payslip's print data; one frozen before items and never printed takes
+// the current layout too.
+func readPayslip(raw json.RawMessage) (payslipPrint, error) {
+	var s payslipPrint
+	if err := json.Unmarshal(raw, &s); err != nil || s.Amounts.Items != nil {
+		return s, err
+	}
+	var old payslipPrintV1
+	if err := json.Unmarshal(raw, &old); err != nil {
+		return s, err
+	}
+	names, err := elementNames(nil)
+	return payslipPrint{payslipHeader: old.payslipHeader, Amounts: old.Amounts.Amounts(), Names: names}, err
 }

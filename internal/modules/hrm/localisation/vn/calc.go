@@ -1,7 +1,7 @@
 package vn
 
 import (
-	"fmt"
+	"errors"
 
 	"github.com/shopspring/decimal"
 
@@ -58,7 +58,7 @@ type PayInput struct {
 
 // PayResult is one employee's pay, with the overtime hours and the warnings it raised.
 type PayResult struct {
-	PayrollAmounts
+	pay.Amounts
 	PaidDays      decimal.Decimal `json:"paid_days"`
 	OvertimeHours decimal.Decimal `json:"overtime_hours"`
 	// overtime_month_limit, overtime_year_limit: hours past the tax-free limits;
@@ -167,11 +167,10 @@ func Calc(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayResul
 	})
 
 	cases := make([]pay.Case, len(in))
+	exempt := make([]int64, len(in))
 	for i, x := range in {
-		a := &out[i].PayrollAmounts
-		a.Earned, a.Overtime, a.UnusedLeave, a.Adjustment, a.Severance = earned[i], ot[i], leave[i], x.Adjustment, sev[i]
-		a.Gross = a.Earned + a.Overtime + a.UnusedLeave + a.Adjustment + a.Severance
-		a.Exempt = exemptOT[i] + a.UnusedLeave + taxFree[i] + a.Severance
+		gross := earned[i] + ot[i] + leave[i] + x.Adjustment + sev[i]
+		exempt[i] = exemptOT[i] + leave[i] + taxFree[i] + sev[i]
 		for _, s := range x.Segments {
 			out[i].PaidDays = out[i].PaidDays.Add(s.PaidDays)
 		}
@@ -180,7 +179,7 @@ func Calc(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayResul
 			personal = decimal.Zero
 		}
 		cases[i] = pay.Case{Jurisdiction: policy.Jurisdiction(),
-			Amounts: map[string]decimal.Decimal{"vn.insured": Insured(x.InsuredTerms), "vn.taxable": decimal.NewFromInt(a.Gross - a.Exempt)},
+			Amounts: map[string]decimal.Decimal{"vn.insured": Insured(x.InsuredTerms), "vn.taxable": decimal.NewFromInt(gross - exempt[i])},
 			Facts: map[string]decimal.Decimal{"unpaid_days": x.UnpaidDays, "personal_allowances": personal,
 				"dependents": decimal.NewFromInt(int64(x.Dependents))}}
 	}
@@ -188,41 +187,50 @@ func Calc(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayResul
 	if err != nil {
 		return nil, err
 	}
-	for i := range out {
-		a := &out[i].PayrollAmounts
+	for i, x := range in {
+		items := []pay.PayItem{{Code: Earned, Class: pay.EarningItem, Amount: earned[i]}, {Code: Overtime, Class: pay.EarningItem, Amount: ot[i]},
+			{Code: UnusedLeavePay, Class: pay.EarningItem, Amount: leave[i]}, {Code: Adjustment, Class: pay.EarningItem, Amount: x.Adjustment},
+			{Code: Exempt, Class: pay.TaxBaseItem, Amount: exempt[i]}}
+		var employer []pay.PayItem
 		for _, r := range results[i] {
-			if err := a.set(r); err != nil {
-				return nil, err
-			}
+			items, employer = append(items, withheld(r)...), append(employer, onTop(r)...)
 		}
-		a.Net = a.Gross - a.EmployeeInsurance() - a.IncomeTax
-		a.Cost = a.Gross + a.EmployerInsurance()
+		items = append(append(items, employer...), pay.PayItem{Code: SeverancePay, Class: pay.EarningItem, Amount: sev[i]})
+		out[i].Amounts = pay.NewAmounts(items)
 	}
 	return out, nil
 }
 
-// set puts one element's result in its column.
-func (a *PayrollAmounts) set(r pay.Result) error {
-	switch r.Element {
-	case "vn.si":
+// withheld is what the employee pays of an element, after what explains it.
+func withheld(r pay.Result) []pay.PayItem {
+	own := pay.PayItem{Code: r.Element, Class: pay.ContributionItem, Amount: r.Employee}
+	switch {
+	case r.Element == SocialInsurance:
 		// The insured salary, before the cap; none in a month without contributions.
+		base := pay.PayItem{Code: InsuredSalary, Class: pay.ContributionBaseItem}
 		if r.Coverage == pay.Covered {
-			a.InsuranceBase = platform.Round(r.Amount)
+			base.Amount = platform.Round(r.Amount)
 		}
-		a.SocialInsurance, a.EmployerSocial = r.Employee, r.Employer
-	case "vn.hi":
-		a.HealthInsurance, a.EmployerHealth = r.Employee, r.Employer
-	case "vn.ui":
-		a.UnemploymentIns, a.EmployerUnemploy = r.Employee, r.Employer
-	case "vn.union":
-		a.EmployerUnion = r.Employer
-	case "vn.pit":
-		a.PersonalDeduction, a.DependentDeduction = r.Allowances[0], r.Allowances[1]
-		a.Taxable, a.IncomeTax = platform.Round(r.Base), r.Employee
-	default:
-		return fmt.Errorf("vn: no column for %s", r.Element)
+		return []pay.PayItem{base, own}
+	case r.Element == UnionFee:
+		return nil // the employer's alone
+	case r.Element == IncomeTax:
+		return []pay.PayItem{{Code: PersonalDeduction, Class: pay.TaxBaseItem, Amount: r.Allowances[0]},
+			{Code: DependentDeduction, Class: pay.TaxBaseItem, Amount: r.Allowances[1]},
+			{Code: Taxable, Class: pay.TaxBaseItem, Amount: platform.Round(r.Base)},
+			{Code: r.Element, Class: pay.TaxItem, Amount: r.Employee}}
+	case r.Class == pay.Tax:
+		own.Class = pay.TaxItem
 	}
-	return nil
+	return []pay.PayItem{own}
+}
+
+// onTop is what the employer pays of an element.
+func onTop(r pay.Result) []pay.PayItem {
+	if r.Class == pay.Tax {
+		return nil
+	}
+	return []pay.PayItem{{Code: r.Element, Class: pay.EmployerItem, Amount: r.Employer}}
 }
 
 // otLimits are the overtime hours free of tax and the hours a day's pay is for.
@@ -236,6 +244,9 @@ func overtimeLimits(p *pay.Policy) (l otLimits, err error) {
 		if *x.into, err = p.Number(x.id); err != nil {
 			return l, err
 		}
+	}
+	if l.perDay.IsZero() {
+		return l, errors.New("vn: a day of no hours has no hourly rate")
 	}
 	return l, nil
 }

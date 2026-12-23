@@ -3,13 +3,14 @@ import { IconPrinter } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router'
-import { api, unwrap } from '@/shared/api/hrm'
+import { api, unwrap, type PayColumn } from '@/shared/api/hrm'
 import { formatDecimal, formatMoney, formatMonth, formatMonthShort } from '@/shared/i18n'
 import { ExportButton } from '@/shared/jobs'
 import { loaded } from '@/shared/ui/loaded'
 import { Page } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
 import { hrmKeys } from '../keys'
+import { itemAmount, itemName, shown } from '../payItems'
 
 // PayslipPage shows one payslip with the sections of the printed one, and its PDF.
 export function PayslipPage() {
@@ -23,7 +24,12 @@ export function PayslipPage() {
   const s = state.data
   const a = s.amounts
   const p = (k: string) => t(`hrm.print.payslip.${k}`)
-  const money = (...keys: [string, number][]) => keys.map(([k, v]) => [p(k), formatMoney(v)] as [string, string])
+  const of = (...classes: PayColumn['class'][]) =>
+    classes.flatMap((k) =>
+      shown(s.columns, a)
+        .filter((c) => c.class === k)
+        .map((c) => [itemName(t, 'hrm.print.payslip', c), formatMoney(itemAmount(a, c))] as [string, string]),
+    )
   return (
     <Page
       centered
@@ -43,23 +49,13 @@ export function PayslipPage() {
           />
         </Section>
         <Section title={p('income')}>
-          <FieldList rows={money(['earned', a.earned], ['overtime', a.overtime], ['unused_leave', a.unused_leave], ['adjustment', a.adjustment], ...(a.severance ? [['severance', a.severance] as [string, number]] : []), ['gross', a.gross])} />
+          <FieldList rows={[...of('earning'), [p('gross'), formatMoney(a.gross)]]} />
         </Section>
         <Section title={p('deductions')}>
-          <FieldList
-            rows={money(
-              ['social_insurance', a.social_insurance],
-              ['health_insurance', a.health_insurance],
-              ['unemployment_insurance', a.unemployment_insurance],
-              ['income_tax', a.income_tax],
-              ['total_deductions', a.social_insurance + a.health_insurance + a.unemployment_insurance + a.income_tax],
-            )}
-          />
+          <FieldList rows={[...of('contribution', 'tax'), [p('total_deductions'), formatMoney(a.gross - a.net)]]} />
         </Section>
         <Section title={p('tax')}>
-          <FieldList
-            rows={money(['insurance_base', a.insurance_base], ['exempt', a.exempt], ['personal_deduction', a.personal_deduction], ['dependent_deduction', a.dependent_deduction], ['taxable', a.taxable])}
-          />
+          <FieldList rows={of('contribution_base', 'tax_base')} />
         </Section>
         {s.adjustments.length > 0 && (
           <Section title={p('adjustments')}>
@@ -67,7 +63,7 @@ export function PayslipPage() {
           </Section>
         )}
         <Section title={p('net')}>
-          <FieldList rows={money(['net', a.net])} />
+          <FieldList rows={[[p('net'), formatMoney(a.net)]]} />
         </Section>
       </Stack>
     </Page>

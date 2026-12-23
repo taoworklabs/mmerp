@@ -1,7 +1,7 @@
 package hrm
 
 import (
-	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
@@ -23,15 +23,19 @@ type PayrollJob struct {
 	JobID int64 `json:"job_id" doc:"0 when a retried request returns the payroll created the first time"`
 }
 
-// PayrollAmounts are the money columns of a payroll, for one employee or summed.
-type PayrollAmounts = vn.PayrollAmounts
+// PayColumn is an item the lines and totals of a payroll have, in the order to show them.
+type PayColumn struct {
+	Code  string        `json:"code"`
+	Class pay.ItemClass `json:"class" enum:"earning,contribution_base,contribution,tax_base,tax,employer"`
+	Name  *string       `json:"name" doc:"A contribution's or tax's name in the actor's language; null for an item the app names itself"`
+}
 
 // PayrollTotal sums the amounts of a department's employees.
 type PayrollTotal struct {
 	OrgUnitID   int64  `json:"org_unit_id"`
 	OrgUnitName string `json:"org_unit_name"`
 	Employees   int    `json:"employees"`
-	PayrollAmounts
+	pay.Amounts
 }
 
 // PayrollLine is one employee's pay. Days and hours are decimal strings.
@@ -45,7 +49,7 @@ type PayrollLine struct {
 	OvertimeHours string `json:"overtime_hours"`
 	// overtime_month_limit, overtime_year_limit, work_on_leave_day, deducted_at_previous.
 	Warnings []string `json:"warnings" nullable:"false"`
-	PayrollAmounts
+	pay.Amounts
 }
 
 // PayrollAdjustmentInput is back pay (positive) or a recovery (negative) of a closed period.
@@ -80,8 +84,10 @@ type Payroll struct {
 	// Null until the first computation is done.
 	ComputedAt *string `json:"computed_at" format:"date-time"`
 	// The sources changed since the computation: compute again before sending.
-	SourcesChanged bool           `json:"sources_changed"`
-	Totals         []PayrollTotal `json:"totals" nullable:"false"`
+	SourcesChanged bool `json:"sources_changed"`
+	// The items of the totals and lines, in the order to show them.
+	Columns []PayColumn    `json:"columns" nullable:"false"`
+	Totals  []PayrollTotal `json:"totals" nullable:"false"`
 	// Each employee's pay and the adjustments; null without hrm.salary.view, each read audited.
 	Lines       []PayrollLine       `json:"lines"`
 	Adjustments []PayrollAdjustment `json:"adjustments"`

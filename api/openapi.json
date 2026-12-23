@@ -623,6 +623,39 @@
         ],
         "type": "object"
       },
+      "Amounts": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "description": "Gross plus what the employer pays on top",
+            "format": "int64",
+            "type": "integer"
+          },
+          "gross": {
+            "description": "Every earning",
+            "format": "int64",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PayItem"
+            },
+            "type": "array"
+          },
+          "net": {
+            "description": "Gross less contributions and taxes",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "gross",
+          "net",
+          "cost"
+        ],
+        "type": "object"
+      },
       "ApproveInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -7678,7 +7711,14 @@
             "type": "array"
           },
           "amounts": {
-            "$ref": "#/components/schemas/PayrollAmounts"
+            "$ref": "#/components/schemas/Amounts"
+          },
+          "columns": {
+            "description": "The items of amounts, in the order to show them",
+            "items": {
+              "$ref": "#/components/schemas/PayColumn"
+            },
+            "type": "array"
           },
           "employee_id": {
             "format": "int64",
@@ -7720,6 +7760,7 @@
           "paid_days",
           "overtime_hours",
           "amounts",
+          "columns",
           "adjustments"
         ],
         "type": "object"
@@ -10437,6 +10478,70 @@
         ],
         "type": "object"
       },
+      "PayColumn": {
+        "additionalProperties": false,
+        "properties": {
+          "class": {
+            "enum": [
+              "earning",
+              "contribution_base",
+              "contribution",
+              "tax_base",
+              "tax",
+              "employer"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "description": "A contribution's or tax's name in the actor's language; null for an item the app names itself",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "class",
+          "name"
+        ],
+        "type": "object"
+      },
+      "PayItem": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "In the minor unit; an earning may be negative",
+            "format": "int64",
+            "type": "integer"
+          },
+          "class": {
+            "description": "earning adds to gross; contribution and tax are withheld from it; employer is paid on top; the bases explain and add to nothing",
+            "enum": [
+              "earning",
+              "contribution_base",
+              "contribution",
+              "tax_base",
+              "tax",
+              "employer"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "description": "What it is: an element's ID, or a code of the app such as earned",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "class",
+          "amount"
+        ],
+        "type": "object"
+      },
       "Payroll": {
         "additionalProperties": false,
         "properties": {
@@ -10461,6 +10566,12 @@
           "allowed_actions": {
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/PayColumn"
             },
             "type": "array"
           },
@@ -10536,6 +10647,7 @@
           "period_end",
           "computed_at",
           "sources_changed",
+          "columns",
           "totals",
           "lines",
           "adjustments",
@@ -10643,126 +10755,6 @@
         ],
         "type": "object"
       },
-      "PayrollAmounts": {
-        "additionalProperties": false,
-        "properties": {
-          "adjustment": {
-            "description": "Back pay (+) or recovery (-)",
-            "format": "int64",
-            "type": "integer"
-          },
-          "cost": {
-            "description": "Gross plus the employer's contributions",
-            "format": "int64",
-            "type": "integer"
-          },
-          "dependent_deduction": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "earned": {
-            "description": "Pay for the paid days",
-            "format": "int64",
-            "type": "integer"
-          },
-          "employer_health_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "employer_social_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "employer_unemployment_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "employer_union_fee": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "exempt": {
-            "description": "Tax-free income",
-            "format": "int64",
-            "type": "integer"
-          },
-          "gross": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "health_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "income_tax": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "insurance_base": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "net": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "overtime": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "personal_deduction": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "severance": {
-            "description": "Severance or job-loss allowance on leaving; in gross and exempt",
-            "format": "int64",
-            "type": "integer"
-          },
-          "social_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "taxable": {
-            "description": "Income the tax brackets apply to",
-            "format": "int64",
-            "type": "integer"
-          },
-          "unemployment_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "unused_leave": {
-            "description": "Unused leave paid on leaving",
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "earned",
-          "overtime",
-          "unused_leave",
-          "adjustment",
-          "gross",
-          "exempt",
-          "insurance_base",
-          "social_insurance",
-          "health_insurance",
-          "unemployment_insurance",
-          "personal_deduction",
-          "dependent_deduction",
-          "taxable",
-          "income_tax",
-          "net",
-          "employer_social_insurance",
-          "employer_health_insurance",
-          "employer_unemployment_insurance",
-          "employer_union_fee",
-          "cost",
-          "severance"
-        ],
-        "type": "object"
-      },
       "PayrollJob": {
         "additionalProperties": false,
         "properties": {
@@ -10794,22 +10786,8 @@
       "PayrollLine": {
         "additionalProperties": false,
         "properties": {
-          "adjustment": {
-            "description": "Back pay (+) or recovery (-)",
-            "format": "int64",
-            "type": "integer"
-          },
           "cost": {
-            "description": "Gross plus the employer's contributions",
-            "format": "int64",
-            "type": "integer"
-          },
-          "dependent_deduction": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "earned": {
-            "description": "Pay for the paid days",
+            "description": "Gross plus what the employer pays on top",
             "format": "int64",
             "type": "integer"
           },
@@ -10823,52 +10801,23 @@
           "employee_name": {
             "type": "string"
           },
-          "employer_health_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "employer_social_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "employer_unemployment_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "employer_union_fee": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "exempt": {
-            "description": "Tax-free income",
-            "format": "int64",
-            "type": "integer"
-          },
           "gross": {
+            "description": "Every earning",
             "format": "int64",
             "type": "integer"
           },
-          "health_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "income_tax": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "insurance_base": {
-            "format": "int64",
-            "type": "integer"
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PayItem"
+            },
+            "type": "array"
           },
           "net": {
+            "description": "Gross less contributions and taxes",
             "format": "int64",
             "type": "integer"
           },
           "org_unit_id": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "overtime": {
             "format": "int64",
             "type": "integer"
           },
@@ -10878,34 +10827,7 @@
           "paid_days": {
             "type": "string"
           },
-          "personal_deduction": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "severance": {
-            "description": "Severance or job-loss allowance on leaving; in gross and exempt",
-            "format": "int64",
-            "type": "integer"
-          },
-          "social_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
           "standard_days": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "taxable": {
-            "description": "Income the tax brackets apply to",
-            "format": "int64",
-            "type": "integer"
-          },
-          "unemployment_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "unused_leave": {
-            "description": "Unused leave paid on leaving",
             "format": "int64",
             "type": "integer"
           },
@@ -10925,27 +10847,10 @@
           "paid_days",
           "overtime_hours",
           "warnings",
-          "earned",
-          "overtime",
-          "unused_leave",
-          "adjustment",
+          "items",
           "gross",
-          "exempt",
-          "insurance_base",
-          "social_insurance",
-          "health_insurance",
-          "unemployment_insurance",
-          "personal_deduction",
-          "dependent_deduction",
-          "taxable",
-          "income_tax",
           "net",
-          "employer_social_insurance",
-          "employer_health_insurance",
-          "employer_unemployment_insurance",
-          "employer_union_fee",
-          "cost",
-          "severance"
+          "cost"
         ],
         "type": "object"
       },
@@ -11035,22 +10940,8 @@
       "PayrollTotal": {
         "additionalProperties": false,
         "properties": {
-          "adjustment": {
-            "description": "Back pay (+) or recovery (-)",
-            "format": "int64",
-            "type": "integer"
-          },
           "cost": {
-            "description": "Gross plus the employer's contributions",
-            "format": "int64",
-            "type": "integer"
-          },
-          "dependent_deduction": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "earned": {
-            "description": "Pay for the paid days",
+            "description": "Gross plus what the employer pays on top",
             "format": "int64",
             "type": "integer"
           },
@@ -11058,44 +10949,19 @@
             "format": "int64",
             "type": "integer"
           },
-          "employer_health_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "employer_social_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "employer_unemployment_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "employer_union_fee": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "exempt": {
-            "description": "Tax-free income",
-            "format": "int64",
-            "type": "integer"
-          },
           "gross": {
+            "description": "Every earning",
             "format": "int64",
             "type": "integer"
           },
-          "health_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "income_tax": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "insurance_base": {
-            "format": "int64",
-            "type": "integer"
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PayItem"
+            },
+            "type": "array"
           },
           "net": {
+            "description": "Gross less contributions and taxes",
             "format": "int64",
             "type": "integer"
           },
@@ -11105,64 +10971,16 @@
           },
           "org_unit_name": {
             "type": "string"
-          },
-          "overtime": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "personal_deduction": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "severance": {
-            "description": "Severance or job-loss allowance on leaving; in gross and exempt",
-            "format": "int64",
-            "type": "integer"
-          },
-          "social_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "taxable": {
-            "description": "Income the tax brackets apply to",
-            "format": "int64",
-            "type": "integer"
-          },
-          "unemployment_insurance": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "unused_leave": {
-            "description": "Unused leave paid on leaving",
-            "format": "int64",
-            "type": "integer"
           }
         },
         "required": [
           "org_unit_id",
           "org_unit_name",
           "employees",
-          "earned",
-          "overtime",
-          "unused_leave",
-          "adjustment",
+          "items",
           "gross",
-          "exempt",
-          "insurance_base",
-          "social_insurance",
-          "health_insurance",
-          "unemployment_insurance",
-          "personal_deduction",
-          "dependent_deduction",
-          "taxable",
-          "income_tax",
           "net",
-          "employer_social_insurance",
-          "employer_health_insurance",
-          "employer_unemployment_insurance",
-          "employer_union_fee",
-          "cost",
-          "severance"
+          "cost"
         ],
         "type": "object"
       },

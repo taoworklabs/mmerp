@@ -1,5 +1,7 @@
 package hrm
 
+import "github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
+
 // MyProfile is the actor's own employee record: ordinary fields only, nothing sensitive.
 type MyProfile struct {
 	EmployeeID      int64   `json:"employee_id"`
@@ -72,6 +74,7 @@ type MyPayslip struct {
 	StandardDays  int                      `json:"standard_days"`
 	PaidDays      string                   `json:"paid_days"`
 	OvertimeHours string                   `json:"overtime_hours"`
-	Amounts       PayrollAmounts           `json:"amounts"`
+	Amounts       pay.Amounts              `json:"amounts"`
+	Columns       []PayColumn              `json:"columns" nullable:"false" doc:"The items of amounts, in the order to show them"`
 	Adjustments   []PayrollAdjustmentInput `json:"adjustments" nullable:"false"`
 }

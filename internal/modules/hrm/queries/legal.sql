@@ -1,17 +1,16 @@
--- name: ListLegalParams :many
-SELECT key, effective_from, value FROM hrm.legal_params ORDER BY key, effective_from;
+-- name: PolicyChanges :many
+SELECT id, object_id, jurisdiction, effective_from, content, origin, changed_by FROM hrm.policy_changes
+ORDER BY object_id, jurisdiction, effective_from;
 
--- name: LegalParamsAt :many
--- Each key's version in force at @at.
-SELECT DISTINCT ON (key) key, effective_from, value FROM hrm.legal_params
-WHERE effective_from <= @at::date ORDER BY key, effective_from DESC;
+-- name: SavePolicyChange :exec
+INSERT INTO hrm.policy_changes (object_id, jurisdiction, effective_from, content, origin, changed_by)
+VALUES (@object_id, @jurisdiction, @effective_from, @content, 'user', @changed_by)
+ON CONFLICT (object_id, jurisdiction, effective_from)
+DO UPDATE SET content = excluded.content, origin = excluded.origin, changed_by = excluded.changed_by, changed_at = now();
 
--- name: GetLegalParam :one
-SELECT value FROM hrm.legal_params WHERE key = $1 AND effective_from = $2;
-
--- name: SaveLegalParam :exec
-INSERT INTO hrm.legal_params (key, effective_from, value) VALUES ($1, $2, $3)
-ON CONFLICT (key, effective_from) DO UPDATE SET value = excluded.value;
+-- name: InstallPolicyBundle :exec
+INSERT INTO hrm.policy_bundles (publisher, country, revision, digest, content)
+VALUES (@publisher, @country, @revision, @digest, @content) ON CONFLICT DO NOTHING;
 
 -- name: LegalEntities :many
 SELECT id FROM iam.org_units WHERE kind = 'company' ORDER BY id;

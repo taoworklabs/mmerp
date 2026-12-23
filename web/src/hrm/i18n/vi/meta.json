@@ -142,6 +142,7 @@
   "hrm.error.not_a_legal_entity": "Đơn vị này không phải pháp nhân.",
   "hrm.error.invalid_legal_param": "Giá trị tham số không hợp lệ.",
   "hrm.error.legal_param_missing": "Thiếu tham số pháp lý \"{{key}}\" có hiệu lực vào ngày {{date}}.",
+  "hrm.error.policy_changes_within_period": "Tham số pháp lý \"{{key}}\" đổi vào ngày {{date}}, giữa kỳ lương. Đặt ngày hiệu lực vào ngày đầu kỳ rồi tính lại.",
   "hrm.error.payroll_timesheets_missing": "Còn đơn vị chưa có bảng công đã chốt của kỳ này. Chốt bảng công trước khi lập bảng lương.",
   "hrm.error.payroll_not_computed": "Bảng lương chưa được tính. Bấm Tính lại trước khi gửi duyệt.",
   "hrm.error.payroll_sources_changed": "Dữ liệu nguồn đã thay đổi kể từ lần tính. Bấm Tính lại rồi gửi lại.",

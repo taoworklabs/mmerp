@@ -17,7 +17,7 @@ import (
 
 func (f *payrollFixture) paidDays(id int64) (string, int64) {
 	f.t.Helper()
-	l := f.payrollDoc(id).Lines[0]
+	l := f.lines(id)[0]
 	return l.PaidDays, l.Overtime
 }
 

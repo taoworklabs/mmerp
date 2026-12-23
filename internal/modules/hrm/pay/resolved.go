@@ -1,0 +1,75 @@
+package pay
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"slices"
+)
+
+// EngineVersion goes up when the same input may give another result, which a test catches. A
+// payroll keeps the version that computed it: with the same one it can be computed again to
+// the same amounts, with another it can still be explained, not repeated.
+//
+//	1  the first engine
+const EngineVersion = 1
+
+// Resolved is what a policy was made of: one version of each param and element, in the
+// bundle's order.
+type Resolved struct {
+	Jurisdiction string    `json:"jurisdiction"`
+	Params       []Param   `json:"params"`
+	Elements     []Element `json:"elements"`
+}
+
+// Resolved returns what the policy was made of.
+func (p *Policy) Resolved() Resolved { return p.resolved }
+
+// Digest is a fingerprint of v's content as JSON: neither the order of keys nor spacing
+// counts, so it survives a trip through a jsonb column.
+func Digest(v any) (string, error) {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return "", err
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	var plain any
+	if err := d.Decode(&plain); err != nil {
+		return "", err
+	}
+	// Maps are written with their keys sorted.
+	if raw, err = json.Marshal(plain); err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// With lays a customer's params over the bundle's: one of the same object, jurisdiction and
+// date takes its place, any other is a version of its own. The bundle itself does not change.
+func (b Bundle) With(changes []Param) (Bundle, error) {
+	params := slices.Clone(b.Params)
+	for _, c := range changes {
+		i := slices.IndexFunc(b.Params, func(p Param) bool { return p.ID == c.ID })
+		if i < 0 {
+			return b, fmt.Errorf("pay: %s is no param of the bundle", c.ID)
+		}
+		c.Kind = b.Params[i].Kind
+		j := slices.IndexFunc(params, func(p Param) bool {
+			return p.ID == c.ID && p.Jurisdiction == c.Jurisdiction && p.From == c.From
+		})
+		if j < 0 {
+			params = append(params, c)
+			continue
+		}
+		params[j] = c
+	}
+	b.Params = params
+	return b, nil
+}
+
+// Check refuses a bundle that is incomplete or contradicts itself on any date it covers.
+func (b Bundle) Check(ext Extension) error { return b.check(ext) }

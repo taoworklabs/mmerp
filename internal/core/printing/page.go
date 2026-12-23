@@ -50,6 +50,9 @@ func newPage(locale, watermark string, blocks map[string]string) (*Page, error) 
 	return p, p.pdf.AddTTFFontData("bold", bold)
 }
 
+// Locale is the print's language, for words that come with its data.
+func (p *Page) Locale() string { return p.locale }
+
 // next starts a page, its watermark drawn first so the content lies over it.
 func (p *Page) next() {
 	p.pdf.AddPage()

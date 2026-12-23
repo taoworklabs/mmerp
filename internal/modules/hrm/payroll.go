@@ -18,6 +18,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 	"github.com/taoworklabs/mmerp/internal/shared/posting"
 )
@@ -49,12 +50,6 @@ type payrollWorker struct {
 
 func (w *payrollWorker) Work(ctx context.Context, j *river.Job[payrollComputeArgs]) error {
 	return w.s.computePayroll(ctx, j)
-}
-
-// payrollLine is what a payroll line keeps, encrypted: the inputs read and the result.
-type payrollLine struct {
-	Input  vn.PayInput  `json:"input"`
-	Result vn.PayResult `json:"result"`
 }
 
 // adjustment is the encrypted part of an adjustment.
@@ -176,11 +171,7 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		if err != nil {
 			return err
 		}
-		policy, err := payPolicy(b.Params, b.Region)
-		if err != nil {
-			return err
-		}
-		res, err := vn.Calc(policy, b.Rounding, in)
+		res, err := vn.Calc(b.policy, b.Rounding, in)
 		if err != nil {
 			return err
 		}
@@ -195,7 +186,7 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 			return err
 		}
 		for i, e := range b.Employees {
-			raw, err := json.Marshal(payrollLine{Input: in[i], Result: res[i]})
+			raw, err := json.Marshal(payrollLine{Format: lineFormat, Input: in[i], Result: res[i]})
 			if err != nil {
 				return err
 			}
@@ -218,7 +209,18 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		if err != nil {
 			return err
 		}
-		if err := store.SavePayrollResult.Run(ctx, store.SavePayrollResultParams{ID: ref.ID, InputsHash: hash}); err != nil {
+		kept, err := b.rules.snapshot(b)
+		if err != nil {
+			return err
+		}
+		if err := installBundle(ctx, b.rules.shipped, kept.Bundle.Digest); err != nil {
+			return err
+		}
+		policy, err := json.Marshal(kept)
+		if err != nil {
+			return err
+		}
+		if err := store.SavePayrollResult.Run(ctx, store.SavePayrollResultParams{ID: ref.ID, InputsHash: hash, Policy: policy}); err != nil {
 			return err
 		}
 		if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_computed", audit.Ref(ref), map[string]any{"employees": len(b.Employees), "sources": len(b.Sources)}); err != nil {
@@ -232,8 +234,9 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 func (s *Service) sourcesChanged(ctx context.Context, p store.GetPayrollRow) (bool, error) {
 	b, err := s.readBasis(ctx, p.LegalEntityID, p.ID, p.PeriodStart.Time, p.PeriodEnd.Time)
 	if err != nil {
-		// A timesheet cancelled since, for one, is a changed source.
-		if e, ok := errors.AsType[*platform.Error](err); ok && e.Code == "payroll_timesheets_missing" {
+		// A timesheet cancelled since, for one, is a changed source; computing again says which.
+		if e, ok := errors.AsType[*platform.Error](err); ok &&
+			slices.Contains([]string{"payroll_timesheets_missing", errLegalParamMissing, errPolicyChangesWithinPeriod}, e.Code) {
 			return true, nil
 		}
 		return false, err
@@ -352,20 +355,23 @@ func postingLines(le int64, parent map[int64]int64, lines []PayrollLine) []posti
 		}
 		return g
 	}
-	var social, health, unemployment, union, tax int64
+	owed := map[posting.Kind]int64{}
 	for _, l := range lines {
 		g := get(l.OrgUnitID)
-		if l.Gross != 0 || l.Net != 0 || l.EmployerInsurance() != 0 {
+		if l.Gross != 0 || l.Net != 0 || l.Sum(pay.EmployerItem) != 0 {
 			g.count++
 		}
 		g.sums[posting.SalaryExpense] += l.Gross
-		g.sums[posting.EmployerInsuranceExpense] += l.EmployerInsurance()
+		g.sums[posting.EmployerInsuranceExpense] += l.Sum(pay.EmployerItem)
 		g.sums[posting.SalaryPayable] += l.Net
-		social += l.SocialInsurance + l.EmployerSocial
-		health += l.HealthInsurance + l.EmployerHealth
-		unemployment += l.UnemploymentIns + l.EmployerUnemploy
-		union += l.EmployerUnion
-		tax += l.IncomeTax
+		for _, i := range l.Items {
+			switch i.Class {
+			case pay.ContributionItem, pay.EmployerItem:
+				owed[fundKind(i.Code)] += i.Amount
+			case pay.TaxItem:
+				owed[posting.PitPayable] += i.Amount
+			}
+		}
 	}
 	depth := func(unit int64) int {
 		d := 0
@@ -428,14 +434,29 @@ func postingLines(le int64, parent map[int64]int64, lines []PayrollLine) []posti
 			}
 		}
 	}
-	for _, l := range []posting.Line{{Kind: posting.SocialInsurancePayable, OrgUnitID: le, Amount: social},
-		{Kind: posting.HealthInsurancePayable, OrgUnitID: le, Amount: health}, {Kind: posting.UnemploymentInsurancePayable, OrgUnitID: le, Amount: unemployment},
-		{Kind: posting.UnionFeePayable, OrgUnitID: le, Amount: union}, {Kind: posting.PitPayable, OrgUnitID: le, Amount: tax}} {
-		if l.Amount != 0 {
-			out = append(out, l)
+	for _, k := range []posting.Kind{posting.SocialInsurancePayable, posting.HealthInsurancePayable, posting.UnemploymentInsurancePayable,
+		posting.UnionFeePayable, posting.InsurancePayable, posting.PitPayable} {
+		if owed[k] != 0 {
+			out = append(out, posting.Line{Kind: k, OrgUnitID: le, Amount: owed[k]})
 		}
 	}
 	return out
+}
+
+// fundKind is the ledger's name for what is owed to a fund; one it has no name for goes with
+// insurance as a whole.
+func fundKind(element string) posting.Kind {
+	switch element {
+	case vn.SocialInsurance:
+		return posting.SocialInsurancePayable
+	case vn.HealthInsurance:
+		return posting.HealthInsurancePayable
+	case vn.UnemploymentInsurance:
+		return posting.UnemploymentInsurancePayable
+	case vn.UnionFee:
+		return posting.UnionFeePayable
+	}
+	return posting.InsurancePayable
 }
 
 // payrollLines decrypts every employee's pay of a payroll, by employee code.
@@ -449,7 +470,7 @@ func (s *Service) payrollLines(ctx context.Context, id int64) ([]PayrollLine, er
 		}
 		out[i] = PayrollLine{EmployeeID: r.EmployeeID, EmployeeCode: r.Code, EmployeeName: r.FullName, OrgUnitID: r.OrgUnitID,
 			StandardDays: l.Input.StandardDays, PaidDays: l.Result.PaidDays.String(), OvertimeHours: l.Result.OvertimeHours.String(),
-			Warnings: l.Result.Warnings, PayrollAmounts: l.Result.PayrollAmounts}
+			Warnings: l.Result.Warnings, Amounts: l.Result.Amounts}
 		if out[i].Warnings == nil {
 			out[i].Warnings = []string{}
 		}
@@ -459,12 +480,11 @@ func (s *Service) payrollLines(ctx context.Context, id int64) ([]PayrollLine, er
 
 // openLine decrypts one stored payroll line.
 func openLine(ctx context.Context, data []byte) (payrollLine, error) {
-	var l payrollLine
 	raw, err := platform.Decrypt(ctx, linesAAD, data)
-	if err == nil {
-		err = json.Unmarshal(raw, &l)
+	if err != nil {
+		return payrollLine{}, err
 	}
-	return l, err
+	return decodeLine(raw)
 }
 
 // adjustments decrypts the adjustments of a payroll.
@@ -619,8 +639,20 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		if err != nil {
 			return err
 		}
-		if out.Totals, err = payrollTotals(ctx, lines); err != nil || !salary {
+		if out.Totals, err = payrollTotals(ctx, lines); err != nil {
 			return err
+		}
+		names, err := elementNames(p.Policy)
+		if err != nil {
+			return err
+		}
+		loc, err := s.locale(ctx)
+		if err != nil {
+			return err
+		}
+		out.Columns = payColumns(names, loc, amountsOf(out.Totals)...)
+		if !salary {
+			return nil
 		}
 		if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_lines_viewed", audit.Ref(ref), nil); err != nil {
 			return err
@@ -638,11 +670,11 @@ func payrollTotals(ctx context.Context, lines []PayrollLine) ([]PayrollTotal, er
 	for _, l := range lines {
 		t, ok := byUnit[l.OrgUnitID]
 		if !ok {
-			t = &PayrollTotal{OrgUnitID: l.OrgUnitID}
+			t = &PayrollTotal{OrgUnitID: l.OrgUnitID, Amounts: pay.NewAmounts([]pay.PayItem{})}
 			byUnit[l.OrgUnitID] = t
 		}
 		t.Employees++
-		t.Add(l.PayrollAmounts)
+		t.Amounts = t.Plus(l.Amounts)
 	}
 	out := []PayrollTotal{}
 	for _, k := range slices.Sorted(maps.Keys(byUnit)) {
@@ -663,22 +695,16 @@ func payrollTotals(ctx context.Context, lines []PayrollLine) ([]PayrollTotal, er
 	return out, err
 }
 
-func deletePayroll(ctx context.Context, id int64) error {
-	return store.DeletePayroll.Run(ctx, id)
+func amountsOf(totals []PayrollTotal) []pay.Amounts {
+	out := make([]pay.Amounts, len(totals))
+	for i, t := range totals {
+		out[i] = t.Amounts
+	}
+	return out
 }
 
-// payrollColumns are the money columns of the export, in order.
-var payrollColumns = []string{"earned", "overtime", "unused_leave", "adjustment", "gross", "exempt", "insurance_base",
-	"social_insurance", "health_insurance", "unemployment_insurance", "personal_deduction", "dependent_deduction", "taxable",
-	"income_tax", "net", "employer_social_insurance", "employer_health_insurance", "employer_unemployment_insurance", "employer_union_fee", "cost",
-	"severance"}
-
-// payrollCells are the values of payrollColumns.
-func payrollCells(a PayrollAmounts) []any {
-	return []any{a.Earned, a.Overtime, a.UnusedLeave, a.Adjustment, a.Gross, a.Exempt, a.InsuranceBase, a.SocialInsurance,
-		a.HealthInsurance, a.UnemploymentIns, a.PersonalDeduction, a.DependentDeduction, a.Taxable, a.IncomeTax, a.Net,
-		a.EmployerSocial, a.EmployerHealth, a.EmployerUnemploy, a.EmployerUnion, a.Cost,
-		a.Severance}
+func deletePayroll(ctx context.Context, id int64) error {
+	return store.DeletePayroll.Run(ctx, id)
 }
 
 // exportablePayroll reads the params of a payroll export the actor may run: it needs
@@ -717,10 +743,6 @@ func (s *Service) exportPayroll(ctx context.Context, params json.RawMessage) (da
 	tr := func(k string, params map[string]any) string {
 		return platform.Translate(loc, "hrm.export.payroll."+k, params)
 	}
-	header := []string{tr("code", nil), tr("name", nil), tr("org_unit", nil), tr("standard_days", nil), tr("paid_days", nil), tr("overtime_hours", nil)}
-	for _, c := range payrollColumns {
-		header = append(header, tr(c, nil))
-	}
 	lines, err := s.payrollLines(ctx, p.ID)
 	if err != nil {
 		return dataio.Sheet{}, err
@@ -729,8 +751,14 @@ func (s *Service) exportPayroll(ctx context.Context, params json.RawMessage) (da
 	if err != nil {
 		return dataio.Sheet{}, err
 	}
+	names, err := elementNames(p.Policy)
+	if err != nil {
+		return dataio.Sheet{}, err
+	}
+	titles, cells := exportColumns(payColumns(names, loc, amountsOf(totals)...), tr)
+	header := append([]string{tr("code", nil), tr("name", nil), tr("org_unit", nil), tr("standard_days", nil), tr("paid_days", nil), tr("overtime_hours", nil)}, titles...)
 	var rows [][]any
-	var all PayrollAmounts
+	var all pay.Amounts
 	for _, t := range totals {
 		for _, l := range lines {
 			if l.OrgUnitID != t.OrgUnitID {
@@ -738,11 +766,11 @@ func (s *Service) exportPayroll(ctx context.Context, params json.RawMessage) (da
 			}
 			paid, _ := record.ParseNumber(l.PaidDays)
 			hours, _ := record.ParseNumber(l.OvertimeHours)
-			rows = append(rows, append([]any{l.EmployeeCode, l.EmployeeName, t.OrgUnitName, int64(l.StandardDays), paid, hours}, payrollCells(l.PayrollAmounts)...))
+			rows = append(rows, append([]any{l.EmployeeCode, l.EmployeeName, t.OrgUnitName, int64(l.StandardDays), paid, hours}, cells(l.Amounts)...))
 		}
-		rows = append(rows, append([]any{"", tr("org_unit_total", map[string]any{"name": t.OrgUnitName}), t.OrgUnitName, "", "", ""}, payrollCells(t.PayrollAmounts)...))
-		all.Add(t.PayrollAmounts)
+		rows = append(rows, append([]any{"", tr("org_unit_total", map[string]any{"name": t.OrgUnitName}), t.OrgUnitName, "", "", ""}, cells(t.Amounts)...))
+		all = all.Plus(t.Amounts)
 	}
-	rows = append(rows, append([]any{"", tr("total", nil), "", "", "", ""}, payrollCells(all)...))
+	rows = append(rows, append([]any{"", tr("total", nil), "", "", "", ""}, cells(all)...))
 	return dataio.Sheet{Name: d.Number, Header: header, Rows: rows}, nil
 }

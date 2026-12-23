@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -64,18 +63,22 @@ type basisOvertime struct {
 // payrollBasis is every non-sensitive input of a payroll of one legal entity and period. Its
 // hash tells whether the sources changed, and it is read without decrypting any salary.
 type payrollBasis struct {
-	LegalEntity int64                 `json:"legal_entity"`
-	Start       string                `json:"start"`
-	End         string                `json:"end"`
-	Rounding    platform.Rounding     `json:"rounding"`
-	Region      string                `json:"region"`
-	Params      map[string]LegalParam `json:"params"`
-	Calendar    calendar              `json:"calendar"`
-	Employees   []basisEmployee       `json:"employees"`
-	Sources     []payrollSource       `json:"sources"`
-	Worked      map[string]string     `json:"worked"` // "<employee>:<date>" → days
-	Leaves      []basisLeave          `json:"leaves"`
-	Overtime    []basisOvertime       `json:"overtime"`
+	LegalEntity int64             `json:"legal_entity"`
+	Start       string            `json:"start"`
+	End         string            `json:"end"`
+	Rounding    platform.Rounding `json:"rounding"`
+	// The rules in force: a fingerprint of them, and the version of the engine reading them.
+	Policy    string            `json:"policy"`
+	Engine    int               `json:"engine"`
+	Calendar  calendar          `json:"calendar"`
+	Employees []basisEmployee   `json:"employees"`
+	Sources   []payrollSource   `json:"sources"`
+	Worked    map[string]string `json:"worked"` // "<employee>:<date>" → days
+	Leaves    []basisLeave      `json:"leaves"`
+	Overtime  []basisOvertime   `json:"overtime"`
+
+	rules  policyRules
+	policy *pay.Policy
 }
 
 func (b payrollBasis) hash() ([]byte, error) {
@@ -95,15 +98,22 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 	ps, pe := start.Format(time.DateOnly), end.Format(time.DateOnly)
 	prevStart := start.AddDate(0, -1, 0)
 	yearStart := time.Date(start.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
-	b := payrollBasis{LegalEntity: legalEntity, Start: ps, End: pe, Worked: map[string]string{}}
+	b := payrollBasis{LegalEntity: legalEntity, Start: ps, End: pe, Engine: pay.EngineVersion, Worked: map[string]string{}}
 	var err error
 	if b.Rounding, err = s.d.Setting.RoundingOf(ctx, legalEntity); err != nil {
 		return b, err
 	}
-	if b.Region, err = s.d.Setting.GetFor(ctx, legalEntity, SettingWageRegion); err != nil {
+	region, err := s.d.Setting.GetFor(ctx, legalEntity, SettingWageRegion)
+	if err != nil {
 		return b, err
 	}
-	if b.Params, err = legalParamsAt(ctx, pe); err != nil {
+	if b.rules, err = readPolicy(ctx); err != nil {
+		return b, err
+	}
+	if b.policy, err = b.rules.resolve(ps, pe, region); err != nil {
+		return b, err
+	}
+	if b.Policy, err = pay.Digest(b.policy.Resolved()); err != nil {
 		return b, err
 	}
 	if b.Calendar, err = workCalendar(ctx, legalEntity, prevStart.Format(time.DateOnly), pe); err != nil {
@@ -453,45 +463,4 @@ func leaveOn(c calendar, leaves []basisLeave, employee int64, paidOnly bool) map
 		}
 	}
 	return out
-}
-
-// payPolicy is the country's policy with the stored parameters in force, for the minimum wage
-// region (1-4).
-func payPolicy(p map[string]LegalParam, region string) (*pay.Policy, error) {
-	malformed := errors.New("hrm: stored legal parameters are malformed")
-	values := make(map[string]decimal.Decimal, len(p))
-	for k, v := range p {
-		if k == bracketsKey {
-			continue
-		}
-		d, ok := parseRaw(&v.Value)
-		if !ok {
-			return nil, malformed
-		}
-		values[k] = d
-	}
-	b, ok := parseBrackets(p[bracketsKey].Value)
-	if !ok || values["ot_hours_per_day"].IsZero() {
-		return nil, malformed
-	}
-	return vn.Policy(values, b, region)
-}
-
-// legalParamsAt reads each key's version in force at date; a missing key is an error
-// naming it, since no payroll can be computed without it.
-func legalParamsAt(ctx context.Context, date string) (map[string]LegalParam, error) {
-	rows, err := store.LegalParamsAt.Run(ctx, platform.NullDate(&date))
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]LegalParam{}
-	for _, r := range rows {
-		out[r.Key] = LegalParam{Key: r.Key, EffectiveFrom: *platform.DatePtr(r.EffectiveFrom), Value: r.Value}
-	}
-	for _, k := range legalParamKeys {
-		if _, ok := out[k]; !ok {
-			return nil, &platform.Error{Status: http.StatusUnprocessableEntity, Code: "legal_param_missing", Params: map[string]any{"key": k, "date": date}}
-		}
-	}
-	return out, nil
 }

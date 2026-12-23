@@ -177,7 +177,7 @@ func (q *Queries) EnsurePayrollPeriod(ctx context.Context, arg EnsurePayrollPeri
 }
 
 const getPayroll = `-- name: GetPayroll :one
-SELECT p.id, p.period_start, p.period_end, p.computed_at, p.inputs_hash, d.legal_entity_id, u.name AS legal_entity_name
+SELECT p.id, p.period_start, p.period_end, p.computed_at, p.inputs_hash, p.policy, d.legal_entity_id, u.name AS legal_entity_name
 FROM hrm.payrolls p
 JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id
@@ -190,6 +190,7 @@ type GetPayrollRow struct {
 	PeriodEnd       pgtype.Date
 	ComputedAt      pgtype.Timestamptz
 	InputsHash      []byte
+	Policy          []byte
 	LegalEntityID   int64
 	LegalEntityName string
 }
@@ -203,6 +204,7 @@ func (q *Queries) GetPayroll(ctx context.Context, id int64) (GetPayrollRow, erro
 		&i.PeriodEnd,
 		&i.ComputedAt,
 		&i.InputsHash,
+		&i.Policy,
 		&i.LegalEntityID,
 		&i.LegalEntityName,
 	)
@@ -936,16 +938,17 @@ func (q *Queries) PostedTimesheetUnits(ctx context.Context, periodStart pgtype.D
 }
 
 const savePayrollResult = `-- name: SavePayrollResult :exec
-UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = $1 WHERE id = $2
+UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = $1, policy = $2 WHERE id = $3
 `
 
 type SavePayrollResultParams struct {
 	InputsHash []byte
+	Policy     []byte
 	ID         int64
 }
 
 func (q *Queries) SavePayrollResult(ctx context.Context, arg SavePayrollResultParams) error {
-	_, err := q.db.Exec(ctx, savePayrollResult, arg.InputsHash, arg.ID)
+	_, err := q.db.Exec(ctx, savePayrollResult, arg.InputsHash, arg.Policy, arg.ID)
 	return err
 }
 

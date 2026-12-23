@@ -37,15 +37,15 @@ func (f *payrollFixture) terminate(emp int64, date, reason string, insured int) 
 	f.post(terminationRef(id), 1)
 }
 
-func (f *payrollFixture) line(payroll, emp int64) hrm.PayrollLine {
+func (f *payrollFixture) line(payroll, emp int64) flatLine {
 	f.t.Helper()
-	for _, l := range f.payrollDoc(payroll).Lines {
+	for _, l := range f.lines(payroll) {
 		if l.EmployeeID == emp {
 			return l
 		}
 	}
 	f.t.Fatalf("no line of %d", emp)
-	return hrm.PayrollLine{}
+	return flatLine{}
 }
 
 // capturedMonthly is the six monthly amounts the payroll captured for the allowance.
@@ -78,7 +78,7 @@ func TestPayrollSeverance(t *testing.T) {
 	l := f.line(id, emp)
 	// 225 months worked − 207 insured = 18 months = 1.5 years × ½ × 22,000,000.
 	if l.Severance != 16_500_000 || l.Earned != 12_000_000 || l.Gross != 28_500_000 || l.Exempt != 16_500_000 || l.InsuranceBase != 24_000_000 {
-		t.Fatalf("line %+v", l.PayrollAmounts)
+		t.Fatalf("line %+v", l.AmountsV1)
 	}
 	if got := f.capturedMonthly(id, emp); !slices.Equal(got, []int64{20_000_000, 20_000_000, 20_000_000, 24_000_000, 24_000_000, 24_000_000}) {
 		t.Fatalf("monthly %v", got)
@@ -101,7 +101,7 @@ func TestPayrollSeveranceStale(t *testing.T) {
 	f.check(err)
 	f.wantJob(job, "completed")
 	if l := f.line(id, emp); l.Severance != 16_500_000 || f.payrollDoc(id).SourcesChanged {
-		t.Fatalf("after computing %+v", l.PayrollAmounts)
+		t.Fatalf("after computing %+v", l.AmountsV1)
 	}
 }
 

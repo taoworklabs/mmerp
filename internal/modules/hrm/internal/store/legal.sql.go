@@ -11,20 +11,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const getLegalParam = `-- name: GetLegalParam :one
-SELECT value FROM hrm.legal_params WHERE key = $1 AND effective_from = $2
+const installPolicyBundle = `-- name: InstallPolicyBundle :exec
+INSERT INTO hrm.policy_bundles (publisher, country, revision, digest, content)
+VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING
 `
 
-type GetLegalParamParams struct {
-	Key           string
-	EffectiveFrom pgtype.Date
+type InstallPolicyBundleParams struct {
+	Publisher string
+	Country   string
+	Revision  string
+	Digest    string
+	Content   []byte
 }
 
-func (q *Queries) GetLegalParam(ctx context.Context, arg GetLegalParamParams) (string, error) {
-	row := q.db.QueryRow(ctx, getLegalParam, arg.Key, arg.EffectiveFrom)
-	var value string
-	err := row.Scan(&value)
-	return value, err
+func (q *Queries) InstallPolicyBundle(ctx context.Context, arg InstallPolicyBundleParams) error {
+	_, err := q.db.Exec(ctx, installPolicyBundle,
+		arg.Publisher,
+		arg.Country,
+		arg.Revision,
+		arg.Digest,
+		arg.Content,
+	)
+	return err
 }
 
 const legalEntities = `-- name: LegalEntities :many
@@ -51,68 +59,71 @@ func (q *Queries) LegalEntities(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
-const legalParamsAt = `-- name: LegalParamsAt :many
-SELECT DISTINCT ON (key) key, effective_from, value FROM hrm.legal_params
-WHERE effective_from <= $1::date ORDER BY key, effective_from DESC
+const policyChanges = `-- name: PolicyChanges :many
+SELECT id, object_id, jurisdiction, effective_from, content, origin, changed_by FROM hrm.policy_changes
+ORDER BY object_id, jurisdiction, effective_from
 `
 
-// Each key's version in force at @at.
-func (q *Queries) LegalParamsAt(ctx context.Context, at pgtype.Date) ([]HrmLegalParam, error) {
-	rows, err := q.db.Query(ctx, legalParamsAt, at)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []HrmLegalParam
-	for rows.Next() {
-		var i HrmLegalParam
-		if err := rows.Scan(&i.Key, &i.EffectiveFrom, &i.Value); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listLegalParams = `-- name: ListLegalParams :many
-SELECT key, effective_from, value FROM hrm.legal_params ORDER BY key, effective_from
-`
-
-func (q *Queries) ListLegalParams(ctx context.Context) ([]HrmLegalParam, error) {
-	rows, err := q.db.Query(ctx, listLegalParams)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []HrmLegalParam
-	for rows.Next() {
-		var i HrmLegalParam
-		if err := rows.Scan(&i.Key, &i.EffectiveFrom, &i.Value); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const saveLegalParam = `-- name: SaveLegalParam :exec
-INSERT INTO hrm.legal_params (key, effective_from, value) VALUES ($1, $2, $3)
-ON CONFLICT (key, effective_from) DO UPDATE SET value = excluded.value
-`
-
-type SaveLegalParamParams struct {
-	Key           string
+type PolicyChangesRow struct {
+	ID            int64
+	ObjectID      string
+	Jurisdiction  string
 	EffectiveFrom pgtype.Date
-	Value         string
+	Content       []byte
+	Origin        string
+	ChangedBy     pgtype.Int8
 }
 
-func (q *Queries) SaveLegalParam(ctx context.Context, arg SaveLegalParamParams) error {
-	_, err := q.db.Exec(ctx, saveLegalParam, arg.Key, arg.EffectiveFrom, arg.Value)
+func (q *Queries) PolicyChanges(ctx context.Context) ([]PolicyChangesRow, error) {
+	rows, err := q.db.Query(ctx, policyChanges)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PolicyChangesRow
+	for rows.Next() {
+		var i PolicyChangesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ObjectID,
+			&i.Jurisdiction,
+			&i.EffectiveFrom,
+			&i.Content,
+			&i.Origin,
+			&i.ChangedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const savePolicyChange = `-- name: SavePolicyChange :exec
+INSERT INTO hrm.policy_changes (object_id, jurisdiction, effective_from, content, origin, changed_by)
+VALUES ($1, $2, $3, $4, 'user', $5)
+ON CONFLICT (object_id, jurisdiction, effective_from)
+DO UPDATE SET content = excluded.content, origin = excluded.origin, changed_by = excluded.changed_by, changed_at = now()
+`
+
+type SavePolicyChangeParams struct {
+	ObjectID      string
+	Jurisdiction  string
+	EffectiveFrom pgtype.Date
+	Content       []byte
+	ChangedBy     pgtype.Int8
+}
+
+func (q *Queries) SavePolicyChange(ctx context.Context, arg SavePolicyChangeParams) error {
+	_, err := q.db.Exec(ctx, savePolicyChange,
+		arg.ObjectID,
+		arg.Jurisdiction,
+		arg.EffectiveFrom,
+		arg.Content,
+		arg.ChangedBy,
+	)
 	return err
 }

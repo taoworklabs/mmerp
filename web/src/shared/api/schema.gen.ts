@@ -3720,6 +3720,24 @@ export interface components {
             /** Format: int64 */
             invoice_id: number;
         };
+        Amounts: {
+            /**
+             * Format: int64
+             * @description Gross plus what the employer pays on top
+             */
+            cost: number;
+            /**
+             * Format: int64
+             * @description Every earning
+             */
+            gross: number;
+            items: components["schemas"]["PayItem"][];
+            /**
+             * Format: int64
+             * @description Gross less contributions and taxes
+             */
+            net: number;
+        };
         ApproveInputBody: {
             /**
              * Format: uri
@@ -5968,7 +5986,9 @@ export interface components {
              */
             readonly $schema?: string;
             adjustments: components["schemas"]["PayrollAdjustmentInput"][];
-            amounts: components["schemas"]["PayrollAmounts"];
+            amounts: components["schemas"]["Amounts"];
+            /** @description The items of amounts, in the order to show them */
+            columns: components["schemas"]["PayColumn"][];
             /** Format: int64 */
             employee_id: number;
             /** @description The legal entity that paid */
@@ -6922,6 +6942,27 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["PartnerRole"][];
         };
+        PayColumn: {
+            /** @enum {string} */
+            class: "earning" | "contribution_base" | "contribution" | "tax_base" | "tax" | "employer";
+            code: string;
+            /** @description A contribution's or tax's name in the actor's language; null for an item the app names itself */
+            name: string | null;
+        };
+        PayItem: {
+            /**
+             * Format: int64
+             * @description In the minor unit; an earning may be negative
+             */
+            amount: number;
+            /**
+             * @description earning adds to gross; contribution and tax are withheld from it; employer is paid on top; the bases explain and add to nothing
+             * @enum {string}
+             */
+            class: "earning" | "contribution_base" | "contribution" | "tax_base" | "tax" | "employer";
+            /** @description What it is: an element's ID, or a code of the app such as earned */
+            code: string;
+        };
         Payroll: {
             /**
              * Format: uri
@@ -6931,6 +6972,7 @@ export interface components {
             readonly $schema?: string;
             adjustments: components["schemas"]["PayrollAdjustment"][] | null;
             allowed_actions: string[];
+            columns: components["schemas"]["PayColumn"][];
             /** Format: date-time */
             computed_at: string | null;
             /** Format: int64 */
@@ -6988,71 +7030,6 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
-        PayrollAmounts: {
-            /**
-             * Format: int64
-             * @description Back pay (+) or recovery (-)
-             */
-            adjustment: number;
-            /**
-             * Format: int64
-             * @description Gross plus the employer's contributions
-             */
-            cost: number;
-            /** Format: int64 */
-            dependent_deduction: number;
-            /**
-             * Format: int64
-             * @description Pay for the paid days
-             */
-            earned: number;
-            /** Format: int64 */
-            employer_health_insurance: number;
-            /** Format: int64 */
-            employer_social_insurance: number;
-            /** Format: int64 */
-            employer_unemployment_insurance: number;
-            /** Format: int64 */
-            employer_union_fee: number;
-            /**
-             * Format: int64
-             * @description Tax-free income
-             */
-            exempt: number;
-            /** Format: int64 */
-            gross: number;
-            /** Format: int64 */
-            health_insurance: number;
-            /** Format: int64 */
-            income_tax: number;
-            /** Format: int64 */
-            insurance_base: number;
-            /** Format: int64 */
-            net: number;
-            /** Format: int64 */
-            overtime: number;
-            /** Format: int64 */
-            personal_deduction: number;
-            /**
-             * Format: int64
-             * @description Severance or job-loss allowance on leaving; in gross and exempt
-             */
-            severance: number;
-            /** Format: int64 */
-            social_insurance: number;
-            /**
-             * Format: int64
-             * @description Income the tax brackets apply to
-             */
-            taxable: number;
-            /** Format: int64 */
-            unemployment_insurance: number;
-            /**
-             * Format: int64
-             * @description Unused leave paid on leaving
-             */
-            unused_leave: number;
-        };
         PayrollJob: {
             /**
              * Format: uri
@@ -7071,77 +7048,30 @@ export interface components {
         PayrollLine: {
             /**
              * Format: int64
-             * @description Back pay (+) or recovery (-)
-             */
-            adjustment: number;
-            /**
-             * Format: int64
-             * @description Gross plus the employer's contributions
+             * @description Gross plus what the employer pays on top
              */
             cost: number;
-            /** Format: int64 */
-            dependent_deduction: number;
-            /**
-             * Format: int64
-             * @description Pay for the paid days
-             */
-            earned: number;
             employee_code: string;
             /** Format: int64 */
             employee_id: number;
             employee_name: string;
-            /** Format: int64 */
-            employer_health_insurance: number;
-            /** Format: int64 */
-            employer_social_insurance: number;
-            /** Format: int64 */
-            employer_unemployment_insurance: number;
-            /** Format: int64 */
-            employer_union_fee: number;
             /**
              * Format: int64
-             * @description Tax-free income
+             * @description Every earning
              */
-            exempt: number;
-            /** Format: int64 */
             gross: number;
-            /** Format: int64 */
-            health_insurance: number;
-            /** Format: int64 */
-            income_tax: number;
-            /** Format: int64 */
-            insurance_base: number;
-            /** Format: int64 */
+            items: components["schemas"]["PayItem"][];
+            /**
+             * Format: int64
+             * @description Gross less contributions and taxes
+             */
             net: number;
             /** Format: int64 */
             org_unit_id: number;
-            /** Format: int64 */
-            overtime: number;
             overtime_hours: string;
             paid_days: string;
             /** Format: int64 */
-            personal_deduction: number;
-            /**
-             * Format: int64
-             * @description Severance or job-loss allowance on leaving; in gross and exempt
-             */
-            severance: number;
-            /** Format: int64 */
-            social_insurance: number;
-            /** Format: int64 */
             standard_days: number;
-            /**
-             * Format: int64
-             * @description Income the tax brackets apply to
-             */
-            taxable: number;
-            /** Format: int64 */
-            unemployment_insurance: number;
-            /**
-             * Format: int64
-             * @description Unused leave paid on leaving
-             */
-            unused_leave: number;
             warnings: string[];
         };
         PayrollList: {
@@ -7174,72 +7104,25 @@ export interface components {
         PayrollTotal: {
             /**
              * Format: int64
-             * @description Back pay (+) or recovery (-)
-             */
-            adjustment: number;
-            /**
-             * Format: int64
-             * @description Gross plus the employer's contributions
+             * @description Gross plus what the employer pays on top
              */
             cost: number;
             /** Format: int64 */
-            dependent_deduction: number;
-            /**
-             * Format: int64
-             * @description Pay for the paid days
-             */
-            earned: number;
-            /** Format: int64 */
             employees: number;
-            /** Format: int64 */
-            employer_health_insurance: number;
-            /** Format: int64 */
-            employer_social_insurance: number;
-            /** Format: int64 */
-            employer_unemployment_insurance: number;
-            /** Format: int64 */
-            employer_union_fee: number;
             /**
              * Format: int64
-             * @description Tax-free income
+             * @description Every earning
              */
-            exempt: number;
-            /** Format: int64 */
             gross: number;
-            /** Format: int64 */
-            health_insurance: number;
-            /** Format: int64 */
-            income_tax: number;
-            /** Format: int64 */
-            insurance_base: number;
-            /** Format: int64 */
+            items: components["schemas"]["PayItem"][];
+            /**
+             * Format: int64
+             * @description Gross less contributions and taxes
+             */
             net: number;
             /** Format: int64 */
             org_unit_id: number;
             org_unit_name: string;
-            /** Format: int64 */
-            overtime: number;
-            /** Format: int64 */
-            personal_deduction: number;
-            /**
-             * Format: int64
-             * @description Severance or job-loss allowance on leaving; in gross and exempt
-             */
-            severance: number;
-            /** Format: int64 */
-            social_insurance: number;
-            /**
-             * Format: int64
-             * @description Income the tax brackets apply to
-             */
-            taxable: number;
-            /** Format: int64 */
-            unemployment_insurance: number;
-            /**
-             * Format: int64
-             * @description Unused leave paid on leaving
-             */
-            unused_leave: number;
         };
         PendingDoc: {
             /** Format: date */
