@@ -115,6 +115,7 @@
   "hrm.print.payslip.employee_name": "Full name",
   "hrm.print.payslip.employee_code": "Employee code",
   "hrm.print.payslip.org_unit": "Department",
+  "hrm.print.payslip.pay_date": "Pay date",
   "hrm.print.payslip.paid_days": "Paid days",
   "hrm.print.payslip.days_of": "{paid}/{standard}",
   "hrm.print.payslip.overtime_hours": "Overtime hours",

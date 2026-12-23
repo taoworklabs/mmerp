@@ -59,18 +59,63 @@ func (q *Queries) ClosedPeriods(ctx context.Context, arg ClosedPeriodsParams) ([
 	return items, nil
 }
 
+const closedPeriodsPaid = `-- name: ClosedPeriodsPaid :many
+SELECT pp.period_start, pp.period_end FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id
+WHERE pp.legal_entity_id = $1
+  AND p.pay_date >= $2::date AND ($3::date IS NULL OR p.pay_date <= $3)
+ORDER BY pp.period_start
+`
+
+type ClosedPeriodsPaidParams struct {
+	LegalEntityID int64
+	FromDate      pgtype.Date
+	ToDate        pgtype.Date
+}
+
+type ClosedPeriodsPaidRow struct {
+	PeriodStart pgtype.Date
+	PeriodEnd   pgtype.Date
+}
+
+// Closed periods of the legal entity paid in [@from_date, @to_date]; a null @to_date is open-ended.
+func (q *Queries) ClosedPeriodsPaid(ctx context.Context, arg ClosedPeriodsPaidParams) ([]ClosedPeriodsPaidRow, error) {
+	rows, err := q.db.Query(ctx, closedPeriodsPaid, arg.LegalEntityID, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ClosedPeriodsPaidRow
+	for rows.Next() {
+		var i ClosedPeriodsPaidRow
+		if err := rows.Scan(&i.PeriodStart, &i.PeriodEnd); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createPayroll = `-- name: CreatePayroll :exec
-INSERT INTO hrm.payrolls (id, period_start, period_end) VALUES ($1, $2, $3)
+INSERT INTO hrm.payrolls (id, period_start, period_end, pay_date) VALUES ($1, $2, $3, $4)
 `
 
 type CreatePayrollParams struct {
 	ID          int64
 	PeriodStart pgtype.Date
 	PeriodEnd   pgtype.Date
+	PayDate     pgtype.Date
 }
 
 func (q *Queries) CreatePayroll(ctx context.Context, arg CreatePayrollParams) error {
-	_, err := q.db.Exec(ctx, createPayroll, arg.ID, arg.PeriodStart, arg.PeriodEnd)
+	_, err := q.db.Exec(ctx, createPayroll,
+		arg.ID,
+		arg.PeriodStart,
+		arg.PeriodEnd,
+		arg.PayDate,
+	)
 	return err
 }
 
@@ -177,7 +222,7 @@ func (q *Queries) EnsurePayrollPeriod(ctx context.Context, arg EnsurePayrollPeri
 }
 
 const getPayroll = `-- name: GetPayroll :one
-SELECT p.id, p.period_start, p.period_end, p.computed_at, p.inputs_hash, p.policy, d.legal_entity_id, u.name AS legal_entity_name
+SELECT p.id, p.period_start, p.period_end, p.computed_at, p.inputs_hash, p.policy, p.pay_date, d.legal_entity_id, u.name AS legal_entity_name
 FROM hrm.payrolls p
 JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id
@@ -191,6 +236,7 @@ type GetPayrollRow struct {
 	ComputedAt      pgtype.Timestamptz
 	InputsHash      []byte
 	Policy          []byte
+	PayDate         pgtype.Date
 	LegalEntityID   int64
 	LegalEntityName string
 }
@@ -205,6 +251,7 @@ func (q *Queries) GetPayroll(ctx context.Context, id int64) (GetPayrollRow, erro
 		&i.ComputedAt,
 		&i.InputsHash,
 		&i.Policy,
+		&i.PayDate,
 		&i.LegalEntityID,
 		&i.LegalEntityName,
 	)
@@ -338,6 +385,46 @@ func (q *Queries) OrgUnitParents(ctx context.Context, legalEntityID pgtype.Int8)
 	for rows.Next() {
 		var i OrgUnitParentsRow
 		if err := rows.Scan(&i.ID, &i.ParentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const paidSameMonth = `-- name: PaidSameMonth :many
+SELECT p.id, d.number, p.period_start FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+WHERE d.legal_entity_id = $1 AND d.status <> 'cancelled' AND p.period_start <> $2
+  AND date_trunc('month', p.pay_date) = date_trunc('month', $3::date)
+ORDER BY p.period_start, p.id
+`
+
+type PaidSameMonthParams struct {
+	LegalEntityID int64
+	PeriodStart   pgtype.Date
+	PayDate       pgtype.Date
+}
+
+type PaidSameMonthRow struct {
+	ID          int64
+	Number      string
+	PeriodStart pgtype.Date
+}
+
+// Payrolls of the legal entity's other periods paid in the month of @pay_date.
+func (q *Queries) PaidSameMonth(ctx context.Context, arg PaidSameMonthParams) ([]PaidSameMonthRow, error) {
+	rows, err := q.db.Query(ctx, paidSameMonth, arg.LegalEntityID, arg.PeriodStart, arg.PayDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PaidSameMonthRow
+	for rows.Next() {
+		var i PaidSameMonthRow
+		if err := rows.Scan(&i.ID, &i.Number, &i.PeriodStart); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -698,7 +785,7 @@ func (q *Queries) PayrollLines(ctx context.Context, payrollID int64) ([]PayrollL
 
 const payrollListBase = `-- name: PayrollListBase :many
 SELECT p.id, d.number, d.status, d.legal_entity_id, u.name AS legal_entity_name,
-       p.period_start, p.period_end, p.computed_at
+       p.period_start, p.period_end, p.pay_date, p.computed_at
 FROM hrm.payrolls p
 JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id
@@ -712,6 +799,7 @@ type PayrollListBaseRow struct {
 	LegalEntityName string
 	PeriodStart     pgtype.Date
 	PeriodEnd       pgtype.Date
+	PayDate         pgtype.Date
 	ComputedAt      pgtype.Timestamptz
 }
 
@@ -733,6 +821,7 @@ func (q *Queries) PayrollListBase(ctx context.Context) ([]PayrollListBaseRow, er
 			&i.LegalEntityName,
 			&i.PeriodStart,
 			&i.PeriodEnd,
+			&i.PayDate,
 			&i.ComputedAt,
 		); err != nil {
 			return nil, err
@@ -949,6 +1038,21 @@ type SavePayrollResultParams struct {
 
 func (q *Queries) SavePayrollResult(ctx context.Context, arg SavePayrollResultParams) error {
 	_, err := q.db.Exec(ctx, savePayrollResult, arg.InputsHash, arg.Policy, arg.ID)
+	return err
+}
+
+const setPayDate = `-- name: SetPayDate :exec
+UPDATE hrm.payrolls SET pay_date = $1, computed_at = NULL WHERE id = $2
+`
+
+type SetPayDateParams struct {
+	PayDate pgtype.Date
+	ID      int64
+}
+
+// The payroll counts as not computed until it is computed again.
+func (q *Queries) SetPayDate(ctx context.Context, arg SetPayDateParams) error {
+	_, err := q.db.Exec(ctx, setPayDate, arg.PayDate, arg.ID)
 	return err
 }
 

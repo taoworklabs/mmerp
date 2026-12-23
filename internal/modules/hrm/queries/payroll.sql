@@ -11,8 +11,26 @@ WHERE legal_entity_id = @legal_entity_id AND posted_payroll_id IS NOT NULL
   AND period_end >= @from_date::date AND (sqlc.narg(to_date)::date IS NULL OR period_start <= sqlc.narg(to_date))
 ORDER BY period_start;
 
+-- name: ClosedPeriodsPaid :many
+-- Closed periods of the legal entity paid in [@from_date, @to_date]; a null @to_date is open-ended.
+SELECT pp.period_start, pp.period_end FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id
+WHERE pp.legal_entity_id = @legal_entity_id
+  AND p.pay_date >= @from_date::date AND (sqlc.narg(to_date)::date IS NULL OR p.pay_date <= sqlc.narg(to_date))
+ORDER BY pp.period_start;
+
+-- name: PaidSameMonth :many
+-- Payrolls of the legal entity's other periods paid in the month of @pay_date.
+SELECT p.id, d.number, p.period_start FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+WHERE d.legal_entity_id = @legal_entity_id AND d.status <> 'cancelled' AND p.period_start <> @period_start
+  AND date_trunc('month', p.pay_date) = date_trunc('month', @pay_date::date)
+ORDER BY p.period_start, p.id;
+
 -- name: CreatePayroll :exec
-INSERT INTO hrm.payrolls (id, period_start, period_end) VALUES ($1, $2, $3);
+INSERT INTO hrm.payrolls (id, period_start, period_end, pay_date) VALUES ($1, $2, $3, $4);
+
+-- name: SetPayDate :exec
+-- The payroll counts as not computed until it is computed again.
+UPDATE hrm.payrolls SET pay_date = @pay_date, computed_at = NULL WHERE id = @id;
 
 -- name: GetPayroll :one
 SELECT p.*, d.legal_entity_id, u.name AS legal_entity_name
@@ -27,7 +45,7 @@ DELETE FROM hrm.payrolls WHERE id = $1;
 -- name: PayrollListBase :many
 -- data:base
 SELECT p.id, d.number, d.status, d.legal_entity_id, u.name AS legal_entity_name,
-       p.period_start, p.period_end, p.computed_at
+       p.period_start, p.period_end, p.pay_date, p.computed_at
 FROM hrm.payrolls p
 JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id;

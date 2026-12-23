@@ -7662,6 +7662,10 @@
           "paid_days": {
             "type": "string"
           },
+          "pay_date": {
+            "format": "date",
+            "type": "string"
+          },
           "payroll_id": {
             "format": "int64",
             "type": "integer"
@@ -7681,6 +7685,7 @@
           "employer_name",
           "number",
           "period_start",
+          "pay_date",
           "standard_days",
           "paid_days",
           "overtime_hours",
@@ -8771,6 +8776,11 @@
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
             "type": "string"
           },
+          "pay_date": {
+            "description": "The day the pay is handed over, from the first day of the period: income tax is recognised and reported by it",
+            "format": "date",
+            "type": "string"
+          },
           "request_id": {
             "description": "Generated once per form: sending it again returns the first document",
             "format": "uuid",
@@ -8779,7 +8789,8 @@
         },
         "required": [
           "legal_entity_id",
-          "month"
+          "month",
+          "pay_date"
         ],
         "type": "object"
       },
@@ -9609,6 +9620,28 @@
           "parent_id",
           "kind",
           "name"
+        ],
+        "type": "object"
+      },
+      "OtherPayroll": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "number": {
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "period_start"
         ],
         "type": "object"
       },
@@ -10498,6 +10531,34 @@
         ],
         "type": "object"
       },
+      "PayDateUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PayDateUpdate.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "pay_date": {
+            "description": "As at creation",
+            "format": "date",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "pay_date"
+        ],
+        "type": "object"
+      },
       "PayItem": {
         "additionalProperties": false,
         "properties": {
@@ -10593,6 +10654,16 @@
           "number": {
             "type": "string"
           },
+          "paid_same_month": {
+            "items": {
+              "$ref": "#/components/schemas/OtherPayroll"
+            },
+            "type": "array"
+          },
+          "pay_date": {
+            "format": "date",
+            "type": "string"
+          },
           "period_end": {
             "format": "date",
             "type": "string"
@@ -10639,9 +10710,11 @@
           "legal_entity_name",
           "period_start",
           "period_end",
+          "pay_date",
           "computed_at",
           "sources_changed",
           "policy_updates",
+          "paid_same_month",
           "columns",
           "totals",
           "lines",
@@ -10902,6 +10975,10 @@
           "number": {
             "type": "string"
           },
+          "pay_date": {
+            "format": "date",
+            "type": "string"
+          },
           "period_end": {
             "format": "date",
             "type": "string"
@@ -10928,6 +11005,7 @@
           "legal_entity_name",
           "period_start",
           "period_end",
+          "pay_date",
           "computed_at"
         ],
         "type": "object"
@@ -24153,7 +24231,7 @@
         ]
       },
       "post": {
-        "description": "Creates a draft and queues its computation; follow job_id.",
+        "description": "Creates a draft and queues its computation; follow job_id. Errors: invalid_pay_date, payroll_timesheets_missing, legal_param_missing, policy_changes_within_period.",
         "operationId": "create-payroll",
         "requestBody": {
           "content": {
@@ -24348,6 +24426,59 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ComputeInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOutputBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/payrolls/{id}/pay-date": {
+      "put": {
+        "description": "Moves the pay date of a draft and queues a computation. Errors: invalid_pay_date.",
+        "operationId": "set-payroll-pay-date",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayDateUpdate"
               }
             }
           },

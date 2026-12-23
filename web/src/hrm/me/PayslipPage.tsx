@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router'
 import { api, unwrap, type PayColumn } from '@/shared/api/hrm'
-import { formatDecimal, formatMoney, formatMonth, formatMonthShort } from '@/shared/i18n'
+import { formatDate, formatDecimal, formatMoney, formatMonth, formatMonthShort } from '@/shared/i18n'
 import { ExportButton } from '@/shared/jobs'
 import { loaded } from '@/shared/ui/loaded'
 import { Page } from '@/shared/ui/page'
@@ -43,6 +43,7 @@ export function PayslipPage() {
         <Section>
           <FieldList
             rows={[
+              [p('pay_date'), formatDate(s.pay_date)],
               [p('paid_days'), t('hrm.print.payslip.days_of', { paid: formatDecimal(s.paid_days), standard: s.standard_days })],
               [p('overtime_hours'), formatDecimal(s.overtime_hours)],
             ]}

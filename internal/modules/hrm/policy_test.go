@@ -213,7 +213,7 @@ func TestPolicyChangesWithinPeriod(t *testing.T) {
 	f := payrollAprilFixture(t)
 	draft := f.payroll("2026-04")
 	f.change("base_salary", "2026-04-15", "2400000")
-	_, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: "2026-04"})
+	_, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: "2026-04", PayDate: "2026-04-30"})
 	wantErr(t, err, "policy_changes_within_period")
 	// The draft still opens, marked: computing it again gives the reason.
 	if !f.payrollDoc(draft).SourcesChanged {

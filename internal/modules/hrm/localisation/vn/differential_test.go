@@ -53,7 +53,7 @@ func policyOf(t *testing.T, p params) *pay.Policy {
 	if b, err = b.With(own); err != nil {
 		t.Fatal(err)
 	}
-	policy, err := b.Resolve(vn.Extension, "2026-04-01", "2026-04-30", vn.Region("2"))
+	policy, err := b.Resolve(vn.Extension, pay.Period{Start: "2026-04-01", End: "2026-04-30", PayDate: "2026-04-30"}, vn.Region("2"))
 	if err != nil {
 		t.Fatal(err)
 	}

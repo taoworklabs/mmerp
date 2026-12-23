@@ -24,6 +24,27 @@ func checkPayrollPeriods(ctx context.Context, legalEntity int64, from string, to
 	for i, r := range rows {
 		periods[i] = Period{Start: *platform.DatePtr(r.PeriodStart), End: *platform.DatePtr(r.PeriodEnd)}
 	}
+	return periodClosed(periods)
+}
+
+// checkPaidPeriods is checkPayrollPeriods for what goes by the pay date: it refuses while a
+// closed period was paid within [from, to].
+func checkPaidPeriods(ctx context.Context, legalEntity int64, from string, to *string) error {
+	if err := sharePayrollLock(ctx, legalEntity); err != nil {
+		return err
+	}
+	rows, err := store.ClosedPeriodsPaid.Run(ctx, store.ClosedPeriodsPaidParams{LegalEntityID: legalEntity, FromDate: platform.NullDate(&from), ToDate: platform.NullDate(to)})
+	if err != nil || len(rows) == 0 {
+		return err
+	}
+	periods := make([]Period, len(rows))
+	for i, r := range rows {
+		periods[i] = Period{Start: *platform.DatePtr(r.PeriodStart), End: *platform.DatePtr(r.PeriodEnd)}
+	}
+	return periodClosed(periods)
+}
+
+func periodClosed(periods []Period) error {
 	return &platform.Error{Status: http.StatusConflict, Code: "payroll_period_closed", Params: map[string]any{"periods": periods}}
 }
 

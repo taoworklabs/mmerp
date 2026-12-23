@@ -182,7 +182,7 @@ func (f *payrollFixture) timesheet(unit int64, month string, worked map[int64][]
 // payroll creates the payroll of month and works its jobs until computed.
 func (f *payrollFixture) payroll(month string) int64 {
 	f.t.Helper()
-	p, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: month})
+	p, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: month, PayDate: lastDay(month)})
 	f.check(err)
 	f.wantJob(p.JobID, "completed")
 	return p.ID

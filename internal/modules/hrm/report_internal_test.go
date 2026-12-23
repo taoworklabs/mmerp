@@ -4,10 +4,11 @@ import "testing"
 
 // The yearly tax is the 2026 monthly schedule with its bounds × 12.
 func TestFinaliseUsesYearSchedule(t *testing.T) {
-	b, err := policy2026(t).Brackets("$vn.pit_brackets")
+	bundle, _, err := shippedBundle()
 	if err != nil {
 		t.Fatal(err)
 	}
+	b := policyRules{bundle: bundle, merged: bundle}.valueAt("pit_brackets", "2026-12-31").Brackets
 	// 120M × 5% + 240M × 10% + 140M × 20%.
 	p := pitPerson{TNCT: 700_000_000, Deductions: 186_000_000, Insurance: 14_000_000}
 	for _, c := range []struct {

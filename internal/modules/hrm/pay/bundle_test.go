@@ -31,6 +31,7 @@ func TestParseRefuses(t *testing.T) {
 		{"same version twice", `"from": "2026-10-01"`, `"from": "2026-01-01"`, "two versions"},
 		{"steps that fall", `"upper": "250000"`, `"upper": "80000"`, "do not rise"},
 		{"schedule with a bound at the end", `{"rate": "0.3"}`, `{"upper": "900000", "rate": "0.3"}`, "upper bound"},
+		{"unknown recognition", `"class": "tax",`, `"class": "tax", "recognition": "accrued",`, "accrued"},
 		{"unknown method", `"method": "brackets"`, `"method": "formula"`, `"formula"`},
 		{"unknown argument", `{"employer": "$xx.training_rate"}`, `{"employer": "$xx.training_rate", "unit": "1"}`, "unit"},
 		{"no rate at all", `{"employer": "$xx.training_rate"}`, `{}`, "neither side"},

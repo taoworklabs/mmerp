@@ -63,10 +63,13 @@ type basisOvertime struct {
 // payrollBasis is every non-sensitive input of a payroll of one legal entity and period. Its
 // hash tells whether the sources changed, and it is read without decrypting any salary.
 type payrollBasis struct {
-	LegalEntity int64             `json:"legal_entity"`
-	Start       string            `json:"start"`
-	End         string            `json:"end"`
-	Rounding    platform.Rounding `json:"rounding"`
+	LegalEntity int64  `json:"legal_entity"`
+	Start       string `json:"start"`
+	End         string `json:"end"`
+	// Set by hash, and left out when it is the period's last day: a payroll computed before
+	// there were pay dates keeps its hash.
+	PayDate  string            `json:"pay_date,omitempty"`
+	Rounding platform.Rounding `json:"rounding"`
 	// The rules in force: a fingerprint of them, and the version of the engine reading them.
 	Policy    string            `json:"policy"`
 	Engine    int               `json:"engine"`
@@ -77,15 +80,24 @@ type payrollBasis struct {
 	Leaves    []basisLeave      `json:"leaves"`
 	Overtime  []basisOvertime   `json:"overtime"`
 
+	paid   string // the pay date
 	rules  policyRules
 	region string
 	policy *pay.Policy
 }
 
 func (b payrollBasis) hash() ([]byte, error) {
+	if b.paid != b.End {
+		b.PayDate = b.paid
+	}
 	raw, err := json.Marshal(b)
 	sum := sha256.Sum256(raw)
 	return sum[:], err
+}
+
+// period is the dates the rules go by.
+func (b payrollBasis) period() pay.Period {
+	return pay.Period{Start: b.Start, End: b.End, PayDate: b.paid}
 }
 
 func dayOf(s string) time.Time {
@@ -95,11 +107,11 @@ func dayOf(s string) time.Time {
 
 // readBasis gathers a payroll's non-sensitive inputs; payrollID adds the employees of its
 // adjustments (0 for none). Every org unit of the employees needs a posted timesheet.
-func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, start, end time.Time) (payrollBasis, error) {
+func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, start, end, payDate time.Time) (payrollBasis, error) {
 	ps, pe := start.Format(time.DateOnly), end.Format(time.DateOnly)
 	prevStart := start.AddDate(0, -1, 0)
 	yearStart := time.Date(start.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
-	b := payrollBasis{LegalEntity: legalEntity, Start: ps, End: pe, Engine: pay.EngineVersion, Worked: map[string]string{}}
+	b := payrollBasis{LegalEntity: legalEntity, Start: ps, End: pe, paid: payDate.Format(time.DateOnly), Engine: pay.EngineVersion, Worked: map[string]string{}}
 	var err error
 	if b.Rounding, err = s.d.Setting.RoundingOf(ctx, legalEntity); err != nil {
 		return b, err
@@ -110,7 +122,7 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 	if b.rules, err = s.readPolicy(ctx); err != nil {
 		return b, err
 	}
-	if b.policy, err = b.rules.resolve(ps, pe, b.region); err != nil {
+	if b.policy, err = b.rules.resolve(b.period(), b.region); err != nil {
 		return b, err
 	}
 	if b.Policy, err = pay.Digest(b.policy.Resolved()); err != nil {
@@ -271,7 +283,8 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 	if err != nil {
 		return nil, err
 	}
-	month := b.Start[:7]
+	// Dependents are deducted from the income of the month it is paid in.
+	month := b.paid[:7]
 	dependents := map[int64]int{}
 	for _, d := range deps {
 		// Opening them is a read of sensitive data like any other, audited once per employee.

@@ -13,16 +13,27 @@ WHERE d.status = 'posted' AND d.legal_entity_id = @legal_entity_id AND c.employe
 ORDER BY c.employee_id, c.start_date, c.id;
 
 -- name: PITAuthorisationCandidates :many
--- Everyone on a posted payroll of the legal entity in the year, whether on December's, and
--- which legal entity, if any, they authorised for the year.
-SELECT e.id, e.code, e.full_name, bool_or(pp.period_start = make_date(@year::int, 12, 1))::bool AS december,
+-- Everyone on a posted payroll of the legal entity paid in the year, whether on that of the
+-- December period, and which legal entity, if any, they authorised for the year.
+SELECT e.id, e.code, e.full_name, EXISTS (
+    SELECT 1 FROM hrm.payroll_periods dp JOIN hrm.payroll_lines dl ON dl.payroll_id = dp.posted_payroll_id
+    WHERE dp.legal_entity_id = @legal_entity_id AND dp.period_start = make_date(@year::int, 12, 1) AND dl.employee_id = e.id)::bool AS december,
   a.legal_entity_id AS authorised_to
-FROM hrm.payroll_periods pp JOIN hrm.payroll_lines l ON l.payroll_id = pp.posted_payroll_id
+FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
   JOIN hrm.employees e ON e.id = l.employee_id
   LEFT JOIN hrm.pit_authorisations a ON a.employee_id = e.id AND a.year = @year::int
-WHERE pp.legal_entity_id = @legal_entity_id AND pp.period_start >= make_date(@year::int, 1, 1)
-  AND pp.period_start <= make_date(@year::int, 12, 1)
+WHERE pp.legal_entity_id = @legal_entity_id AND p.pay_date >= make_date(@year::int, 1, 1)
+  AND p.pay_date <= make_date(@year::int, 12, 31)
 GROUP BY e.id, a.legal_entity_id ORDER BY lower(e.code);
+
+-- name: PayDates :many
+-- Every payroll of the legal entity not cancelled, by period, with when it pays; posted is the
+-- one that closed its period.
+SELECT p.id, p.period_start, p.pay_date, coalesce(pp.posted_payroll_id = p.id, false)::bool AS posted
+FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+  LEFT JOIN hrm.payroll_periods pp ON pp.legal_entity_id = d.legal_entity_id AND pp.period_start = p.period_start
+WHERE d.legal_entity_id = @legal_entity_id AND d.status <> 'cancelled'
+ORDER BY p.period_start, p.id;
 
 -- name: PITAuthorisedByOtherProfile :many
 -- The employees among @ids who authorised another legal entity for the year on another profile.

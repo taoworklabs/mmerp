@@ -33,6 +33,11 @@ type computeInput struct {
 	}
 }
 
+type payDateInput struct {
+	ID   int64 `path:"id"`
+	Body PayDateUpdate
+}
+
 type adjustmentsInput struct {
 	ID   int64 `path:"id"`
 	Body PayrollAdjustments
@@ -59,7 +64,7 @@ func registerPayrollHandlers(api huma.API, s *Service) {
 			return out, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "create-payroll", Method: http.MethodPost, Path: "/hrm/payrolls", DefaultStatus: http.StatusCreated,
-		Description: "Creates a draft and queues its computation; follow job_id."},
+		Description: "Creates a draft and queues its computation; follow job_id. Errors: invalid_pay_date, payroll_timesheets_missing, legal_param_missing, policy_changes_within_period."},
 		func(ctx context.Context, in *newPayrollInput) (*payrollJobOutput, error) {
 			p, err := s.CreatePayroll(ctx, in.Body)
 			return &payrollJobOutput{Body: p}, err
@@ -74,6 +79,11 @@ func registerPayrollHandlers(api huma.API, s *Service) {
 		Description: "Queues a computation of a draft from the current sources."},
 		func(ctx context.Context, in *computeInput) (*jobOutput, error) {
 			return queued(s.RecomputePayroll(ctx, in.ID, in.Body.Version))
+		})
+	huma.Register(api, huma.Operation{OperationID: "set-payroll-pay-date", Method: http.MethodPut, Path: "/hrm/payrolls/{id}/pay-date", DefaultStatus: http.StatusAccepted,
+		Description: "Moves the pay date of a draft and queues a computation. Errors: invalid_pay_date."},
+		func(ctx context.Context, in *payDateInput) (*jobOutput, error) {
+			return queued(s.SetPayDate(ctx, in.ID, in.Body))
 		})
 	huma.Register(api, huma.Operation{OperationID: "save-payroll-adjustments", Method: http.MethodPut, Path: "/hrm/payrolls/{id}/adjustments", DefaultStatus: http.StatusAccepted,
 		Description: "Replaces every adjustment of a draft and queues a computation."},

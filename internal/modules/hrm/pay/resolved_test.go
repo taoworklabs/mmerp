@@ -30,7 +30,7 @@ func TestWith(t *testing.T) {
 		{"2026-05-01", "xx.north", "$xx.local_rate", "0.01"},
 		{"2026-05-01", "xx.south", "$xx.local_rate", "0.05"},
 	} {
-		p, err := own.Resolve(pay.Extension{}, c.day, c.day, c.place)
+		p, err := own.Resolve(pay.Extension{}, pay.Period{Start: c.day, End: c.day, PayDate: c.day}, c.place)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -73,7 +73,7 @@ func TestDigestIgnoresOrder(t *testing.T) {
 // What a policy was made of reads back from JSON to a policy that computes the same.
 func TestResolvedRoundTrip(t *testing.T) {
 	b := bundle(t, "xland.json", pay.Extension{})
-	p, err := b.Resolve(pay.Extension{}, "2026-10-01", "2026-10-31", "xx.north")
+	p, err := b.Resolve(pay.Extension{}, pay.Period{Start: "2026-10-01", End: "2026-10-31", PayDate: "2026-10-31"}, "xx.north")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestResolvedRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.Params, b.Elements = kept.Params, kept.Elements
-	again, err := b.Resolve(pay.Extension{}, "2026-10-01", "2026-10-31", "xx.north")
+	again, err := b.Resolve(pay.Extension{}, pay.Period{Start: "2026-10-01", End: "2026-10-31", PayDate: "2026-10-31"}, "xx.north")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -115,6 +115,7 @@
   "hrm.print.payslip.employee_name": "Họ và tên",
   "hrm.print.payslip.employee_code": "Mã nhân viên",
   "hrm.print.payslip.org_unit": "Phòng ban",
+  "hrm.print.payslip.pay_date": "Ngày trả lương",
   "hrm.print.payslip.paid_days": "Ngày công",
   "hrm.print.payslip.days_of": "{paid}/{standard}",
   "hrm.print.payslip.overtime_hours": "Giờ tăng ca",

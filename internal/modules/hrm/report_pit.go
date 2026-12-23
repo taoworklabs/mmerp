@@ -23,15 +23,15 @@ import (
 // pitFrom is the first period of the Thông tư 89/2026 forms.
 var pitFrom = time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
 
-// pitPerson sums one employee's taxable pay over the months they have a line.
+// pitPerson sums one employee's taxable pay over the payrolls they have a line on.
 type pitPerson struct {
 	TNCT, Exempt, Insurance, Deductions, Assessable, Tax int64
 	Dependents                                           int // on their last line
 	DependentDeduction                                   int64
 }
 
-// sumPIT adds up each employee's pay over the months; taxable income (TNCT) is what was
-// paid less the tax-free part, recognised in the month of the payroll that pays it.
+// sumPIT adds up each employee's pay over the payrolls; taxable income (TNCT) is what was
+// paid less the tax-free part, recognised when it was paid.
 func sumPIT(months []reportMonth) map[int64]*pitPerson {
 	out := map[int64]*pitPerson{}
 	for _, m := range months {
@@ -95,9 +95,10 @@ func indicatorRows(entity iam.OrgUnit, period string, layout []indicator, values
 
 var indicatorHeader = []string{"STT", "Chỉ tiêu", "Mã", "Giá trị"}
 
-// pitBasis reads the months and checks the actor may see every employee they add up.
+// pitBasis reads the payrolls paid in the months and checks the actor may see every employee
+// they add up.
 func (s *Service) pitBasis(ctx context.Context, entity int64, first time.Time, months int) (reportBasis, map[int64]*pitPerson, error) {
-	b, err := s.reportBasis(ctx, entity, first, months)
+	b, err := s.paidBasis(ctx, entity, first, months)
 	if err != nil {
 		return b, nil, err
 	}
@@ -163,7 +164,7 @@ func finalise(p pitPerson, monthly []pay.Bracket) finalised {
 	return f
 }
 
-// pitYear is a year's posted payrolls, each employee's sums, who the company finalises for
+// pitYear is the posted payrolls paid in a year, each employee's sums, who the company finalises for
 // (who authorised it for the year and was paid in it) and their result under the schedule
 // in force on 31/12.
 type pitYear struct {
@@ -183,7 +184,7 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 		return pitYear{}, ErrReportFormNotSupported
 	}
 	y := pitYear{year: p.Year}
-	if y.reportBasis, err = s.reportBasis(ctx, p.LegalEntityID, time.Date(p.Year, 1, 1, 0, 0, 0, 0, time.UTC), 12); err != nil {
+	if y.reportBasis, err = s.paidBasis(ctx, p.LegalEntityID, time.Date(p.Year, 1, 1, 0, 0, 0, 0, time.UTC), 12); err != nil {
 		return y, err
 	}
 	if y.emps, err = reportEmployees(ctx, y.employeeIDs()); err != nil {
@@ -299,7 +300,7 @@ func (s *Service) exportPIT05QTT(ctx context.Context, params json.RawMessage) (d
 }
 
 // deductedMonths is the first and last month (MM/YYYY) of paid, the YYYY-MM months an employee
-// had a posted payroll line with deductions in, sorted, that the payroll deducted the dependant in: by the
+// was paid in with deductions, sorted, that the payroll deducted the dependant in: by the
 // payroll's own rule, from a set first month to the last, if any. ok is false for none.
 func deductedMonths(d DependentInput, paid []string) (first, last string, ok bool) {
 	for _, m := range paid {
@@ -354,7 +355,7 @@ func (s *Service) exportPIT05_3BK(ctx context.Context, params json.RawMessage) (
 		var paid []string
 		for _, m := range y.Months {
 			if l, ok := m.Lines[e.ID]; ok && !l.Input.DeductedAtPrevious {
-				paid = append(paid, m.Start.Format("2006-01"))
+				paid = append(paid, m.Paid.Format("2006-01"))
 			}
 		}
 		for _, d := range byEmployee[e.ID] {

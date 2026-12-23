@@ -15,6 +15,20 @@ type NewPayroll struct {
 	RequestID     string `json:"request_id,omitempty" format:"uuid" doc:"Generated once per form: sending it again returns the first document"`
 	LegalEntityID int64  `json:"legal_entity_id"`
 	Month         string `json:"month" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$" doc:"The payroll period, YYYY-MM"`
+	PayDate       string `json:"pay_date" format:"date" doc:"The day the pay is handed over, from the first day of the period: income tax is recognised and reported by it"`
+}
+
+// PayDateUpdate moves the pay date of a draft.
+type PayDateUpdate struct {
+	Version int32  `json:"version"`
+	PayDate string `json:"pay_date" format:"date" doc:"As at creation"`
+}
+
+// OtherPayroll is another payroll of the legal entity.
+type OtherPayroll struct {
+	ID          int64  `json:"id"`
+	Number      string `json:"number"`
+	PeriodStart string `json:"period_start" format:"date"`
 }
 
 // PayrollJob is a payroll and the job computing it.
@@ -81,6 +95,7 @@ type Payroll struct {
 	LegalEntityName string `json:"legal_entity_name"`
 	PeriodStart     string `json:"period_start" format:"date"`
 	PeriodEnd       string `json:"period_end" format:"date"`
+	PayDate         string `json:"pay_date" format:"date"`
 	// Null until the first computation is done.
 	ComputedAt *string `json:"computed_at" format:"date-time"`
 	// The sources changed since the computation: compute again before sending.
@@ -88,6 +103,9 @@ type Payroll struct {
 	// Statutory changes not decided yet that would change this payroll: a draft is not sent
 	// before each is approved, rejected or deferred.
 	PolicyUpdates []WaitingUpdate `json:"policy_updates" nullable:"false"`
+	// Other periods paid in the same month, until this payroll is posted: each takes the
+	// month's personal and dependent deductions, so too little tax may be withheld.
+	PaidSameMonth []OtherPayroll `json:"paid_same_month" nullable:"false"`
 	// The items of the totals and lines, in the order to show them.
 	Columns []PayColumn    `json:"columns" nullable:"false"`
 	Totals  []PayrollTotal `json:"totals" nullable:"false"`
@@ -106,6 +124,7 @@ type PayrollListItem struct {
 	LegalEntityName string  `json:"legal_entity_name"`
 	PeriodStart     string  `json:"period_start" format:"date"`
 	PeriodEnd       string  `json:"period_end" format:"date"`
+	PayDate         string  `json:"pay_date" format:"date"`
 	ComputedAt      *string `json:"computed_at" format:"date-time"`
 }
 

@@ -80,7 +80,7 @@ func (f *payrollListFixture) seed(le int64, month, status string) int64 {
 		INSERT INTO record.documents (doc_type, number, status, version, date, legal_entity_id, org_unit_id)
 		VALUES ('hrm.payroll', $1, $2, 1, $3, $4, $4) RETURNING id`,
 		fmt.Sprintf("BL-SEED-%d-%s-%s", le, month, status), status, end, le).Scan(&id))
-	_, err = f.system.Exec(f.admin, `INSERT INTO hrm.payrolls (id, period_start, period_end) VALUES ($1, $2, $3)`, id, start, end)
+	_, err = f.system.Exec(f.admin, `INSERT INTO hrm.payrolls (id, period_start, period_end, pay_date) VALUES ($1, $2, $3, $3)`, id, start, end)
 	f.check(err)
 	return id
 }

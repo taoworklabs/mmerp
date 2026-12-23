@@ -526,7 +526,7 @@ test('seed the Demo demo company', async ({ baseURL }) => {
     [cp, '2026-08', 'draft'],
     [lg, '2026-08', 'pending'],
   ] as const) {
-    const res = await pgd.post('/api/hrm/payrolls', { data: { legal_entity_id: c, month } })
+    const res = await pgd.post('/api/hrm/payrolls', { data: { legal_entity_id: c, month, pay_date: month === '2026-07' ? '2026-08-05' : '2026-09-05' } })
     expect(res.status(), `payroll ${c} ${month}: ${await res.text()}`).toBe(201)
     const { id, job_id } = (await res.json()) as { id: number; job_id: number }
     await waitJob(job_id)

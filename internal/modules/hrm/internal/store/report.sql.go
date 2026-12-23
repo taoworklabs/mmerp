@@ -42,19 +42,21 @@ func (q *Queries) InsertPITAuthorisations(ctx context.Context, arg InsertPITAuth
 }
 
 const pITAuthorisationCandidates = `-- name: PITAuthorisationCandidates :many
-SELECT e.id, e.code, e.full_name, bool_or(pp.period_start = make_date($1::int, 12, 1))::bool AS december,
+SELECT e.id, e.code, e.full_name, EXISTS (
+    SELECT 1 FROM hrm.payroll_periods dp JOIN hrm.payroll_lines dl ON dl.payroll_id = dp.posted_payroll_id
+    WHERE dp.legal_entity_id = $1 AND dp.period_start = make_date($2::int, 12, 1) AND dl.employee_id = e.id)::bool AS december,
   a.legal_entity_id AS authorised_to
-FROM hrm.payroll_periods pp JOIN hrm.payroll_lines l ON l.payroll_id = pp.posted_payroll_id
+FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
   JOIN hrm.employees e ON e.id = l.employee_id
-  LEFT JOIN hrm.pit_authorisations a ON a.employee_id = e.id AND a.year = $1::int
-WHERE pp.legal_entity_id = $2 AND pp.period_start >= make_date($1::int, 1, 1)
-  AND pp.period_start <= make_date($1::int, 12, 1)
+  LEFT JOIN hrm.pit_authorisations a ON a.employee_id = e.id AND a.year = $2::int
+WHERE pp.legal_entity_id = $1 AND p.pay_date >= make_date($2::int, 1, 1)
+  AND p.pay_date <= make_date($2::int, 12, 31)
 GROUP BY e.id, a.legal_entity_id ORDER BY lower(e.code)
 `
 
 type PITAuthorisationCandidatesParams struct {
-	Year          int32
 	LegalEntityID int64
+	Year          int32
 }
 
 type PITAuthorisationCandidatesRow struct {
@@ -65,10 +67,10 @@ type PITAuthorisationCandidatesRow struct {
 	AuthorisedTo pgtype.Int8
 }
 
-// Everyone on a posted payroll of the legal entity in the year, whether on December's, and
-// which legal entity, if any, they authorised for the year.
+// Everyone on a posted payroll of the legal entity paid in the year, whether on that of the
+// December period, and which legal entity, if any, they authorised for the year.
 func (q *Queries) PITAuthorisationCandidates(ctx context.Context, arg PITAuthorisationCandidatesParams) ([]PITAuthorisationCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, pITAuthorisationCandidates, arg.Year, arg.LegalEntityID)
+	rows, err := q.db.Query(ctx, pITAuthorisationCandidates, arg.LegalEntityID, arg.Year)
 	if err != nil {
 		return nil, err
 	}
@@ -158,6 +160,48 @@ func (q *Queries) PITAuthorisedByOtherProfile(ctx context.Context, arg PITAuthor
 			return nil, err
 		}
 		items = append(items, employee_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const payDates = `-- name: PayDates :many
+SELECT p.id, p.period_start, p.pay_date, coalesce(pp.posted_payroll_id = p.id, false)::bool AS posted
+FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+  LEFT JOIN hrm.payroll_periods pp ON pp.legal_entity_id = d.legal_entity_id AND pp.period_start = p.period_start
+WHERE d.legal_entity_id = $1 AND d.status <> 'cancelled'
+ORDER BY p.period_start, p.id
+`
+
+type PayDatesRow struct {
+	ID          int64
+	PeriodStart pgtype.Date
+	PayDate     pgtype.Date
+	Posted      bool
+}
+
+// Every payroll of the legal entity not cancelled, by period, with when it pays; posted is the
+// one that closed its period.
+func (q *Queries) PayDates(ctx context.Context, legalEntityID int64) ([]PayDatesRow, error) {
+	rows, err := q.db.Query(ctx, payDates, legalEntityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PayDatesRow
+	for rows.Next() {
+		var i PayDatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PeriodStart,
+			&i.PayDate,
+			&i.Posted,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

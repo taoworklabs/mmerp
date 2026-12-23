@@ -22,7 +22,7 @@ func policy2026(t *testing.T) *pay.Policy {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := b.Resolve(vn.Extension, "2026-04-01", "2026-04-30", vn.Region("1"))
+	p, err := b.Resolve(vn.Extension, pay.Period{Start: "2026-04-01", End: "2026-04-30", PayDate: "2026-04-30"}, vn.Region("1"))
 	if err != nil {
 		t.Fatal(err)
 	}

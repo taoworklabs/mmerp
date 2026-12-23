@@ -180,8 +180,8 @@ func startingBy(elements []pay.Element, params []pay.Param) []pay.Element {
 }
 
 // resolve is the policy of a period in a minimum wage region (1-4).
-func (r policyRules) resolve(start, end, region string) (*pay.Policy, error) {
-	p, err := r.merged.Resolve(vn.Extension, start, end, vn.Region(region))
+func (r policyRules) resolve(at pay.Period, region string) (*pay.Policy, error) {
+	p, err := r.merged.Resolve(vn.Extension, at, vn.Region(region))
 	var u *pay.Unsupported
 	if !errors.As(err, &u) {
 		return p, err
@@ -193,7 +193,11 @@ func (r policyRules) resolve(start, end, region string) (*pay.Policy, error) {
 	key := vn.LegalKey(u.Object, jurisdiction)
 	switch u.Code {
 	case pay.ParamMissing:
-		return nil, legalParamMissing(key, end)
+		day := at.End
+		if byPeriod, _ := r.merged.ReadBy(u.Object); !byPeriod {
+			day = at.PayDate
+		}
+		return nil, legalParamMissing(key, day)
 	case pay.PolicyChangesWithinPeriod:
 		return nil, &platform.Error{Status: http.StatusUnprocessableEntity, Code: errPolicyChangesWithinPeriod, Params: map[string]any{"key": key, "date": u.From}}
 	}

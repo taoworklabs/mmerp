@@ -1435,7 +1435,7 @@ export interface paths {
         };
         get: operations["list-payrolls"];
         put?: never;
-        /** @description Creates a draft and queues its computation; follow job_id. */
+        /** @description Creates a draft and queues its computation; follow job_id. Errors: invalid_pay_date, payroll_timesheets_missing, legal_param_missing, policy_changes_within_period. */
         post: operations["create-payroll"];
         delete?: never;
         options?: never;
@@ -1505,6 +1505,23 @@ export interface paths {
         put?: never;
         /** @description Queues a computation of a draft from the current sources. */
         post: operations["compute-payroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/payrolls/{id}/pay-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Moves the pay date of a draft and queues a computation. Errors: invalid_pay_date. */
+        put: operations["set-payroll-pay-date"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6058,6 +6075,8 @@ export interface components {
             number: string;
             overtime_hours: string;
             paid_days: string;
+            /** Format: date */
+            pay_date: string;
             /** Format: int64 */
             payroll_id: number;
             /** Format: date */
@@ -6462,6 +6481,11 @@ export interface components {
             /** @description The payroll period, YYYY-MM */
             month: string;
             /**
+             * Format: date
+             * @description The day the pay is handed over, from the first day of the period: income tax is recognised and reported by it
+             */
+            pay_date: string;
+            /**
              * Format: uuid
              * @description Generated once per form: sending it again returns the first document
              */
@@ -6770,6 +6794,13 @@ export interface components {
             parent_id: number | null;
             tax_code?: string;
         };
+        OtherPayroll: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: date */
+            period_start: string;
+        };
         Overtime: {
             /**
              * Format: uri
@@ -7038,6 +7069,21 @@ export interface components {
             /** @description A contribution's or tax's name in the actor's language; null for an item the app names itself */
             name: string | null;
         };
+        PayDateUpdate: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PayDateUpdate.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date
+             * @description As at creation
+             */
+            pay_date: string;
+            /** Format: int32 */
+            version: number;
+        };
         PayItem: {
             /**
              * Format: int64
@@ -7071,6 +7117,9 @@ export interface components {
             legal_entity_name: string;
             lines: components["schemas"]["PayrollLine"][] | null;
             number: string;
+            paid_same_month: components["schemas"]["OtherPayroll"][];
+            /** Format: date */
+            pay_date: string;
             /** Format: date */
             period_end: string;
             /** Format: date */
@@ -7184,6 +7233,8 @@ export interface components {
             legal_entity_id: number;
             legal_entity_name: string;
             number: string;
+            /** Format: date */
+            pay_date: string;
             /** Format: date */
             period_end: string;
             /** Format: date */
@@ -13527,6 +13578,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ComputeInputBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "set-payroll-pay-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayDateUpdate"];
             };
         };
         responses: {

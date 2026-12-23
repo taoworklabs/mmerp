@@ -92,7 +92,7 @@ test('the chart of accounts is set up and shown; no rule is set yet', async ({ p
 
 test('a payroll posted before its rules exist waits for mapping, then reaches the ledger on "post pending"', async ({ page }) => {
   test.setTimeout(180_000)
-  const res = await pay.post('/api/hrm/payrolls', { data: { legal_entity_id: c, month: '2026-03' } })
+  const res = await pay.post('/api/hrm/payrolls', { data: { legal_entity_id: c, month: '2026-03', pay_date: '2026-03-31' } })
   expect(res.status(), await res.text()).toBe(201)
   const { id, job_id } = (await res.json()) as { id: number; job_id: number }
   await expect.poll(async () => ((await (await pay.get(`/api/jobs/${job_id}`)).json()) as { state: string }).state, { timeout: 60_000 }).toBe('completed')

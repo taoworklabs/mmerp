@@ -163,8 +163,10 @@ type payslipPrint struct {
 }
 
 type payslipHeader struct {
-	Number        string                   `json:"number"`
-	PeriodStart   string                   `json:"period_start"`
+	Number      string `json:"number"`
+	PeriodStart string `json:"period_start"`
+	// Empty on a payslip frozen before there were pay dates.
+	PayDate       string                   `json:"pay_date,omitempty"`
 	Employer      printing.LegalEntity     `json:"employer"`
 	EmployeeCode  string                   `json:"employee_code"`
 	EmployeeName  string                   `json:"employee_name"`
@@ -225,7 +227,7 @@ func (s *Service) payslips(ctx context.Context, id int64) ([]printing.Part, erro
 			if l.OrgUnitID != t.OrgUnitID {
 				continue
 			}
-			slip := payslipPrint{Names: names, Amounts: l.Amounts, payslipHeader: payslipHeader{Number: d.Number, PeriodStart: *platform.DatePtr(p.PeriodStart), Employer: employer,
+			slip := payslipPrint{Names: names, Amounts: l.Amounts, payslipHeader: payslipHeader{Number: d.Number, PeriodStart: *platform.DatePtr(p.PeriodStart), PayDate: *platform.DatePtr(p.PayDate), Employer: employer,
 				EmployeeCode: l.EmployeeCode, EmployeeName: l.EmployeeName, OrgUnit: units[l.OrgUnitID], StandardDays: l.StandardDays,
 				PaidDays: l.PaidDays, OvertimeHours: l.OvertimeHours, Adjustments: []PayrollAdjustmentInput{}}}
 			for _, a := range adjustments {
@@ -254,6 +256,9 @@ func payslipHead(p *printing.Page, s payslipHeader) func(string) string {
 	p.Field(t("employee_name"), s.EmployeeName)
 	p.Field(t("employee_code"), s.EmployeeCode)
 	p.Field(t("org_unit"), s.OrgUnit)
+	if s.PayDate != "" {
+		p.Field(t("pay_date"), p.Date(s.PayDate))
+	}
 	p.Field(t("paid_days"), p.T("hrm.print.payslip.days_of", map[string]any{"paid": p.Decimal(s.PaidDays), "standard": s.StandardDays}))
 	p.Field(t("overtime_hours"), p.Decimal(s.OvertimeHours))
 	return t

@@ -1,6 +1,7 @@
 package pay
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"regexp"
@@ -14,8 +15,8 @@ import (
 type Policy struct {
 	jurisdiction string
 	resolved     Resolved
-	params       map[string]Param
-	elements     []element // contributions, then taxes
+	params       map[string]Param // by the period
+	elements     []element        // contributions, then taxes
 }
 
 type element struct {
@@ -69,35 +70,93 @@ const (
 
 func (u *Unsupported) Error() string { return "pay: " + u.Code + ": " + u.Object }
 
-// Resolve picks what is in force over the period from start to end in a jurisdiction: of each
-// object the most specific jurisdiction's, in its latest version.
-func (b Bundle) Resolve(ext Extension, start, end, jurisdiction string) (*Policy, error) {
+// Period is the days worked and the day they are paid, each YYYY-MM-DD.
+type Period struct{ Start, End, PayDate string }
+
+// Resolve picks what is in force for a period in a jurisdiction: of each object the most
+// specific jurisdiction's, in its latest version. An element recognised by pay date, and the
+// params it reads, go by that day; everything else by the period.
+func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy, error) {
 	if !slices.Contains(b.jurisdictions(), jurisdiction) {
 		return nil, &Unsupported{Code: JurisdictionUnknown, Object: jurisdiction}
 	}
-	if start > end {
-		return nil, fmt.Errorf("pay: period from %s to %s", start, end)
+	if at.Start == "" || at.Start > at.End || at.PayDate == "" {
+		return nil, fmt.Errorf("pay: period from %q to %q, paid on %q", at.Start, at.End, at.PayDate)
 	}
-	params, err := inForce(b.Params, start, end, jurisdiction, func(p Param) version { return version{p.ID, p.Jurisdiction, p.From} })
-	if err != nil {
-		return nil, err
+	paramKey := func(p Param) version { return version{p.ID, p.Jurisdiction, p.From} }
+	elementKey := func(e Element) version { return version{e.ID, e.Jurisdiction, e.From} }
+
+	params, paidParams := map[string]int{}, map[string]int{}
+	first, last, onPayDate := latest(b.Params, at.Start, jurisdiction, paramKey), latest(b.Params, at.End, jurisdiction, paramKey), latest(b.Params, at.PayDate, jurisdiction, paramKey)
+	for _, v := range b.Params {
+		byPeriod, byPayDate := b.ReadBy(v.ID)
+		if i, ok := last[v.ID]; ok && byPeriod {
+			if j, ok := first[v.ID]; !ok || i != j {
+				return nil, changesWithin(paramKey(b.Params[i]))
+			}
+			params[v.ID] = i
+		}
+		if i, ok := onPayDate[v.ID]; ok && byPayDate {
+			paidParams[v.ID] = i
+		}
 	}
-	elements, err := inForce(b.Elements, start, end, jurisdiction, func(e Element) version { return version{e.ID, e.Jurisdiction, e.From} })
-	if err != nil {
-		return nil, err
+
+	elements := map[string]int{}
+	first, last, onPayDate = latest(b.Elements, at.Start, jurisdiction, elementKey), latest(b.Elements, at.End, jurisdiction, elementKey), latest(b.Elements, at.PayDate, jurisdiction, elementKey)
+	for _, e := range b.Elements {
+		// The version at the end of the period says which date the element goes by; one that
+		// begins between then and the pay date says it itself.
+		i, ok := last[e.ID]
+		if !ok {
+			if i, ok = onPayDate[e.ID]; !ok || b.Elements[i].Recognition != ByPayDate {
+				continue
+			}
+		}
+		if b.Elements[i].Recognition == ByPayDate {
+			if i, ok = onPayDate[e.ID]; ok {
+				elements[e.ID] = i
+			}
+			continue
+		}
+		if j, ok := first[e.ID]; !ok || i != j {
+			return nil, changesWithin(elementKey(b.Elements[i]))
+		}
+		elements[e.ID] = i
 	}
-	p := &Policy{jurisdiction: jurisdiction, params: make(map[string]Param, len(params)),
-		resolved: Resolved{Jurisdiction: jurisdiction, Params: params, Elements: elements}}
-	for _, v := range params {
-		p.params[v.ID] = v
+
+	p := &Policy{jurisdiction: jurisdiction, params: map[string]Param{}, resolved: Resolved{Jurisdiction: jurisdiction}}
+	// What an element recognised by pay date reads.
+	byPayDate := &Policy{jurisdiction: jurisdiction, params: map[string]Param{}}
+	for i, v := range b.Params {
+		j, inPeriod := params[v.ID]
+		k, inPaid := paidParams[v.ID]
+		inPeriod, inPaid = inPeriod && i == j, inPaid && i == k
+		if inPeriod {
+			p.params[v.ID] = v
+		}
+		if inPaid {
+			byPayDate.params[v.ID] = v
+		}
+		if inPeriod || inPaid {
+			p.resolved.Params = append(p.resolved.Params, v)
+		}
+	}
+	for i, e := range b.Elements {
+		if j, ok := elements[e.ID]; ok && i == j {
+			p.resolved.Elements = append(p.resolved.Elements, e)
+		}
 	}
 	contributions := map[string]bool{}
 	for _, class := range []Class{Contribution, Tax} {
-		for _, e := range elements {
+		for _, e := range p.resolved.Elements {
 			if e.Class != class {
 				continue
 			}
-			c, err := p.compile(e, ext, contributions)
+			from := p
+			if e.Recognition == ByPayDate {
+				from = byPayDate
+			}
+			c, err := from.compile(e, ext, contributions)
 			if err != nil {
 				return nil, fmt.Errorf("pay: %s: %w", e.ID, err)
 			}
@@ -112,40 +171,56 @@ func (b Bundle) Resolve(ext Extension, start, end, jurisdiction string) (*Policy
 	return p, nil
 }
 
-type version struct{ id, jurisdiction, from string }
-
-// inForce keeps, in the bundle's order, the version of each object that applies on both days.
-func inForce[T any](all []T, start, end, jurisdiction string, key func(T) version) ([]T, error) {
-	at := func(day string) map[string]int {
-		best := map[string]int{}
-		for i, o := range all {
-			k := key(o)
-			if k.from > day || !within(jurisdiction, k.jurisdiction) {
-				continue
-			}
-			if j, ok := best[k.id]; ok {
-				had := key(all[j])
-				if len(k.jurisdiction) < len(had.jurisdiction) || k.jurisdiction == had.jurisdiction && k.from < had.from {
-					continue
-				}
-			}
-			best[k.id] = i
-		}
-		return best
-	}
-	first, last := at(start), at(end)
-	var out []T
-	for i, o := range all {
-		id := key(o).id
-		if j, ok := last[id]; !ok || j != i {
+// ReadBy tells which dates pick a param's version: the pay date when an element recognised by
+// it reads the param, the period when another does, or none, as a country's code may.
+func (b Bundle) ReadBy(param string) (period, payDate bool) {
+	for _, e := range b.Elements {
+		if !e.reads(param) {
 			continue
 		}
-		if j, ok := first[id]; !ok || j != i {
-			return nil, &Unsupported{Code: PolicyChangesWithinPeriod, Object: id, Jurisdiction: key(o).jurisdiction, From: key(o).from}
+		if e.Recognition == ByPayDate {
+			payDate = true
+		} else {
+			period = true
 		}
-		out = append(out, o)
 	}
-	return out, nil
+	return period || !payDate, payDate
+}
+
+func (e Element) reads(param string) bool {
+	o := Operand("$" + param)
+	in := func(l *Limit) bool { return l != nil && (l.Of == o || l.Times == o) }
+	return in(e.Base.Floor) || in(e.Base.Cap) ||
+		slices.ContainsFunc(e.Base.Allowances, func(a Allowance) bool { return a.Amount == o }) ||
+		slices.ContainsFunc(e.Who, func(r Rule) bool {
+			return slices.ContainsFunc(r.When, func(c Condition) bool { return c.Value == o }) ||
+				bytes.Contains(r.Args, []byte(`"`+string(o)+`"`))
+		})
+}
+
+type version struct{ id, jurisdiction, from string }
+
+// latest is the index of the version of each object in force on a day.
+func latest[T any](all []T, day, jurisdiction string, key func(T) version) map[string]int {
+	best := map[string]int{}
+	for i, o := range all {
+		k := key(o)
+		if k.from > day || !within(jurisdiction, k.jurisdiction) {
+			continue
+		}
+		if j, ok := best[k.id]; ok {
+			had := key(all[j])
+			if len(k.jurisdiction) < len(had.jurisdiction) || k.jurisdiction == had.jurisdiction && k.from < had.from {
+				continue
+			}
+		}
+		best[k.id] = i
+	}
+	return best
+}
+
+func changesWithin(v version) error {
+	return &Unsupported{Code: PolicyChangesWithinPeriod, Object: v.id, Jurisdiction: v.jurisdiction, From: v.from}
 }
 
 // within tells whether jurisdiction is scope or lies inside it; an empty scope is the country.
