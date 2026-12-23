@@ -52,7 +52,7 @@ func TestElementsStartWithTheEarliestValue(t *testing.T) {
 	if _, err := merged.Resolve(vn.Extension, "2025-11-01", "2025-11-30", vn.Region("1")); err != nil {
 		t.Fatal(err)
 	}
-	r := policyRules{shipped: b, merged: merged}
+	r := policyRules{bundle: b, merged: merged}
 	r.merged.Elements = startingBy(merged.Elements, early)
 	p, err := r.resolve("2025-11-01", "2025-11-30", "1")
 	if err != nil || len(p.Resolved().Elements) != len(b.Elements) {
@@ -62,7 +62,7 @@ func TestElementsStartWithTheEarliestValue(t *testing.T) {
 		t.Error("the shipped bundle changed")
 	}
 	// Without a value for the month it is named, by the key the screen uses.
-	r = policyRules{shipped: b, merged: b}
+	r = policyRules{bundle: b, merged: b}
 	r.merged.Elements = startingBy(b.Elements, []pay.Param{{ID: "vn.si_employee", From: "2025-10-01"}})
 	var e *platform.Error
 	if _, err := r.resolve("2025-11-01", "2025-11-30", "1"); !errors.As(err, &e) || e.Code != errLegalParamMissing || e.Params["date"] != "2025-11-30" {

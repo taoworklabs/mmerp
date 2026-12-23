@@ -41,28 +41,3 @@ func TestWorkCalendar(t *testing.T) {
 	// A version ends where the next one starts, so one from February stops before April.
 	f.check(f.hrm.SaveWorkWeek(pay, f.c, hrm.WorkWeek{EffectiveFrom: "2026-02-01", OffDays: []int{0}}))
 }
-
-func TestLegalParams(t *testing.T) {
-	f := newLeaveFixture(t)
-	pay := f.ctxFor("pay", "payroll@*")
-	l, err := f.hrm.LegalParams(f.hr)
-	if err != nil || len(l.Items) != 21 || len(l.AllowedActions) != 0 {
-		t.Fatalf("defaults: %d items, %v %v", len(l.Items), l.AllowedActions, err)
-	}
-	wantErr(t, f.hrm.SaveLegalParam(f.hr, hrm.LegalParam{Key: "base_salary", EffectiveFrom: "2027-01-01", Value: "2600000"}), "forbidden")
-	wantErr(t, f.hrm.SaveLegalParam(pay, hrm.LegalParam{Key: "base_salary", EffectiveFrom: "2027-01-01", Value: "1e9"}), "invalid_legal_param")
-	wantErr(t, f.hrm.SaveLegalParam(pay, hrm.LegalParam{Key: "pit_brackets", EffectiveFrom: "2027-01-01", Value: "[[10,0.05],[5,0.1],[null,0.2]]"}), "invalid_legal_param")
-	wantErr(t, f.hrm.SaveLegalParam(pay, hrm.LegalParam{Key: "nope", EffectiveFrom: "2027-01-01", Value: "1"}), "not_found")
-	f.check(f.hrm.SaveLegalParam(pay, hrm.LegalParam{Key: "pit_brackets", EffectiveFrom: "2027-01-01", Value: "[[10000000,0.05],[null,0.1]]"}))
-
-	// The July base salary covers July onward; closing August freezes it, not the January one.
-	f.closePeriod("2026-08-01", "2026-08-31", must(t)(f.hrm.CreateTimesheet(f.hr, hrm.NewTimesheet{OrgUnitID: f.a, Month: "2026-08"})))
-	wantErr(t, f.hrm.SaveLegalParam(pay, hrm.LegalParam{Key: "base_salary", EffectiveFrom: "2026-07-01", Value: "2600000"}), "payroll_period_closed")
-	f.check(f.hrm.SaveLegalParam(pay, hrm.LegalParam{Key: "base_salary", EffectiveFrom: "2026-01-01", Value: "2340000"}))
-	if l, _ := f.hrm.LegalParams(pay); len(l.Items) != 22 || !slices.Equal(l.AllowedActions, []string{"manage"}) {
-		t.Fatalf("after saving: %d items, %v", len(l.Items), l.AllowedActions)
-	}
-	if n := f.auditCount("hrm.legal_param_changed"); n != 2 {
-		t.Fatalf("audited %d", n)
-	}
-}

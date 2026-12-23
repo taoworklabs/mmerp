@@ -34,8 +34,9 @@ const (
 	PermCalendarManage = "hrm.calendar.manage"
 	PermShiftManage    = "hrm.shift.manage"
 	PermJobTitleManage = "hrm.job_title.manage"
-	// Legal parameters are tenant-wide.
-	PermLegalParamManage = "hrm.legal_param.manage"
+	// Statutory values are tenant-wide: one person proposes a change, another approves it.
+	PermPolicyEdit    = "hrm.policy.edit"
+	PermPolicyApprove = "hrm.policy.approve"
 	// Approval rules of HRM document types; core's approval checks it by name.
 	PermApprovalManage = "hrm.approval.manage"
 )
@@ -84,7 +85,6 @@ var (
 	// One timesheet per org unit and period, unless cancelled.
 	ErrTimesheetExists = &platform.Error{Status: http.StatusConflict, Code: "timesheet_exists"}
 	ErrNotLegalEntity  = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "not_a_legal_entity"}
-	ErrLegalParam      = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_legal_param"}
 	// Sending needs a computation of the current sources.
 	ErrPayrollNotComputed   = &platform.Error{Status: http.StatusConflict, Code: "payroll_not_computed"}
 	ErrPayrollSourceChanged = &platform.Error{Status: http.StatusConflict, Code: "payroll_sources_changed"}

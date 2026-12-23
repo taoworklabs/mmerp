@@ -1,11 +1,16 @@
 package hrm
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
+	"sync"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
@@ -13,10 +18,32 @@ import (
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
-// policyRules are the bundle this version ships with the customer's values laid over it.
+// shippedBundle is the bundle of this version of the app, with its digest.
+func shippedBundle() (pay.Bundle, string, error) {
+	b, err := vn.Bundle()
+	if err != nil {
+		return b, "", err
+	}
+	digest, err := shippedDigest()
+	return b, digest, err
+}
+
+var shippedDigest = sync.OnceValues(func() (string, error) {
+	b, err := vn.Bundle()
+	if err != nil {
+		return "", err
+	}
+	return pay.Digest(b)
+})
+
+// policyRules are the bundle in force with the customer's approved values laid over it.
 type policyRules struct {
-	shipped, merged pay.Bundle
-	changes         []store.PolicyChangesRow
+	bundle, merged pay.Bundle
+	digest         string // of bundle
+	own            []store.PolicyChangesRow
+	// update is the bundle this version of the app brings, while it is not the one in force.
+	update       *pay.Bundle
+	updateDigest string
 }
 
 // paramContent is what a policy change holds: one of the two.
@@ -25,28 +52,116 @@ type paramContent struct {
 	Brackets []pay.Bracket `json:"brackets,omitempty"`
 }
 
-func readPolicy(ctx context.Context) (policyRules, error) {
+func (c paramContent) equal(p paramContent) bool {
+	return c.Value == p.Value && slices.EqualFunc(c.Brackets, p.Brackets, func(a, b pay.Bracket) bool {
+		return a.Rate.Equal(b.Rate) && (a.Upper == nil) == (b.Upper == nil) && (a.Upper == nil || a.Upper.Equal(*b.Upper))
+	})
+}
+
+func contentOf(p pay.Param) paramContent { return paramContent{Value: p.Value, Brackets: p.Brackets} }
+
+// readPolicy reads the rules in force: the bundle approved last, or before any was the one
+// this version ships.
+func (s *Service) readPolicy(ctx context.Context) (policyRules, error) {
 	var r policyRules
-	var err error
-	if r.shipped, err = vn.Bundle(); err != nil {
+	shipped, digest, err := s.shipped()
+	if err != nil {
 		return r, err
 	}
-	if r.changes, err = store.PolicyChanges.Run(ctx); err != nil {
+	r.bundle, r.digest = shipped, digest
+	row, err := store.PolicyInForce.Run(ctx)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+	case err != nil:
+		return r, err
+	case row.Digest != digest:
+		r.update, r.updateDigest = &shipped, digest
+		if r.bundle, err = pay.Parse(row.Content, vn.Extension); err != nil {
+			return r, err
+		}
+		r.digest = row.Digest
+	}
+	if r.own, err = store.PolicyChanges.Run(ctx); err != nil {
 		return r, err
 	}
-	params := make([]pay.Param, len(r.changes))
-	for i, c := range r.changes {
+	r.merged, err = layered(r.bundle, r.own)
+	return r, err
+}
+
+// layered lays the customer's values over a bundle.
+func layered(b pay.Bundle, own []store.PolicyChangesRow) (pay.Bundle, error) {
+	params := make([]pay.Param, len(own))
+	for i, c := range own {
 		var v paramContent
 		if err := json.Unmarshal(c.Content, &v); err != nil {
-			return r, err
+			return b, err
 		}
 		params[i] = pay.Param{ID: c.ObjectID, Jurisdiction: c.Jurisdiction, From: *platform.DatePtr(c.EffectiveFrom), Value: v.Value, Brackets: v.Brackets}
 	}
-	if r.merged, err = r.shipped.With(params); err != nil {
-		return r, err
+	merged, err := b.With(params)
+	if err != nil {
+		return b, err
 	}
-	r.merged.Elements = startingBy(r.merged.Elements, params)
-	return r, nil
+	merged.Elements = startingBy(merged.Elements, params)
+	return merged, nil
+}
+
+// over is the rules with another bundle in force under the same values.
+func (r policyRules) over(b pay.Bundle, digest string) (policyRules, error) {
+	r.bundle, r.digest, r.update, r.updateDigest = b, digest, nil, ""
+	var err error
+	r.merged, err = layered(b, r.own)
+	return r, err
+}
+
+// with is the rules after a change: content is the customer's value from that date, nil goes
+// back to the bundle's.
+func (r policyRules) with(id, jurisdiction string, from pgtype.Date, content []byte) (policyRules, error) {
+	r.own = slices.DeleteFunc(slices.Clone(r.own), func(c store.PolicyChangesRow) bool {
+		return c.ObjectID == id && c.Jurisdiction == jurisdiction && c.EffectiveFrom.Time.Equal(from.Time)
+	})
+	if content != nil {
+		r.own = append(r.own, store.PolicyChangesRow{ObjectID: id, Jurisdiction: jurisdiction, EffectiveFrom: from, Content: content})
+	}
+	var err error
+	r.merged, err = layered(r.bundle, r.own)
+	return r, err
+}
+
+// find is the param of a key, nil without one; versions of it differ only in date and value.
+func (r policyRules) find(key string) *pay.Param {
+	i := slices.IndexFunc(r.bundle.Params, func(p pay.Param) bool { return vn.LegalKey(p.ID, p.Jurisdiction) == key })
+	if i < 0 {
+		return nil
+	}
+	return &r.bundle.Params[i]
+}
+
+// versions are every version of a param in b, by date.
+func versions(b pay.Bundle, id, jurisdiction string) []pay.Param {
+	var out []pay.Param
+	for _, p := range b.Params {
+		if p.ID == id && p.Jurisdiction == jurisdiction {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b pay.Param) int { return cmp.Compare(a.From, b.From) })
+	return out
+}
+
+// valueAt is a param's version in force on a date, by key; nil without one.
+func (r policyRules) valueAt(key, date string) *pay.Param {
+	p := r.find(key)
+	if p == nil {
+		return nil
+	}
+	var out *pay.Param
+	for _, v := range versions(r.merged, p.ID, p.Jurisdiction) {
+		if v.From <= date {
+			out = &v
+		}
+	}
+	return out
 }
 
 // startingBy lets the first version of each element begin with the customer's earliest value:
@@ -72,17 +187,21 @@ func (r policyRules) resolve(start, end, region string) (*pay.Policy, error) {
 		return p, err
 	}
 	jurisdiction := u.Jurisdiction
-	if u.Code == pay.ParamMissing && slices.ContainsFunc(r.shipped.Params, func(p pay.Param) bool { return p.ID == u.Object && p.Jurisdiction != "" }) {
+	if u.Code == pay.ParamMissing && slices.ContainsFunc(r.bundle.Params, func(p pay.Param) bool { return p.ID == u.Object && p.Jurisdiction != "" }) {
 		jurisdiction = vn.Region(region)
 	}
 	key := vn.LegalKey(u.Object, jurisdiction)
 	switch u.Code {
 	case pay.ParamMissing:
-		return nil, &platform.Error{Status: http.StatusUnprocessableEntity, Code: errLegalParamMissing, Params: map[string]any{"key": key, "date": end}}
+		return nil, legalParamMissing(key, end)
 	case pay.PolicyChangesWithinPeriod:
 		return nil, &platform.Error{Status: http.StatusUnprocessableEntity, Code: errPolicyChangesWithinPeriod, Params: map[string]any{"key": key, "date": u.From}}
 	}
 	return nil, err
+}
+
+func legalParamMissing(key, date string) error {
+	return &platform.Error{Status: http.StatusUnprocessableEntity, Code: errLegalParamMissing, Params: map[string]any{"key": key, "date": date}}
 }
 
 const (
@@ -127,40 +246,61 @@ type policyOverride struct {
 	Bundle *paramContent `json:"bundle"`
 }
 
-func (r policyRules) snapshot(b payrollBasis) (policySnapshot, error) {
-	digest, err := pay.Digest(r.shipped)
-	if err != nil {
-		return policySnapshot{}, err
-	}
+func (r policyRules) snapshot(b payrollBasis) policySnapshot {
 	out := policySnapshot{Schema: policySchema, EngineVersion: b.Engine, ResolvedDigest: b.Policy, Resolved: b.policy.Resolved(), Overrides: []policyOverride{},
-		Bundle:   bundleRef{Publisher: r.shipped.Publisher, Country: r.shipped.Country, Revision: r.shipped.Revision, Digest: digest},
+		Bundle:   bundleRef{Publisher: r.bundle.Publisher, Country: r.bundle.Country, Revision: r.bundle.Revision, Digest: r.digest},
 		Rounding: string(b.Rounding), Calendar: b.Calendar}
 	for _, p := range out.Resolved.Params {
-		for _, c := range r.changes {
+		for _, c := range r.own {
 			if c.ObjectID != p.ID || c.Jurisdiction != p.Jurisdiction || *platform.DatePtr(c.EffectiveFrom) != p.From {
 				continue
 			}
 			o := policyOverride{ID: p.ID, Jurisdiction: p.Jurisdiction, From: p.From, Origin: c.Origin, Change: c.ID}
-			if c.ChangedBy.Valid {
-				o.By = &c.ChangedBy.Int64
+			if c.CreatedBy.Valid {
+				o.By = &c.CreatedBy.Int64
 			}
-			if i := slices.IndexFunc(r.shipped.Params, func(q pay.Param) bool { return q.ID == p.ID && q.Jurisdiction == p.Jurisdiction && q.From == p.From }); i >= 0 {
-				o.Bundle = &paramContent{Value: r.shipped.Params[i].Value, Brackets: r.shipped.Params[i].Brackets}
+			if i := slices.IndexFunc(r.bundle.Params, func(q pay.Param) bool { return q.ID == p.ID && q.Jurisdiction == p.Jurisdiction && q.From == p.From }); i >= 0 {
+				o.Bundle = new(contentOf(r.bundle.Params[i]))
 			}
 			out.Overrides = append(out.Overrides, o)
 		}
 	}
-	return out, nil
+	return out
 }
 
-// installBundle keeps the bundle a payroll is computed with, once: a later version of the app
-// ships another, and the two must be comparable.
-func installBundle(ctx context.Context, b pay.Bundle, digest string) error {
+// installBundle keeps a bundle, once, and returns its id.
+func installBundle(ctx context.Context, b pay.Bundle, digest string) (int64, error) {
 	raw, err := json.Marshal(b)
+	if err != nil {
+		return 0, err
+	}
+	return store.InstallPolicyBundle.Run(ctx, store.InstallPolicyBundleParams{Publisher: b.Publisher, Country: b.Country, Revision: b.Revision, Digest: digest, Content: raw})
+}
+
+// keepBundle records the bundle in force the first time it matters: a payroll is computed or a
+// value changed. From then on a bundle of a later version of the app waits for a decision.
+func keepBundle(ctx context.Context, r policyRules) error {
+	some := func() (bool, error) {
+		_, err := store.PolicyInForce.Run(ctx)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return err == nil, err
+	}
+	if ok, err := some(); err != nil || ok {
+		return err
+	}
+	if err := store.LockPolicyReviews.Run(ctx); err != nil {
+		return err
+	}
+	if ok, err := some(); err != nil || ok {
+		return err
+	}
+	id, err := installBundle(ctx, r.bundle, r.digest)
 	if err != nil {
 		return err
 	}
-	return store.InstallPolicyBundle.Run(ctx, store.InstallPolicyBundleParams{Publisher: b.Publisher, Country: b.Country, Revision: b.Revision, Digest: digest, Content: raw})
+	return store.ReviewPolicyBundle.Run(ctx, store.ReviewPolicyBundleParams{BundleID: id, Decision: "approved"})
 }
 
 // elementNames are the names of a payroll's elements by language, as when it was computed;

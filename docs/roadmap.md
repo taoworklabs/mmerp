@@ -27,7 +27,7 @@ The direction: any AI client can read the company's data and draft its work, und
 
 ## In progress: payroll localisation
 
-The engine and Vietnam's policy bundle are built, with unchanged results. The design and its pull requests are in [payroll-localisation.md](./payroll-localisation.md) (Vietnamese). In order:
+The foundations (1) are built, with unchanged results: the engine, Vietnam's policy bundle, pay items, and statutory changes approved by a second person. The design and its pull requests are in [payroll-localisation.md](./payroll-localisation.md) (Vietnamese). In order:
 
 1. **Foundations, same results, in three pull requests released together.** A pure pay engine, a Vietnam pack, pay items instead of a field per fund, contribution and tax schemes as versioned policy data.
 2. **Vietnamese rules payroll gets wrong today.** Pay date, pay after leaving, kinds of contract, several employers, bonuses ([hrm.md](../products/hrm.md#still-open)).

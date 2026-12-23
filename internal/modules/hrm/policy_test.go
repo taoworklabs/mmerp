@@ -2,6 +2,7 @@ package hrm_test
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -24,7 +25,7 @@ const policyMigration = "20261223200000_hrm_policy.sql"
 func TestMoveLegalParams(t *testing.T) {
 	pool := pgtest.Empty(t)
 	ctx := t.Context()
-	before, all := fstest.MapFS{}, fstest.MapFS{}
+	before, stored, all := fstest.MapFS{}, fstest.MapFS{}, fstest.MapFS{}
 	entries, err := migrations.FS.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)
@@ -37,6 +38,9 @@ func TestMoveLegalParams(t *testing.T) {
 		all[e.Name()] = &fstest.MapFile{Data: raw}
 		if e.Name() < policyMigration {
 			before[e.Name()] = all[e.Name()]
+		}
+		if e.Name() <= policyMigration {
+			stored[e.Name()] = all[e.Name()]
 		}
 	}
 	if err := platform.Migrate(ctx, pool, before); err != nil {
@@ -56,14 +60,25 @@ func TestMoveLegalParams(t *testing.T) {
 		UPDATE hrm.legal_params SET value = '5400000' WHERE key = 'min_wage_region_2'`); err != nil {
 		t.Fatal(err)
 	}
+	if err := platform.Migrate(ctx, pool, stored); err != nil {
+		t.Fatal(err)
+	}
+	// The bundle payrolls were computed with last needs no one's approval at the upgrade.
+	if _, err := pool.Exec(ctx, `INSERT INTO hrm.policy_bundles (publisher, country, revision, digest, content) VALUES ('mmerp', 'VN', 'a', 'a', '{}'), ('mmerp', 'VN', 'b', 'b', '{}')`); err != nil {
+		t.Fatal(err)
+	}
 	if err := platform.Migrate(ctx, pool, all); err != nil {
 		t.Fatal(err)
+	}
+	var reviewed string
+	if err := pool.QueryRow(ctx, `SELECT string_agg(b.revision || ' ' || r.decision, ', ') FROM hrm.policy_reviews r JOIN hrm.policy_bundles b ON b.id = r.bundle_id`).Scan(&reviewed); err != nil || reviewed != "b approved" {
+		t.Errorf("reviewed %q (%v)", reviewed, err)
 	}
 	type row struct {
 		ID, Jurisdiction, From, Content, Origin string
 		By                                      bool
 	}
-	rows, _ := pool.Query(ctx, `SELECT object_id, jurisdiction, effective_from::text, content::text, origin, changed_by IS NOT NULL FROM hrm.policy_changes ORDER BY 1, 2, 3`)
+	rows, _ := pool.Query(ctx, `SELECT object_id, jurisdiction, effective_from::text, content::text, origin, created_by IS NOT NULL FROM hrm.policy_changes WHERE status = 'approved' ORDER BY 1, 2, 3`)
 	got, err := pgx.CollectRows(rows, pgx.RowToStructByPos[row])
 	if err != nil {
 		t.Fatal(err)
@@ -88,9 +103,9 @@ func TestMoveLegalParams(t *testing.T) {
 		t.Errorf("audited %s", told)
 	}
 	// Every value in force before is in force after: nothing of the old table is lost.
-	var stored int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM hrm.legal_params`).Scan(&stored); err != nil || stored != 23 {
-		t.Errorf("%d rows left in the old table (%v)", stored, err)
+	var left int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM hrm.legal_params`).Scan(&left); err != nil || left != 23 {
+		t.Errorf("%d rows left in the old table (%v)", left, err)
 	}
 }
 
@@ -103,14 +118,24 @@ func TestBundleMatchesSeeds(t *testing.T) {
 	var key, value string
 	_, err := pgx.ForEachRow(rows, []any{&key, &value}, func() error { seeded[key] = value; return nil })
 	f.check(err)
-	l, err := f.hrm.LegalParams(f.admin)
+	p, err := f.hrm.Policy(f.admin)
 	f.check(err)
-	if len(l.Items) != len(seeded) || len(seeded) == 0 {
-		t.Errorf("%d params, %d seeded", len(l.Items), len(seeded))
+	if len(p.Values) != len(seeded) || len(seeded) == 0 {
+		t.Errorf("%d values, %d seeded", len(p.Values), len(seeded))
 	}
-	for _, p := range l.Items {
-		if v := seeded[p.Key+" "+p.EffectiveFrom]; v != p.Value {
-			t.Errorf("%s from %s: %s, seeded %s", p.Key, p.EffectiveFrom, p.Value, v)
+	for _, v := range p.Values {
+		got := ""
+		if v.Content.Value != nil {
+			got = *v.Content.Value
+		} else {
+			steps := make([]string, len(v.Content.Brackets))
+			for i, b := range v.Content.Brackets {
+				steps[i] = "[" + cmp.Or(deref(b.Upper), "null") + "," + b.Rate + "]"
+			}
+			got = "[" + strings.Join(steps, ",") + "]"
+		}
+		if want := seeded[v.Key+" "+v.EffectiveFrom]; got != want || v.Source != "bundle" {
+			t.Errorf("%s from %s: %s (%s), seeded %s", v.Key, v.EffectiveFrom, got, v.Source, want)
 		}
 	}
 }
@@ -145,7 +170,7 @@ func (f *payrollFixture) snapshot(payroll int64) (s snapshot, raw []byte) {
 func TestPayrollKeepsItsPolicy(t *testing.T) {
 	f := payrollAprilFixture(t)
 	// The same value as the bundle's, saved on purpose: the customer's own all the same.
-	f.check(f.hrm.SaveLegalParam(f.pay, hrm.LegalParam{Key: "si_employee", EffectiveFrom: "2026-01-01", Value: "0.08"}))
+	f.change("si_employee", "2026-01-01", "0.08")
 	id := f.payroll("2026-04")
 	s, raw := f.snapshot(id)
 	if s.Schema != 1 || s.EngineVersion != 1 || s.Bundle.Country != "vn" || s.Bundle.Publisher != "mmerp" || len(s.Bundle.Digest) != 64 || len(s.ResolvedDigest) != 64 ||
@@ -167,7 +192,7 @@ func TestPayrollKeepsItsPolicy(t *testing.T) {
 	}
 
 	// A new value marks the draft; computing again takes it; once posted nothing moves it.
-	f.check(f.hrm.SaveLegalParam(f.pay, hrm.LegalParam{Key: "si_employee", EffectiveFrom: "2026-01-01", Value: "0.09"}))
+	f.change("si_employee", "2026-01-01", "0.09")
 	if !f.payrollDoc(id).SourcesChanged {
 		t.Fatal("a changed rate left the draft current")
 	}
@@ -177,7 +202,7 @@ func TestPayrollKeepsItsPolicy(t *testing.T) {
 	}
 	f.check(f.send(id))
 	_, posted := f.snapshot(id)
-	f.check(f.hrm.SaveLegalParam(f.pay, hrm.LegalParam{Key: "si_employee", EffectiveFrom: "2026-05-01", Value: "0.1"}))
+	f.change("si_employee", "2026-05-01", "0.1")
 	if _, now := f.snapshot(id); !bytes.Equal(now, posted) {
 		t.Error("a later value changed what a posted payroll keeps")
 	}
@@ -187,7 +212,7 @@ func TestPayrollKeepsItsPolicy(t *testing.T) {
 func TestPolicyChangesWithinPeriod(t *testing.T) {
 	f := payrollAprilFixture(t)
 	draft := f.payroll("2026-04")
-	f.check(f.hrm.SaveLegalParam(f.pay, hrm.LegalParam{Key: "base_salary", EffectiveFrom: "2026-04-15", Value: "2400000"}))
+	f.change("base_salary", "2026-04-15", "2400000")
 	_, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: "2026-04"})
 	wantErr(t, err, "policy_changes_within_period")
 	// The draft still opens, marked: computing it again gives the reason.
@@ -203,12 +228,6 @@ func TestPolicyChangesWithinPeriod(t *testing.T) {
 	}) {
 		t.Errorf("params %+v", s.Resolved.Params)
 	}
-}
-
-// A value that no longer fits the rest is refused when it is saved.
-func TestLegalParamMustFit(t *testing.T) {
-	f := newPayrollFixture(t)
-	wantErr(t, f.hrm.SaveLegalParam(f.pay, hrm.LegalParam{Key: "si_employee", EffectiveFrom: "2026-01-01", Value: "8"}), "invalid_legal_param")
 }
 
 // A payroll posted before items and policies were kept: it opens, exports, prints and reports

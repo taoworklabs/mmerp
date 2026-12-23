@@ -78,6 +78,7 @@ type payrollBasis struct {
 	Overtime  []basisOvertime   `json:"overtime"`
 
 	rules  policyRules
+	region string
 	policy *pay.Policy
 }
 
@@ -103,14 +104,13 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 	if b.Rounding, err = s.d.Setting.RoundingOf(ctx, legalEntity); err != nil {
 		return b, err
 	}
-	region, err := s.d.Setting.GetFor(ctx, legalEntity, SettingWageRegion)
-	if err != nil {
+	if b.region, err = s.d.Setting.GetFor(ctx, legalEntity, SettingWageRegion); err != nil {
 		return b, err
 	}
-	if b.rules, err = readPolicy(ctx); err != nil {
+	if b.rules, err = s.readPolicy(ctx); err != nil {
 		return b, err
 	}
-	if b.policy, err = b.rules.resolve(ps, pe, region); err != nil {
+	if b.policy, err = b.rules.resolve(ps, pe, b.region); err != nil {
 		return b, err
 	}
 	if b.Policy, err = pay.Digest(b.policy.Resolved()); err != nil {

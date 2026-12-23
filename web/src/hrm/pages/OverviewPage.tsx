@@ -17,6 +17,7 @@ import { LoadFailed } from '@/shared/ui/states'
 import { EmployeeLink } from '../components/EmployeeLink'
 import { hrmKeys } from '../keys'
 import { daysBetween } from '../me/days'
+import { toDecide } from '../policy'
 
 // How many contracts, and people away, show before "see all".
 const shown = 5
@@ -60,7 +61,7 @@ function Headcount() {
   return <Anchor render={<Link to="/hrm/employees?status=active" />}>{t('hrm.overview.active_employees', { total: formatNumber(data.total) })}</Anchor>
 }
 
-type Count = { label: string; permission: string; to: string; key: QueryKey; total: () => Promise<number> }
+type Count = { label: string; permission: string; to: string; key: QueryKey; total: (day: string) => Promise<number> }
 
 // Each counts the list it opens with the same filter, so the number matches the list and follows its scope.
 const counts: Count[] = [
@@ -85,6 +86,13 @@ const counts: Count[] = [
     key: [...hrmKeys.contracts.all(), 'overview', 'pending'],
     total: async () => (await unwrap(api.GET('/hrm/contracts', { params: { query: { status: 'pending_approval', page_size: 20 } } }))).total,
   },
+  {
+    label: 'hrm.overview.pending_policy',
+    permission: 'hrm.policy.approve',
+    to: '/hrm/policy',
+    key: [...hrmKeys.policy.all(), 'overview'],
+    total: async (day) => toDecide(await unwrap(api.GET('/hrm/policy')), day),
+  },
 ]
 
 const approvalTypes = ['hrm.leave_request', 'hrm.overtime_request']
@@ -100,7 +108,7 @@ function Waiting() {
     select: (d) => d.items.filter((i) => approvalTypes.includes(i.doc_type)).length,
   })
   const own = counts.filter((c) => can(me, c.permission))
-  const totals = useQueries({ queries: own.map((c) => ({ queryKey: c.key, queryFn: c.total })) })
+  const totals = useQueries({ queries: own.map((c) => ({ queryKey: c.key, queryFn: () => c.total(today(me.timezone)) })) })
   const rows = [{ label: 'hrm.overview.attention_approvals', to: '/hrm/inbox', query: inbox }, ...own.map((c, i) => ({ label: c.label, to: c.to, query: totals[i]! }))].filter(
     (r) => r.query.data !== 0,
   )

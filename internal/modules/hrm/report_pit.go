@@ -192,13 +192,14 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 	if err := s.requireReportSensitive(ctx, y.emps); err != nil {
 		return y, err
 	}
-	lp, err := legalParamsAt(ctx, fmt.Sprintf("%d-12-31", p.Year))
+	rules, err := s.readPolicy(ctx)
 	if err != nil {
 		return y, err
 	}
-	brackets, ok := parseBrackets(lp[bracketsKey].Value)
-	if !ok {
-		return y, fmt.Errorf("hrm: stored legal parameters are malformed")
+	yearEnd := fmt.Sprintf("%d-12-31", p.Year)
+	schedule := rules.valueAt("pit_brackets", yearEnd)
+	if schedule == nil {
+		return y, legalParamMissing("pit_brackets", yearEnd)
 	}
 	ids, err := store.PITAuthorised.Run(ctx, store.PITAuthorisedParams{LegalEntityID: p.LegalEntityID, Year: int32(p.Year)})
 	if err != nil {
@@ -207,7 +208,7 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 	y.people, y.authorised = sumPIT(y.Months), map[int64]finalised{}
 	for _, id := range ids {
 		if person := y.people[id]; person != nil {
-			y.authorised[id] = finalise(*person, brackets)
+			y.authorised[id] = finalise(*person, schedule.Brackets)
 		}
 	}
 	return y, nil

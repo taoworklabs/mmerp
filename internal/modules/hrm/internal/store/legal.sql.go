@@ -11,9 +11,56 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const installPolicyBundle = `-- name: InstallPolicyBundle :exec
-INSERT INTO hrm.policy_bundles (publisher, country, revision, digest, content)
-VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING
+const decidePolicyChange = `-- name: DecidePolicyChange :exec
+UPDATE hrm.policy_changes SET status = $1, decided_by = $2, decided_at = now(), decision_note = $3
+WHERE id = $4 AND status = 'pending'
+`
+
+type DecidePolicyChangeParams struct {
+	Status       string
+	DecidedBy    pgtype.Int8
+	DecisionNote pgtype.Text
+	ID           int64
+}
+
+func (q *Queries) DecidePolicyChange(ctx context.Context, arg DecidePolicyChangeParams) error {
+	_, err := q.db.Exec(ctx, decidePolicyChange,
+		arg.Status,
+		arg.DecidedBy,
+		arg.DecisionNote,
+		arg.ID,
+	)
+	return err
+}
+
+const deferPolicyChange = `-- name: DeferPolicyChange :exec
+UPDATE hrm.policy_changes SET deferred_until = $1, defer_reason = $2 WHERE id = $3 AND status = 'pending'
+`
+
+type DeferPolicyChangeParams struct {
+	DeferredUntil pgtype.Date
+	DeferReason   pgtype.Text
+	ID            int64
+}
+
+func (q *Queries) DeferPolicyChange(ctx context.Context, arg DeferPolicyChangeParams) error {
+	_, err := q.db.Exec(ctx, deferPolicyChange, arg.DeferredUntil, arg.DeferReason, arg.ID)
+	return err
+}
+
+const deletePolicyChange = `-- name: DeletePolicyChange :exec
+DELETE FROM hrm.policy_changes WHERE id = $1 AND status = 'pending'
+`
+
+func (q *Queries) DeletePolicyChange(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, deletePolicyChange, id)
+	return err
+}
+
+const installPolicyBundle = `-- name: InstallPolicyBundle :one
+INSERT INTO hrm.policy_bundles AS b (publisher, country, revision, digest, content)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (country, digest) DO UPDATE SET revision = b.revision RETURNING b.id
 `
 
 type InstallPolicyBundleParams struct {
@@ -24,15 +71,18 @@ type InstallPolicyBundleParams struct {
 	Content   []byte
 }
 
-func (q *Queries) InstallPolicyBundle(ctx context.Context, arg InstallPolicyBundleParams) error {
-	_, err := q.db.Exec(ctx, installPolicyBundle,
+// Its id, whether or not it was there.
+func (q *Queries) InstallPolicyBundle(ctx context.Context, arg InstallPolicyBundleParams) (int64, error) {
+	row := q.db.QueryRow(ctx, installPolicyBundle,
 		arg.Publisher,
 		arg.Country,
 		arg.Revision,
 		arg.Digest,
 		arg.Content,
 	)
-	return err
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const legalEntities = `-- name: LegalEntities :many
@@ -59,8 +109,128 @@ func (q *Queries) LegalEntities(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
+const lockPolicyChange = `-- name: LockPolicyChange :one
+SELECT id, object_id, jurisdiction, effective_from, content, kind, status, created_by FROM hrm.policy_changes WHERE id = $1 FOR UPDATE
+`
+
+type LockPolicyChangeRow struct {
+	ID            int64
+	ObjectID      string
+	Jurisdiction  string
+	EffectiveFrom pgtype.Date
+	Content       []byte
+	Kind          pgtype.Text
+	Status        string
+	CreatedBy     pgtype.Int8
+}
+
+func (q *Queries) LockPolicyChange(ctx context.Context, id int64) (LockPolicyChangeRow, error) {
+	row := q.db.QueryRow(ctx, lockPolicyChange, id)
+	var i LockPolicyChangeRow
+	err := row.Scan(
+		&i.ID,
+		&i.ObjectID,
+		&i.Jurisdiction,
+		&i.EffectiveFrom,
+		&i.Content,
+		&i.Kind,
+		&i.Status,
+		&i.CreatedBy,
+	)
+	return i, err
+}
+
+const lockPolicyReviews = `-- name: LockPolicyReviews :exec
+LOCK TABLE hrm.policy_reviews IN SHARE ROW EXCLUSIVE MODE
+`
+
+// Two decisions on bundles, or a first payroll and a decision, go one after the other.
+func (q *Queries) LockPolicyReviews(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockPolicyReviews)
+	return err
+}
+
+const policyChangeLog = `-- name: PolicyChangeLog :many
+SELECT c.id, c.object_id, c.jurisdiction, c.effective_from, c.content, c.origin, c.kind, c.status, c.document, c.promulgated_on, c.note,
+       c.created_by, a.name AS created_by_name, c.created_at, d.name AS decided_by_name, c.decided_at, c.decision_note, c.deferred_until, c.defer_reason
+FROM hrm.policy_changes c LEFT JOIN iam.users a ON a.id = c.created_by LEFT JOIN iam.users d ON d.id = c.decided_by
+WHERE c.status = ANY($1::text[])
+  AND ($2::text IS NULL OR (c.object_id = $2 AND c.jurisdiction = $3::text))
+ORDER BY c.id DESC
+`
+
+type PolicyChangeLogParams struct {
+	Statuses     []string
+	ObjectID     pgtype.Text
+	Jurisdiction string
+}
+
+type PolicyChangeLogRow struct {
+	ID            int64
+	ObjectID      string
+	Jurisdiction  string
+	EffectiveFrom pgtype.Date
+	Content       []byte
+	Origin        string
+	Kind          pgtype.Text
+	Status        string
+	Document      pgtype.Text
+	PromulgatedOn pgtype.Date
+	Note          pgtype.Text
+	CreatedBy     pgtype.Int8
+	CreatedByName pgtype.Text
+	CreatedAt     pgtype.Timestamptz
+	DecidedByName pgtype.Text
+	DecidedAt     pgtype.Timestamptz
+	DecisionNote  pgtype.Text
+	DeferredUntil pgtype.Date
+	DeferReason   pgtype.Text
+}
+
+// Changes by status, newest first, with who made and decided them; one object's when given.
+func (q *Queries) PolicyChangeLog(ctx context.Context, arg PolicyChangeLogParams) ([]PolicyChangeLogRow, error) {
+	rows, err := q.db.Query(ctx, policyChangeLog, arg.Statuses, arg.ObjectID, arg.Jurisdiction)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PolicyChangeLogRow
+	for rows.Next() {
+		var i PolicyChangeLogRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ObjectID,
+			&i.Jurisdiction,
+			&i.EffectiveFrom,
+			&i.Content,
+			&i.Origin,
+			&i.Kind,
+			&i.Status,
+			&i.Document,
+			&i.PromulgatedOn,
+			&i.Note,
+			&i.CreatedBy,
+			&i.CreatedByName,
+			&i.CreatedAt,
+			&i.DecidedByName,
+			&i.DecidedAt,
+			&i.DecisionNote,
+			&i.DeferredUntil,
+			&i.DeferReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const policyChanges = `-- name: PolicyChanges :many
-SELECT id, object_id, jurisdiction, effective_from, content, origin, changed_by FROM hrm.policy_changes
+SELECT id, object_id, jurisdiction, effective_from, content, origin, created_by, document FROM hrm.policy_changes
+WHERE status = 'approved' AND content IS NOT NULL
 ORDER BY object_id, jurisdiction, effective_from
 `
 
@@ -71,9 +241,11 @@ type PolicyChangesRow struct {
 	EffectiveFrom pgtype.Date
 	Content       []byte
 	Origin        string
-	ChangedBy     pgtype.Int8
+	CreatedBy     pgtype.Int8
+	Document      pgtype.Text
 }
 
+// The customer's values in force; one gone back to the bundle's has no content and is left out.
 func (q *Queries) PolicyChanges(ctx context.Context) ([]PolicyChangesRow, error) {
 	rows, err := q.db.Query(ctx, policyChanges)
 	if err != nil {
@@ -90,7 +262,8 @@ func (q *Queries) PolicyChanges(ctx context.Context) ([]PolicyChangesRow, error)
 			&i.EffectiveFrom,
 			&i.Content,
 			&i.Origin,
-			&i.ChangedBy,
+			&i.CreatedBy,
+			&i.Document,
 		); err != nil {
 			return nil, err
 		}
@@ -102,28 +275,112 @@ func (q *Queries) PolicyChanges(ctx context.Context) ([]PolicyChangesRow, error)
 	return items, nil
 }
 
-const savePolicyChange = `-- name: SavePolicyChange :exec
-INSERT INTO hrm.policy_changes (object_id, jurisdiction, effective_from, content, origin, changed_by)
-VALUES ($1, $2, $3, $4, 'user', $5)
-ON CONFLICT (object_id, jurisdiction, effective_from)
-DO UPDATE SET content = excluded.content, origin = excluded.origin, changed_by = excluded.changed_by, changed_at = now()
+const policyDeferral = `-- name: PolicyDeferral :one
+SELECT r.until, r.reason FROM hrm.policy_reviews r JOIN hrm.policy_bundles b ON b.id = r.bundle_id
+WHERE b.digest = $1 AND r.decision = 'deferred' ORDER BY r.id DESC LIMIT 1
 `
 
-type SavePolicyChangeParams struct {
+type PolicyDeferralRow struct {
+	Until  pgtype.Date
+	Reason pgtype.Text
+}
+
+// The latest deferral of a bundle, by its digest.
+func (q *Queries) PolicyDeferral(ctx context.Context, digest string) (PolicyDeferralRow, error) {
+	row := q.db.QueryRow(ctx, policyDeferral, digest)
+	var i PolicyDeferralRow
+	err := row.Scan(&i.Until, &i.Reason)
+	return i, err
+}
+
+const policyInForce = `-- name: PolicyInForce :one
+SELECT b.id, b.digest, b.content FROM hrm.policy_reviews r JOIN hrm.policy_bundles b ON b.id = r.bundle_id
+WHERE r.decision = 'approved' ORDER BY r.id DESC LIMIT 1
+`
+
+type PolicyInForceRow struct {
+	ID      int64
+	Digest  string
+	Content []byte
+}
+
+func (q *Queries) PolicyInForce(ctx context.Context) (PolicyInForceRow, error) {
+	row := q.db.QueryRow(ctx, policyInForce)
+	var i PolicyInForceRow
+	err := row.Scan(&i.ID, &i.Digest, &i.Content)
+	return i, err
+}
+
+const proposePolicyChange = `-- name: ProposePolicyChange :one
+INSERT INTO hrm.policy_changes (object_id, jurisdiction, effective_from, content, origin, kind, status, document, promulgated_on, note, created_by)
+VALUES ($1, $2, $3, $4, 'user', $5, 'pending', $6, $7, $8, $9)
+RETURNING id
+`
+
+type ProposePolicyChangeParams struct {
 	ObjectID      string
 	Jurisdiction  string
 	EffectiveFrom pgtype.Date
 	Content       []byte
-	ChangedBy     pgtype.Int8
+	Kind          pgtype.Text
+	Document      pgtype.Text
+	PromulgatedOn pgtype.Date
+	Note          pgtype.Text
+	CreatedBy     pgtype.Int8
 }
 
-func (q *Queries) SavePolicyChange(ctx context.Context, arg SavePolicyChangeParams) error {
-	_, err := q.db.Exec(ctx, savePolicyChange,
+func (q *Queries) ProposePolicyChange(ctx context.Context, arg ProposePolicyChangeParams) (int64, error) {
+	row := q.db.QueryRow(ctx, proposePolicyChange,
 		arg.ObjectID,
 		arg.Jurisdiction,
 		arg.EffectiveFrom,
 		arg.Content,
-		arg.ChangedBy,
+		arg.Kind,
+		arg.Document,
+		arg.PromulgatedOn,
+		arg.Note,
+		arg.CreatedBy,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const replacePolicyChange = `-- name: ReplacePolicyChange :exec
+UPDATE hrm.policy_changes SET status = 'replaced'
+WHERE object_id = $1 AND jurisdiction = $2 AND effective_from = $3 AND status = 'approved'
+`
+
+type ReplacePolicyChangeParams struct {
+	ObjectID      string
+	Jurisdiction  string
+	EffectiveFrom pgtype.Date
+}
+
+func (q *Queries) ReplacePolicyChange(ctx context.Context, arg ReplacePolicyChangeParams) error {
+	_, err := q.db.Exec(ctx, replacePolicyChange, arg.ObjectID, arg.Jurisdiction, arg.EffectiveFrom)
+	return err
+}
+
+const reviewPolicyBundle = `-- name: ReviewPolicyBundle :exec
+INSERT INTO hrm.policy_reviews (bundle_id, decision, until, reason, decided_by) VALUES ($1, $2, $3, $4, $5)
+`
+
+type ReviewPolicyBundleParams struct {
+	BundleID  int64
+	Decision  string
+	Until     pgtype.Date
+	Reason    pgtype.Text
+	DecidedBy pgtype.Int8
+}
+
+func (q *Queries) ReviewPolicyBundle(ctx context.Context, arg ReviewPolicyBundleParams) error {
+	_, err := q.db.Exec(ctx, reviewPolicyBundle,
+		arg.BundleID,
+		arg.Decision,
+		arg.Until,
+		arg.Reason,
+		arg.DecidedBy,
 	)
 	return err
 }

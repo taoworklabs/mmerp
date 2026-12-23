@@ -11,6 +11,7 @@ import (
 
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 	"github.com/taoworklabs/mmerp/internal/platform/data"
 )
@@ -24,7 +25,11 @@ const (
 	payrollType   = "hrm.payroll"
 )
 
-type Service struct{ d Deps }
+type Service struct {
+	d Deps
+	// shipped is the policy bundle this version brings.
+	shipped func() (pay.Bundle, string, error)
+}
 
 //go:embed i18n/*.json
 var i18nFiles embed.FS
@@ -43,12 +48,13 @@ func NewService(d Deps) *Service {
 	if err := loadTranslations(); err != nil {
 		panic(err) // embedded files: broken only by a bad build
 	}
-	s := &Service{d: d}
+	s := &Service{d: d, shipped: shippedBundle}
 	data.RegisterConstraints(data.Constraints{
 		"hrm.leave_types_name_key":           ErrLeaveTypeTaken,
 		"hrm.contract_types_name_key":        ErrContractTypeTaken,
 		"hrm.job_titles_name_key":            ErrJobTitleTaken,
 		"hrm.timesheets_org_unit_period_key": ErrTimesheetExists,
+		"hrm.policy_changes_pending_key":     ErrPolicyChangeWaiting,
 	})
 	d.Setting.RegisterLegalEntityKey("hrm", SettingWageRegion, "1", []string{"1", "2", "3", "4"})
 	d.Setting.RegisterLegalEntityKey("hrm", SettingLeaveAccrual, "monthly", []string{"monthly", "manual"})
@@ -60,12 +66,14 @@ func NewService(d Deps) *Service {
 		"viewer":           {PermView},
 		"sensitive_viewer": {PermSensitive},
 		"leave_admin":      {PermBalanceAdjust, PermLeaveTypeManage},
-		"payroll":          {PermSalaryView, PermPayrollView, PermPayrollEdit, PermLegalParamManage, PermCalendarManage},
+		"payroll":          {PermSalaryView, PermPayrollView, PermPayrollEdit, PermPolicyEdit, PermCalendarManage},
+		// The second person of every statutory change.
+		"policy_approver": {PermPolicyApprove},
 		// Department totals of payrolls, without any person's amounts (e.g. accounting).
 		"payroll_viewer": {PermPayrollView},
 		// Approval rules apply tenant-wide, so the role is granted only tenant-wide.
 		"approval_admin": {PermApprovalManage},
-	}, "approval_admin")
+	}, "approval_admin", "policy_approver")
 	// Sensitive fields and every person's pay need a role of their own, even for administrators.
 	d.IAM.RegisterSensitive("hrm", PermSensitive, PermSalaryView)
 	d.Numbering.RegisterSeries(employeeType, "hrm", "NV")
