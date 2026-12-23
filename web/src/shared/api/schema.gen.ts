@@ -1275,39 +1275,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/hrm/legal-params": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Every version of every legal parameter; allowed_actions has manage. */
-        get: operations["list-legal-params"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/hrm/legal-params/{key}/{effective_from}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["save-legal-param"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/hrm/me": {
         parameters: {
             query?: never;
@@ -1572,6 +1539,126 @@ export interface paths {
         get: operations["get-pit-authorisations"];
         /** @description Replaces who authorised the legal entity to finalise their PIT for the year. */
         put: operations["save-pit-authorisations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the statutory policy
+         * @description Insurance rates, caps, deductions, tax brackets and the other values payrolls are computed with, by effective date, each with where it comes from; the changes waiting for a second person; and a new bundle not in force yet. allowed_actions has propose and approve. Needs hrm.policy.edit or hrm.policy.approve, at any org unit.
+         */
+        get: operations["get-policy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/policy/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose a change to a statutory value
+         * @description Takes effect once another person approves it. Needs hrm.policy.edit tenant-wide. Errors: invalid_policy_value, policy_basis_required, policy_nothing_own, policy_change_waiting, payroll_period_closed.
+         */
+        post: operations["propose-policy-change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/policy/changes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw a proposed change
+         * @description Only by who proposed it, while it is pending. Errors: policy_change_decided.
+         */
+        delete: operations["withdraw-policy-change"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/policy/changes/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve, reject or defer a proposed change
+         * @description Never by who proposed it. An approved change applies from its effective date; a deferred one lets payrolls be sent without it through a day. Needs hrm.policy.approve tenant-wide. Errors: policy_own_change, policy_change_decided, policy_reason_required, invalid_policy_deferral, invalid_policy_value, payroll_period_closed.
+         */
+        post: operations["decide-policy-change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/policy/update/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or defer a new policy bundle
+         * @description The bundle this version of the app brings is in force once approved. Needs hrm.policy.approve tenant-wide. Errors: policy_change_decided when another was read, policy_update_conflicts, policy_reason_required, invalid_policy_deferral.
+         */
+        post: operations["decide-policy-update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/policy/values/{key}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the history of a statutory value
+         * @description Every change decided to one value, newest first, with who proposed and who decided it. Needs hrm.policy.edit or hrm.policy.approve, at any org unit. Errors: not_found.
+         */
+        get: operations["get-policy-history"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3737,6 +3824,24 @@ export interface components {
             /** Format: int64 */
             invoice_id: number;
         };
+        Amounts: {
+            /**
+             * Format: int64
+             * @description Gross plus what the employer pays on top
+             */
+            cost: number;
+            /**
+             * Format: int64
+             * @description Every earning
+             */
+            gross: number;
+            items: components["schemas"]["PayItem"][];
+            /**
+             * Format: int64
+             * @description Gross less contributions and taxes
+             */
+            net: number;
+        };
         ApproveInputBody: {
             /**
              * Format: uri
@@ -5710,31 +5815,6 @@ export interface components {
             value: string;
             values: string[];
         };
-        LegalParam: {
-            /** Format: date */
-            effective_from: string;
-            key: string;
-            value: string;
-        };
-        LegalParamInputBody: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example /api/schemas/LegalParamInputBody.json
-             */
-            readonly $schema?: string;
-            value: string;
-        };
-        LegalParams: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example /api/schemas/LegalParams.json
-             */
-            readonly $schema?: string;
-            allowed_actions: string[];
-            items: components["schemas"]["LegalParam"][];
-        };
         Line: {
             /**
              * Format: int64
@@ -5987,7 +6067,9 @@ export interface components {
              */
             readonly $schema?: string;
             adjustments: components["schemas"]["PayrollAdjustmentInput"][];
-            amounts: components["schemas"]["PayrollAmounts"];
+            amounts: components["schemas"]["Amounts"];
+            /** @description The items of amounts, in the order to show them */
+            columns: components["schemas"]["PayColumn"][];
             /** Format: int64 */
             employee_id: number;
             /** @description The legal entity that paid */
@@ -6403,6 +6485,33 @@ export interface components {
              * @description Generated once per form: sending it again returns the first document
              */
             request_id?: string;
+        };
+        NewPolicyChange: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/NewPolicyChange.json
+             */
+            readonly $schema?: string;
+            /** @description Ignored on a return */
+            content: components["schemas"]["PolicyContent"];
+            /** @description The legal document; not needed on a return */
+            document: string;
+            /** Format: date */
+            effective_from: string;
+            key: string;
+            /**
+             * @description The law changed; the bundle has it wrong; go back to the bundle's value
+             * @enum {string}
+             */
+            kind: "statutory_update" | "bundle_correction" | "return";
+            /** @description What the bundle has wrong; needed on a bundle_correction */
+            note: string;
+            /**
+             * Format: date
+             * @description Needed on a statutory_update
+             */
+            promulgated_on: string | null;
         };
         NewPunch: {
             /**
@@ -6941,6 +7050,27 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["PartnerRole"][];
         };
+        PayColumn: {
+            /** @enum {string} */
+            class: "earning" | "contribution_base" | "contribution" | "tax_base" | "tax" | "employer";
+            code: string;
+            /** @description A contribution's or tax's name in the actor's language; null for an item the app names itself */
+            name: string | null;
+        };
+        PayItem: {
+            /**
+             * Format: int64
+             * @description In the minor unit; an earning may be negative
+             */
+            amount: number;
+            /**
+             * @description earning adds to gross; contribution and tax are withheld from it; employer is paid on top; the bases explain and add to nothing
+             * @enum {string}
+             */
+            class: "earning" | "contribution_base" | "contribution" | "tax_base" | "tax" | "employer";
+            /** @description What it is: an element's ID, or a code of the app such as earned */
+            code: string;
+        };
         Payroll: {
             /**
              * Format: uri
@@ -6950,6 +7080,7 @@ export interface components {
             readonly $schema?: string;
             adjustments: components["schemas"]["PayrollAdjustment"][] | null;
             allowed_actions: string[];
+            columns: components["schemas"]["PayColumn"][];
             /** Format: date-time */
             computed_at: string | null;
             /** Format: int64 */
@@ -6963,6 +7094,7 @@ export interface components {
             period_end: string;
             /** Format: date */
             period_start: string;
+            policy_updates: components["schemas"]["WaitingUpdate"][];
             sources_changed: boolean;
             /** @enum {string} */
             status: "draft" | "pending_approval" | "posted" | "cancelled";
@@ -7007,71 +7139,6 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
-        PayrollAmounts: {
-            /**
-             * Format: int64
-             * @description Back pay (+) or recovery (-)
-             */
-            adjustment: number;
-            /**
-             * Format: int64
-             * @description Gross plus the employer's contributions
-             */
-            cost: number;
-            /** Format: int64 */
-            dependent_deduction: number;
-            /**
-             * Format: int64
-             * @description Pay for the paid days
-             */
-            earned: number;
-            /** Format: int64 */
-            employer_health_insurance: number;
-            /** Format: int64 */
-            employer_social_insurance: number;
-            /** Format: int64 */
-            employer_unemployment_insurance: number;
-            /** Format: int64 */
-            employer_union_fee: number;
-            /**
-             * Format: int64
-             * @description Tax-free income
-             */
-            exempt: number;
-            /** Format: int64 */
-            gross: number;
-            /** Format: int64 */
-            health_insurance: number;
-            /** Format: int64 */
-            income_tax: number;
-            /** Format: int64 */
-            insurance_base: number;
-            /** Format: int64 */
-            net: number;
-            /** Format: int64 */
-            overtime: number;
-            /** Format: int64 */
-            personal_deduction: number;
-            /**
-             * Format: int64
-             * @description Severance or job-loss allowance on leaving; in gross and exempt
-             */
-            severance: number;
-            /** Format: int64 */
-            social_insurance: number;
-            /**
-             * Format: int64
-             * @description Income the tax brackets apply to
-             */
-            taxable: number;
-            /** Format: int64 */
-            unemployment_insurance: number;
-            /**
-             * Format: int64
-             * @description Unused leave paid on leaving
-             */
-            unused_leave: number;
-        };
         PayrollJob: {
             /**
              * Format: uri
@@ -7090,77 +7157,30 @@ export interface components {
         PayrollLine: {
             /**
              * Format: int64
-             * @description Back pay (+) or recovery (-)
-             */
-            adjustment: number;
-            /**
-             * Format: int64
-             * @description Gross plus the employer's contributions
+             * @description Gross plus what the employer pays on top
              */
             cost: number;
-            /** Format: int64 */
-            dependent_deduction: number;
-            /**
-             * Format: int64
-             * @description Pay for the paid days
-             */
-            earned: number;
             employee_code: string;
             /** Format: int64 */
             employee_id: number;
             employee_name: string;
-            /** Format: int64 */
-            employer_health_insurance: number;
-            /** Format: int64 */
-            employer_social_insurance: number;
-            /** Format: int64 */
-            employer_unemployment_insurance: number;
-            /** Format: int64 */
-            employer_union_fee: number;
             /**
              * Format: int64
-             * @description Tax-free income
+             * @description Every earning
              */
-            exempt: number;
-            /** Format: int64 */
             gross: number;
-            /** Format: int64 */
-            health_insurance: number;
-            /** Format: int64 */
-            income_tax: number;
-            /** Format: int64 */
-            insurance_base: number;
-            /** Format: int64 */
+            items: components["schemas"]["PayItem"][];
+            /**
+             * Format: int64
+             * @description Gross less contributions and taxes
+             */
             net: number;
             /** Format: int64 */
             org_unit_id: number;
-            /** Format: int64 */
-            overtime: number;
             overtime_hours: string;
             paid_days: string;
             /** Format: int64 */
-            personal_deduction: number;
-            /**
-             * Format: int64
-             * @description Severance or job-loss allowance on leaving; in gross and exempt
-             */
-            severance: number;
-            /** Format: int64 */
-            social_insurance: number;
-            /** Format: int64 */
             standard_days: number;
-            /**
-             * Format: int64
-             * @description Income the tax brackets apply to
-             */
-            taxable: number;
-            /** Format: int64 */
-            unemployment_insurance: number;
-            /**
-             * Format: int64
-             * @description Unused leave paid on leaving
-             */
-            unused_leave: number;
             warnings: string[];
         };
         PayrollList: {
@@ -7193,72 +7213,25 @@ export interface components {
         PayrollTotal: {
             /**
              * Format: int64
-             * @description Back pay (+) or recovery (-)
-             */
-            adjustment: number;
-            /**
-             * Format: int64
-             * @description Gross plus the employer's contributions
+             * @description Gross plus what the employer pays on top
              */
             cost: number;
             /** Format: int64 */
-            dependent_deduction: number;
-            /**
-             * Format: int64
-             * @description Pay for the paid days
-             */
-            earned: number;
-            /** Format: int64 */
             employees: number;
-            /** Format: int64 */
-            employer_health_insurance: number;
-            /** Format: int64 */
-            employer_social_insurance: number;
-            /** Format: int64 */
-            employer_unemployment_insurance: number;
-            /** Format: int64 */
-            employer_union_fee: number;
             /**
              * Format: int64
-             * @description Tax-free income
+             * @description Every earning
              */
-            exempt: number;
-            /** Format: int64 */
             gross: number;
-            /** Format: int64 */
-            health_insurance: number;
-            /** Format: int64 */
-            income_tax: number;
-            /** Format: int64 */
-            insurance_base: number;
-            /** Format: int64 */
+            items: components["schemas"]["PayItem"][];
+            /**
+             * Format: int64
+             * @description Gross less contributions and taxes
+             */
             net: number;
             /** Format: int64 */
             org_unit_id: number;
             org_unit_name: string;
-            /** Format: int64 */
-            overtime: number;
-            /** Format: int64 */
-            personal_deduction: number;
-            /**
-             * Format: int64
-             * @description Severance or job-loss allowance on leaving; in gross and exempt
-             */
-            severance: number;
-            /** Format: int64 */
-            social_insurance: number;
-            /**
-             * Format: int64
-             * @description Income the tax brackets apply to
-             */
-            taxable: number;
-            /** Format: int64 */
-            unemployment_insurance: number;
-            /**
-             * Format: int64
-             * @description Unused leave paid on leaving
-             */
-            unused_leave: number;
         };
         PendingDoc: {
             /** Format: date */
@@ -7294,6 +7267,146 @@ export interface components {
             seq?: components["schemas"]["Plan"][] | null;
             /** Format: int32 */
             step?: number;
+        };
+        Policy: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/Policy.json
+             */
+            readonly $schema?: string;
+            allowed_actions: string[];
+            publisher: string;
+            /** @description Of the bundle in force */
+            revision: string;
+            update?: components["schemas"]["PolicyUpdate"];
+            /** @description Every version of every param, by key and date */
+            values: components["schemas"]["PolicyValue"][];
+            waiting: components["schemas"]["PolicyChange"][];
+        };
+        PolicyBracket: {
+            /** @description A fraction */
+            rate: string;
+            /** @description Up to this amount; null on the last step, which has no limit */
+            upper: string | null;
+        };
+        PolicyChange: {
+            allowed_actions: string[];
+            content?: components["schemas"]["PolicyContent"];
+            /** Format: date-time */
+            created_at: string;
+            created_by: string | null;
+            current?: components["schemas"]["PolicyContent"];
+            /** Format: date-time */
+            decided_at: string | null;
+            decided_by: string | null;
+            decision_note: string | null;
+            defer_reason: string | null;
+            /**
+             * Format: date
+             * @description Payrolls may be sent without waiting for it through this day
+             */
+            deferred_until: string | null;
+            document: string | null;
+            /** Format: date */
+            effective_from: string;
+            /** Format: int64 */
+            id: number;
+            key: string;
+            /**
+             * @description Null for a value saved before changes were approved
+             * @enum {string|null}
+             */
+            kind: "statutory_update" | "bundle_correction" | "return" | null;
+            note: string | null;
+            /** Format: date */
+            promulgated_on: string | null;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "replaced";
+        };
+        PolicyContent: {
+            /** @description The steps of a schedule, rising; null for a number */
+            brackets: components["schemas"]["PolicyBracket"][] | null;
+            /** @description A plain decimal; a rate is a fraction (0.08). Null for a schedule */
+            value: string | null;
+        };
+        PolicyDecision: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PolicyDecision.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            decision: "approve" | "reject" | "defer";
+            /** @description Needed to reject or defer */
+            reason: string;
+            /**
+             * Format: date
+             * @description Last day of a deferral, after today
+             */
+            until: string | null;
+        };
+        PolicyDiff: {
+            /** Format: date */
+            effective_from: string;
+            /** @description A param's key, or an element's ID */
+            key: string;
+            /** @description An element's name; null for a param */
+            name: string | null;
+            /** @description Left out when the version is gone, and for an element */
+            new?: components["schemas"]["PolicyContent"];
+            /** @description Left out when the version is new, and for an element */
+            old?: components["schemas"]["PolicyContent"];
+        };
+        PolicyHistoryOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PolicyHistoryOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PolicyChange"][];
+        };
+        PolicyUpdate: {
+            changes: components["schemas"]["PolicyDiff"][];
+            conflicts: components["schemas"]["PolicyDiff"][];
+            defer_reason: string | null;
+            /** Format: date */
+            deferred_until: string | null;
+            /** @description Sent back with the decision, so it is on what was read */
+            digest: string;
+            revision: string;
+        };
+        PolicyUpdateDecision: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PolicyUpdateDecision.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            decision: "approve" | "defer";
+            digest: string;
+            reason: string;
+            /** Format: date */
+            until: string | null;
+        };
+        PolicyValue: {
+            /** @description The legal document */
+            basis: string | null;
+            bundle?: components["schemas"]["PolicyContent"];
+            content: components["schemas"]["PolicyContent"];
+            /** Format: date */
+            effective_from: string;
+            key: string;
+            /** @enum {string} */
+            kind: "amount" | "rate" | "number" | "brackets";
+            /**
+             * @description own: the company's, even where it equals the bundle's; legacy_unknown: the company's, found at an upgrade with no trace of who set it
+             * @enum {string}
+             */
+            source: "bundle" | "own" | "legacy_unknown";
         };
         PostPendingInputBody: {
             /**
@@ -9412,6 +9525,14 @@ export interface components {
             login: string;
             name: string;
             root: boolean;
+        };
+        WaitingUpdate: {
+            /** Format: date */
+            effective_from: string | null;
+            /** @description The value to change; null for a new bundle */
+            key: string | null;
+            /** @description Of the new bundle */
+            revision: string | null;
         };
         Warehouse: {
             active: boolean;
@@ -12916,69 +13037,6 @@ export interface operations {
             };
         };
     };
-    "list-legal-params": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LegalParams"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    "save-legal-param": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-                effective_from: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LegalParamInputBody"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     "get-my-profile": {
         parameters: {
             query?: never;
@@ -13613,6 +13671,192 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Policy"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "propose-policy-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPolicyChange"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "withdraw-policy-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "decide-policy-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyDecision"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "decide-policy-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyUpdateDecision"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-policy-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyHistoryOutputBody"];
+                };
             };
             /** @description Error */
             default: {

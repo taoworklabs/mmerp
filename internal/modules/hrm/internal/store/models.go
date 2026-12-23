@@ -64,12 +64,6 @@ type HrmLeaveType struct {
 	RequiresAttachment bool
 }
 
-type HrmLegalParam struct {
-	Key           string
-	EffectiveFrom pgtype.Date
-	Value         string
-}
-
 type HrmShiftDay struct {
 	EmployeeID  int64
 	Date        pgtype.Date

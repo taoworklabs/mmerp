@@ -27,7 +27,8 @@ import { TransferPage } from './pages/TransferPage'
 import { TransfersPage } from './pages/TransfersPage'
 import { TimesheetPage } from './pages/TimesheetPage'
 import { TimesheetsPage } from './pages/TimesheetsPage'
-import { LegalParamsPage } from './pages/LegalParamsPage'
+import { PolicyPage } from './pages/PolicyPage'
+import { PolicyValuePage } from './pages/PolicyValuePage'
 import { PayrollPage } from './pages/PayrollPage'
 import { PayrollsPage } from './pages/PayrollsPage'
 import { PITAuthorisationsPage } from './pages/PITAuthorisationsPage'
@@ -48,7 +49,7 @@ export default function HrmRoutes() {
   const canCalendar = useCan('hrm.calendar.manage')
   const canShifts = useCan('hrm.shift.manage')
   const canPayrolls = useCan('hrm.payroll.view')
-  const canParams = useCan('hrm.legal_param.manage')
+  const canPolicy = useCan(['hrm.policy.edit', 'hrm.policy.approve'])
   const canRules = useCan(['hrm.approval.manage', 'core.approval.manage'])
   // Reports hold per-person amounts and identifiers: both permissions.
   const canSalary = useCan('hrm.salary.view')
@@ -89,7 +90,9 @@ export default function HrmRoutes() {
       <Route path="reports" element={canSalary && canSensitive ? <ReportsPage /> : <ForbiddenPage />} />
       <Route path="reports/pit-authorisations" element={canSalary ? <PITAuthorisationsPage /> : <ForbiddenPage />} />
       <Route path="work-calendar" element={canCalendar ? <WorkCalendarPage /> : <ForbiddenPage />} />
-      <Route path="legal-params" element={canParams ? <LegalParamsPage /> : <ForbiddenPage />} />
+      <Route path="policy" element={canPolicy ? <PolicyPage /> : <ForbiddenPage />} />
+      <Route path="policy/:key" element={canPolicy ? <PolicyValuePage /> : <ForbiddenPage />} />
+      <Route path="legal-params" element={<Navigate to="/hrm/policy" replace />} />
       <Route path="approval-rules/*" element={canRules ? <ApprovalRules product="hrm" basePath="/hrm/approval-rules" /> : <ForbiddenPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

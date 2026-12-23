@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "publisher": "acme",
+  "country": "sg",
+  "revision": "2026-01",
+  "capabilities": {
+    "payroll_calculation": {"support": "partial", "missing": "additional wages, pay periods other than a month"},
+    "taxation": {"support": "unsupported"},
+    "statutory_contributions": {"support": "partial", "missing": "wages up to $750, first and second year permanent residents, the additional wage ceiling"},
+    "annual_reconciliation": {"support": "unsupported"},
+    "statutory_reporting": {"support": "unsupported"},
+    "leave": {"support": "unsupported"},
+    "termination_benefits": {"support": "unsupported"},
+    "electronic_filing": {"support": "unsupported"}
+  },
+  "tags": ["sg.ordinary_wages"],
+  "params": [
+    {
+      "id": "sg.ordinary_wage_ceiling",
+      "kind": "amount",
+      "from": "2026-01-01",
+      "value": "800000",
+      "basis": "CPF Board, contribution rates from 1 January 2026"
+    }
+  ],
+  "elements": [
+    {
+      "id": "sg.cpf",
+      "names": {"en": "Central Provident Fund"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "base": {"include": ["sg.ordinary_wages"], "cap": {"of": "$sg.ordinary_wage_ceiling"}},
+      "who": [
+        {
+          "id": "55_and_below",
+          "when": [{"fact": "age", "op": "<=", "value": "55"}],
+          "coverage": "covered",
+          "method": "total_then_split",
+          "args": {"total": "0.37", "employee": "0.2", "unit": "100"}
+        },
+        {
+          "id": "above_55",
+          "when": [{"fact": "age", "op": "<=", "value": "60"}],
+          "coverage": "covered",
+          "method": "total_then_split",
+          "args": {"total": "0.34", "employee": "0.18", "unit": "100"}
+        },
+        {
+          "id": "above_60",
+          "when": [{"fact": "age", "op": "<=", "value": "65"}],
+          "coverage": "covered",
+          "method": "total_then_split",
+          "args": {"total": "0.250", "employee": "0.125", "unit": "100"}
+        },
+        {
+          "id": "above_65",
+          "when": [{"fact": "age", "op": "<=", "value": "70"}],
+          "coverage": "covered",
+          "method": "total_then_split",
+          "args": {"total": "0.165", "employee": "0.075", "unit": "100"}
+        },
+        {"id": "above_70", "coverage": "covered", "method": "total_then_split", "args": {"total": "0.125", "employee": "0.05", "unit": "100"}}
+      ]
+    }
+  ]
+}

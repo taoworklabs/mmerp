@@ -220,8 +220,17 @@ func (s *Service) MyPayslip(ctx context.Context, payrollID, employee int64) (MyP
 			return err
 		}
 		out = MyPayslip{PayrollID: payrollID, EmployeeID: r.EmployeeID, Employer: r.Employer, Number: r.Number, PeriodStart: *platform.DatePtr(r.PeriodStart), StandardDays: l.Input.StandardDays,
-			PaidDays: l.Result.PaidDays.String(), OvertimeHours: l.Result.OvertimeHours.String(), Amounts: l.Result.PayrollAmounts,
+			PaidDays: l.Result.PaidDays.String(), OvertimeHours: l.Result.OvertimeHours.String(), Amounts: l.Result.Amounts,
 			Adjustments: []PayrollAdjustmentInput{}}
+		names, err := elementNames(r.Policy)
+		if err != nil {
+			return err
+		}
+		loc, err := s.locale(ctx)
+		if err != nil {
+			return err
+		}
+		out.Columns = payColumns(names, loc, out.Amounts)
 		for _, a := range adjustments {
 			if a.EmployeeID == r.EmployeeID {
 				out.Adjustments = append(out.Adjustments, a.PayrollAdjustmentInput)

@@ -322,4 +322,5 @@ flowchart LR
 | Tenancy, migrations, updates | [tenancy.md](./tenancy.md) |
 | Technology | [techstack.md](./techstack.md) |
 | HRM product | [products/hrm.md](../products/hrm.md) |
+| Payroll localisation, design in progress (Vietnamese) | [payroll-localisation.md](./payroll-localisation.md) |
 | Plan | [roadmap.md](./roadmap.md) |

@@ -25,6 +25,15 @@ The direction: any AI client can read the company's data and draft its work, und
 5. **Outgoing webhooks.** Events (document posted, approved, rejected) reach external automations through jobs.
 6. **In-app assistant.** A chat panel using the same tools, with a model provider chosen per tenant.
 
+## In progress: payroll localisation
+
+The foundations (1) are built, with unchanged results: the engine, Vietnam's policy bundle, pay items, and statutory changes approved by a second person. The design and its pull requests are in [payroll-localisation.md](./payroll-localisation.md) (Vietnamese). In order:
+
+1. **Foundations, same results, in three pull requests released together.** A pure pay engine, a Vietnam pack, pay items instead of a field per fund, contribution and tax schemes as versioned policy data.
+2. **Vietnamese rules payroll gets wrong today.** Pay date, pay after leaving, kinds of contract, several employers, bonuses ([hrm.md](../products/hrm.md#still-open)).
+3. **Configuration without a developer.** Simulation and comparison, editing schemes and conditions, importing, comparing and approving policy bundles, company policies within the statutory limits, retroactive differences.
+4. **Ready for partners**, when a second country or a partner comes: another country's payroll computed from a policy bundle alone, without source code. Statutory returns still need code.
+
 ## Way of working
 
 - **Vertical slices.** A change cuts through from migration, service and API to the screen, and ends with something that runs, with tests from the API to the screen (Playwright included).

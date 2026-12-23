@@ -73,6 +73,7 @@ export const hrmKeys = {
     detail: (id: number) => ['hrm', 'timesheets', 'detail', id] as const,
   },
   payrolls: {
+    all: () => ['hrm', 'payrolls'] as const,
     actions: () => ['hrm', 'payrolls', 'actions'] as const,
     lists: () => ['hrm', 'payrolls', 'list'] as const,
     list: (q: PayrollQuery) => ['hrm', 'payrolls', 'list', q] as const,
@@ -98,7 +99,11 @@ export const hrmKeys = {
   calendar: (legalEntity: number, year: number) => ['hrm', 'calendar', legalEntity, year] as const,
   calendars: () => ['hrm', 'calendar'] as const,
   pitAuthorisations: (legalEntity: number, year: number) => ['hrm', 'pit-authorisations', legalEntity, year] as const,
-  legalParams: () => ['hrm', 'legal-params'] as const,
+  policy: {
+    all: () => ['hrm', 'policy'] as const,
+    current: () => ['hrm', 'policy', 'current'] as const,
+    history: (key: string) => ['hrm', 'policy', 'history', key] as const,
+  },
   jobTitles: () => ['hrm', 'job-titles'] as const,
   contractTypes: () => ['hrm', 'contract-types'] as const,
 }

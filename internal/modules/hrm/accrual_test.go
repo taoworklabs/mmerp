@@ -291,8 +291,8 @@ func TestPayrollPaysTerminationMonthAccrual(t *testing.T) {
 	}
 	f.timesheet(f.a, "2026-04", map[int64][]string{emp: workdays("2026-04-01", "2026-04-20", "2026-04-27", "2026-04-30")})
 	id := f.payroll("2026-04")
-	var line hrm.PayrollLine
-	for _, l := range f.payrollDoc(id).Lines {
+	var line flatLine
+	for _, l := range f.lines(id) {
 		if l.EmployeeID == emp {
 			line = l
 		}
@@ -340,8 +340,8 @@ func TestPayrollLateTerminationTakesBackLaterCredits(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.timesheet(f.a, "2026-08", map[int64][]string{emp: workdays("2026-08-03", "2026-08-14")})
-	var line hrm.PayrollLine
-	for _, l := range f.payrollDoc(f.payroll("2026-08")).Lines {
+	var line flatLine
+	for _, l := range f.lines(f.payroll("2026-08")) {
 		if l.EmployeeID == emp {
 			line = l
 		}
@@ -397,7 +397,7 @@ func TestLateTerminationReversesCarry(t *testing.T) {
 		t.Fatalf("balances %v", got)
 	}
 	f.timesheet(f.a, "2026-12", map[int64][]string{emp: workdays("2026-12-01", "2026-12-10")})
-	for _, l := range f.payrollDoc(f.payroll("2026-12")).Lines {
+	for _, l := range f.lines(f.payroll("2026-12")) {
 		if l.EmployeeID == emp && l.UnusedLeave != 5_000_000 {
 			t.Fatalf("unused leave paid %d, want five days", l.UnusedLeave)
 		}

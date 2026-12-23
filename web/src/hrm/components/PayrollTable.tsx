@@ -1,37 +1,44 @@
 import { Text } from '@mmerp/ui'
 import { IconPrinter } from '@tabler/icons-react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import type { Payroll, PayrollLine, PayrollTotal } from '@/shared/api/hrm'
+import type { PayColumn, Payroll, PayrollLine, PayrollTotal } from '@/shared/api/hrm'
 import { formatDecimal, formatNumber } from '@/shared/i18n'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { MenuAction } from '@/shared/ui/MenuAction'
+import { itemAmount, itemName, shown, sumAmounts, type Amounts } from '../payItems'
 
-type Amounts = Omit<PayrollTotal, 'org_unit_id' | 'org_unit_name' | 'employees'>
-type Key = keyof Amounts
+// A money column: an item of the payroll, or one of its results.
+type Money = { key: string; header: string; band?: string; strong?: boolean; onCards?: boolean; value: (a: Amounts) => number }
 
 // The money columns by band, so each band reads as one step of the computation: earnings,
 // the employee's insurance, income tax, net pay, then what the employer pays on top.
-const bands: [string | null, Key[]][] = [
-  ['income', ['earned', 'overtime', 'unused_leave', 'severance', 'adjustment', 'gross']],
-  ['insurance', ['insurance_base', 'social_insurance', 'health_insurance', 'unemployment_insurance']],
-  ['tax', ['exempt', 'personal_deduction', 'dependent_deduction', 'taxable', 'income_tax']],
-  [null, ['net']],
-  ['employer', ['employer_social_insurance', 'employer_health_insurance', 'employer_unemployment_insurance', 'employer_union_fee', 'cost']],
-]
-const amounts: Key[] = bands.flatMap(([, keys]) => keys)
-const bandOf = new Map(bands.flatMap(([band, keys]) => keys.map((k) => [k, band] as const)))
-// The results of the computation.
-const results: Key[] = ['net', 'cost']
-// Department totals show only what adds up meaningfully across people.
-const totalsOnly: Key[] = ['gross', 'social_insurance', 'health_insurance', 'unemployment_insurance', 'income_tax', 'net', 'employer_social_insurance', 'employer_health_insurance', 'employer_unemployment_insurance', 'employer_union_fee', 'cost']
-
-// What a card shows below 1024px, where the table becomes a list.
-const onCards: Key[] = ['gross', 'income_tax', 'net', 'cost']
-
-function sum(rows: Amounts[]): Amounts {
-  const out = Object.fromEntries(amounts.map((k) => [k, 0])) as Amounts
-  for (const r of rows) for (const k of amounts) out[k] += r[k]
-  return out
+// Department totals leave out what does not add up meaningfully across people.
+function moneyOf(t: TFunction, columns: PayColumn[], totalsOnly: boolean): Money[] {
+  const items = (band: string, ...classes: PayColumn['class'][]) =>
+    classes.flatMap((k) =>
+      columns
+        .filter((c) => c.class === k)
+        .map((c): Money => {
+          const name = itemName(t, 'hrm.payroll.col', c)
+          return {
+            key: `${c.class}:${c.code}`,
+            header: c.class === 'employer' ? t('hrm.payroll.col.employer', { name }) : name,
+            band: t(`hrm.payroll.band.${band}`),
+            onCards: c.class === 'tax',
+            value: (a) => itemAmount(a, c),
+          }
+        }),
+    )
+  return [
+    ...(totalsOnly ? [] : items('income', 'earning')),
+    { key: 'gross', header: t('hrm.payroll.col.gross'), band: t('hrm.payroll.band.income'), onCards: true, value: (a) => a.gross },
+    ...(totalsOnly ? items('insurance', 'contribution') : items('insurance', 'contribution_base', 'contribution')),
+    ...(totalsOnly ? items('tax', 'tax') : items('tax', 'tax_base', 'tax')),
+    { key: 'net', header: t('hrm.payroll.col.net'), strong: true, onCards: true, value: (a) => a.net },
+    ...items('employer', 'employer'),
+    { key: 'cost', header: t('hrm.payroll.col.cost'), band: t('hrm.payroll.band.employer'), strong: true, onCards: true, value: (a) => a.cost },
+  ]
 }
 
 // A zero shows as a quiet dash, so the eye stops on the figures that are there.
@@ -45,19 +52,17 @@ function amount(n: number) {
   )
 }
 
-function moneyColumns<T extends Amounts>(t: (k: string) => string, keys: Key[]): Column<T>[] {
-  return keys.map((k) => {
-    const band = bandOf.get(k)
-    return {
-      key: k,
-      header: t(`hrm.payroll.col.${k}`),
-      role: onCards.includes(k) ? 'meta' : 'hidden',
-      kind: 'number',
-      band: band ? t(`hrm.payroll.band.${band}`) : undefined,
-      strong: results.includes(k),
-      render: (r: T) => amount(r[k]),
-    }
-  })
+// Below 1024px the table becomes a list of cards, with only the main figures.
+function moneyColumns<T extends Amounts>(money: Money[]): Column<T>[] {
+  return money.map((m) => ({
+    key: m.key,
+    header: m.header,
+    role: m.onCards ? 'meta' : 'hidden',
+    kind: 'number',
+    band: m.band,
+    strong: m.strong,
+    render: (r: T) => amount(m.value(r)),
+  }))
 }
 
 // PayrollTable shows each employee's pay grouped by department, with each department's total
@@ -66,6 +71,7 @@ function moneyColumns<T extends Amounts>(t: (k: string) => string, keys: Key[]):
 export function PayrollTable({ payroll, onPrint }: { payroll: Payroll; onPrint?: (line: PayrollLine) => void }) {
   const { t } = useTranslation()
   const names = new Map(payroll.totals.map((x) => [x.org_unit_id, x.org_unit_name]))
+  const sum = (rows: Amounts[]) => sumAmounts(payroll.columns, rows)
   const grand = sum(payroll.totals)
 
   if (!payroll.lines) {
@@ -73,7 +79,7 @@ export function PayrollTable({ payroll, onPrint }: { payroll: Payroll; onPrint?:
     const columns: Column<Row>[] = [
       { key: 'org_unit', header: t('hrm.payroll.org_unit'), role: 'title', render: (r) => r.org_unit_name },
       { key: 'employees', header: t('hrm.payroll.employees'), role: 'meta', kind: 'number', render: (r) => formatNumber(r.employees) },
-      ...moneyColumns<Row>(t, totalsOnly),
+      ...moneyColumns<Row>(moneyOf(t, payroll.columns, true)),
     ]
     const rows = payroll.totals.map((x) => ({ ...x, key: String(x.org_unit_id) }))
     const employees = payroll.totals.reduce((n, x) => n + x.employees, 0)
@@ -127,8 +133,7 @@ export function PayrollTable({ payroll, onPrint }: { payroll: Payroll; onPrint?:
       band: t('hrm.payroll.band.attendance'),
       render: (l) => (l.overtime_hours && l.overtime_hours !== '0' ? formatDecimal(l.overtime_hours) : ''),
     },
-    // The allowance on leaving shows only on a payroll that pays one.
-    ...moneyColumns<PayrollLine>(t, grand.severance ? amounts : amounts.filter((k) => k !== 'severance')),
+    ...moneyColumns<PayrollLine>(moneyOf(t, shown(payroll.columns, grand), false)),
   ]
   return (
     <DataTable

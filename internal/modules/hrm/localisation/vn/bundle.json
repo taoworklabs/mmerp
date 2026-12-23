@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "publisher": "mmerp",
+  "country": "vn",
+  "revision": "2026-07",
+  "capabilities": {
+    "payroll_calculation": {"support": "partial", "missing": "bonuses, payments outside the monthly payroll, a pay date"},
+    "taxation": {"support": "partial", "missing": "non-residents, contracts under 3 months, pay after leaving"},
+    "statutory_contributions": {"support": "partial", "missing": "several employers, contracts not insured, the floor of the insured salary"},
+    "annual_reconciliation": {"support": "partial", "missing": "income of two profiles of one person"},
+    "statutory_reporting": {"support": "partial", "missing": "withholding certificates"},
+    "leave": {"support": "partial", "missing": "long unpaid leave does not reduce accrual"},
+    "termination_benefits": {"support": "partial", "missing": "a termination entered after its month was paid"},
+    "electronic_filing": {"support": "unsupported"}
+  },
+  "tags": ["vn.insured", "vn.taxable"],
+  "params": [
+    {"id": "vn.base_salary", "kind": "amount", "from": "2026-01-01", "value": "2340000", "basis": "Nghị định 73/2024/NĐ-CP"},
+    {"id": "vn.base_salary", "kind": "amount", "from": "2026-07-01", "value": "2530000", "basis": "Nghị định 161/2026/NĐ-CP"},
+    {"id": "vn.min_wage", "kind": "amount", "jurisdiction": "vn.r1", "from": "2026-01-01", "value": "5310000", "basis": "Nghị định 293/2025/NĐ-CP"},
+    {"id": "vn.min_wage", "kind": "amount", "jurisdiction": "vn.r2", "from": "2026-01-01", "value": "4730000", "basis": "Nghị định 293/2025/NĐ-CP"},
+    {"id": "vn.min_wage", "kind": "amount", "jurisdiction": "vn.r3", "from": "2026-01-01", "value": "4140000", "basis": "Nghị định 293/2025/NĐ-CP"},
+    {"id": "vn.min_wage", "kind": "amount", "jurisdiction": "vn.r4", "from": "2026-01-01", "value": "3700000", "basis": "Nghị định 293/2025/NĐ-CP"},
+    {"id": "vn.si_employee", "kind": "rate", "from": "2026-01-01", "value": "0.08", "basis": "Luật 41/2024/QH15"},
+    {"id": "vn.hi_employee", "kind": "rate", "from": "2026-01-01", "value": "0.015"},
+    {"id": "vn.ui_employee", "kind": "rate", "from": "2026-01-01", "value": "0.01", "basis": "Luật Việc làm 2025"},
+    {"id": "vn.si_employer", "kind": "rate", "from": "2026-01-01", "value": "0.175"},
+    {"id": "vn.hi_employer", "kind": "rate", "from": "2026-01-01", "value": "0.03"},
+    {"id": "vn.ui_employer", "kind": "rate", "from": "2026-01-01", "value": "0.01", "basis": "Luật Việc làm 2025"},
+    {"id": "vn.union_employer", "kind": "rate", "from": "2026-01-01", "value": "0.02", "basis": "Luật Công đoàn 2024, Điều 29"},
+    {"id": "vn.insurance_cap_multiplier", "kind": "number", "from": "2026-01-01", "value": "20"},
+    {"id": "vn.personal_deduction", "kind": "amount", "from": "2026-01-01", "value": "15500000", "basis": "Nghị quyết 110/2025/UBTVQH15"},
+    {"id": "vn.dependent_deduction", "kind": "amount", "from": "2026-01-01", "value": "6200000", "basis": "Nghị quyết 110/2025/UBTVQH15"},
+    {
+      "id": "vn.pit_brackets",
+      "kind": "brackets",
+      "from": "2026-01-01",
+      "brackets": [
+        {"upper": "10000000", "rate": "0.05"},
+        {"upper": "30000000", "rate": "0.1"},
+        {"upper": "60000000", "rate": "0.2"},
+        {"upper": "100000000", "rate": "0.3"},
+        {"rate": "0.35"}
+      ],
+      "basis": "Luật 109/2025/QH15"
+    },
+    {"id": "vn.ot_exempt_hours_month", "kind": "number", "from": "2026-01-01", "value": "40"},
+    {"id": "vn.ot_exempt_hours_year", "kind": "number", "from": "2026-01-01", "value": "200"},
+    {"id": "vn.ot_hours_per_day", "kind": "number", "from": "2026-01-01", "value": "8"},
+    {"id": "vn.insurance_skip_days", "kind": "number", "from": "2026-01-01", "value": "14"}
+  ],
+  "elements": [
+    {
+      "id": "vn.si",
+      "names": {"vi": "BHXH", "en": "Social insurance"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "base": {"include": ["vn.insured"], "cap": {"of": "$vn.base_salary", "times": "$vn.insurance_cap_multiplier"}},
+      "who": [
+        {"id": "absent", "when": [{"fact": "unpaid_days", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "suspended"},
+        {"id": "insured", "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.si_employee", "employer": "$vn.si_employer"}}
+      ]
+    },
+    {
+      "id": "vn.hi",
+      "names": {"vi": "BHYT", "en": "Health insurance"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "base": {"include": ["vn.insured"], "cap": {"of": "$vn.base_salary", "times": "$vn.insurance_cap_multiplier"}},
+      "who": [
+        {"id": "absent", "when": [{"fact": "unpaid_days", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "suspended"},
+        {"id": "insured", "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.hi_employee", "employer": "$vn.hi_employer"}}
+      ]
+    },
+    {
+      "id": "vn.ui",
+      "names": {"vi": "BHTN", "en": "Unemployment insurance"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "base": {"include": ["vn.insured"], "cap": {"of": "$vn.min_wage", "times": "$vn.insurance_cap_multiplier"}},
+      "who": [
+        {"id": "absent", "when": [{"fact": "unpaid_days", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "suspended"},
+        {"id": "insured", "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.ui_employee", "employer": "$vn.ui_employer"}}
+      ]
+    },
+    {
+      "id": "vn.union",
+      "names": {"vi": "KPCĐ", "en": "Union fee"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "base": {"include": ["vn.insured"], "cap": {"of": "$vn.base_salary", "times": "$vn.insurance_cap_multiplier"}},
+      "who": [
+        {"id": "absent", "when": [{"fact": "unpaid_days", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "suspended"},
+        {"id": "insured", "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.union_employer"}}
+      ]
+    },
+    {
+      "id": "vn.pit",
+      "names": {"vi": "Thuế TNCN", "en": "Personal income tax"},
+      "class": "tax",
+      "from": "2026-01-01",
+      "base": {
+        "include": ["vn.taxable"],
+        "deduct": ["contributions"],
+        "allowances": [{"amount": "$vn.personal_deduction", "per": "personal_allowances"}, {"amount": "$vn.dependent_deduction", "per": "dependents"}]
+      },
+      "who": [{"id": "resident", "coverage": "covered", "method": "brackets", "args": {"table": "$vn.pit_brackets"}}]
+    }
+  ]
+}

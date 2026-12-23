@@ -164,23 +164,25 @@ func (s *Service) OvertimeHours(ctx context.Context, id int64) (OvertimeHours, e
 		return OvertimeHours{}, err
 	}
 	monthEnd := time.Date(r.Date.Time.Year(), r.Date.Time.Month()+1, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
-	rows, err := store.LegalParamsAt.Run(ctx, platform.NullDate(&monthEnd))
+	rules, err := s.readPolicy(ctx)
 	if err != nil {
 		return OvertimeHours{}, err
 	}
-	limits := map[string]*string{}
-	for _, p := range rows {
-		limits[p.Key] = &p.Value
+	limit := func(key string) *string {
+		if p := rules.valueAt(key, monthEnd); p != nil {
+			return &p.Value
+		}
+		return nil
 	}
 	own, err := sumHours(r.DayHours, r.NightHours)
 	if err != nil {
 		return OvertimeHours{}, err
 	}
 	out := OvertimeHours{MonthWaiting: platform.PlainDecimal(beside.MonthWaiting)}
-	if out.Month, err = overtimeTotal(d.Status, beside.MonthApproved, own, limits["ot_exempt_hours_month"]); err != nil {
+	if out.Month, err = overtimeTotal(d.Status, beside.MonthApproved, own, limit("ot_exempt_hours_month")); err != nil {
 		return OvertimeHours{}, err
 	}
-	out.Year, err = overtimeTotal(d.Status, beside.YearApproved, own, limits["ot_exempt_hours_year"])
+	out.Year, err = overtimeTotal(d.Status, beside.YearApproved, own, limit("ot_exempt_hours_year"))
 	return out, err
 }
 

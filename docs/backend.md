@@ -257,7 +257,7 @@ Where each module stands:
 | `shared/tax` | VAT rates with the dates each applies (`tax.vat_rates`) | A rate is a percent; two rates with the same percent but a different treatment (such as not declared) cannot be told apart |
 | `sales`, `purchase` | Account mapping of their business lines (chart templates) | A supplier invoice's symbol and number follow the Vietnamese invoice format |
 | `accounting` | Circular 133 and 99 charts, rules, closing accounts and statement forms (`templates/*.json`) | |
-| `hrm` | Legal parameters | Pay, insurance and PIT computation and the statutory reports; payroll amounts carry one field per Vietnamese fund; business line types name the funds ([hrm.md](../products/hrm.md#localisation)) |
+| `hrm` | Statutory values; insurance and PIT rules (policy bundle) | Pay for the days worked, overtime and the statutory reports; business line types name the funds ([hrm.md](../products/hrm.md#localisation)) |
 
 No country seam is built before a second country needs it: an interface with one implementation would be shaped wrongly. Until then, changes keep the way open:
 
@@ -266,6 +266,8 @@ No country seam is built before a second country needs it: an interface with one
 - Country rules are written down in the product doc that owns them, with their legal source.
 
 When a second country arrives, each affected module moves its Vietnamese logic into its own package behind one interface, chosen by the legal entity's country (a setting), and currency gets its number of decimal places.
+
+**Payroll goes first.** Its boundary is drawn already, checked by two countries that exist only in tests: a pure engine (`hrm/pay`) and a pack per country (`hrm/localisation/<country>`), neither of which may import `hrm`. There the *Logic* rule is narrower: which method applies to whom, on what base, is typed policy data in the country's bundle; the methods stay Go, and there is no formula language ([hrm.md](../products/hrm.md#payroll-engine)). Currency, pay frequency and the choice of country still wait for a second country. What comes next, in Vietnamese: [payroll-localisation.md](./payroll-localisation.md).
 
 ## Rules for every change
 

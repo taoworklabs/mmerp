@@ -14,7 +14,7 @@ Human resources management: employee profiles, contracts, leave and overtime, ti
 
 ## Module
 
-A single module `internal/modules/hrm`, schema `hrm`, belonging to the `hrm` product. It is not split into several modules: all four parts share employees and pay periods. If it were split, then, because modules in `modules/` may not import each other, payroll would have to call timekeeping through an interface. Split only when another product needs one part on its own. Then apply the "promote an entity to shared" rule ([backend.md](../docs/backend.md#data-ownership)), e.g. employees move to `shared/`.
+A single module `internal/modules/hrm`, schema `hrm`, belonging to the `hrm` product. It is not split into several modules: all four parts share employees and pay periods. If it were split, then, because modules in `modules/` may not import each other, payroll would have to call timekeeping through an interface. Split only when another product needs one part on its own. Then apply the "promote an entity to shared" rule ([backend.md](../docs/backend.md#data-ownership)), e.g. employees move to `shared/`. Inside it, `pay` and `localisation/vn` are packages of their own ([Payroll engine](#payroll-engine)).
 
 ### Dependencies
 
@@ -43,9 +43,11 @@ A single module `internal/modules/hrm`, schema `hrm`, belonging to the `hrm` pro
 | `hrm.punch_networks` | Per legal entity, the networks web clock-ins must come from; none: anywhere |
 | `hrm.payroll_locks` | One row per legal entity, used only for locking (see [Payroll lock](#payroll-lock)) |
 | `hrm.payroll_periods` | Pay periods per legal entity, with `posted_payroll_id`: the payroll currently in effect for the period |
-| `hrm.payrolls`, `hrm.payroll_lines`, `hrm.payroll_sources` | Payrolls per period and legal entity, with `inputs_hash` (see [Input snapshot](#input-snapshot)); captured inputs; list of source documents with their versions |
+| `hrm.payrolls`, `hrm.payroll_lines`, `hrm.payroll_sources` | Payrolls per period and legal entity, with `inputs_hash` (see [Input snapshot](#input-snapshot)) and `policy`, the rules it was computed with; captured inputs; list of source documents with their versions |
 | `hrm.payroll_adjustments` | Back-pay and clawback amounts on a draft payroll; amount and reason encrypted |
-| `hrm.legal_params` | Legal parameters with effective dates |
+| `hrm.policy_bundles` | The policy bundles payrolls were computed with, as shipped; never edited |
+| `hrm.policy_changes` | A customer's own values of policy params, by date, over the bundle's ([Statutory policy](#statutory-policy)), with their basis, who proposed and who decided each. `hrm.legal_params`, which they replace, is no longer read |
+| `hrm.policy_reviews` | Decisions on policy bundles, approved or deferred; the bundle last approved is in force |
 | `hrm.work_weeks`, `hrm.holidays` | Work calendar per legal entity: work-week versions; public holidays and substitute days off |
 | `hrm.transfers` | Employee transfers: the whole new place (org unit, job title, manager), the one it replaces, reason; the effective date is the document's date |
 | `hrm.terminations` | Terminations: employee, reason code, decision date, months in unemployment insurance and already paid, pension flag, handover; the termination date is the document's date (see [Termination](#termination-1)) |
@@ -178,7 +180,7 @@ Shifts and punches are plain data, not documents: payroll never reads them, so t
 ### Input snapshot
 
 - On creation, the payroll reads contracts, timesheets, overtime requests (from the start of the year, to accumulate the year's tax-exempt hours), leave requests and legal parameters, then stores all inputs in `payroll_lines`.
-- `inputs_hash` is a hash of every non-sensitive input: legal parameters, work calendar, rounding mode, minimum wage region, hire and termination dates, dependants hash, whether an earlier profile takes the month's deductions, source documents with their `version`, actual days worked, leave requests, overtime requests. The legal parameter version is not stored separately; the parameters go into the hash.
+- `inputs_hash` is a hash of every non-sensitive input: a digest of the policy in force (rules, legal parameters, minimum wage region), the engine's version, work calendar, rounding mode, hire and termination dates, dependants hash, whether an earlier profile takes the month's deductions, source documents with their `version`, actual days worked, leave requests, overtime requests. The policy itself is kept too, readable, in `payrolls.policy` ([Policy kept with a payroll](#policy-kept-with-a-payroll)).
 - The list of source documents and each one's `version` is also written to `payroll_sources`, but not used for comparison.
 
 ### When sources change
@@ -210,7 +212,7 @@ So a contract that was used to compute pay for a closed period cannot be cancell
 **Lock per legal entity.** Follows the same pattern as `record.period_locks`, and sits at the fourth step of the common lock order ([documents.md](../docs/documents.md#record-functions)), before any other row HRM locks. Within that step HRM's own order is `hrm.payroll_locks`, then the employee row (contracts and leave requests take it `FOR UPDATE` to serialize one employee's approvals), then leave balances:
 
 - `hrm.payroll_locks (legal_entity_id)`: one row per legal entity, used only for locking. The lock is at legal-entity level, not period level: pay periods are created on demand, and a contract without an end date affects infinitely many periods. If locking per period row, a source transaction that started before the period row existed could not lock it.
-- **Source documents** (in `OnTransition` of contracts, leave requests, overtime requests, timesheets; and when editing legal parameters): take `FOR SHARE` on the legal entity's row, then look in `hrm.payroll_periods` for periods with a non-null `posted_payroll_id` that overlap the affected date range. If any exist, reject with code `payroll_period_closed`, listing those periods.
+- **Source documents** (in `OnTransition` of contracts, leave requests, overtime requests, timesheets; and when proposing or approving a statutory value): take `FOR SHARE` on the legal entity's row, then look in `hrm.payroll_periods` for periods with a non-null `posted_payroll_id` that overlap the affected date range. If any exist, reject with code `payroll_period_closed`, listing those periods.
 - **Closing a payroll** (`OnTransition` to `posted`): take `FOR UPDATE` on the legal entity's row. `FOR UPDATE` waits for all running source changes of that legal entity and blocks new ones, so the set of sources cannot change until commit. Then, in the same transaction:
   1. Create the period row if missing. If the period's `posted_payroll_id` is already non-null, reject with code `payroll_already_posted`.
   2. Recompute the input hash and compare it with `inputs_hash`. Reject if they differ.
@@ -277,6 +279,10 @@ Per the [Rounding](#rounding-1) section: pay by workdays, each overtime amount, 
 
 Needs an accountant's review before a company relies on payroll:
 
+- **A payroll has no pay date.** Tax is taken as recognised in the payroll's own month, so pay handed over in a later month is reported in the wrong month or quarter.
+- **Pay after leaving** is taxed by the progressive schedule with the full personal deduction. Decree 253/2026, Article 50.2 is reported to require 10 % from 5,000,000 đồng per payment; the official wording is still to be checked.
+- **Every contract is insured and taxed alike.** A separate probation contract, a service contract, one under 3 months, and insurance already paid under another employer's contract cannot be told apart. The occupational accident fund, due under every contract, is part of `si_employer`.
+- **The insured salary has a cap but no floor**; Law 41/2024/QH15, Article 31.1 sets it at the reference level.
 - Employees hired after the 15th: use the 14-day rule above, or start contributions the following month. Ask the social insurance (BHXH) office that manages the company.
 - Recovering an amount from a previous tax year (e.g. in January recovering an overpayment from December): deducting it in the current year means the previous year's tax finalisation does not balance on its own. No rule yet.
 - An accountant reviews all the samples and the assumptions in the "Giả định" (Assumptions) sheet.
@@ -357,25 +363,52 @@ An employee eligible for a pension (`pension_eligible`) gets no severance allowa
 - A termination entered after its period's pay is paid out: a back-pay style allowance line on the open payroll is the follow-up.
 - The two payroll samples C18 and C19 need the accountant's review like the others.
 
-## Legal parameters
+## Statutory policy
 
-- Contribution rates for BHXH, BHYT, BHTN and the trade union fee (employee and employer shares), contribution caps, base salary, regional minimum wage, family deduction amounts, the progressive PIT schedule and the tax-exempt overtime hour limit are **not hard-coded**. They are rows in `hrm.legal_params`, with effective dates.
-- Default values ship with each update, as data migrations. Tenants can edit them, and every edit is audited.
-- A payroll picks parameters by pay period, not by creation date: each key takes the version in effect at `period_end`.
-- Adding or editing a version needs tenant-wide `hrm.legal_param.manage`, and is rejected if the range from the effective date until before the next version overlaps a closed pay period of any legal entity.
+- Contribution rates for BHXH, BHYT, BHTN and the trade union fee (employee and employer shares), contribution caps, base salary, regional minimum wage, family deduction amounts, the progressive PIT schedule and the tax-exempt overtime hour limit are **not hard-coded**. They are params with effective dates.
+- Their values ship in Vietnam's policy bundle ([Payroll engine](#payroll-engine)). A tenant's own values are kept apart, in `hrm.policy_changes`: one of the same date takes the bundle's place, any other is a version of its own.
+- **A saved value is the tenant's, even where it equals the bundle's.** No row means the bundle's value is inherited and follows later bundles; a row never does. The upgrade told the two apart in the old `hrm.legal_params` by the audit log, not by value: saved in the app is the tenant's (`user`); never saved and as seeded is inherited; anything else is `legacy_unknown` and kept.
+- A payroll picks parameters by pay period, not by creation date. A value that changes between the first and the last day of the period is refused (`policy_changes_within_period`, naming the parameter and the date): the law, not the app, says which one a month takes. Vietnamese values change on the first of a month.
+- A value that no longer fits the rest (a rate above 1, a schedule that falls) is refused, as is one whose range, from its effective date until before the next version, overlaps a closed pay period of any legal entity. Both are checked when it is proposed and again when it is approved.
+- **Two people make every change.** One with `hrm.policy.edit` proposes it, another with `hrm.policy.approve` (role `policy_approver`) approves, rejects or defers it; both permissions count only tenant-wide. Reading the policy, its proposals and history needs either of them, at any org unit. Whoever proposed a change never decides on it, even holding both; the database refuses it too, and no setting turns this off. The proposer may withdraw it while it waits. A value and date have one waiting change at most.
+- A change is one of three kinds: `statutory_update` (the law changed: the document and its date of issue are required), `bundle_correction` (the bundle has it wrong: the document and what is wrong), `return` (drop the tenant's own value and inherit the bundle's again). Each approved change replaces the one before it on the same date and keeps it in the value's history; every step is audited.
+- **A new bundle waits for approval.** A version of the app that brings another bundle keeps computing with the one last approved, until someone with `hrm.policy.approve` approves the new one; an installation's first bundle needs none. The tenant's own values stay. Approval is refused (`policy_update_conflicts`) while the new bundle changes a value the tenant replaced, or brings a later version that would end one: each is settled first, by a value of the tenant's own on that date or by dropping the old one.
+- **A payroll is not sent while an undecided change would move it** (`policy_updates_waiting`). A change or a new bundle counts when it is not approved, rejected or deferred, and computing with it would use other rules for this period and region; one that only renames or cites something else does not. Computing is always allowed. Deferring needs a reason and a last day, after which the change counts again.
 - Overtime multipliers are fixed law and live in code.
 - Each legal entity's minimum wage region is a setting, because the BHTN cap depends on the region.
+- The screen "Quy định & mức đóng" (`/hrm/policy`) lists each value with the version in force, the next one and its source (the bundle, the tenant's own, unknown origin), and what waits for a decision; a value's page has its versions and history. The HR overview counts what waits for the user. No notification is sent yet.
 - Parameter names are stored as translation keys ([techstack.md](../docs/techstack.md#i18n)).
 
 ## Localisation
 
 The general rules are in [backend.md](../docs/backend.md#localisation). In HRM:
 
-- **Data:** the legal parameters above.
-- **Code:** how pay, insurance and PIT are computed, termination allowance, the statutory reports D02-LT and the PIT finalisation, and the PIT authorisation.
-- **Still tied to Vietnam:** the payroll amounts carry one field per Vietnamese fund (`PayrollAmounts`), the parameter keys are a fixed list (`legalParamKeys`) and the business line types name the Vietnamese funds. Payroll lines are stored as one encrypted JSON, so moving to a list of kinds needs no column change.
-- A new deduction or contribution is added as a kind with an amount, not as a new field.
-- When a second country arrives, this logic moves into its own package behind one interface (parameter keys, the pay computation, business line types, statutory reports), chosen by the legal entity's country.
+- **Data:** the statutory values above.
+- **Policy data:** who pays the three insurances, the trade union fee and PIT, on what, by which method: `localisation/vn/bundle.json`, read by the `pay` engine ([Payroll engine](#payroll-engine)).
+- **Code:** pay for the days worked, overtime, unused leave and the termination allowance (`localisation/vn`); leave accrual, the statutory reports and the PIT authorisation (still in `hrm`).
+- **Still tied to Vietnam:** the reports, the business line types for the funds (`fundKind`), and the names and groups of the statutory values on screen.
+- **Next:** the rules Vietnamese payroll gets wrong today ([Still open](#still-open)), then a full comparison between bundles. Design, order of work and open questions, in Vietnamese: [payroll-localisation.md](../docs/payroll-localisation.md).
+
+### Payroll engine
+
+- `internal/modules/hrm/pay` computes contributions and taxes from policy data. It is pure (no database, clock or setting) and names no country; a test and the linter keep it so.
+- A **policy bundle** is one country's rules as a file: dated **params** (amounts, rates, schedules) and **elements**, each a contribution or a tax with its base (what it includes, deducts, allows, its floor and cap) and an ordered list of rules saying who it applies to and by which method. The methods are Go: `rate_share` and `brackets`. A bundle is read strictly: an unknown field, method or fact is refused.
+- Contributions are computed first, then taxes on what they leave. Rounding is the legal entity's mode, per share.
+- What the policy cannot price is an error naming it, never a value in its place: two versions of a rule within one period, a place the bundle does not name, a missing fact.
+- A bundle declares how far it serves each part of payroll (supported, partial, unsupported). Vietnam's is partial everywhere but electronic filing, which it lacks.
+- `localisation/vn` depends on `pay` only. The calculation it replaced is kept in its tests, and the two are compared on random payrolls until a rule is changed on purpose.
+- Two countries are test data: Xland, invented, needs no Go at all; Singapore's CPF adds one method.
+
+### Pay items
+
+- A result is a list of **items**: code, class and amount. The class says how it counts: `earning` adds to gross; `contribution` and `tax` are withheld from it; `employer` is paid on top; `contribution_base` and `tax_base` only explain. Gross, net and cost are added up from the items in one place.
+- The two sides of a fund are one code (`vn.si`) in two classes. A contribution or tax carries its name from the policy; the app names the other items itself. A payroll lists its `columns`, so screens, the export and payslips show whatever items there are, with no fund named in them.
+- Payroll lines and frozen payslips stored before items keep their old form and are read as items; a payslip already printed keeps its old layout.
+
+### Policy kept with a payroll
+
+- `payrolls.policy` holds the rules a payroll was computed with: the resolved params and elements, which values were the tenant's and what the bundle said instead, the bundle's publisher, revision and digest, a digest of the whole, the engine's version, the calendar and the rounding. It names no person and no pay, so it is not encrypted. Payrolls computed before it was kept have none.
+- It explains a payroll for as long as the payroll exists. Computing it again to the same amounts is promised only with the same `pay.EngineVersion`, which goes up when the same input may give another result; a test fails when results change and it does not.
 
 ## Rounding
 
@@ -457,7 +490,7 @@ Because salaries are encrypted, SQL cannot sum them. Every aggregation (payroll 
 
 The `web/src/hrm` area follows the pattern in [frontend.md](../docs/frontend.md). The manifest declares `recordTypes` for leave requests, overtime requests, contracts, timesheets, payrolls, employee transfers and terminations. When a leave request changes, including when it is approved from the `core` approval inbox, `invalidate` refreshes the request detail, the request list and the leave balance.
 
-- The menu is in HR's words and grouped: overview; Nhân sự (employee records, org chart, employment contracts, employee transfers (điều chuyển), terminations (nghỉ việc)); Chấm công & nghỉ phép (timesheets (bảng chấm công), attendance (chấm công), leave requests, overtime requests); Tiền lương (payrolls); Thiết lập (collapsible, folded by default: contract types, leave types, shifts (with the clock-in networks), work calendar & holidays, legal parameters (mức đóng bảo hiểm & thuế), approval rules (quy trình duyệt)). The home tile is "Nhân sự".
+- The menu is in HR's words and grouped: overview; Nhân sự (employee records, org chart, employment contracts, employee transfers (điều chuyển), terminations (nghỉ việc)); Chấm công & nghỉ phép (timesheets (bảng chấm công), attendance (chấm công), leave requests, overtime requests); Tiền lương (payrolls); Thiết lập (collapsible, folded by default: contract types, leave types, shifts (with the clock-in networks), work calendar & holidays, statutory policy (quy định & mức đóng), approval rules (quy trình duyệt)). The home tile is "Nhân sự".
 - The overview page is the area's entry page. Its description counts the active employees. "Cần xử lý" lists, each hidden when zero or not permitted: requests waiting for the user's approval (links to the approval inbox), and leave requests, overtime requests and contracts awaiting approval. Under it, the five contracts ending first within 30 days, in `warning` from 7 days left. Beside them: last month's closing (org units without a closed timesheet, legal entities without a closed payroll, "Đã chốt" at zero) and who is on approved leave today. Each part follows the user's permissions and scope.
 - The HRM area is for people with an HRM role; anyone else who opens it is sent home. The org chart is open to every signed-in user, inside HRM and in the personal space.
 - Everyone else, direct managers included, uses the personal space (`web/src/hrm/me`, home tile "Cá nhân"): own timekeeping, payslips, leave and overtime requests, profile and org chart. A direct manager also sees "Nhóm của tôi": their reports' leave and overtime requests, past ones included (`GET /hrm/leaves?reports=true`, `GET /hrm/overtimes?reports=true`; shown when the self-service actions say `has_reports`). Their requests, and links to them from notifications and the approval inbox, open in the personal space, where the approver approves.

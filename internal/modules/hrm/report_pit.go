@@ -15,6 +15,8 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/dataio"
 	"github.com/taoworklabs/mmerp/internal/core/iam"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
@@ -39,14 +41,15 @@ func sumPIT(months []reportMonth) map[int64]*pitPerson {
 				p = &pitPerson{}
 				out[id] = p
 			}
-			a := l.Result.PayrollAmounts
-			p.TNCT += a.Gross - a.Exempt
-			p.Exempt += a.Exempt
-			p.Insurance += a.employeeInsurance()
-			p.Deductions += a.PersonalDeduction + a.DependentDeduction
-			p.DependentDeduction += a.DependentDeduction
-			p.Assessable += a.Taxable
-			p.Tax += a.IncomeTax
+			a := l.Result.Amounts
+			base := func(code string) int64 { return a.Of(code, pay.TaxBaseItem) }
+			p.TNCT += a.Gross - base(vn.Exempt)
+			p.Exempt += base(vn.Exempt)
+			p.Insurance += a.Sum(pay.ContributionItem)
+			p.Deductions += base(vn.PersonalDeduction) + base(vn.DependentDeduction)
+			p.DependentDeduction += base(vn.DependentDeduction)
+			p.Assessable += base(vn.Taxable)
+			p.Tax += a.Of(vn.IncomeTax, pay.TaxItem)
 			p.Dependents = l.Input.Dependents
 		}
 	}
@@ -133,11 +136,11 @@ func (s *Service) exportPIT05KK(ctx context.Context, params json.RawMessage) (da
 const waivedUpTo = 50_000
 
 // yearBrackets turns the monthly schedule into the yearly one.
-func yearBrackets(b []bracket) []bracket {
-	out := make([]bracket, len(b))
+func yearBrackets(b []pay.Bracket) []pay.Bracket {
+	out := make([]pay.Bracket, len(b))
 	twelve := decimal.NewFromInt(12)
 	for i, x := range b {
-		out[i] = bracket{Rate: x.Rate}
+		out[i] = pay.Bracket{Rate: x.Rate}
 		if x.Upper != nil {
 			u := x.Upper.Mul(twelve)
 			out[i].Upper = &u
@@ -152,9 +155,9 @@ type finalised struct {
 	Waived                       bool
 }
 
-func finalise(p pitPerson, monthly []bracket) finalised {
+func finalise(p pitPerson, monthly []pay.Bracket) finalised {
 	f := finalised{Assessable: max(0, p.TNCT-p.Deductions-p.Insurance)}
-	f.Due = platform.Round(incomeTax(yearBrackets(monthly), decimal.NewFromInt(f.Assessable)))
+	f.Due = platform.Round(pay.Progressive(yearBrackets(monthly), decimal.NewFromInt(f.Assessable)))
 	f.Over, f.Under = max(0, p.Tax-f.Due), max(0, f.Due-p.Tax)
 	f.Waived = f.Under > 0 && f.Under <= waivedUpTo
 	return f
@@ -189,13 +192,14 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 	if err := s.requireReportSensitive(ctx, y.emps); err != nil {
 		return y, err
 	}
-	lp, err := legalParamsAt(ctx, fmt.Sprintf("%d-12-31", p.Year))
+	rules, err := s.readPolicy(ctx)
 	if err != nil {
 		return y, err
 	}
-	brackets, ok := parseBrackets(lp["pit_brackets"].Value)
-	if !ok {
-		return y, fmt.Errorf("hrm: stored legal parameters are malformed")
+	yearEnd := fmt.Sprintf("%d-12-31", p.Year)
+	schedule := rules.valueAt("pit_brackets", yearEnd)
+	if schedule == nil {
+		return y, legalParamMissing("pit_brackets", yearEnd)
 	}
 	ids, err := store.PITAuthorised.Run(ctx, store.PITAuthorisedParams{LegalEntityID: p.LegalEntityID, Year: int32(p.Year)})
 	if err != nil {
@@ -204,7 +208,7 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 	y.people, y.authorised = sumPIT(y.Months), map[int64]finalised{}
 	for _, id := range ids {
 		if person := y.people[id]; person != nil {
-			y.authorised[id] = finalise(*person, brackets)
+			y.authorised[id] = finalise(*person, schedule.Brackets)
 		}
 	}
 	return y, nil
