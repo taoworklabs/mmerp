@@ -12,10 +12,16 @@ FROM hrm.contracts c JOIN record.documents d ON d.id = c.id LEFT JOIN hrm.contra
 WHERE d.status = 'posted' AND d.legal_entity_id = @legal_entity_id AND c.employee_id = ANY(@ids::bigint[])
 ORDER BY c.employee_id, c.start_date, c.id;
 
+-- name: PITFinalisedOn :many
+-- The day the legal entity finalises the year on, one row when someone authorised it; null for
+-- those recorded before it was asked.
+SELECT DISTINCT finalised_on FROM hrm.pit_authorisations WHERE legal_entity_id = $1 AND year = $2 ORDER BY 1;
+
 -- name: PITPeople :many
 -- Everyone the legal entity paid in the year, one row a person: the newest of their profiles it
--- paid, all of those (profiles), who they authorised, and what keeps them from authorising it.
--- present_months is 0 for the whole year.
+-- paid, all of those (profiles), who they authorised, and what is known on the day it finalises
+-- (finalised_on) of whether they may. A contract is long on its own term, from contract_months:
+-- those that follow one another are never added up.
 WITH RECURSIVE pays AS (
     SELECT l.employee_id, pp.legal_entity_id, p.pay_date FROM hrm.payroll_periods pp
       JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
@@ -37,25 +43,38 @@ WITH RECURSIVE pays AS (
       bool_or(y.legal_entity_id <> @legal_entity_id::bigint) AS elsewhere
     FROM every v JOIN pays y ON y.employee_id = v.id GROUP BY v.root
 ), authorised AS (
-    SELECT v.root, bool_or(a.legal_entity_id = @legal_entity_id::bigint) AS here, bool_or(a.legal_entity_id <> @legal_entity_id::bigint) AS elsewhere,
-      max(a.present_months) FILTER (WHERE a.legal_entity_id = @legal_entity_id::bigint) AS present_months
-    FROM every v JOIN hrm.pit_authorisations a ON a.employee_id = v.id WHERE a.year = @year::int GROUP BY v.root
+    SELECT DISTINCT ON (v.root) v.root, a.finalised_on, a.other_income, a.arrived_month, a.review_reasons, a.review_note
+    FROM every v JOIN hrm.pit_authorisations a ON a.employee_id = v.id
+    WHERE a.year = @year::int AND a.legal_entity_id = @legal_entity_id::bigint ORDER BY v.root, a.employee_id DESC
+), other AS (
+    SELECT DISTINCT v.root FROM every v JOIN hrm.pit_authorisations a ON a.employee_id = v.id
+    WHERE a.year = @year::int AND a.legal_entity_id <> @legal_entity_id::bigint
+), profile AS (
+    SELECT v.root, e.id, e.hire_date <= @finalised_on::date AND (e.termination_date IS NULL OR e.termination_date >= @finalised_on::date) AS employed
+    FROM every v JOIN hrm.employees e ON e.id = v.id
 ), contract AS (
-    -- Whether contracts that follow one another add up to three months is not settled, so only
-    -- who stays under it either way is told apart.
-    SELECT v.root, bool_or(e.termination_date IS NULL OR e.termination_date > make_date(@year::int, 12, 31)) AS stays,
-      bool_and(c.end_date IS NOT NULL) AND max(c.end_date) + 1 < min(c.start_date) + interval '3 months' AS short
-    FROM every v JOIN hrm.employees e ON e.id = v.id JOIN hrm.contracts c ON c.employee_id = v.id AND c.parent_id IS NULL
-      JOIN record.documents d ON d.id = c.id AND d.status = 'posted' AND d.legal_entity_id = @legal_entity_id::bigint
-    GROUP BY v.root
+    SELECT p.root, d.legal_entity_id = @legal_entity_id::bigint AS here,
+      p.employed AND (c.end_date IS NULL OR c.end_date >= @finalised_on::date) AS current,
+      c.start_date <= make_date(@year::int, 12, 31) AND (c.end_date IS NULL OR c.end_date >= make_date(@year::int, 1, 1)) AS in_year,
+      c.end_date IS NULL OR c.end_date + 1 >= c.start_date + make_interval(months => @contract_months::int) AS long
+    FROM profile p JOIN hrm.contracts c ON c.employee_id = p.id AND c.parent_id IS NULL AND c.start_date <= @finalised_on::date
+      JOIN record.documents d ON d.id = c.id AND d.status = 'posted'
+), fact AS (
+    SELECT c.root, bool_or(c.here AND (c.in_year OR c.current)) AS contracted, bool_or(c.here AND c.in_year AND c.long) AS long_in_year,
+      bool_or(c.here AND c.current AND c.long) AS long_now, bool_or(c.here AND c.current) AS here_now, bool_or(NOT c.here AND c.current) AS elsewhere_now
+    FROM contract c GROUP BY c.root
 )
 SELECT e.id, e.code, e.full_name, n.profiles, y.months::int AS months_paid,
   EXISTS (SELECT 1 FROM hrm.payroll_periods dp JOIN hrm.payroll_lines dl ON dl.payroll_id = dp.posted_payroll_id
     WHERE dp.legal_entity_id = @legal_entity_id::bigint AND dp.period_start = make_date(@year::int, 12, 1) AND dl.employee_id = ANY(n.profiles))::bool AS december,
-  coalesce(a.here, false)::bool AS authorised, coalesce(a.present_months, 0)::int AS present_months, coalesce(a.elsewhere, false)::bool AS elsewhere,
-  y.elsewhere::bool AS paid_elsewhere, (NOT coalesce(c.stays, false))::bool AS has_left, coalesce(c.short, false)::bool AS short_contract
+  (a.root IS NOT NULL)::bool AS authorised, (o.root IS NOT NULL)::bool AS elsewhere,
+  a.finalised_on, a.other_income, a.arrived_month, coalesce(a.review_reasons, '{}')::text[] AS review_reasons, a.review_note,
+  y.elsewhere::bool AS paid_elsewhere,
+  EXISTS (SELECT 1 FROM profile p WHERE p.root = n.root AND p.employed)::bool AS employed,
+  coalesce(f.contracted, false)::bool AS contracted, coalesce(f.long_in_year, false)::bool AS long_in_year, coalesce(f.long_now, false)::bool AS long_now,
+  coalesce(f.elsewhere_now AND NOT f.here_now, false)::bool AS moved
 FROM person n JOIN hrm.employees e ON e.id = n.id JOIN pay y ON y.root = n.root
-  LEFT JOIN authorised a ON a.root = n.root LEFT JOIN contract c ON c.root = n.root
+  LEFT JOIN authorised a ON a.root = n.root LEFT JOIN other o ON o.root = n.root LEFT JOIN fact f ON f.root = n.root
 ORDER BY lower(e.code);
 
 -- name: PayDates :many
@@ -71,6 +90,7 @@ ORDER BY p.period_start, p.id;
 DELETE FROM hrm.pit_authorisations WHERE legal_entity_id = $1 AND year = $2;
 
 -- name: InsertPITAuthorisations :exec
--- present_months is 0 for who has none.
-INSERT INTO hrm.pit_authorisations (employee_id, year, legal_entity_id, present_months)
-SELECT unnest(@employee_ids::bigint[]), @year::int, @legal_entity_id, nullif(unnest(@present_months::int[]), 0);
+-- One element a person: arrived_months 0 and review_notes empty for none, review_reasons joined by commas.
+INSERT INTO hrm.pit_authorisations (employee_id, year, legal_entity_id, finalised_on, other_income, arrived_month, review_reasons, review_note)
+SELECT unnest(@employee_ids::bigint[]), @year::int, @legal_entity_id, @finalised_on::date, unnest(@other_incomes::text[]),
+  nullif(unnest(@arrived_months::int[]), 0), string_to_array(unnest(@review_reasons::text[]), ','), nullif(unnest(@review_notes::text[]), '');

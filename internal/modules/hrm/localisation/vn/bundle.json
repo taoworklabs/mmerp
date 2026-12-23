@@ -31,6 +31,7 @@
     {"id": "vn.insurance_cap_multiplier", "kind": "number", "from": "2026-01-01", "value": "20"},
     {"id": "vn.personal_deduction", "kind": "amount", "from": "2026-01-01", "value": "15500000", "basis": "Nghị quyết 110/2025/UBTVQH15"},
     {"id": "vn.personal_deduction_months", "kind": "number", "from": "2026-01-01", "value": "12", "basis": "Nghị định 253/2026/NĐ-CP, Điều 48.1.b", "use": "annual"},
+    {"id": "vn.pit_authorisation_contract_months", "kind": "number", "from": "2026-01-01", "value": "3", "basis": "Nghị định 253/2026/NĐ-CP, Điều 51.2.a", "use": "annual"},
     {"id": "vn.dependent_deduction", "kind": "amount", "from": "2026-01-01", "value": "6200000", "basis": "Nghị quyết 110/2025/UBTVQH15"},
     {
       "id": "vn.pit_brackets",

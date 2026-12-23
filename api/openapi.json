@@ -9958,29 +9958,54 @@
       "PITAuthorisation": {
         "additionalProperties": false,
         "properties": {
+          "arrived_month": {
+            "description": "Month a foreigner first came to Vietnam, when in the year",
+            "format": "int64",
+            "maximum": 12,
+            "minimum": 2,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "employee_id": {
             "format": "int64",
             "type": "integer"
           },
-          "present_months": {
-            "description": "Months a foreigner was in Vietnam; none for the whole year",
-            "format": "int64",
-            "maximum": 11,
-            "minimum": 1,
+          "other_income": {
+            "description": "As they declared: none, or only income with 10% withheld averaging no more than the law lets go unfinalised",
+            "enum": [
+              "none",
+              "withheld_10"
+            ],
+            "type": "string"
+          },
+          "review_note": {
+            "description": "What HR checked; required when eligibility is review, or with arrived_month",
+            "maxLength": 500,
             "type": [
-              "integer",
+              "string",
               "null"
             ]
           }
         },
         "required": [
-          "employee_id"
+          "employee_id",
+          "other_income"
         ],
         "type": "object"
       },
       "PITAuthorisationPerson": {
         "additionalProperties": false,
         "properties": {
+          "arrived_month": {
+            "description": "Month a foreigner first came to Vietnam, when in the year",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "authorised": {
             "type": "boolean"
           },
@@ -9990,6 +10015,16 @@
           "december": {
             "description": "On the posted payroll of December",
             "type": "boolean"
+          },
+          "eligibility": {
+            "description": "On the day it finalises; ineligible by law, unsupported by mmerp",
+            "enum": [
+              "eligible",
+              "review",
+              "ineligible",
+              "unsupported"
+            ],
+            "type": "string"
           },
           "elsewhere": {
             "description": "Authorised another legal entity for the year",
@@ -10003,27 +10038,46 @@
           "full_name": {
             "type": "string"
           },
-          "ineligible": {
-            "description": "Why they may not authorise it, when something known prevents it",
-            "enum": [
-              "other_income",
-              "left",
-              "short_contract"
-            ],
-            "type": "string"
-          },
           "months_paid": {
             "description": "Months of the year it paid them in",
             "format": "int64",
             "type": "integer"
           },
-          "present_months": {
-            "description": "Months a foreigner was in Vietnam, when not the whole year",
-            "format": "int64",
+          "other_income": {
+            "description": "What they declared from elsewhere; none before it was asked",
+            "enum": [
+              "none",
+              "withheld_10"
+            ],
             "type": [
-              "integer",
+              "string",
               "null"
             ]
+          },
+          "reasons": {
+            "description": "Why not eligible",
+            "items": {
+              "enum": [
+                "left",
+                "short_contract",
+                "other_legal_entity",
+                "moved",
+                "contract_in_year",
+                "contract_now"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "review_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unsettled": {
+            "description": "Recorded, but the yearly reports refuse it as things now stand",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10034,7 +10088,11 @@
           "december",
           "authorised",
           "elsewhere",
-          "present_months"
+          "reasons",
+          "unsettled",
+          "other_income",
+          "arrived_month",
+          "review_note"
         ],
         "type": "object"
       },
@@ -10056,16 +10114,65 @@
             },
             "type": "array"
           },
+          "finalised_on": {
+            "description": "The day eligibility is judged on; none when it was neither asked for nor recorded",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "people": {
             "items": {
               "$ref": "#/components/schemas/PITAuthorisationPerson"
             },
             "type": "array"
+          },
+          "recorded_on": {
+            "description": "The day of finalisation recorded with the authorisations",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
+          "finalised_on",
+          "recorded_on",
           "people",
           "allowed_actions"
+        ],
+        "type": "object"
+      },
+      "PITAuthorisationsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PITAuthorisationsInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "authorised": {
+            "items": {
+              "$ref": "#/components/schemas/PITAuthorisation"
+            },
+            "maxItems": 10000,
+            "type": "array"
+          },
+          "finalised_on": {
+            "description": "After the year",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finalised_on",
+          "authorised"
         ],
         "type": "object"
       },
@@ -15442,31 +15549,6 @@
         "required": [
           "account_id",
           "side"
-        ],
-        "type": "object"
-      },
-      "SavePITAuthorisationsInputBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "/api/schemas/SavePITAuthorisationsInputBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "authorised": {
-            "items": {
-              "$ref": "#/components/schemas/PITAuthorisation"
-            },
-            "maxItems": 10000,
-            "type": "array"
-          }
-        },
-        "required": [
-          "authorised"
         ],
         "type": "object"
       },
@@ -24652,7 +24734,7 @@
     },
     "/hrm/pit-authorisations/{legal_entity}/{year}": {
       "get": {
-        "description": "Everyone on a posted payroll of the legal entity in the year, and who authorised it to finalise their PIT; allowed_actions has edit.",
+        "description": "Everyone on a posted payroll of the legal entity in the year, and who authorised it to finalise their PIT, and whether they may on the day it does; allowed_actions has edit.",
         "operationId": "get-pit-authorisations",
         "parameters": [
           {
@@ -24673,6 +24755,17 @@
               "maximum": 2100,
               "minimum": 2000,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Judge eligibility on this day instead of the one recorded",
+            "explode": false,
+            "in": "query",
+            "name": "finalised_on",
+            "schema": {
+              "description": "Judge eligibility on this day instead of the one recorded",
+              "format": "date",
+              "type": "string"
             }
           }
         ],
@@ -24732,7 +24825,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SavePITAuthorisationsInputBody"
+                "$ref": "#/components/schemas/PITAuthorisationsInput"
               }
             }
           },

@@ -1,7 +1,6 @@
 package hrm_test
 
 import (
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -59,6 +58,7 @@ func TestPITYearOfHalfAYear(t *testing.T) {
 		}
 		return days
 	})
+	f.renew(g, h)
 	f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, authorise(g, h)))
 
 	rows, _ := f.exportReport(f.rep, "hrm.report.pit_05_1bk", f.yearParams(f.c))
@@ -101,29 +101,32 @@ func TestPITYearOfElevenPays(t *testing.T) {
 		}
 		return map[int64][]string{k: full(month)}
 	})
-	f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, authorise(k)))
-	job := f.reportJob(f.rep, "hrm.report.pit_05_1bk", f.yearParams(f.c), "report_policy_waiting")
-	if out := f.jobError(job); !strings.Contains(out, now.Revision) {
+	f.renew(k)
+	report := func(want string) int64 {
+		return f.reportJob(f.rep, "hrm.report.pit_05_1bk", f.yearParams(f.c), want)
+	}
+	// Nobody authorised: no year to settle. Someone did, before the day was asked: the rules come
+	// first, then who confirms.
+	report("completed")
+	wantErr(t, f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, authorise(k)), "report_policy_waiting")
+	f.exec(`INSERT INTO hrm.pit_authorisations (employee_id, year, legal_entity_id) VALUES ($1, 2026, $2)`, k, f.c)
+	if out := f.jobError(report("report_policy_waiting")); !strings.Contains(out, now.Revision) {
 		t.Errorf("waits for %s", out)
 	}
 	u := f.policy(f.pay).Update
-	if u == nil || len(u.Changes) != 1 || u.Changes[0].Key != "personal_deduction_months" {
+	if u == nil || len(u.Changes) != 2 || u.Changes[0].Key != "personal_deduction_months" || u.Changes[1].Key != "pit_authorisation_contract_months" {
 		t.Fatalf("update %+v", u)
 	}
 	f.check(f.hrm.DecidePolicyUpdate(f.approver(), hrm.PolicyUpdateDecision{Digest: u.Digest, Decision: "approve"}))
+	report("pit_authorisation_review")
+	if a, err := f.hrm.PITAuthorisations(f.rep, f.c, 2026, nil); err != nil || !a.People[0].Unsettled || a.FinalisedOn != nil {
+		t.Errorf("from before: %+v, %v", a, err)
+	}
+	f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, authorise(k)))
 
 	rows, _ := f.exportReport(f.rep, "hrm.report.pit_05_1bk", f.yearParams(f.c))
 	wantCells(t, rowOf(t, rows, 1, "Nhân viên K"), map[int]string{bk(11): "", bk(12): "330000000", bk(16): "186000000", bk(18): "34650000",
 		bk(20): "109350000", bk(21): "6985000", bk(22): "5467500", bk(23): "1517500"})
-
-	// A foreigner here for seven months has seven, not the eleven they were paid in.
-	seven := 7
-	f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, []hrm.PITAuthorisation{{EmployeeID: k, PresentMonths: &seven}}))
-	rows, _ = f.exportReport(f.rep, "hrm.report.pit_05_1bk", f.yearParams(f.c))
-	wantCells(t, rowOf(t, rows, 1, "Nhân viên K"), map[int]string{bk(10): "x", bk(11): "x", bk(16): "108500000", bk(20): "186850000"})
-	if a, err := f.hrm.PITAuthorisations(f.rep, f.c, 2026); err != nil || a.People[0].PresentMonths == nil || *a.People[0].PresentMonths != 7 || a.People[0].MonthsPaid != 11 {
-		t.Errorf("listed as %+v, %v", a.People, err)
-	}
 }
 
 // E leaves C in March and is back in May on a second profile: one person, one row, one deduction.
@@ -162,9 +165,10 @@ func TestPITYearRehired(t *testing.T) {
 	}
 	wantCells(t, rowOf(t, report("pit_05_3bk"), bk(9), "Con E"), map[int]string{bk(7): "Nhân viên E2", bk(15): "01/2026", bk(16): "12/2026"})
 
+	f.renew(id)
 	// Named by the profile left, recorded on the one that counts.
 	f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, authorise(f.emp, id)))
-	a, err := f.hrm.PITAuthorisations(f.rep, f.c, 2026)
+	a, err := f.hrm.PITAuthorisations(f.rep, f.c, 2026, nil)
 	f.check(err)
 	if len(a.People) != 2 || a.People[0].EmployeeID != id || !a.People[0].Authorised || a.People[0].MonthsPaid != 11 {
 		t.Fatalf("listed as %+v", a.People)
@@ -177,33 +181,4 @@ func TestPITYearRehired(t *testing.T) {
 		t.Errorf("one dependant, on %d rows", len(rows)-1)
 	}
 	wantIndicators(t, indicators(t, report("pit_05qtt")), map[string]int64{"[15]": 2, "[21]": 1, "[37]": 1, "[38]": withheld})
-}
-
-// Who may not authorise the legal entity, as far as mmerp can tell.
-func TestPITIneligible(t *testing.T) {
-	f := newReportFixture(t)
-	hired := map[string]string{"S": "2026-10-02", "T": "2026-10-01", "L": "2026-01-05", "R": "2026-01-05"}
-	ids, days := map[string]int64{}, map[int64][]string{}
-	for code, date := range hired {
-		ids[code] = f.hire(code, f.a, date, 9_000_000)
-		days[ids[code]] = full("2026-12")
-	}
-	f.terminate(ids["L"], "2026-12-31", "mutual_agreement", 0)
-	f.terminate(ids["R"], "2027-01-01", "mutual_agreement", 0)
-	f.close(f.c, "2026-12", map[int64]map[int64][]string{f.a: days})
-	a, err := f.hrm.PITAuthorisations(f.rep, f.c, 2026)
-	f.check(err)
-	got := map[string]string{}
-	for _, p := range a.People {
-		got[p.Code] = p.Ineligible
-	}
-	// S has a day less than three months; T has three; R left after the year.
-	if want := map[string]string{"S": "short_contract", "T": "", "L": "left", "R": ""}; !maps.Equal(got, want) {
-		t.Errorf("got %v, want %v", got, want)
-	}
-	for code, id := range ids {
-		if err := f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, authorise(id)); (err == nil) != (got[code] == "") {
-			t.Errorf("%s: %v", code, err)
-		}
-	}
 }

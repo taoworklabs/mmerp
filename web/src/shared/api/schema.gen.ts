@@ -1552,7 +1552,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Everyone on a posted payroll of the legal entity in the year, and who authorised it to finalise their PIT; allowed_actions has edit. */
+        /** @description Everyone on a posted payroll of the legal entity in the year, and who authorised it to finalise their PIT, and whether they may on the day it does; allowed_actions has edit. */
         get: operations["get-pit-authorisations"];
         /** @description Replaces who authorised the legal entity to finalise their PIT for the year. */
         put: operations["save-pit-authorisations"];
@@ -6923,19 +6923,36 @@ export interface components {
             version: number;
         };
         PITAuthorisation: {
+            /**
+             * Format: int64
+             * @description Month a foreigner first came to Vietnam, when in the year
+             */
+            arrived_month?: number | null;
             /** Format: int64 */
             employee_id: number;
             /**
-             * Format: int64
-             * @description Months a foreigner was in Vietnam; none for the whole year
+             * @description As they declared: none, or only income with 10% withheld averaging no more than the law lets go unfinalised
+             * @enum {string}
              */
-            present_months?: number | null;
+            other_income: "none" | "withheld_10";
+            /** @description What HR checked; required when eligibility is review, or with arrived_month */
+            review_note?: string | null;
         };
         PITAuthorisationPerson: {
+            /**
+             * Format: int64
+             * @description Month a foreigner first came to Vietnam, when in the year
+             */
+            arrived_month: number | null;
             authorised: boolean;
             code: string;
             /** @description On the posted payroll of December */
             december: boolean;
+            /**
+             * @description On the day it finalises; ineligible by law, unsupported by mmerp
+             * @enum {string}
+             */
+            eligibility?: "eligible" | "review" | "ineligible" | "unsupported";
             /** @description Authorised another legal entity for the year */
             elsewhere: boolean;
             /**
@@ -6945,20 +6962,20 @@ export interface components {
             employee_id: number;
             full_name: string;
             /**
-             * @description Why they may not authorise it, when something known prevents it
-             * @enum {string}
-             */
-            ineligible?: "other_income" | "left" | "short_contract";
-            /**
              * Format: int64
              * @description Months of the year it paid them in
              */
             months_paid: number;
             /**
-             * Format: int64
-             * @description Months a foreigner was in Vietnam, when not the whole year
+             * @description What they declared from elsewhere; none before it was asked
+             * @enum {string|null}
              */
-            present_months: number | null;
+            other_income: "none" | "withheld_10" | null;
+            /** @description Why not eligible */
+            reasons: ("left" | "short_contract" | "other_legal_entity" | "moved" | "contract_in_year" | "contract_now")[];
+            review_note: string | null;
+            /** @description Recorded, but the yearly reports refuse it as things now stand */
+            unsettled: boolean;
         };
         PITAuthorisations: {
             /**
@@ -6968,7 +6985,31 @@ export interface components {
              */
             readonly $schema?: string;
             allowed_actions: string[];
+            /**
+             * Format: date
+             * @description The day eligibility is judged on; none when it was neither asked for nor recorded
+             */
+            finalised_on: string | null;
             people: components["schemas"]["PITAuthorisationPerson"][];
+            /**
+             * Format: date
+             * @description The day of finalisation recorded with the authorisations
+             */
+            recorded_on: string | null;
+        };
+        PITAuthorisationsInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PITAuthorisationsInput.json
+             */
+            readonly $schema?: string;
+            authorised: components["schemas"]["PITAuthorisation"][];
+            /**
+             * Format: date
+             * @description After the year
+             */
+            finalised_on: string;
         };
         Page: {
             /**
@@ -8710,15 +8751,6 @@ export interface components {
             account_id: number;
             /** @enum {string} */
             side: "debit" | "credit";
-        };
-        SavePITAuthorisationsInputBody: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example /api/schemas/SavePITAuthorisationsInputBody.json
-             */
-            readonly $schema?: string;
-            authorised: components["schemas"]["PITAuthorisation"][];
         };
         SavePunchNetworksInputBody: {
             /**
@@ -13732,7 +13764,10 @@ export interface operations {
     };
     "get-pit-authorisations": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Judge eligibility on this day instead of the one recorded */
+                finalised_on?: string;
+            };
             header?: never;
             path: {
                 legal_entity: number;
@@ -13774,7 +13809,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SavePITAuthorisationsInputBody"];
+                "application/json": components["schemas"]["PITAuthorisationsInput"];
             };
         };
         responses: {

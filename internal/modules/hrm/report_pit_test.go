@@ -65,6 +65,7 @@ func TestPITYear(t *testing.T) {
 	}
 	e, fl := sums[f.emp], sums[gone]
 	params := `{"legal_entity_id":` + itoa(f.c) + `,"year":2026}`
+	f.renew(f.emp)
 	f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, authorise(f.emp)))
 
 	rows, name := f.exportReport(f.rep, "hrm.report.pit_05_1bk", params)
@@ -183,13 +184,22 @@ func TestPIT05_3BK(t *testing.T) {
 	}
 }
 
-// authorise is people authorising, each here for the whole year.
-func authorise(ids ...int64) []hrm.PITAuthorisation {
-	out := []hrm.PITAuthorisation{}
+// authorise is each authorising the legal entity, with no income from elsewhere, for a year it
+// finalises on 20/03 of the next.
+func authorise(ids ...int64) hrm.PITAuthorisationsInput {
+	out := hrm.PITAuthorisationsInput{FinalisedOn: "2027-03-20", Authorised: []hrm.PITAuthorisation{}}
 	for _, id := range ids {
-		out = append(out, hrm.PITAuthorisation{EmployeeID: id})
+		out.Authorised = append(out.Authorised, hrm.PITAuthorisation{EmployeeID: id, OtherIncome: "none"})
 	}
 	return out
+}
+
+// renew posts each a contract for 2027 with C.
+func (f *reportFixture) renew(ids ...int64) {
+	f.t.Helper()
+	for _, id := range ids {
+		f.contract(id, sample{salary: 10_000_000}, "2027-01-01", "2027-12-31")
+	}
 }
 
 // E is paid by C in April, authorises it, and is paid by C2 from then on; X only by C2. One
@@ -207,38 +217,59 @@ func TestPITAuthorisations(t *testing.T) {
 
 	list := func(entity int64) hrm.PITAuthorisations {
 		t.Helper()
-		a, err := f.hrm.PITAuthorisations(f.rep, entity, 2026)
+		a, err := f.hrm.PITAuthorisations(f.rep, entity, 2026, nil)
 		f.check(err)
 		return a
 	}
 	save := func(entity int64, ids ...int64) error {
 		return f.hrm.SavePITAuthorisations(f.rep, entity, 2026, authorise(ids...))
 	}
-	if a := list(f.c); len(a.People) != 1 || a.People[0] != (hrm.PITAuthorisationPerson{EmployeeID: f.emp, Code: "E", FullName: "Nhân viên E", MonthsPaid: 1}) ||
-		!slices.Equal(a.AllowedActions, []string{"edit"}) {
+	a := list(f.c)
+	if len(a.People) != 1 || a.FinalisedOn != nil || a.RecordedOn != nil || !slices.Equal(a.AllowedActions, []string{"edit"}) {
 		t.Fatalf("C: %+v", a)
 	}
-	f.check(save(f.c, f.emp, f.emp))
+	// Nobody is judged before the day of finalisation is known.
+	if p := a.People[0]; p.EmployeeID != f.emp || p.Code != "E" || p.FullName != "Nhân viên E" || p.MonthsPaid != 1 || p.December || p.Authorised || p.Eligibility != "" {
+		t.Fatalf("C: %+v", p)
+	}
+	for _, day := range []string{"2026-12-31", "", "2027-02-30"} {
+		in := authorise(f.emp)
+		in.FinalisedOn = day
+		wantErr(t, f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, in), "invalid_request")
+	}
+	// Their contract ended in April, and nothing says they still work there: HR confirms.
+	wantErr(t, save(f.c, f.emp, f.emp), "pit_authorisation_review")
+	in := authorise(f.emp, f.emp)
+	in.Authorised[0].ReviewNote = str("  ")
+	wantErr(t, f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, in), "pit_authorisation_review")
+	in.Authorised[0].ReviewNote = str("Hợp đồng mới đang chờ ký")
+	f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, in))
+	if a := list(f.c); a.FinalisedOn == nil || *a.FinalisedOn != "2027-03-20" || !a.People[0].Authorised || a.People[0].Unsettled || a.People[0].Eligibility != "review" ||
+		*a.People[0].ReviewNote != "Hợp đồng mới đang chờ ký" || *a.People[0].OtherIncome != "none" {
+		t.Errorf("C once confirmed: %+v", a)
+	}
 	f.place(f.emp, d2)
 	f.contract(f.emp, sample{salary: 24_000_000}, "2026-05-01", "2026-12-31")
+	f.renew(x)
 	f.close(c2, "2026-12", map[int64]map[int64][]string{d2: {x: full("2026-12"), f.emp: full("2026-12")}})
 
 	wantErr(t, save(c2, x, f.emp), "pit_authorised_elsewhere")
 	f.check(save(c2, x))
-	if a := list(c2); len(a.People) != 2 || !a.People[0].Elsewhere || a.People[0].Ineligible != "other_income" || !a.People[1].December || !a.People[1].Authorised || a.People[1].Ineligible != "" {
+	if a := list(c2); len(a.People) != 2 || !a.People[0].Elsewhere || a.People[0].Eligibility != "unsupported" || !a.People[1].December || !a.People[1].Authorised || a.People[1].Eligibility != "eligible" {
 		t.Errorf("C2: %+v", a)
 	}
-	if a := list(f.c); !a.People[0].Authorised || a.People[0].Ineligible != "other_income" {
+	// The law lets who was moved within a group authorise the new one; mmerp cannot add up two.
+	if a := list(f.c); !a.People[0].Authorised || !a.People[0].Unsettled || a.People[0].Eligibility != "unsupported" || !slices.Equal(a.People[0].Reasons, []string{"other_legal_entity"}) {
 		t.Errorf("C after C2 paid too: %+v", a)
 	}
-	wantErr(t, save(f.c, f.emp), "pit_authorisation_ineligible")
+	wantErr(t, save(f.c, f.emp), "pit_authorisation_unsupported")
 	wantErr(t, save(f.c, x), "invalid_request") // not paid by C
 	f.check(save(f.c))
-	wantErr(t, save(c2, x, f.emp), "pit_authorisation_ineligible")
+	wantErr(t, save(c2, x, f.emp), "pit_authorisation_unsupported")
 	if a := list(c2); !a.People[1].Authorised {
 		t.Errorf("a refused save changed %+v", a)
 	}
-	if _, err := f.hrm.PITAuthorisations(f.hr, f.c, 2026); errCode(err) != "forbidden" {
+	if _, err := f.hrm.PITAuthorisations(f.hr, f.c, 2026, nil); errCode(err) != "forbidden" {
 		t.Errorf("without the salary permission: %v", err)
 	}
 	if err := f.hrm.SavePITAuthorisations(f.hr, f.c, 2026, authorise()); errCode(err) != "forbidden" {

@@ -461,14 +461,25 @@ Excel files of the statutory filings, one legal entity and one period each, thro
 - A period without a posted payroll that belongs in the report refuses it (`report_payroll_missing`, naming the months). For the PIT forms, where a missing period belongs is told by its draft's pay date, else by the delay of the nearest posted payroll (the next one, else the last): a company paying on the 5th of the next month needs June to August for the third quarter.
 - Flat sheets: list forms have the official column headings, with their codes, as the first row; declaration forms are rows of indicator, code and value under the header fields. Each form version is its own layout in code; earlier periods are refused (`report_form_not_supported`).
 - D02-LT: insured salary positive now and not before is an increase ("Đi làm lại" only for who was insured on an earlier posted payroll of the legal entity), the reverse a decrease (the termination date, a move to another legal entity, or the 14-day rule), a changed amount an adjustment.
-- Finalisation: the authorising employees are those HR recorded for the legal entity and year (`hrm.pit_authorisations`, one legal entity per person per year, all their profiles counted, chosen among those on its posted payrolls paid in the year; the signed 08/UQ-QTT-TNCN is attached to the employee profile;); the year's tax uses the schedule in force on 31/12 with its monthly bounds × 12; at most 50,000 đồng still due is waived.
+- Finalisation: the authorising employees are those HR recorded for the legal entity and year (`hrm.pit_authorisations`, one legal entity per person per year, all their profiles counted, chosen among those on its posted payrolls paid in the year; the signed 08/UQ-QTT-TNCN is attached to the employee profile); the year's tax uses the schedule in force on 31/12 with its monthly bounds × 12; at most 50,000 đồng still due is waived.
 - **What a year deducts is not what its payrolls did.** The monthly deductions only set the tax withheld on account; for who the company finalises for, the year gives its own, however many times they were paid (Decree 253/2026, Article 48):
   - their own for the months of `personal_deduction_months` (12), at the amount in force on 31/12, also when they worked part of the year or the year had eleven pays;
-  - for a foreigner in Vietnam for part of the year, for the months HR records with the authorisation (`present_months`, [11] of 05-1/BK). mmerp does not know who is a foreigner: the page asks;
+  - for a foreigner who first came to Vietnam in the year, from the month they arrived (`arrived_month`, [11] of 05-1/BK), which HR records with the authorisation. Being away for a while, or having been here before, takes no month off. mmerp does not know who is a foreigner: the page asks;
   - each dependant for the months of the year within their `deduction_from` and `deduction_to`, whether or not the person was paid in them; 05-3/BK lists the same months.
   No more is used than there is income after insurance. For everyone else 05-1/BK and 05-3/BK keep what the payrolls deducted.
-- **Who may authorise** (Article 51.2): refused (`pit_authorisation_ineligible`) for who another legal entity paid too in the year, since a full year's deduction on part of the income would refund too much; who left by 31/12, unless back on another profile; and who has contracts for under three months in all. An authorisation recorded before that was so makes the yearly reports refuse, naming the person. Pay from outside mmerp cannot be seen: the page shows the months paid, for HR to ask.
-- The yearly reports need the policy bundle with the annual rule: while it waits for approval they refuse (`report_policy_waiting`); payrolls go on.
+- **Who may authorise** (Article 51.2) is judged on the day the year is finalised, `finalised_on`, which HR enters and which comes after the year. Without it nobody is judged and nothing is recorded.
+
+  | `eligibility` | When | HR |
+  | --- | --- | --- |
+  | `eligible` | Employed that day, under a contract with the legal entity of at least `pit_authorisation_contract_months` (3) by its own term, and another or the same one in the year | Records what the person declared |
+  | `review` | Only shorter contracts in the year (`contract_in_year`), none long enough on the day (`contract_now`), or a foreigner who arrived in the year, whose residency mmerp does not know | Records it with a note of what was checked, kept with the reasons it answers |
+  | `ineligible`: the law says no | Not employed on the day (`left`), or never under a contract long enough (`short_contract`) | Cannot; the person finalises for themselves |
+  | `unsupported`: the law may allow it, mmerp cannot work it out | Another legal entity paid them too in the year (`other_legal_entity`) or employs them on the day (`moved`) | Cannot, from mmerp |
+
+  - Terms of contracts that follow one another are never added up. A contract long enough counts however little of it was worked. All profiles of a person count, so who left and came back is judged on the profile they are back on.
+  - `other_income` is what the person declared on 08/UQ-QTT-TNCN: `none` (51.2.a) or `withheld_10` (51.2.b: averaging no more than 15 million a month, with 10% withheld). It has no default. Anyone with other salary, or claiming the deductions of Article 49 or a reduction, finalises for themselves (51.3) and is not recorded.
+  - Saving refuses with `pit_authorisation_ineligible`, `pit_authorisation_unsupported` or `pit_authorisation_review`, naming the people. The yearly reports judge again on the recorded day: a termination entered since, a reason nobody reviewed, or an authorisation from before the day was asked makes them refuse the same way.
+- Settling a year needs the policy bundle with the annual rules: while it waits for approval, recording authorisations and the yearly reports of a year with any refuse (`report_policy_waiting`); payrolls go on.
 - Every report needs `hrm.salary.view` at the legal entity and `hrm.employee.sensitive` at each employee's current unit, when it runs and at every download; identifiers read are audited (`hrm.employee_sensitive_exported`, `hrm.dependents_viewed`).
 - Not built: withholding certificates (electronic documents with a registered series and a digital signature, Decree 123/2020, Decree 70/2025), electronic filing.
 
@@ -480,8 +491,11 @@ Excel files of the statutory filings, one legal entity and one period each, thro
 - The employer's finalisation deadline for 2026 under Law 108/2025/QH15.
 - The TT 89 forms were read from form files and secondary sources; the accountant checks the mapping against the official text.
 - A company starting mid-year cannot finalise that year from mmerp: its earlier months are not there. One paying in the next month cannot file its first quarter either when the first pay of that quarter was for a month before mmerp.
-- Someone moved between legal entities by a merger, a split or within one group may authorise the new one for both (Article 51.2.a; [04] and [39] of 05/QTT). mmerp refuses it until it can add up two legal entities.
-- Whether contracts under three months that follow one another count as three months: not refused when they add up to it.
+- Someone moved between legal entities by a merger, a split or within one group may authorise the new one for both (Article 51.2.a; [04] and [39] of 05/QTT). mmerp refuses it (`pit_authorisation_unsupported`) until it can add up two legal entities.
+- A foreigner under 183 days in the calendar year whose first tax period is the 12 months from their arrival (Article 66.1), or who leaves Vietnam before the year ends: not supported.
+- A legal entity that finalises before its year ends (dissolved, converted): not supported.
+- Whether a dependant was registered with the tax office by 31/12 (Article 48.2.a) is not recorded.
+- Service contracts are not told from labour contracts, so 51.2 is judged on both alike.
 
 ## Personal data
 

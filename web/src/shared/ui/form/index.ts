@@ -12,6 +12,7 @@ export { OrgUnitField, OrgUnitFilter, OrgUnitSelect, orgUnitKeys, orgUnitOptions
 export { LegalEntityField, LegalEntityFilter, useLegalEntities } from './LegalEntity'
 export { RemoteFilter, RemoteSelect, RemoteSelectField, rowLabel, type RemoteRow } from './RemoteSelectField'
 export { RowSelect } from './RowSelect'
+export { RowText } from './RowText'
 export { SearchInput } from './SearchInput'
 export { SensitiveField, SensitiveValue } from './SensitiveField'
 export { passwordErrorText } from './passwordErrorText'

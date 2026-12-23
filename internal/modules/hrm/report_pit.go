@@ -174,6 +174,7 @@ type deductedDependent struct {
 type annualRules struct {
 	brackets                    []pay.Bracket
 	personal, dependent, months decimal.Decimal
+	contractMonths              decimal.Decimal // the shortest contract who authorises may have
 }
 
 func (r policyRules) annual(year int) (annualRules, error) {
@@ -182,7 +183,8 @@ func (r policyRules) annual(year int) (annualRules, error) {
 	for _, p := range []struct {
 		key  string
 		into *decimal.Decimal
-	}{{"pit_brackets", nil}, {"personal_deduction", &out.personal}, {"dependent_deduction", &out.dependent}, {"personal_deduction_months", &out.months}} {
+	}{{"pit_brackets", nil}, {"personal_deduction", &out.personal}, {"dependent_deduction", &out.dependent}, {"personal_deduction_months", &out.months},
+		{"pit_authorisation_contract_months", &out.contractMonths}} {
 		key := p.key
 		v := r.valueAt(key, end)
 		if v == nil && r.update != nil && slices.ContainsFunc(r.update.Params, func(p pay.Param) bool { return vn.LegalKey(p.ID, p.Jurisdiction) == key }) {
@@ -203,12 +205,12 @@ func (r policyRules) annual(year int) (annualRules, error) {
 	return out, nil
 }
 
-// deduction is what the year gives: the person's own for the whole year, or the months present
-// (0: all of it) for a foreigner here for part of it, and each dependant's for the months declared.
-func (r annualRules) deduction(present int32, dependents []deductedDependent) annualDeduction {
+// deduction is what the year gives: the person's own for the whole year, or from the month a
+// foreigner first arrived in it (0: they did not), and each dependant's for the months declared.
+func (r annualRules) deduction(arrived int32, dependents []deductedDependent) annualDeduction {
 	months := r.months
-	if present > 0 {
-		months = decimal.NewFromInt32(present)
+	if arrived > 0 {
+		months = months.Sub(decimal.NewFromInt32(arrived - 1))
 	}
 	sum := r.personal.Mul(months)
 	for _, d := range dependents {
@@ -220,7 +222,7 @@ func (r annualRules) deduction(present int32, dependents []deductedDependent) an
 // finalised is one person's year: the tax due on the year's income against what was withheld.
 type finalised struct {
 	Deduction             annualDeduction
-	PartYear              bool // a foreigner here for part of the year
+	PartYear              bool // a foreigner who first arrived in the year
 	Used, Assessable, Due int64
 	Over, Under           int64
 	Waived                bool
@@ -269,24 +271,39 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 	if err := s.requireReportSensitive(ctx, emps); err != nil {
 		return y, err
 	}
-	rows, err := pitPeople(ctx, p.LegalEntityID, p.Year)
+	on, authorised, err := pitFinalisedOn(ctx, p.LegalEntityID, p.Year)
+	if err != nil {
+		return y, err
+	}
+	// Only who authorised is settled by the year's rules.
+	var rules annualRules
+	if authorised {
+		policy, err := s.readPolicy(ctx)
+		if err != nil {
+			return y, err
+		}
+		if rules, err = policy.annual(p.Year); err != nil {
+			return y, err
+		}
+	}
+	rows, err := pitPeople(ctx, p.LegalEntityID, p.Year, on, rules)
 	if err != nil {
 		return y, err
 	}
 	person := map[int64]int64{}
-	var barred []string
+	var refused refusals
 	for _, r := range rows {
 		y.profiles[r.ID] = r.Profiles
 		for _, id := range r.Profiles {
 			person[id] = r.ID
 		}
-		if r.Authorised && ineligible(r) != "" {
-			barred = append(barred, r.Code)
+		if r.Authorised {
+			refused.add(r.Code, unsettled(r))
 		}
 	}
-	// Recorded before what bars them happened, or was known.
-	if barred != nil {
-		return y, errPITIneligible(barred)
+	// What bars them may have happened, or been entered, since it was recorded.
+	if err := refused.err(); err != nil {
+		return y, err
 	}
 	for _, e := range emps {
 		if cmp.Or(person[e.ID], e.ID) == e.ID {
@@ -305,22 +322,14 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 		}
 		y.dependents[d.EmployeeID] = append(y.dependents[d.EmployeeID], in)
 	}
-	policy, err := s.readPolicy(ctx)
-	if err != nil {
-		return y, err
-	}
-	rules, err := policy.annual(p.Year)
-	if err != nil {
-		return y, err
-	}
 	var all []string
 	for m := range 12 {
 		all = append(all, fmt.Sprintf("%d-%02d", p.Year, m+1))
 	}
 	for _, r := range rows {
 		if sums := y.people[r.ID]; r.Authorised && sums != nil {
-			f := finalise(*sums, rules.deduction(r.PresentMonths, deductedDependents(y.dependents[r.ID], all)), rules.brackets)
-			f.PartYear = r.PresentMonths > 0
+			f := finalise(*sums, rules.deduction(r.ArrivedMonth.Int32, deductedDependents(y.dependents[r.ID], all)), rules.brackets)
+			f.PartYear = r.ArrivedMonth.Valid
 			y.authorised[r.ID] = f
 		}
 	}
@@ -477,7 +486,9 @@ func (s *Service) exportPIT05_3BK(ctx context.Context, params json.RawMessage) (
 		return dataio.Sheet{}, err
 	}
 	var rows [][]any
+	var pinned []int64
 	for _, e := range people {
+		pinned = append(pinned, y.profiles[e.ID]...)
 		if err := platform.InTx(ctx, func(ctx context.Context) error {
 			return s.d.Audit.RecordFor(ctx, "hrm.dependents_viewed", audit.Ref{Type: employeeType, ID: e.ID}, nil)
 		}); err != nil {
@@ -503,7 +514,7 @@ func (s *Service) exportPIT05_3BK(ctx context.Context, params json.RawMessage) (
 		}
 	}
 	name := fmt.Sprintf("05-3BK-QTT-TNCN %s %d", y.Entity.Name, y.year)
-	return reportSheet(name, layout05_3BK_TT89_2026, rows, []int{2, 5, 7}, y.Entity.ID, personIDs(people))
+	return reportSheet(name, layout05_3BK_TT89_2026, rows, []int{2, 5, 7}, y.Entity.ID, pinned)
 }
 
 var quarterParam = regexp.MustCompile(`^([0-9]{4})-Q([1-4])$`)
