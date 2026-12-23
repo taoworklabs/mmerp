@@ -14,6 +14,7 @@ export function NewAdjustmentPage() {
       breadcrumbs={[{ label: t('stock.adjustments.title'), to: '/stock/adjustments' }]}
       description={t('stock.adjustments.create_description')}
       created={t('stock.adjustment.created')}
+      send="secondary"
     >
       {(onCreated) => <AdjustmentForm onCreated={onCreated} />}
     </CreatePage>

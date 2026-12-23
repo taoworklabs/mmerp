@@ -137,7 +137,8 @@ export function LeaveForm({ doc, self, chooseEmployee, onCreated }: Props) {
       <FormSection title={t('hrm.leave.section')} description={t('hrm.leave.section_hint')} icon={IconCalendarEvent} compact>
         {inputs}
       </FormSection>
-      <FormActions submitLabel={t(doc ? 'hrm.common.save' : 'hrm.common.create_draft')} cancelTo={doc ? undefined : paths.list} />
+      {/* A kind that needs a file is sent from the draft, where the file is added. */}
+      <FormActions submitLabel={t(doc ? 'hrm.common.save' : 'hrm.common.create_draft')} cancelTo={doc ? undefined : paths.list} noSend={kind?.requires_attachment} />
       {mutation.dialog}
     </Form>
   )

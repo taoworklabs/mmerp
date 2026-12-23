@@ -10,6 +10,7 @@
   "purchase.payment.name": "Supplier payment",
   "purchase.supplier.name": "Supplier",
   "purchase.order.status.posted": "Confirmed",
+  "purchase.order.action.post": "Confirm",
   "purchase.order.items": "Items",
   "purchase.supplier.code_series": "Suppliers",
   "purchase.error.supplier_code_taken": "This supplier code is already used.",

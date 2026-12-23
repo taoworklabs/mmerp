@@ -25,7 +25,9 @@ type transitionInput struct {
 
 type transitionOutput struct {
 	Body struct {
-		Held bool `json:"held" doc:"The cancel awaits approval; the document is unchanged until then"`
+		Held   bool   `json:"held" doc:"The cancel awaits approval; the document is unchanged until then"`
+		Number string `json:"number"`
+		Status string `json:"status" enum:"draft,pending_approval,posted,cancelled" doc:"The status after the transition: posted at once, or pending_approval"`
 	}
 }
 
@@ -52,9 +54,17 @@ func registerHandlers(api huma.API, s *Service) {
 			if _, ok := s.types[in.Type]; !ok {
 				return nil, platform.ErrNotFound
 			}
-			held, err := s.Transition(ctx, Ref{in.Type, in.ID}, in.Body.Version, Status(in.Body.To))
+			ref := Ref{in.Type, in.ID}
 			out := &transitionOutput{}
-			out.Body.Held = held
+			err := platform.InTx(ctx, func(ctx context.Context) error {
+				held, err := s.Transition(ctx, ref, in.Body.Version, Status(in.Body.To))
+				if err != nil {
+					return err
+				}
+				d, err := s.Get(ctx, ref)
+				out.Body.Held, out.Body.Number, out.Body.Status = held, d.Number, string(d.Status)
+				return err
+			})
 			return out, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "delete-document", Method: http.MethodDelete, Path: "/documents/{type}/{id}", DefaultStatus: http.StatusNoContent},

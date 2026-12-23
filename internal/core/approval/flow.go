@@ -116,6 +116,18 @@ func (f Flow) normalize() Flow {
 	return f
 }
 
+// always reports whether f asks for approval whatever the document holds: a step outside any
+// split, or a choose-one split whose every way out does.
+func (f Flow) always() bool {
+	return slices.ContainsFunc(f, func(e Element) bool {
+		if e.Step != nil {
+			return true
+		}
+		return e.Split != nil && e.Split.Mode == ChooseOne && e.Split.Otherwise.always() &&
+			!slices.ContainsFunc(e.Split.Branches, func(b Branch) bool { return !b.Body.always() })
+	})
+}
+
 // Limits keep a flow and its conditions reviewable and cheap to resolve.
 const (
 	maxFlowSteps  = 50

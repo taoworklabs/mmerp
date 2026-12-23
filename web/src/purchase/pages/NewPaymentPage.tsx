@@ -33,6 +33,7 @@ function Direct() {
       breadcrumbs={[{ label: t('purchase.payments.title'), to: list }]}
       description={t('purchase.payments.create_description')}
       created={t('purchase.payment.created')}
+      send="secondary"
     >
       {(onCreated) => <PaymentForm cancelTo={list} onCreated={onCreated} />}
     </CreatePage>
@@ -60,6 +61,7 @@ function FromInvoice({ id }: { id: number }) {
       ]}
       description={t('purchase.payments.create_from_invoice', { number: d.number, supplier: d.supplier.name })}
       created={t('purchase.payment.created')}
+      send="secondary"
     >
       {(onCreated) => (
         <PaymentForm

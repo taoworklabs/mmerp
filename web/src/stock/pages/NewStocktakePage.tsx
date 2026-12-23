@@ -14,6 +14,7 @@ export function NewStocktakePage() {
       breadcrumbs={[{ label: t('stock.stocktakes.title'), to: '/stock/stocktakes' }]}
       description={t('stock.stocktakes.create_description')}
       created={t('stock.stocktake.created')}
+      send="secondary"
     >
       {(onCreated) => <StocktakeForm onCreated={onCreated} />}
     </CreatePage>

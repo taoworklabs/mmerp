@@ -64,6 +64,22 @@ export const approvalRule = {
   },
 }
 
+// The sample draft a create page makes: how often it was sent, the code its sending is refused with,
+// whether the answer to creating or sending it is lost, and what the submission query waits for.
+export const submissions = {
+  draft: 2,
+  sent: 0,
+  refuse: null as string | null,
+  lose: null as 'create' | 'send' | null,
+  ready: Promise.resolve(),
+  reset() {
+    this.sent = 0
+    this.refuse = null
+    this.lose = null
+    this.ready = Promise.resolve()
+  },
+}
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 // offline answers every API call of the stories and the catalogue in the browser, so it never reaches a server:
@@ -82,6 +98,17 @@ export const offline: Middleware = {
     if (schemaPath === '/approval-rules/{doc_type}' && request.method === 'PUT') {
       approvalRule.current = { ...approvalRule.current, rule: await request.json() }
       return new Response(null, { status: 204 })
+    }
+    if (schemaPath === '/documents/{type}/submission') {
+      await submissions.ready
+      return json({ allowed: true, approval: 'never' })
+    }
+    if (schemaPath === '/documents/{type}/{id}/approval') return json({ send_needs_approval: false })
+    if (schemaPath === '/documents/{type}/{id}/transitions') {
+      if (submissions.refuse) return json({ code: submissions.refuse }, 422)
+      submissions.sent++
+      if (submissions.lose === 'send') throw new TypeError('Failed to fetch')
+      return json({ held: false, number: 'NP-2026-00002', status: 'posted' })
     }
     return json({ code: 'network_error' }, 503)
   },

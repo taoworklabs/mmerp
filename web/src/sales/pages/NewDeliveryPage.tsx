@@ -34,6 +34,7 @@ function NewDelivery({ order: id }: { order: number }) {
       ]}
       description={t('sales.deliveries.create_description', { number: order.number, customer: order.customer.name })}
       created={t('sales.delivery.created')}
+      send="secondary"
     >
       {(onCreated) => <DeliveryForm order={order.id} onCreated={onCreated} />}
     </CreatePage>

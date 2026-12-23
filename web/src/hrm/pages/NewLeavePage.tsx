@@ -20,6 +20,7 @@ export function NewLeavePage() {
       openAt={paths.open}
       description={t('hrm.leaves.create_description')}
       created={t('hrm.leave.created')}
+      send="primary"
     >
       {(onCreated, allowed) => (
         // The employee picker shows only when the API allows filing for others; it still checks each choice.

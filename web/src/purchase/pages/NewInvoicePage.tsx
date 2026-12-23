@@ -34,6 +34,7 @@ function NewInvoice({ order: id }: { order: number }) {
       ]}
       description={t('purchase.invoices.create_description', { number: order.number, supplier: order.supplier.name })}
       created={t('purchase.invoice.created')}
+      send="secondary"
     >
       {(onCreated) => <InvoiceForm order={order.id} onCreated={onCreated} />}
     </CreatePage>
