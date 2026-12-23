@@ -50,7 +50,10 @@ WITH RECURSIVE pays AS (
     SELECT DISTINCT v.root FROM every v JOIN hrm.pit_authorisations a ON a.employee_id = v.id
     WHERE a.year = @year::int AND a.legal_entity_id <> @legal_entity_id::bigint
 ), profile AS (
-    SELECT v.root, e.id, e.hire_date <= @finalised_on::date AND (e.termination_date IS NULL OR e.termination_date >= @finalised_on::date) AS employed
+    -- A last day still to come is told only to who may view terminations at the unit; to anyone
+    -- else the person stays.
+    SELECT v.root, e.id, e.hire_date <= @finalised_on::date AND (e.termination_date IS NULL OR e.termination_date >= @finalised_on::date
+      OR e.termination_date >= @today::date AND NOT coalesce(@all_units::bool OR e.org_unit_id = ANY(@units::bigint[]), false)) AS employed
     FROM every v JOIN hrm.employees e ON e.id = v.id
 ), contract AS (
     SELECT p.root, d.legal_entity_id = @legal_entity_id::bigint AS here,

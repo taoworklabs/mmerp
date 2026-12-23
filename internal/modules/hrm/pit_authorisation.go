@@ -55,7 +55,7 @@ func (s *Service) PITAuthorisations(ctx context.Context, legalEntity int64, year
 			return out, err
 		}
 	}
-	people, err := pitPeople(ctx, legalEntity, year, on, rules)
+	people, err := s.pitPeople(ctx, legalEntity, year, on, rules)
 	if err != nil {
 		return out, err
 	}
@@ -114,12 +114,18 @@ func pitFinalisedOn(ctx context.Context, legalEntity int64, year int) (on pgtype
 	return days[0], true, nil
 }
 
-func pitPeople(ctx context.Context, legalEntity int64, year int, on pgtype.Date, rules annualRules) ([]store.PITPeopleRow, error) {
+// pitPeople reads the people as the actor may know them: whose last day is still to come and not
+// theirs to see is still employed, until it has passed.
+func (s *Service) pitPeople(ctx context.Context, legalEntity int64, year int, on pgtype.Date, rules annualRules) ([]store.PITPeopleRow, error) {
 	if !on.Valid { // nobody is judged by it
 		on = pgDate(time.Date(year+1, 1, 1, 0, 0, 0, 0, time.UTC))
 	}
+	l, err := s.leaving(ctx)
+	if err != nil {
+		return nil, err
+	}
 	return store.PITPeople.Run(ctx, store.PITPeopleParams{LegalEntityID: legalEntity, Year: int32(year), FinalisedOn: on,
-		ContractMonths: int32(rules.contractMonths.IntPart())})
+		ContractMonths: int32(rules.contractMonths.IntPart()), Today: l.today, AllUnits: l.sc.All, Units: l.sc.Units})
 }
 
 // eligibility tells whether a person may authorise the legal entity on the day it finalises, and
@@ -228,7 +234,7 @@ func (s *Service) SavePITAuthorisations(ctx context.Context, legalEntity int64, 
 				return err
 			}
 		}
-		people, err := pitPeople(ctx, legalEntity, year, on, rules)
+		people, err := s.pitPeople(ctx, legalEntity, year, on, rules)
 		if err != nil {
 			return err
 		}

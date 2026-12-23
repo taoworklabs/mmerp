@@ -286,7 +286,7 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 			return y, err
 		}
 	}
-	rows, err := pitPeople(ctx, p.LegalEntityID, p.Year, on, rules)
+	rows, err := s.pitPeople(ctx, p.LegalEntityID, p.Year, on, rules)
 	if err != nil {
 		return y, err
 	}

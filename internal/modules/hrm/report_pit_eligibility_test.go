@@ -1,6 +1,7 @@
 package hrm_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 // the day the year is finalised.
 func TestPITEligibility(t *testing.T) {
 	f := newReportFixture(t)
+	f.rep = f.ctxFor("rephr", "payroll@*", "sensitive_viewer@*", "hr@*") // may know who is about to leave
 	const pay = 30_000_000
 	hire := func(code, date string, contracts ...[2]string) int64 {
 		t.Helper()
@@ -173,4 +175,58 @@ func TestPITMovedAfterTheYear(t *testing.T) {
 	if p := a.People[0]; p.Eligibility != "unsupported" || !slices.Equal(p.Reasons, []string{"moved"}) {
 		t.Errorf("%+v", p)
 	}
+}
+
+// Who may not know that someone is about to leave is not told by a refusal: to them the person
+// stays until the last day has passed.
+func TestPITEligibilityHidesLeaving(t *testing.T) {
+	f := newReportFixture(t)
+	today, err := f.core.Setting.Today(f.hr)
+	f.check(err)
+	day := func(n int) string { return today.Time.AddDate(0, 0, n).Format("2006-01-02") }
+	hire := func(code string) int64 {
+		e := employee(code, f.a)
+		e.HireDate = "2026-01-01"
+		id := must(t)(f.hrm.CreateEmployee(f.hr, e))
+		f.contract(id, sample{salary: 20_000_000}, "2026-01-01", day(400))
+		return id
+	}
+	soon, gone := hire("SOON"), hire("GONE")
+	f.closeYear("", func(_ int, month string) map[int64][]string {
+		return map[int64][]string{soon: full(month), gone: full(month)}
+	})
+	f.exec(`UPDATE hrm.employees SET termination_date = $2 WHERE id = $1`, soon, day(10))
+	f.exec(`UPDATE hrm.employees SET termination_date = $2 WHERE id = $1`, gone, day(-1))
+	on := day(30)
+	save := func(ctx context.Context, id int64) error {
+		return f.hrm.SavePITAuthorisations(ctx, f.c, 2026, hrm.PITAuthorisationsInput{FinalisedOn: on, Authorised: []hrm.PITAuthorisation{{EmployeeID: id, OtherIncome: "none"}}})
+	}
+	for _, r := range []struct {
+		name string
+		ctx  context.Context
+		soon string
+	}{
+		{"payroll", f.rep, "eligible"},
+		{"hr at another unit too", f.ctxFor("rep_b", "payroll@*", "sensitive_viewer@*", "hr@B"), "eligible"},
+		{"hr at the unit too", f.ctxFor("rep_a", "payroll@*", "sensitive_viewer@*", "hr@A"), "ineligible"},
+	} {
+		a, err := f.hrm.PITAuthorisations(r.ctx, f.c, 2026, &on)
+		f.check(err)
+		got := map[string]string{}
+		for _, p := range a.People {
+			got[p.Code] = p.Eligibility
+		}
+		if got["SOON"] != r.soon || got["GONE"] != "ineligible" {
+			t.Errorf("%s: %v", r.name, got)
+		}
+		if err := save(r.ctx, soon); (err == nil) != (r.soon == "eligible") {
+			t.Errorf("%s saves: %v", r.name, err)
+		}
+		wantErr(t, save(r.ctx, gone), "pit_authorisation_ineligible")
+		want := map[string]string{"eligible": "completed", "ineligible": "pit_authorisation_ineligible"}[r.soon]
+		f.reportJob(r.ctx, "hrm.report.pit_05qtt", f.yearParams(f.c), want)
+	}
+	// Once the day has passed anyone may know, and an authorisation taken before is refused.
+	f.exec(`UPDATE hrm.employees SET termination_date = $2 WHERE id = $1`, soon, day(-1))
+	f.reportJob(f.rep, "hrm.report.pit_05qtt", f.yearParams(f.c), "pit_authorisation_ineligible")
 }
