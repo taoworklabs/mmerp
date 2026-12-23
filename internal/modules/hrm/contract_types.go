@@ -1,6 +1,9 @@
 package hrm
 
-import "github.com/taoworklabs/mmerp/internal/platform"
+import (
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
+	"github.com/taoworklabs/mmerp/internal/platform"
+)
 
 type ContractTypeInput struct {
 	Name      string `json:"name" minLength:"1" maxLength:"100"`
@@ -15,18 +18,10 @@ type ContractType struct {
 
 // ContractLine is an allowance (insured, in the overtime rate) or a support (neither,
 // taxable or not) of a contract. Amounts are in đồng.
-type ContractLine struct {
-	Kind    string `json:"kind" enum:"allowance,support"`
-	Name    string `json:"name" minLength:"1" maxLength:"200"`
-	Amount  int64  `json:"amount" minimum:"0"`
-	Taxable bool   `json:"taxable"`
-}
+type ContractLine = pay.ContractLine
 
 // ContractTerms are the money terms of a contract or appendix, stored encrypted.
-type ContractTerms struct {
-	Salary int64          `json:"salary" minimum:"0"`
-	Lines  []ContractLine `json:"lines" nullable:"false" maxItems:"50"`
-}
+type ContractTerms = pay.ContractTerms
 
 // ContractFields are the editable fields of a contract. An appendix takes its
 // original's kind and end date, so it ignores contract_type_id and end_date.

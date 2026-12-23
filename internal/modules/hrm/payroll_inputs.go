@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -16,6 +17,8 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/audit"
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
@@ -55,7 +58,7 @@ type basisLeave struct {
 
 type basisOvertime struct {
 	EmployeeID int64 `json:"employee_id"`
-	overtimeDay
+	vn.OvertimeDay
 }
 
 // payrollBasis is every non-sensitive input of a payroll of one legal entity and period. Its
@@ -192,7 +195,7 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 	}
 	ots, err := store.PayrollOvertime.Run(ctx, store.PayrollOvertimeParams{Ids: ids, YearStart: pgYear, PeriodEnd: pgEnd})
 	for _, o := range ots {
-		b.Overtime = append(b.Overtime, basisOvertime{EmployeeID: o.EmployeeID, overtimeDay: overtimeDay{Date: *platform.DatePtr(o.Date), DayKind: o.DayKind,
+		b.Overtime = append(b.Overtime, basisOvertime{EmployeeID: o.EmployeeID, OvertimeDay: vn.OvertimeDay{Date: *platform.DatePtr(o.Date), DayKind: o.DayKind,
 			DayHours: decimal.RequireFromString(o.DayHours), NightHours: decimal.RequireFromString(o.NightHours)}})
 	}
 	return b, err
@@ -229,7 +232,7 @@ func pgDate(t time.Time) pgtype.Date { return pgtype.Date{Time: t, Valid: true} 
 // payInputs decrypts what the basis cannot hold (contract terms, dependents, adjustments)
 // and builds each employee's input, in the basis's employee order. Each contract whose
 // terms are read is audited.
-func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64) ([]payInput, error) {
+func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64) ([]vn.PayInput, error) {
 	start, end := dayOf(b.Start), dayOf(b.End)
 	prevStart, prevEnd := start.AddDate(0, -1, 0), start.AddDate(0, 0, -1)
 	ids := make([]int64, len(b.Employees))
@@ -283,9 +286,9 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 
 	cal := b.Calendar
 	std := cal.standardDays(start, end)
-	out := make([]payInput, len(b.Employees))
+	out := make([]vn.PayInput, len(b.Employees))
 	for i, e := range b.Employees {
-		x := payInput{StandardDays: std, Dependents: dependents[e.ID], Overtime: []overtimeDay{}, DeductedAtPrevious: e.DeductedAtPrevious}
+		x := vn.PayInput{StandardDays: std, Dependents: dependents[e.ID], Overtime: []vn.OvertimeDay{}, DeductedAtPrevious: e.DeductedAtPrevious}
 		if x.DeductedAtPrevious {
 			x.Dependents = 0
 		}
@@ -323,10 +326,10 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 					x.WorkOnLeaveDays++
 				}
 			}
-			if n := len(x.Segments); n > 0 && x.Segments[n-1].contract == c.ID {
+			if n := len(x.Segments); n > 0 && x.Segments[n-1].Contract == c.ID {
 				x.Segments[n-1].To, x.Segments[n-1].PaidDays = day, x.Segments[n-1].PaidDays.Add(paid)
 			} else {
-				x.Segments = append(x.Segments, paySegment{From: day, To: day, Terms: c.Terms, PaidDays: paid, contract: c.ID})
+				x.Segments = append(x.Segments, vn.PaySegment{From: day, To: day, Terms: c.Terms, PaidDays: paid, Contract: c.ID})
 			}
 			paidTotal = paidTotal.Add(paid)
 		}
@@ -353,7 +356,7 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 			if o.Date < b.Start {
 				x.OvertimeHoursBefore = x.OvertimeHoursBefore.Add(o.DayHours).Add(o.NightHours)
 			} else {
-				x.Overtime = append(x.Overtime, o.overtimeDay)
+				x.Overtime = append(x.Overtime, o.OvertimeDay)
 			}
 		}
 		if days, ok := record.ParseNumber(e.LeaveBalance); ok && days.IsPositive() {
@@ -362,10 +365,10 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 				c = termsAt(cs, to.Format(time.DateOnly))
 			}
 			if c != nil {
-				x.UnusedLeave = &unusedLeave{Salary: c.Terms.Salary, StandardDays: cal.standardDays(prevStart, prevEnd), Days: days}
+				x.UnusedLeave = &vn.UnusedLeave{Salary: c.Terms.Salary, StandardDays: cal.standardDays(prevStart, prevEnd), Days: days}
 			}
 		}
-		if e.Allowance != nil && e.Allowance.kind() != allowanceNone {
+		if e.Allowance != nil && e.Allowance.kind() != vn.AllowanceNone {
 			if x.Severance, err = s.severanceOf(ctx, b.LegalEntity, e); err != nil {
 				return nil, err
 			}
@@ -452,24 +455,26 @@ func leaveOn(c calendar, leaves []basisLeave, employee int64, paidOnly bool) map
 	return out
 }
 
-// payParams turns the parameters in force into what the calculation uses, with the
-// minimum wage of region (1–4).
-func payParams(p map[string]LegalParam, region string) (params, error) {
-	num := func(k string) decimal.Decimal { d, _ := record.ParseNumber(p[k].Value); return d }
-	out := params{
-		BaseSalary: num("base_salary"), MinWage: num("min_wage_region_" + region),
-		SIEmployee: num("si_employee"), HIEmployee: num("hi_employee"), UIEmployee: num("ui_employee"),
-		SIEmployer: num("si_employer"), HIEmployer: num("hi_employer"), UIEmployer: num("ui_employer"), UnionEmployer: num("union_employer"),
-		CapMultiplier: num("insurance_cap_multiplier"), Personal: num("personal_deduction"), Dependent: num("dependent_deduction"),
-		OTMonth: num("ot_exempt_hours_month"), OTYear: num("ot_exempt_hours_year"), HoursPerDay: num("ot_hours_per_day"),
-		SkipDays: num("insurance_skip_days"),
+// payPolicy is the country's policy with the stored parameters in force, for the minimum wage
+// region (1-4).
+func payPolicy(p map[string]LegalParam, region string) (*pay.Policy, error) {
+	malformed := errors.New("hrm: stored legal parameters are malformed")
+	values := make(map[string]decimal.Decimal, len(p))
+	for k, v := range p {
+		if k == bracketsKey {
+			continue
+		}
+		d, ok := parseRaw(&v.Value)
+		if !ok {
+			return nil, malformed
+		}
+		values[k] = d
 	}
-	b, ok := parseBrackets(p["pit_brackets"].Value)
-	if !ok || out.HoursPerDay.IsZero() {
-		return out, fmt.Errorf("hrm: stored legal parameters are malformed")
+	b, ok := parseBrackets(p[bracketsKey].Value)
+	if !ok || values["ot_hours_per_day"].IsZero() {
+		return nil, malformed
 	}
-	out.Brackets = b
-	return out, nil
+	return vn.Policy(values, b, region)
 }
 
 // legalParamsAt reads each key's version in force at date; a missing key is an error

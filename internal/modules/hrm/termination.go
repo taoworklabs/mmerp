@@ -11,6 +11,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/audit"
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
@@ -153,7 +154,7 @@ func (s *Service) allowancePreview(ctx context.Context, d record.Doc, r store.Ge
 		return out, err
 	}
 	_, avg := allowanceAverage(cs, d.Date)
-	average, amount := platform.Round(avg), platform.Round(allowanceAmount(b.kind(), b.years(), avg))
+	average, amount := platform.Round(avg), platform.Round(vn.AllowanceAmount(b.kind(), b.years(), avg))
 	out.Average, out.Amount = &average, &amount
 	return out, nil
 }

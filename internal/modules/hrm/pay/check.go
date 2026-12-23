@@ -1,0 +1,233 @@
+package pay
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/shopspring/decimal"
+)
+
+// facts are what conditions and allowances may ask of a case.
+var facts = []string{
+	"age",                 // in full years, on the day the element goes by
+	"dependents",          // people deducted for in the period
+	"personal_allowances", // 1 when this pay takes the person's own allowance, else 0
+	"unpaid_days",         // working days neither worked nor paid
+}
+
+// built are the capabilities this package serves from data alone, each with the class it needs.
+var built = map[Capability]Class{Taxation: Tax, StatutoryContributions: Contribution, PayrollCalculation: ""}
+
+var objectID = regexp.MustCompile(`^[a-z][a-z0-9]*(\.[a-z0-9_]+)+$`)
+
+// problems collects every fault, so an author mends a bundle in one pass.
+type problems []error
+
+func (p *problems) add(object, format string, args ...any) {
+	*p = append(*p, fmt.Errorf("%s: %s", object, fmt.Sprintf(format, args...)))
+}
+
+// check refuses a bundle that is incomplete or contradicts itself on any date it covers.
+func (b Bundle) check(ext Extension) error {
+	var p problems
+	if b.Format != Format {
+		p.add("bundle", "format %d, this version reads %d", b.Format, Format)
+	}
+	if b.Publisher == "" || b.Revision == "" || len(b.Country) != 2 {
+		p.add("bundle", "publisher, revision and a two-letter country are required")
+	}
+	b.checkCapabilities(ext, &p)
+	seen := map[version]bool{}
+	identity := func(id, jurisdiction, from string) {
+		if !objectID.MatchString(id) || !strings.HasPrefix(id, b.Country+".") {
+			p.add(id, "an ID is %s. and a name", b.Country)
+		}
+		if jurisdiction != "" && !within(jurisdiction, b.Country) {
+			p.add(id, "jurisdiction %q is outside %s", jurisdiction, b.Country)
+		}
+		if _, err := time.Parse(time.DateOnly, from); err != nil {
+			p.add(id, "from %q is not a date", from)
+		}
+		if v := (version{id, jurisdiction, from}); seen[v] {
+			p.add(id, "two versions from %s", from)
+		} else {
+			seen[v] = true
+		}
+	}
+	kinds := map[string]ParamKind{}
+	for _, v := range b.Params {
+		identity(v.ID, v.Jurisdiction, v.From)
+		v.check(&p)
+		if k, ok := kinds[v.ID]; ok && k != v.Kind {
+			p.add(v.ID, "changes kind from %s to %s", k, v.Kind)
+		}
+		kinds[v.ID] = v.Kind
+	}
+	for _, e := range b.Elements {
+		if _, ok := kinds[e.ID]; ok {
+			p.add(e.ID, "is both a param and an element")
+		}
+		identity(e.ID, e.Jurisdiction, e.From)
+		b.checkElement(e, ext, &p)
+	}
+	if len(p) == 0 {
+		b.checkResolved(ext, &p)
+	}
+	return errors.Join(p...)
+}
+
+func (v Param) check(p *problems) {
+	if v.Kind == Brackets {
+		if err := ValidBrackets(v.Brackets); err != nil {
+			p.add(v.ID, "%v", err)
+		}
+		if v.Value != "" {
+			p.add(v.ID, "a schedule has no value")
+		}
+		for _, s := range v.Brackets {
+			checkRate(v.ID, s.Rate, p)
+		}
+		return
+	}
+	if v.Brackets != nil {
+		p.add(v.ID, "only a schedule has brackets")
+	}
+	n, err := plain(v.Value)
+	if err != nil {
+		p.add(v.ID, "%v", err)
+	}
+	switch v.Kind {
+	case Rate:
+		checkRate(v.ID, n, p)
+	case Amount, Number:
+	default:
+		p.add(v.ID, "unknown kind %q", v.Kind)
+	}
+}
+
+func checkRate(id string, rate decimal.Decimal, p *problems) {
+	if rate.GreaterThan(decimal.NewFromInt(1)) {
+		p.add(id, "rate %s is above 1", rate)
+	}
+}
+
+func (b Bundle) checkElement(e Element, ext Extension, p *problems) {
+	if e.Class != Contribution && e.Class != Tax {
+		p.add(e.ID, "unknown class %q", e.Class)
+	}
+	if len(e.Names) == 0 || slices.Contains(slices.Collect(maps.Values(e.Names)), "") {
+		p.add(e.ID, "needs a name in every language it lists")
+	}
+	if len(e.Base.Include) == 0 {
+		p.add(e.ID, "its base includes nothing")
+	}
+	for _, t := range e.Base.Include {
+		if !slices.Contains(b.Tags, t) {
+			p.add(e.ID, "undeclared tag %q", t)
+		}
+	}
+	if e.Class != Tax && len(e.Base.Deduct) > 0 {
+		p.add(e.ID, "only a tax deducts contributions")
+	}
+	for _, a := range e.Base.Allowances {
+		if !slices.Contains(facts, a.Per) {
+			p.add(e.ID, "allowance per unknown fact %q", a.Per)
+		}
+	}
+	ids := map[string]bool{}
+	for i, r := range e.Who {
+		if r.ID == "" || ids[r.ID] {
+			p.add(e.ID, "rule %d needs an ID of its own", i+1)
+		}
+		ids[r.ID] = true
+		if last := i == len(e.Who)-1; (len(r.When) == 0) != last {
+			p.add(e.ID, "rule %s: the last rule, and only it, has no condition", r.ID)
+		}
+		for _, w := range r.When {
+			if !slices.Contains(facts, w.Fact) {
+				p.add(e.ID, "rule %s asks for unknown fact %q", r.ID, w.Fact)
+			}
+			if ops[w.Op] == nil {
+				p.add(e.ID, "rule %s: unknown operator %q", r.ID, w.Op)
+			}
+		}
+		switch r.Coverage {
+		case Covered:
+			if _, ok := ext.method(r.Method); !ok {
+				p.add(e.ID, "rule %s: unknown method %q", r.ID, r.Method)
+			}
+		case CoveredElsewhere, NotCovered, Suspended:
+			if r.Method != "" || r.Args != nil {
+				p.add(e.ID, "rule %s: nothing to compute when %s", r.ID, r.Coverage)
+			}
+		default:
+			p.add(e.ID, "rule %s: unknown coverage %q", r.ID, r.Coverage)
+		}
+	}
+	if len(e.Who) == 0 {
+		p.add(e.ID, "applies to no one")
+	}
+}
+
+func (b Bundle) checkCapabilities(ext Extension, p *problems) {
+	for _, c := range Capabilities {
+		x, ok := b.Capabilities[c]
+		if !ok {
+			p.add("capabilities", "%s is not declared", c)
+			continue
+		}
+		switch x.Support {
+		case SupportFull, SupportNone:
+		case SupportPartial:
+			if x.Missing == "" {
+				p.add("capabilities", "%s is partial without saying what is missing", c)
+			}
+		default:
+			p.add("capabilities", "%s: unknown support %q", c, x.Support)
+			continue
+		}
+		claimed := x.Support != SupportNone
+		class, data := built[c]
+		switch {
+		case !data && claimed && !slices.Contains(ext.Provides, c):
+			p.add("capabilities", "%s needs code this version does not have", c)
+		case data && class != "" && claimed != slices.ContainsFunc(b.Elements, func(e Element) bool { return e.Class == class }):
+			p.add("capabilities", "%s does not match the elements declared", c)
+		}
+	}
+	for _, c := range slices.Sorted(maps.Keys(b.Capabilities)) {
+		if !slices.Contains(Capabilities, c) {
+			p.add("capabilities", "unknown capability %q", c)
+		}
+	}
+}
+
+// checkResolved resolves the bundle on every date something changes, in every jurisdiction
+// work can be in: versions that are right one by one may still not fit together.
+func (b Bundle) checkResolved(ext Extension, p *problems) {
+	var days []string
+	for _, v := range b.Params {
+		days = append(days, v.From)
+	}
+	for _, e := range b.Elements {
+		days = append(days, e.From)
+	}
+	slices.Sort(days)
+	all := b.jurisdictions()
+	for _, j := range all {
+		// One with parts of its own may leave values to them, as a country does to its regions.
+		if slices.ContainsFunc(all, func(o string) bool { return o != j && within(o, j) }) {
+			continue
+		}
+		for _, day := range slices.Compact(days) {
+			if _, err := b.Resolve(ext, day, day, j); err != nil {
+				p.add(j+" on "+day, "%v", err)
+			}
+		}
+	}
+}

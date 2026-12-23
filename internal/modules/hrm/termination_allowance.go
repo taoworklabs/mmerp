@@ -8,42 +8,33 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/platform"
-)
-
-// allowanceKind is what leaving pays: the severance allowance (Art 46 Labour Code 2019),
-// the job-loss allowance (Art 47) or nothing.
-type allowanceKind string
-
-const (
-	allowanceNone      allowanceKind = "none"
-	allowanceSeverance allowanceKind = "severance"
-	allowanceJobLoss   allowanceKind = "job_loss"
 )
 
 // terminationReasons are the grounds of Art 34 Labour Code 2019, each with what it pays
 // (Art 46.1, 47.1). The codes are stable: reports read them.
 var terminationReasons = []struct {
 	Code string
-	Kind allowanceKind
+	Kind vn.AllowanceKind
 }{
-	{"contract_expired", allowanceSeverance},     // 34.1
-	{"work_completed", allowanceSeverance},       // 34.2
-	{"mutual_agreement", allowanceSeverance},     // 34.3
-	{"imprisonment", allowanceSeverance},         // 34.4
-	{"foreigner_expelled", allowanceNone},        // 34.5
-	{"death", allowanceSeverance},                // 34.6
-	{"employer_ceased", allowanceSeverance},      // 34.7
-	{"dismissal", allowanceNone},                 // 34.8
-	{"employee_resignation", allowanceSeverance}, // 34.9
-	{"employer_unilateral", allowanceSeverance},  // 34.10
-	{"absent_without_reason", allowanceNone},     // 34.10 under 36.1(e), excluded by 46.1
-	{"restructuring", allowanceJobLoss},          // 34.11
-	{"work_permit_expired", allowanceNone},       // 34.12
-	{"probation_failed", allowanceNone},          // 34.13
+	{"contract_expired", vn.AllowanceSeverance},     // 34.1
+	{"work_completed", vn.AllowanceSeverance},       // 34.2
+	{"mutual_agreement", vn.AllowanceSeverance},     // 34.3
+	{"imprisonment", vn.AllowanceSeverance},         // 34.4
+	{"foreigner_expelled", vn.AllowanceNone},        // 34.5
+	{"death", vn.AllowanceSeverance},                // 34.6
+	{"employer_ceased", vn.AllowanceSeverance},      // 34.7
+	{"dismissal", vn.AllowanceNone},                 // 34.8
+	{"employee_resignation", vn.AllowanceSeverance}, // 34.9
+	{"employer_unilateral", vn.AllowanceSeverance},  // 34.10
+	{"absent_without_reason", vn.AllowanceNone},     // 34.10 under 36.1(e), excluded by 46.1
+	{"restructuring", vn.AllowanceJobLoss},          // 34.11
+	{"work_permit_expired", vn.AllowanceNone},       // 34.12
+	{"probation_failed", vn.AllowanceNone},          // 34.13
 }
 
-func reasonAllowance(code string) (allowanceKind, bool) {
+func reasonAllowance(code string) (vn.AllowanceKind, bool) {
 	for _, r := range terminationReasons {
 		if r.Code == code {
 			return r.Kind, true
@@ -85,19 +76,19 @@ func allowanceYears(months int) decimal.Decimal {
 
 // allowanceBasis is a leaving employee's non-sensitive allowance inputs, in months.
 type allowanceBasis struct {
-	Kind    allowanceKind `json:"kind"`
-	Worked  int           `json:"worked"`
-	Insured int           `json:"insured" doc:"In unemployment insurance"`
-	Paid    int           `json:"paid" doc:"Already paid an allowance for"`
-	Pension bool          `json:"pension"`
+	Kind    vn.AllowanceKind `json:"kind"`
+	Worked  int              `json:"worked"`
+	Insured int              `json:"insured" doc:"In unemployment insurance"`
+	Paid    int              `json:"paid" doc:"Already paid an allowance for"`
+	Pension bool             `json:"pension"`
 }
 
 // kind is what is paid: nothing under 12 months worked, no severance to someone eligible
 // for a pension (Art 46.1), and no severance when every month was insured, the usual case
 // since unemployment insurance began. Job loss keeps its two-month floor.
-func (b allowanceBasis) kind() allowanceKind {
-	if b.Worked < 12 || b.Kind == allowanceSeverance && (b.Pension || b.years().IsZero()) {
-		return allowanceNone
+func (b allowanceBasis) kind() vn.AllowanceKind {
+	if b.Worked < 12 || b.Kind == vn.AllowanceSeverance && (b.Pension || b.years().IsZero()) {
+		return vn.AllowanceNone
 	}
 	return b.Kind
 }
@@ -105,18 +96,6 @@ func (b allowanceBasis) kind() allowanceKind {
 // years leaves out the time in unemployment insurance and the time already paid (Art 46.2).
 func (b allowanceBasis) years() decimal.Decimal {
 	return allowanceYears(max(0, b.Worked-b.Insured-b.Paid))
-}
-
-// allowanceAmount is half a month's average salary per year for severance, one for job
-// loss with at least two months (Art 47.1). Unrounded.
-func allowanceAmount(kind allowanceKind, years, average decimal.Decimal) decimal.Decimal {
-	switch kind {
-	case allowanceSeverance:
-		return years.Mul(average).Div(decimal.NewFromInt(2))
-	case allowanceJobLoss:
-		return decimal.Max(years, decimal.NewFromInt(2)).Mul(average)
-	}
-	return decimal.Zero
 }
 
 // allowanceAverage is the salary and salary allowances in force at the end of each of the
@@ -130,7 +109,7 @@ func allowanceAverage(cs []payContract, termination string) ([]int64, decimal.De
 	for k := 6; k >= 1; k-- {
 		end := first.AddDate(0, -k+1, -1)
 		if c := termsAt(cs, end.Format(time.DateOnly)); c != nil {
-			v := c.Terms.insured()
+			v := vn.Insured(c.Terms)
 			monthly, sum = append(monthly, v.IntPart()), sum.Add(v)
 		}
 	}
@@ -144,14 +123,6 @@ func allowanceAverage(cs []payContract, termination string) ([]int64, decimal.De
 func allowanceWindow(termination string) string {
 	t := dayOf(termination)
 	return time.Date(t.Year(), t.Month()-6, 1, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
-}
-
-// severance is what the payroll captured for a leaving employee's allowance.
-type severance struct {
-	Kind    allowanceKind   `json:"kind"`
-	Years   decimal.Decimal `json:"years"`
-	Monthly []int64         `json:"monthly"`
-	Average decimal.Decimal `json:"average"`
 }
 
 // addAllowances sets the allowance inputs of the employees with a termination posted in the period.
@@ -172,12 +143,12 @@ func addAllowances(ctx context.Context, emps []basisEmployee, ids []int64, start
 }
 
 // severanceOf reads the six months of contract terms of a leaving employee for the allowance.
-func (s *Service) severanceOf(ctx context.Context, legalEntity int64, e basisEmployee) (*severance, error) {
+func (s *Service) severanceOf(ctx context.Context, legalEntity int64, e basisEmployee) (*vn.Severance, error) {
 	// The payroll job already needs the salary permission over the legal entity.
 	cs, _, err := s.allowanceContracts(ctx, legalEntity, e.ID, *e.Leave, nil)
 	if err != nil {
 		return nil, err
 	}
 	monthly, avg := allowanceAverage(cs, *e.Leave)
-	return &severance{Kind: e.Allowance.kind(), Years: e.Allowance.years(), Monthly: monthly, Average: avg}, nil
+	return &vn.Severance{Kind: e.Allowance.kind(), Years: e.Allowance.years(), Monthly: monthly, Average: avg}, nil
 }

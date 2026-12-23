@@ -1,14 +1,18 @@
 package hrm
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
+)
 
 func TestReasonAllowanceTable(t *testing.T) {
-	want := map[string]allowanceKind{
-		"contract_expired": allowanceSeverance, "work_completed": allowanceSeverance, "mutual_agreement": allowanceSeverance,
-		"imprisonment": allowanceSeverance, "foreigner_expelled": allowanceNone, "death": allowanceSeverance,
-		"employer_ceased": allowanceSeverance, "dismissal": allowanceNone, "employee_resignation": allowanceSeverance,
-		"employer_unilateral": allowanceSeverance, "absent_without_reason": allowanceNone, "restructuring": allowanceJobLoss,
-		"work_permit_expired": allowanceNone, "probation_failed": allowanceNone,
+	want := map[string]vn.AllowanceKind{
+		"contract_expired": vn.AllowanceSeverance, "work_completed": vn.AllowanceSeverance, "mutual_agreement": vn.AllowanceSeverance,
+		"imprisonment": vn.AllowanceSeverance, "foreigner_expelled": vn.AllowanceNone, "death": vn.AllowanceSeverance,
+		"employer_ceased": vn.AllowanceSeverance, "dismissal": vn.AllowanceNone, "employee_resignation": vn.AllowanceSeverance,
+		"employer_unilateral": vn.AllowanceSeverance, "absent_without_reason": vn.AllowanceNone, "restructuring": vn.AllowanceJobLoss,
+		"work_permit_expired": vn.AllowanceNone, "probation_failed": vn.AllowanceNone,
 	}
 	if len(terminationReasons) != len(want) {
 		t.Fatalf("%d reasons, want %d", len(terminationReasons), len(want))
@@ -49,18 +53,18 @@ func TestAllowanceYears(t *testing.T) {
 func TestAllowanceBasis(t *testing.T) {
 	for _, c := range []struct {
 		b     allowanceBasis
-		kind  allowanceKind
+		kind  vn.AllowanceKind
 		years string
 	}{
-		{allowanceBasis{Kind: allowanceSeverance, Worked: 11}, allowanceNone, "1"},
-		{allowanceBasis{Kind: allowanceSeverance, Worked: 36, Pension: true}, allowanceNone, "3"},
-		{allowanceBasis{Kind: allowanceJobLoss, Worked: 36, Pension: true}, allowanceJobLoss, "3"},
-		{allowanceBasis{Kind: allowanceSeverance, Worked: 225, Insured: 207}, allowanceSeverance, "1.5"},
+		{allowanceBasis{Kind: vn.AllowanceSeverance, Worked: 11}, vn.AllowanceNone, "1"},
+		{allowanceBasis{Kind: vn.AllowanceSeverance, Worked: 36, Pension: true}, vn.AllowanceNone, "3"},
+		{allowanceBasis{Kind: vn.AllowanceJobLoss, Worked: 36, Pension: true}, vn.AllowanceJobLoss, "3"},
+		{allowanceBasis{Kind: vn.AllowanceSeverance, Worked: 225, Insured: 207}, vn.AllowanceSeverance, "1.5"},
 		// Every month insured: no year left to pay severance for, so none, not a severance of 0.
-		{allowanceBasis{Kind: allowanceSeverance, Worked: 30, Insured: 20, Paid: 20}, allowanceNone, "0"},
-		{allowanceBasis{Kind: allowanceSeverance, Worked: 120, Insured: 120}, allowanceNone, "0"},
+		{allowanceBasis{Kind: vn.AllowanceSeverance, Worked: 30, Insured: 20, Paid: 20}, vn.AllowanceNone, "0"},
+		{allowanceBasis{Kind: vn.AllowanceSeverance, Worked: 120, Insured: 120}, vn.AllowanceNone, "0"},
 		// Job loss keeps its two-month floor at zero years.
-		{allowanceBasis{Kind: allowanceJobLoss, Worked: 26, Insured: 26}, allowanceJobLoss, "0"},
+		{allowanceBasis{Kind: vn.AllowanceJobLoss, Worked: 26, Insured: 26}, vn.AllowanceJobLoss, "0"},
 	} {
 		if got := c.b.kind(); got != c.kind {
 			t.Errorf("%+v: kind %q, want %q", c.b, got, c.kind)
@@ -73,16 +77,16 @@ func TestAllowanceBasis(t *testing.T) {
 
 func TestAllowanceAmount(t *testing.T) {
 	for _, c := range []struct {
-		kind           allowanceKind
+		kind           vn.AllowanceKind
 		years, average string
 		want           string
 	}{
-		{allowanceSeverance, "1.5", "22000000", "16500000"},
-		{allowanceJobLoss, "0", "15000000", "30000000"},
-		{allowanceJobLoss, "3", "15000000", "45000000"},
-		{allowanceNone, "3", "15000000", "0"},
+		{vn.AllowanceSeverance, "1.5", "22000000", "16500000"},
+		{vn.AllowanceJobLoss, "0", "15000000", "30000000"},
+		{vn.AllowanceJobLoss, "3", "15000000", "45000000"},
+		{vn.AllowanceNone, "3", "15000000", "0"},
 	} {
-		if got := allowanceAmount(c.kind, dec(c.years), dec(c.average)); !got.Equal(dec(c.want)) {
+		if got := vn.AllowanceAmount(c.kind, dec(c.years), dec(c.average)); !got.Equal(dec(c.want)) {
 			t.Errorf("%s %s × %s: got %s, want %s", c.kind, c.years, c.average, got, c.want)
 		}
 	}

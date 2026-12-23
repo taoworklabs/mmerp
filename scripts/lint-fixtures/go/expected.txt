@@ -21,3 +21,5 @@ scripts/lint-fixtures/go/fixture.go:71 forbidigo
 scripts/lint-fixtures/go/fixture.go:72 forbidigo
 scripts/lint-fixtures/go/fixture.go:73 forbidigo
 scripts/lint-fixtures/go/fixture.go:74 forbidigo
+scripts/lint-fixtures/go/hrm/localisation/vn/fixture.go:6 depguard
+scripts/lint-fixtures/go/hrm/pay/fixture.go:6 depguard

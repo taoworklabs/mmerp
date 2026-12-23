@@ -15,6 +15,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/dataio"
 	"github.com/taoworklabs/mmerp/internal/core/iam"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
@@ -42,7 +43,7 @@ func sumPIT(months []reportMonth) map[int64]*pitPerson {
 			a := l.Result.PayrollAmounts
 			p.TNCT += a.Gross - a.Exempt
 			p.Exempt += a.Exempt
-			p.Insurance += a.employeeInsurance()
+			p.Insurance += a.EmployeeInsurance()
 			p.Deductions += a.PersonalDeduction + a.DependentDeduction
 			p.DependentDeduction += a.DependentDeduction
 			p.Assessable += a.Taxable
@@ -133,11 +134,11 @@ func (s *Service) exportPIT05KK(ctx context.Context, params json.RawMessage) (da
 const waivedUpTo = 50_000
 
 // yearBrackets turns the monthly schedule into the yearly one.
-func yearBrackets(b []bracket) []bracket {
-	out := make([]bracket, len(b))
+func yearBrackets(b []pay.Bracket) []pay.Bracket {
+	out := make([]pay.Bracket, len(b))
 	twelve := decimal.NewFromInt(12)
 	for i, x := range b {
-		out[i] = bracket{Rate: x.Rate}
+		out[i] = pay.Bracket{Rate: x.Rate}
 		if x.Upper != nil {
 			u := x.Upper.Mul(twelve)
 			out[i].Upper = &u
@@ -152,9 +153,9 @@ type finalised struct {
 	Waived                       bool
 }
 
-func finalise(p pitPerson, monthly []bracket) finalised {
+func finalise(p pitPerson, monthly []pay.Bracket) finalised {
 	f := finalised{Assessable: max(0, p.TNCT-p.Deductions-p.Insurance)}
-	f.Due = platform.Round(incomeTax(yearBrackets(monthly), decimal.NewFromInt(f.Assessable)))
+	f.Due = platform.Round(pay.Progressive(yearBrackets(monthly), decimal.NewFromInt(f.Assessable)))
 	f.Over, f.Under = max(0, p.Tax-f.Due), max(0, f.Due-p.Tax)
 	f.Waived = f.Under > 0 && f.Under <= waivedUpTo
 	return f

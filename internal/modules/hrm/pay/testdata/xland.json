@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "publisher": "acme",
+  "country": "xx",
+  "revision": "2026-10",
+  "capabilities": {
+    "payroll_calculation": {"support": "supported"},
+    "taxation": {"support": "supported"},
+    "statutory_contributions": {"support": "supported"},
+    "annual_reconciliation": {"support": "unsupported"},
+    "statutory_reporting": {"support": "unsupported"},
+    "leave": {"support": "unsupported"},
+    "termination_benefits": {"support": "unsupported"},
+    "electronic_filing": {"support": "unsupported"}
+  },
+  "tags": ["xx.insurable", "xx.taxable"],
+  "params": [
+    {"id": "xx.pension_under_50", "kind": "rate", "from": "2026-01-01", "value": "0.06"},
+    {"id": "xx.pension_under_50", "kind": "rate", "from": "2026-10-01", "value": "0.07"},
+    {"id": "xx.pension_from_50", "kind": "rate", "from": "2026-01-01", "value": "0.05"},
+    {"id": "xx.pension_employer", "kind": "rate", "from": "2026-01-01", "value": "0.08"},
+    {"id": "xx.pension_employer_from_50", "kind": "rate", "from": "2026-01-01", "value": "0.1"},
+    {"id": "xx.health_rate", "kind": "rate", "from": "2026-01-01", "value": "0.02"},
+    {"id": "xx.health_floor", "kind": "amount", "from": "2026-01-01", "value": "100000"},
+    {"id": "xx.health_cap", "kind": "amount", "from": "2026-01-01", "value": "1000000"},
+    {"id": "xx.unemployment_rate", "kind": "rate", "from": "2026-01-01", "value": "0.01"},
+    {"id": "xx.unemployment_cap", "kind": "amount", "from": "2026-01-01", "value": "300000"},
+    {"id": "xx.training_rate", "kind": "rate", "from": "2026-01-01", "value": "0.005"},
+    {
+      "id": "xx.tax_table",
+      "kind": "brackets",
+      "from": "2026-01-01",
+      "brackets": [{"upper": "80000", "rate": "0.05"}, {"upper": "250000", "rate": "0.1"}, {"upper": "500000", "rate": "0.2"}, {"rate": "0.3"}]
+    },
+    {"id": "xx.personal_allowance", "kind": "amount", "from": "2026-01-01", "value": "80000"},
+    {"id": "xx.dependent_allowance", "kind": "amount", "from": "2026-01-01", "value": "25000"},
+    {"id": "xx.local_rate", "kind": "rate", "jurisdiction": "xx.north", "from": "2026-01-01", "value": "0.01"},
+    {"id": "xx.local_rate", "kind": "rate", "jurisdiction": "xx.south", "from": "2026-01-01", "value": "0.02"}
+  ],
+  "elements": [
+    {
+      "id": "xx.pension",
+      "names": {"en": "Pension fund"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "base": {"include": ["xx.insurable"]},
+      "who": [
+        {
+          "id": "from_50",
+          "when": [{"fact": "age", "op": ">=", "value": "50"}],
+          "coverage": "covered",
+          "method": "rate_share",
+          "args": {"employee": "$xx.pension_from_50", "employer": "$xx.pension_employer_from_50"}
+        },
+        {
+          "id": "under_50",
+          "coverage": "covered",
+          "method": "rate_share",
+          "args": {"employee": "$xx.pension_under_50", "employer": "$xx.pension_employer"}
+        }
+      ]
+    },
+    {
+      "id": "xx.health",
+      "names": {"en": "Health fund"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "base": {"include": ["xx.insurable"], "floor": {"of": "$xx.health_floor"}, "cap": {"of": "$xx.health_cap"}},
+      "who": [{"id": "all", "coverage": "covered", "method": "rate_share", "args": {"employee": "$xx.health_rate", "employer": "$xx.health_rate"}}]
+    },
+    {
+      "id": "xx.unemployment",
+      "names": {"en": "Unemployment fund"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "base": {"include": ["xx.insurable"], "cap": {"of": "$xx.unemployment_cap"}},
+      "who": [{"id": "all", "coverage": "covered", "method": "rate_share", "args": {"employee": "$xx.unemployment_rate", "employer": "$xx.unemployment_rate"}}]
+    },
+    {
+      "id": "xx.training",
+      "names": {"en": "Training levy"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "base": {"include": ["xx.insurable"]},
+      "who": [{"id": "all", "coverage": "covered", "method": "rate_share", "args": {"employer": "$xx.training_rate"}}]
+    },
+    {
+      "id": "xx.national_tax",
+      "names": {"en": "National income tax"},
+      "class": "tax",
+      "from": "2026-01-01",
+      "base": {
+        "include": ["xx.taxable"],
+        "deduct": ["contributions"],
+        "allowances": [{"amount": "$xx.personal_allowance", "per": "personal_allowances"}, {"amount": "$xx.dependent_allowance", "per": "dependents"}]
+      },
+      "who": [{"id": "all", "coverage": "covered", "method": "brackets", "args": {"table": "$xx.tax_table"}}]
+    },
+    {
+      "id": "xx.local_tax",
+      "names": {"en": "Local income tax"},
+      "class": "tax",
+      "from": "2026-01-01",
+      "base": {"include": ["xx.taxable"], "deduct": ["contributions"]},
+      "who": [{"id": "all", "coverage": "covered", "method": "rate_share", "args": {"employee": "$xx.local_rate"}}]
+    }
+  ]
+}

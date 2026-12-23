@@ -49,6 +49,22 @@ linters:
           deny:
             - pkg: github.com/taoworklabs/mmerp/internal/modules
               desc: products never import each other; go through deps.go or hooks.go
+        # The pay engine is pure and knows no country; a country's pack sees the engine only,
+        # never hrm or another country. Each new pack adds its own rule.
+        hrm-pay:
+          files: ["**/hrm/pay/**"]
+          list-mode: lax
+          allow: [github.com/taoworklabs/mmerp/internal/platform$, github.com/taoworklabs/mmerp/internal/modules/hrm/pay$]
+          deny:
+            - pkg: github.com/taoworklabs/mmerp
+              desc: the pay engine is pure; pass it what it needs
+        hrm-localisation-vn:
+          files: ["**/hrm/localisation/vn/**"]
+          list-mode: lax
+          allow: [github.com/taoworklabs/mmerp/internal/platform$, github.com/taoworklabs/mmerp/internal/modules/hrm/pay$, github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn$]
+          deny:
+            - pkg: github.com/taoworklabs/mmerp
+              desc: a country's pack uses the pay engine only
         sales:
           files: ["**/internal/modules/sales/**"]
           list-mode: lax

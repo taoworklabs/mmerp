@@ -1,10 +1,12 @@
 package hrm_test
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 )
 
 func TestWorkCalendar(t *testing.T) {
@@ -64,5 +66,40 @@ func TestLegalParams(t *testing.T) {
 	}
 	if n := f.auditCount("hrm.legal_param_changed"); n != 2 {
 		t.Fatalf("audited %d", n)
+	}
+}
+
+// The bundle starts with the values the database was seeded with, on the same dates.
+func TestBundleMatchesStoredParams(t *testing.T) {
+	f := newFixture(t)
+	l, err := f.hrm.LegalParams(f.ctxFor("pay", "payroll@*"))
+	f.check(err)
+	stored := map[string]string{}
+	for _, p := range l.Items {
+		stored[p.Key+" "+p.EffectiveFrom] = p.Value
+	}
+	b, err := vn.Bundle()
+	f.check(err)
+	for _, p := range b.Params {
+		key, value := vn.StoredKey(p)+" "+p.From, p.Value
+		if p.Brackets != nil {
+			steps := make([][2]any, len(p.Brackets))
+			for i, x := range p.Brackets {
+				steps[i][1] = json.Number(x.Rate.String())
+				if x.Upper != nil {
+					steps[i][0] = json.Number(x.Upper.String())
+				}
+			}
+			raw, err := json.Marshal(steps)
+			f.check(err)
+			value = string(raw)
+		}
+		if stored[key] != value {
+			t.Errorf("%s: stored %q, in the bundle %q", key, stored[key], value)
+		}
+		delete(stored, key)
+	}
+	if len(stored) != 0 {
+		t.Errorf("only in the database: %v", stored)
 	}
 }

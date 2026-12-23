@@ -1,0 +1,89 @@
+package pay
+
+import (
+	"encoding/json"
+	"errors"
+
+	"github.com/shopspring/decimal"
+)
+
+// Method reads its arguments once per policy and returns the calculation. Once released its
+// meaning never changes: another way to compute is another name.
+type Method func(args json.RawMessage, p *Policy) (Calc, error)
+
+// Calc computes the shares on a base, unrounded.
+type Calc func(base decimal.Decimal) Shares
+
+// Shares are what each side pays; a tax has only the employee's.
+type Shares struct{ Employee, Employer decimal.Decimal }
+
+// methods every country may use.
+var methods = map[string]Method{"rate_share": rateShare, "brackets": progressive}
+
+// rateShare is the base times each side's rate; a side left out pays nothing.
+func rateShare(args json.RawMessage, p *Policy) (Calc, error) {
+	var a struct {
+		Employee Operand `json:"employee"`
+		Employer Operand `json:"employer"`
+	}
+	if err := Args(args, &a); err != nil {
+		return nil, err
+	}
+	if a.Employee == "" && a.Employer == "" {
+		return nil, errors.New("rate_share: neither side has a rate")
+	}
+	rate := func(o Operand) (decimal.Decimal, error) {
+		if o == "" {
+			return decimal.Zero, nil
+		}
+		return p.Number(o)
+	}
+	employee, err := rate(a.Employee)
+	if err != nil {
+		return nil, err
+	}
+	employer, err := rate(a.Employer)
+	return func(base decimal.Decimal) Shares {
+		return Shares{Employee: base.Mul(employee), Employer: base.Mul(employer)}
+	}, err
+}
+
+// progressive taxes each step of the base at its own rate, all on the employee.
+func progressive(args json.RawMessage, p *Policy) (Calc, error) {
+	var a struct {
+		Table Operand `json:"table"`
+	}
+	if err := Args(args, &a); err != nil {
+		return nil, err
+	}
+	table, err := p.Brackets(a.Table)
+	return func(base decimal.Decimal) Shares { return Shares{Employee: Progressive(table, base)} }, err
+}
+
+// Args decodes a method's arguments strictly.
+func Args(raw json.RawMessage, into any) error {
+	if len(raw) == 0 {
+		return errors.New("arguments missing")
+	}
+	return strict(raw, into)
+}
+
+// Progressive applies the steps of a schedule to base.
+func Progressive(brackets []Bracket, base decimal.Decimal) decimal.Decimal {
+	tax, prev := decimal.Zero, decimal.Zero
+	for _, b := range brackets {
+		if !base.GreaterThan(prev) {
+			break
+		}
+		top := base
+		if b.Upper != nil {
+			top = decimal.Min(base, *b.Upper)
+		}
+		tax = tax.Add(top.Sub(prev).Mul(b.Rate))
+		if b.Upper == nil {
+			break
+		}
+		prev = *b.Upper
+	}
+	return tax
+}

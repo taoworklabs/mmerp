@@ -17,6 +17,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/dataio"
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/platform"
 	"github.com/taoworklabs/mmerp/internal/shared/posting"
 )
@@ -52,8 +53,8 @@ func (w *payrollWorker) Work(ctx context.Context, j *river.Job[payrollComputeArg
 
 // payrollLine is what a payroll line keeps, encrypted: the inputs read and the result.
 type payrollLine struct {
-	Input  payInput  `json:"input"`
-	Result payResult `json:"result"`
+	Input  vn.PayInput  `json:"input"`
+	Result vn.PayResult `json:"result"`
 }
 
 // adjustment is the encrypted part of an adjustment.
@@ -175,11 +176,14 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		if err != nil {
 			return err
 		}
-		prm, err := payParams(b.Params, b.Region)
+		policy, err := payPolicy(b.Params, b.Region)
 		if err != nil {
 			return err
 		}
-		res := calcPayroll(prm, b.Rounding, in)
+		res, err := vn.Calc(policy, b.Rounding, in)
+		if err != nil {
+			return err
+		}
 		var cost int64
 		for i := range b.Employees {
 			cost += res[i].Cost
@@ -351,11 +355,11 @@ func postingLines(le int64, parent map[int64]int64, lines []PayrollLine) []posti
 	var social, health, unemployment, union, tax int64
 	for _, l := range lines {
 		g := get(l.OrgUnitID)
-		if l.Gross != 0 || l.Net != 0 || l.employerInsurance() != 0 {
+		if l.Gross != 0 || l.Net != 0 || l.EmployerInsurance() != 0 {
 			g.count++
 		}
 		g.sums[posting.SalaryExpense] += l.Gross
-		g.sums[posting.EmployerInsuranceExpense] += l.employerInsurance()
+		g.sums[posting.EmployerInsuranceExpense] += l.EmployerInsurance()
 		g.sums[posting.SalaryPayable] += l.Net
 		social += l.SocialInsurance + l.EmployerSocial
 		health += l.HealthInsurance + l.EmployerHealth
@@ -638,7 +642,7 @@ func payrollTotals(ctx context.Context, lines []PayrollLine) ([]PayrollTotal, er
 			byUnit[l.OrgUnitID] = t
 		}
 		t.Employees++
-		t.add(l.PayrollAmounts)
+		t.Add(l.PayrollAmounts)
 	}
 	out := []PayrollTotal{}
 	for _, k := range slices.Sorted(maps.Keys(byUnit)) {
@@ -669,7 +673,8 @@ var payrollColumns = []string{"earned", "overtime", "unused_leave", "adjustment"
 	"income_tax", "net", "employer_social_insurance", "employer_health_insurance", "employer_unemployment_insurance", "employer_union_fee", "cost",
 	"severance"}
 
-func (a PayrollAmounts) columns() []any {
+// payrollCells are the values of payrollColumns.
+func payrollCells(a PayrollAmounts) []any {
 	return []any{a.Earned, a.Overtime, a.UnusedLeave, a.Adjustment, a.Gross, a.Exempt, a.InsuranceBase, a.SocialInsurance,
 		a.HealthInsurance, a.UnemploymentIns, a.PersonalDeduction, a.DependentDeduction, a.Taxable, a.IncomeTax, a.Net,
 		a.EmployerSocial, a.EmployerHealth, a.EmployerUnemploy, a.EmployerUnion, a.Cost,
@@ -733,11 +738,11 @@ func (s *Service) exportPayroll(ctx context.Context, params json.RawMessage) (da
 			}
 			paid, _ := record.ParseNumber(l.PaidDays)
 			hours, _ := record.ParseNumber(l.OvertimeHours)
-			rows = append(rows, append([]any{l.EmployeeCode, l.EmployeeName, t.OrgUnitName, int64(l.StandardDays), paid, hours}, l.columns()...))
+			rows = append(rows, append([]any{l.EmployeeCode, l.EmployeeName, t.OrgUnitName, int64(l.StandardDays), paid, hours}, payrollCells(l.PayrollAmounts)...))
 		}
-		rows = append(rows, append([]any{"", tr("org_unit_total", map[string]any{"name": t.OrgUnitName}), t.OrgUnitName, "", "", ""}, t.columns()...))
-		all.add(t.PayrollAmounts)
+		rows = append(rows, append([]any{"", tr("org_unit_total", map[string]any{"name": t.OrgUnitName}), t.OrgUnitName, "", "", ""}, payrollCells(t.PayrollAmounts)...))
+		all.Add(t.PayrollAmounts)
 	}
-	rows = append(rows, append([]any{"", tr("total", nil), "", "", "", ""}, all.columns()...))
+	rows = append(rows, append([]any{"", tr("total", nil), "", "", "", ""}, payrollCells(all)...))
 	return dataio.Sheet{Name: d.Number, Header: header, Rows: rows}, nil
 }
