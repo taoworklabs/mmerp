@@ -112,10 +112,12 @@ func (s *Service) exportedEmployees(ctx context.Context, params json.RawMessage)
 type employeeFile struct {
 	EmployeeIDs      []int64 `json:"employee_ids"`
 	IncludeSensitive bool    `json:"include_sensitive"`
+	// Whose last day still to come is in the file; nil in a file made before it was told apart.
+	LeavingIDs []int64 `json:"leaving_ids"`
 }
 
 // checkEmployeeFile lets a download through only while the actor may still read every
-// employee in the file, and their sensitive values when the file has them.
+// employee in the file, and their sensitive values and coming last days when the file has them.
 func (s *Service) checkEmployeeFile(ctx context.Context, pin json.RawMessage) error {
 	var p employeeFile
 	// A file without a pin predates it, or is not one; refuse rather than guess what it holds.
@@ -130,6 +132,10 @@ func (s *Service) checkEmployeeFile(ctx context.Context, pin json.RawMessage) er
 	if err != nil {
 		return err
 	}
+	leavers, err := s.d.IAM.Scope(ctx, "hrm", PermTerminationView)
+	if err != nil {
+		return err
+	}
 	units, err := store.EmployeeUnits.Run(ctx, p.EmployeeIDs)
 	if err != nil {
 		return err
@@ -139,6 +145,9 @@ func (s *Service) checkEmployeeFile(ctx context.Context, pin json.RawMessage) er
 	}
 	for _, u := range units {
 		if !view.Has(u.OrgUnitID) || (p.IncludeSensitive && !sens.Has(u.OrgUnitID)) {
+			return platform.ErrForbidden
+		}
+		if (p.LeavingIDs == nil || slices.Contains(p.LeavingIDs, u.ID)) && !leavers.Has(u.OrgUnitID) {
 			return platform.ErrForbidden
 		}
 	}
@@ -259,6 +268,11 @@ func (s *Service) exportEmployees(ctx context.Context, params json.RawMessage) (
 	if err != nil {
 		return dataio.Sheet{}, err
 	}
+	l, err := s.leaving(ctx)
+	if err != nil {
+		return dataio.Sheet{}, err
+	}
+	leavingIDs := []int64{}
 	paths := unitPaths(units)
 	rows := make([][]any, 0, len(items))
 	for _, e := range items {
@@ -271,8 +285,11 @@ func (s *Service) exportEmployees(ctx context.Context, params json.RawMessage) (
 		row[4], row[5], row[6] = e.Phone.String, e.Email.String, e.Address.String
 		row[7], row[8] = paths[e.OrgUnitID], e.ManagerCode.String
 		row[9] = e.HireDate.Time.Format(dateLayout)
-		if e.TerminationDate.Valid {
+		if l.date(e.OrgUnitID, e.TerminationDate) != nil {
 			row[10] = e.TerminationDate.Time.Format(dateLayout)
+			if l.coming(e.TerminationDate) {
+				leavingIDs = append(leavingIDs, e.ID)
+			}
 		}
 		row[15] = e.JobTitleName.String
 		if e.NationalIDIssuedOn.Valid {
@@ -314,7 +331,7 @@ func (s *Service) exportEmployees(ctx context.Context, params json.RawMessage) (
 	for i, e := range items {
 		ids[i] = e.ID
 	}
-	pin, err := json.Marshal(employeeFile{EmployeeIDs: ids, IncludeSensitive: p.IncludeSensitive})
+	pin, err := json.Marshal(employeeFile{EmployeeIDs: ids, IncludeSensitive: p.IncludeSensitive, LeavingIDs: leavingIDs})
 	if err != nil {
 		return dataio.Sheet{}, err
 	}

@@ -14,7 +14,7 @@ import (
 type WorkHistoryItem struct {
 	ID           int64   `json:"id"`
 	FromDate     string  `json:"from_date"`
-	ToDate       *string `json:"to_date" doc:"The last day of the span; null while it goes on"`
+	ToDate       *string `json:"to_date" doc:"The last day of the span; null while it goes on, and for a last day employed still to come without hrm.termination.view"`
 	OrgUnitID    int64   `json:"org_unit_id"`
 	OrgUnitName  string  `json:"org_unit_name"`
 	JobTitleID   *int64  `json:"job_title_id"`
@@ -28,7 +28,12 @@ type WorkHistoryItem struct {
 
 // WorkHistory lists an employee's work history, the latest first.
 func (s *Service) WorkHistory(ctx context.Context, employeeID int64) ([]WorkHistoryItem, error) {
-	if _, err := s.visible(ctx, employeeID); err != nil {
+	e, err := s.visible(ctx, employeeID)
+	if err != nil {
+		return nil, err
+	}
+	l, err := s.leaving(ctx)
+	if err != nil {
 		return nil, err
 	}
 	rows, err := store.WorkHistory.Run(ctx, employeeID)
@@ -39,6 +44,10 @@ func (s *Service) WorkHistory(ctx context.Context, employeeID int64) ([]WorkHist
 	for i, r := range rows {
 		out[i] = WorkHistoryItem{ID: r.ID, FromDate: *platform.DatePtr(r.FromDate), ToDate: platform.DatePtr(r.ToDate), OrgUnitID: r.OrgUnitID, OrgUnitName: r.OrgUnitName,
 			JobTitleID: platform.Int8Ptr(r.JobTitleID), JobTitleName: platform.TextPtr(r.JobTitleName), ManagerID: platform.Int8Ptr(r.ManagerID), ManagerCode: platform.TextPtr(r.ManagerCode), ManagerName: platform.TextPtr(r.ManagerName)}
+		// The latest span ends on the employee's last day.
+		if i == 0 && e.TerminationDate.Valid {
+			out[i].ToDate = l.date(e.OrgUnitID, e.TerminationDate)
+		}
 		if !r.DocumentID.Valid {
 			continue
 		}

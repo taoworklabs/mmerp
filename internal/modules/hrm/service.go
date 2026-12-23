@@ -80,7 +80,7 @@ func NewService(d Deps) *Service {
 	d.Record.Register(record.Type{Code: employeeType, Product: "hrm", Kind: record.Catalog,
 		// Papers on a profile (an ID card) show what the sensitive fields hold.
 		Perms:  record.Perms{View: PermView, Edit: PermEdit, ViewFiles: PermView, Attach: PermEdit},
-		Locate: employeeUnit, Refine: s.employeeRefine,
+		Locate: employeeUnit, Refine: s.employeeRefine, HistoryHides: s.employeeHistoryHides,
 		HasData: func(ctx context.Context) (bool, error) { return store.AnyEmployee.Run(ctx) }})
 	// A profile's viewer sees neither leave balances nor what sensitive data was read or changed;
 	// on an employee, ViewFiles is view plus the sensitive permission.

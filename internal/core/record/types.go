@@ -122,6 +122,9 @@ type Type struct {
 	// partner holding a customer's identity, edited on the customer's page. Each shows only
 	// to who may view it.
 	HistoryFrom func(ctx context.Context, id int64) ([]Ref, error)
+	// HistoryHides names the fields whose changes the record's history leaves out for the actor,
+	// e.g. an employee's last day still to come. An entry left with nothing is left out too.
+	HistoryHides func(ctx context.Context, id int64) ([]string, error)
 
 	// Documents only.
 	NumberPrefix string  // e.g. NP gives NP-2026-00001

@@ -3688,6 +3688,7 @@
             "$ref": "#/components/schemas/TerminationRef"
           },
           "termination_date": {
+            "description": "Last day employed; one still to come reads null without hrm.termination.view at the unit",
             "format": "date",
             "type": [
               "string",
@@ -3871,6 +3872,7 @@
             "type": "string"
           },
           "termination_date": {
+            "description": "Last day employed; one still to come reads null without hrm.termination.view at the unit",
             "format": "date",
             "type": [
               "string",
@@ -4451,6 +4453,7 @@
             "$ref": "#/components/schemas/SensitiveValues"
           },
           "termination_date": {
+            "description": "Last day employed; one still to come reads null without hrm.termination.view at the unit",
             "format": "date",
             "type": [
               "string",
@@ -8307,6 +8310,7 @@
             "$ref": "#/components/schemas/SensitiveValues"
           },
           "termination_date": {
+            "description": "Last day employed; one still to come reads null without hrm.termination.view at the unit",
             "format": "date",
             "type": [
               "string",
@@ -18469,7 +18473,7 @@
             "type": "string"
           },
           "to_date": {
-            "description": "The last day of the span; null while it goes on",
+            "description": "The last day of the span; null while it goes on, and for a last day employed still to come without hrm.termination.view",
             "type": [
               "string",
               "null"
