@@ -1,6 +1,9 @@
 package hrm
 
-import "github.com/taoworklabs/mmerp/internal/platform"
+import (
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
+	"github.com/taoworklabs/mmerp/internal/platform"
+)
 
 // Period is a payroll period, as listed in payroll_period_closed.
 type Period struct {
@@ -20,30 +23,8 @@ type PayrollJob struct {
 	JobID int64 `json:"job_id" doc:"0 when a retried request returns the payroll created the first time"`
 }
 
-// PayrollAmounts are the money columns of a payroll, in đồng, for one employee or summed.
-type PayrollAmounts struct {
-	Earned             int64 `json:"earned" doc:"Pay for the paid days"`
-	Overtime           int64 `json:"overtime"`
-	UnusedLeave        int64 `json:"unused_leave" doc:"Unused leave paid on leaving"`
-	Adjustment         int64 `json:"adjustment" doc:"Back pay (+) or recovery (-)"`
-	Gross              int64 `json:"gross"`
-	Exempt             int64 `json:"exempt" doc:"Tax-free income"`
-	InsuranceBase      int64 `json:"insurance_base"`
-	SocialInsurance    int64 `json:"social_insurance"`
-	HealthInsurance    int64 `json:"health_insurance"`
-	UnemploymentIns    int64 `json:"unemployment_insurance"`
-	PersonalDeduction  int64 `json:"personal_deduction"`
-	DependentDeduction int64 `json:"dependent_deduction"`
-	Taxable            int64 `json:"taxable" doc:"Income the tax brackets apply to"`
-	IncomeTax          int64 `json:"income_tax"`
-	Net                int64 `json:"net"`
-	EmployerSocial     int64 `json:"employer_social_insurance"`
-	EmployerHealth     int64 `json:"employer_health_insurance"`
-	EmployerUnemploy   int64 `json:"employer_unemployment_insurance"`
-	EmployerUnion      int64 `json:"employer_union_fee"`
-	Cost               int64 `json:"cost" doc:"Gross plus the employer's contributions"`
-	Severance          int64 `json:"severance" doc:"Severance or job-loss allowance on leaving; in gross and exempt"`
-}
+// PayrollAmounts are the money columns of a payroll, for one employee or summed.
+type PayrollAmounts = vn.PayrollAmounts
 
 // PayrollTotal sums the amounts of a department's employees.
 type PayrollTotal struct {

@@ -7,6 +7,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/printing"
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
@@ -32,7 +33,7 @@ type terminationPrint struct {
 	TerminationDate string               `json:"termination_date"`
 	DecisionDate    *string              `json:"decision_date"`
 	Reason          string               `json:"reason"`
-	Allowance       allowanceKind        `json:"allowance"`
+	Allowance       vn.AllowanceKind     `json:"allowance"`
 	Handover        *string              `json:"handover"`
 }
 

@@ -14,7 +14,7 @@ Human resources management: employee profiles, contracts, leave and overtime, ti
 
 ## Module
 
-A single module `internal/modules/hrm`, schema `hrm`, belonging to the `hrm` product. It is not split into several modules: all four parts share employees and pay periods. If it were split, then, because modules in `modules/` may not import each other, payroll would have to call timekeeping through an interface. Split only when another product needs one part on its own. Then apply the "promote an entity to shared" rule ([backend.md](../docs/backend.md#data-ownership)), e.g. employees move to `shared/`.
+A single module `internal/modules/hrm`, schema `hrm`, belonging to the `hrm` product. It is not split into several modules: all four parts share employees and pay periods. If it were split, then, because modules in `modules/` may not import each other, payroll would have to call timekeeping through an interface. Split only when another product needs one part on its own. Then apply the "promote an entity to shared" rule ([backend.md](../docs/backend.md#data-ownership)), e.g. employees move to `shared/`. Inside it, `pay` and `localisation/vn` are packages of their own ([Payroll engine](#payroll-engine)).
 
 ### Dependencies
 
@@ -277,6 +277,11 @@ Per the [Rounding](#rounding-1) section: pay by workdays, each overtime amount, 
 
 Needs an accountant's review before a company relies on payroll:
 
+- **A payroll has no pay date.** Tax is taken as recognised in the payroll's own month, so pay handed over in a later month is reported in the wrong month or quarter.
+- **Pay after leaving** is taxed by the progressive schedule with the full personal deduction. Decree 253/2026, Article 50.2 is reported to require 10 % from 5,000,000 đồng per payment; the official wording is still to be checked.
+- **Every contract is insured and taxed alike.** A separate probation contract, a service contract, one under 3 months, and insurance already paid under another employer's contract cannot be told apart. The occupational accident fund, due under every contract, is part of `si_employer`.
+- **The insured salary has a cap but no floor**; Law 41/2024/QH15, Article 31.1 sets it at the reference level.
+- The parameters a payroll used are hashed, not stored, so a posted payroll does not show them.
 - Employees hired after the 15th: use the 14-day rule above, or start contributions the following month. Ask the social insurance (BHXH) office that manages the company.
 - Recovering an amount from a previous tax year (e.g. in January recovering an overpayment from December): deducting it in the current year means the previous year's tax finalisation does not balance on its own. No rule yet.
 - An accountant reviews all the samples and the assumptions in the "Giả định" (Assumptions) sheet.
@@ -372,10 +377,21 @@ An employee eligible for a pension (`pension_eligible`) gets no severance allowa
 The general rules are in [backend.md](../docs/backend.md#localisation). In HRM:
 
 - **Data:** the legal parameters above.
-- **Code:** how pay, insurance and PIT are computed, termination allowance, the statutory reports D02-LT and the PIT finalisation, and the PIT authorisation.
+- **Policy data:** who pays the three insurances, the trade union fee and PIT, on what, by which method: `localisation/vn/bundle.json`, read by the `pay` engine ([Payroll engine](#payroll-engine)).
+- **Code:** pay for the days worked, overtime, unused leave and the termination allowance (`localisation/vn`); leave accrual, the statutory reports and the PIT authorisation (still in `hrm`).
 - **Still tied to Vietnam:** the payroll amounts carry one field per Vietnamese fund (`PayrollAmounts`), the parameter keys are a fixed list (`legalParamKeys`) and the business line types name the Vietnamese funds. Payroll lines are stored as one encrypted JSON, so moving to a list of kinds needs no column change.
 - A new deduction or contribution is added as a kind with an amount, not as a new field.
-- When a second country arrives, this logic moves into its own package behind one interface (parameter keys, the pay computation, business line types, statutory reports), chosen by the legal entity's country.
+- **Next:** payroll results as items instead of one field per fund, the policy used kept with each payroll, and statutory changes entered and approved on screen. Design, order of work and open questions, in Vietnamese: [payroll-localisation.md](../docs/payroll-localisation.md).
+
+### Payroll engine
+
+- `internal/modules/hrm/pay` computes contributions and taxes from policy data. It is pure (no database, clock or setting) and names no country; a test and the linter keep it so.
+- A **policy bundle** is one country's rules as a file: dated **params** (amounts, rates, schedules) and **elements**, each a contribution or a tax with its base (what it includes, deducts, allows, its floor and cap) and an ordered list of rules saying who it applies to and by which method. The methods are Go: `rate_share` and `brackets`. A bundle is read strictly: an unknown field, method or fact is refused.
+- Contributions are computed first, then taxes on what they leave. Rounding is the legal entity's mode, per share.
+- What the policy cannot price is an error naming it, never a value in its place: two versions of a rule within one period, a place the bundle does not name, a missing fact. In payroll itself the parameters still come from `hrm.legal_params` as in force at `period_end`, so a change inside a month takes the later value, as before.
+- A bundle declares how far it serves each part of payroll (supported, partial, unsupported). Vietnam's is partial everywhere but electronic filing, which it lacks.
+- `localisation/vn` depends on `pay` only. The calculation it replaced is kept in its tests, and the two are compared on random payrolls until a rule is changed on purpose.
+- Two countries are test data: Xland, invented, needs no Go at all; Singapore's CPF adds one method.
 
 ## Rounding
 

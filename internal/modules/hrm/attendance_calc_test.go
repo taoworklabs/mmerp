@@ -12,7 +12,7 @@ func office() shiftDef {
 	return shiftDef{start: hm(8, 0), end: hm(17, 0), breakStart: &b, breakLen: time.Hour, lateGrace: 10 * time.Minute, earlyGrace: 10 * time.Minute}
 }
 
-func vn(t *testing.T) *time.Location {
+func saigon(t *testing.T) *time.Location {
 	loc, err := time.LoadLocation("Asia/Ho_Chi_Minh")
 	if err != nil {
 		t.Fatal(err)
@@ -21,7 +21,7 @@ func vn(t *testing.T) *time.Location {
 }
 
 func TestAttendDay(t *testing.T) {
-	loc := vn(t)
+	loc := saigon(t)
 	date := time.Date(2026, 3, 2, 0, 0, 0, 0, loc)
 	at := func(h, m int) time.Time { return date.Add(hm(h, m)) }
 	utc := func(h, m int) time.Time { return time.Date(2026, 3, 2, h, m, 0, 0, time.UTC) }
@@ -52,7 +52,7 @@ func TestAttendDay(t *testing.T) {
 }
 
 func TestAttendDayNightShift(t *testing.T) {
-	loc := vn(t)
+	loc := saigon(t)
 	date := time.Date(2026, 3, 2, 0, 0, 0, 0, loc)
 	night := shiftDef{start: hm(22, 0), end: hm(6, 0)}
 	r := attendDay(night, date, []time.Time{date.Add(hm(21, 58)), date.Add(hm(30, 1))})
@@ -62,7 +62,7 @@ func TestAttendDayNightShift(t *testing.T) {
 }
 
 func TestSplitPunches(t *testing.T) {
-	loc := vn(t)
+	loc := saigon(t)
 	d1 := time.Date(2026, 3, 2, 0, 0, 0, 0, loc)
 	d2 := d1.AddDate(0, 0, 1)
 	sh := office()
@@ -79,7 +79,7 @@ func TestSplitPunches(t *testing.T) {
 }
 
 func TestCellTime(t *testing.T) {
-	loc := vn(t)
+	loc := saigon(t)
 	want := time.Date(2026, 3, 2, 18, 0, 0, 0, loc)
 	for _, cell := range []string{"2026-03-02 18:00", "2/3/2026 18:00:00", " 02/03/2026  18:00 ", "46083.75"} {
 		if got, ok := cellTime(cell, loc); !ok || !got.Equal(want) {

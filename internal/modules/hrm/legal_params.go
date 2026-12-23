@@ -12,6 +12,7 @@ import (
 
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
@@ -23,34 +24,31 @@ var legalParamKeys = []string{
 	"ot_exempt_hours_month", "ot_exempt_hours_year", "ot_hours_per_day", "insurance_skip_days",
 }
 
-// bracket is a step of the progressive income tax: Rate up to Upper (nil: no limit).
-type bracket struct {
-	Upper *decimal.Decimal
-	Rate  decimal.Decimal
-}
+// bracketsKey is the one parameter that is a schedule, not a number.
+const bracketsKey = "pit_brackets"
 
-func parseBrackets(v string) ([]bracket, bool) {
+// parseBrackets reads the stored schedule: JSON [[upper bound or null, rate], …].
+func parseBrackets(v string) ([]pay.Bracket, bool) {
 	var raw [][2]*json.Number
-	if err := json.Unmarshal([]byte(v), &raw); err != nil || len(raw) == 0 {
+	if err := json.Unmarshal([]byte(v), &raw); err != nil {
 		return nil, false
 	}
-	out := make([]bracket, len(raw))
-	var prev decimal.Decimal
+	out := make([]pay.Bracket, len(raw))
 	for i, r := range raw {
 		rate, ok := parseRaw(r[1])
-		if !ok || (r[0] == nil) != (i == len(raw)-1) {
+		if !ok {
 			return nil, false
 		}
 		out[i].Rate = rate
 		if r[0] != nil {
 			upper, ok := parseRaw(r[0])
-			if !ok || !upper.GreaterThan(prev) {
+			if !ok {
 				return nil, false
 			}
-			out[i].Upper, prev = &upper, upper
+			out[i].Upper = &upper
 		}
 	}
-	return out, true
+	return out, pay.ValidBrackets(out) == nil
 }
 
 // parseRaw reads a number kept as text, so no float is involved.
@@ -68,7 +66,7 @@ func checkLegalParam(key, value string) error {
 		return platform.ErrNotFound
 	}
 	ok := false
-	if key == "pit_brackets" {
+	if key == bracketsKey {
 		_, ok = parseBrackets(value)
 	} else {
 		_, ok = parseRaw(&value)

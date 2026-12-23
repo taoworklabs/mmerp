@@ -7,47 +7,65 @@ import (
 
 	"github.com/shopspring/decimal"
 
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 	"github.com/taoworklabs/mmerp/internal/shared/posting"
 )
 
 func dec(s string) decimal.Decimal { return decimal.RequireFromString(s) }
 
-// params2026 are the defaults of the migration for April 2026, region I.
-func params2026(t *testing.T) params {
-	b, ok := parseBrackets("[[10000000,0.05],[30000000,0.1],[60000000,0.2],[100000000,0.3],[null,0.35]]")
-	if !ok {
-		t.Fatal("brackets")
+// policy2026 is the policy of the migration's defaults for April 2026, region I.
+func policy2026(t *testing.T) *pay.Policy {
+	t.Helper()
+	stored := map[string]LegalParam{}
+	for k, v := range map[string]string{
+		"base_salary": "2340000", "min_wage_region_1": "5310000", "min_wage_region_2": "4730000", "min_wage_region_3": "4140000", "min_wage_region_4": "3700000",
+		"si_employee": "0.08", "hi_employee": "0.015", "ui_employee": "0.01",
+		"si_employer": "0.175", "hi_employer": "0.03", "ui_employer": "0.01", "union_employer": "0.02", "insurance_cap_multiplier": "20",
+		"personal_deduction": "15500000", "dependent_deduction": "6200000", "ot_exempt_hours_month": "40", "ot_exempt_hours_year": "200",
+		"ot_hours_per_day": "8", "insurance_skip_days": "14",
+		"pit_brackets": "[[10000000,0.05],[30000000,0.1],[60000000,0.2],[100000000,0.3],[null,0.35]]",
+	} {
+		stored[k] = LegalParam{Key: k, Value: v}
 	}
-	return params{
-		BaseSalary: dec("2340000"), MinWage: dec("5310000"), SIEmployee: dec("0.08"), HIEmployee: dec("0.015"), UIEmployee: dec("0.01"),
-		SIEmployer: dec("0.175"), HIEmployer: dec("0.03"), UIEmployer: dec("0.01"), UnionEmployer: dec("0.02"), CapMultiplier: dec("20"),
-		Personal: dec("15500000"), Dependent: dec("6200000"), OTMonth: dec("40"), OTYear: dec("200"), HoursPerDay: dec("8"), SkipDays: dec("14"),
-		Brackets: b,
+	p, err := payPolicy(stored, "1")
+	if err != nil {
+		t.Fatal(err)
 	}
+	return p
 }
 
-func full(salary int64, paid string) payInput {
+func calc(t *testing.T, p *pay.Policy, mode platform.Rounding, in []vn.PayInput) []vn.PayResult {
+	t.Helper()
+	out, err := vn.Calc(p, mode, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func full(salary int64, paid string) vn.PayInput {
 	terms := ContractTerms{Salary: salary}
-	return payInput{StandardDays: 22, Segments: []paySegment{{From: "2026-04-01", To: "2026-04-30", Terms: terms, PaidDays: dec(paid)}},
+	return vn.PayInput{StandardDays: 22, Segments: []vn.PaySegment{{From: "2026-04-01", To: "2026-04-30", Terms: terms, PaidDays: dec(paid)}},
 		InsuredTerms: terms, UnpaidDays: dec("22").Sub(dec(paid))}
 }
 
 func TestCalcItems(t *testing.T) {
-	p := params2026(t)
+	p := policy2026(t)
 	night := full(22_000_000, "22") // 125.000/hour
-	night.Overtime = []overtimeDay{
+	night.Overtime = []vn.OvertimeDay{
 		{Date: "2026-04-04", DayKind: "weekly_off", NightHours: dec("2")},                  // 270%
 		{Date: "2026-04-30", DayKind: "holiday", NightHours: dec("2")},                     // 390%
 		{Date: "2026-04-07", DayKind: "weekday", DayHours: dec("2"), NightHours: dec("2")}, // 150%, then 210%
 	}
 	yearly := full(22_000_000, "22")
 	yearly.OvertimeHoursBefore = dec("196") // 4 of the 8 hours are still tax-free
-	yearly.Overtime = []overtimeDay{{Date: "2026-04-07", DayKind: "weekday", DayHours: dec("8")}}
+	yearly.Overtime = []vn.OvertimeDay{{Date: "2026-04-07", DayKind: "weekday", DayHours: dec("8")}}
 	skip := full(22_000_000, "8") // 14 unpaid days: no insurance
 	free := full(10_000_000, "22")
 	free.Segments[0].Terms.Lines = []ContractLine{{Kind: "support", Name: "Ăn ca", Amount: 730_000}}
-	got := calcPayroll(p, platform.RoundLine, []payInput{night, yearly, skip, free})
+	got := calc(t, p, platform.RoundLine, []vn.PayInput{night, yearly, skip, free})
 
 	if got[0].Overtime != 125_000*(2*27+2*39+2*15+2*21)/10 || got[0].OvertimeHours.String() != "8" || len(got[0].Warnings) != 0 {
 		t.Errorf("night rates: %d %s %v", got[0].Overtime, got[0].OvertimeHours, got[0].Warnings)
@@ -66,22 +84,22 @@ func TestCalcItems(t *testing.T) {
 // In both modes the lines add up to the document and the posting lines balance; in total
 // mode each item's sum is the rounded sum of the unrounded amounts.
 func TestCalcRoundingModes(t *testing.T) {
-	p := params2026(t)
-	var in []payInput
+	p := policy2026(t)
+	var in []vn.PayInput
 	for _, s := range []int64{10_000_001, 10_000_003, 23_456_789, 31_111_111, 47_000_005} {
 		x := full(s, "7.5")
 		x.UnpaidDays = dec("3")
-		x.Overtime = []overtimeDay{{Date: "2026-04-08", DayKind: "weekday", DayHours: dec("1.5")}}
+		x.Overtime = []vn.OvertimeDay{{Date: "2026-04-08", DayKind: "weekday", DayHours: dec("1.5")}}
 		in = append(in, x)
 	}
 	for _, mode := range []platform.Rounding{platform.RoundLine, platform.RoundTotal} {
-		res := calcPayroll(p, mode, in)
+		res := calc(t, p, mode, in)
 		lines := make([]PayrollLine, len(res))
 		var sum PayrollAmounts
 		for i, r := range res {
 			lines[i] = PayrollLine{OrgUnitID: int64(1 + i%2), PayrollAmounts: r.PayrollAmounts}
-			sum.add(r.PayrollAmounts)
-			if r.Gross != r.Net+r.employeeInsurance()+r.IncomeTax || r.Cost != r.Gross+r.employerInsurance() {
+			sum.Add(r.PayrollAmounts)
+			if r.Gross != r.Net+r.EmployeeInsurance()+r.IncomeTax || r.Cost != r.Gross+r.EmployerInsurance() {
 				t.Errorf("%s: line %d does not add up: %+v", mode, i, r.PayrollAmounts)
 			}
 		}
