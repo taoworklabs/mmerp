@@ -44,7 +44,7 @@ function useTreeSelect(units: OrgUnit[]) {
     unitOf: (value: string | null) => (value ? byId.get(value) : undefined),
     renderOption: (option: Option) => {
       const row = byValue.get(option.value)
-      return row?.unit ? <OrgUnitName unit={row.unit} depth={row.depth} /> : option.label
+      return row?.unit ? <OrgUnitName unit={row.unit} depth={row.depth} iconSize={20} /> : option.label
     },
   }
 }

@@ -1,10 +1,13 @@
+/* The popup is only the frame: its list scrolls inside, so a scrollbar never squares off the
+   rounded corners and a search box above the list stays in place. */
 .popup {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   min-width: var(--anchor-width);
   max-width: var(--available-width);
-  max-height: min(320px, var(--available-height));
-  overflow-y: auto;
-  padding: var(--mmerp-space-xxs);
+  max-height: min(360px, var(--available-height));
+  overflow: hidden;
   border-radius: var(--mmerp-radius-lg);
   box-shadow: var(--mmerp-shadow-md);
   background: var(--mmerp-color-elevation-surface);
@@ -12,15 +15,64 @@
   outline: 0;
 }
 
+.search {
+  flex-shrink: 0;
+  padding: var(--mmerp-space-xs);
+  border-bottom: 1px solid var(--mmerp-color-border);
+}
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--mmerp-space-xxs);
+  /* An option reached by keyboard keeps the same gap to the edge as the first and last ones. */
+  scroll-padding-block: var(--mmerp-space-xxs);
+  outline: 0;
+}
+
+.list:empty {
+  padding: 0;
+}
+
+/* The same slim thumb as ScrollArea, its track ending before the rounded corners. */
+.list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.list::-webkit-scrollbar-track {
+  margin-block: var(--mmerp-space-xxs);
+  background: transparent;
+}
+
+.list::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: var(--mmerp-radius-full);
+  background: var(--mmerp-color-gray-4) content-box;
+}
+
+.list::-webkit-scrollbar-thumb:hover {
+  background-color: var(--mmerp-color-gray-6);
+}
+
+/* Set only where the rules above are unknown: Chrome would drop them for the standard ones. */
+@supports not selector(::-webkit-scrollbar) {
+  .list {
+    scrollbar-width: thin;
+    scrollbar-color: var(--mmerp-color-gray-4) transparent;
+  }
+}
+
 .option {
   display: flex;
   align-items: center;
-  min-height: var(--mmerp-control-height);
+  min-height: 32px;
   padding: 0 var(--mmerp-space-sm);
   border-radius: var(--mmerp-radius-md);
   font-size: var(--mmerp-font-size-sm);
   color: var(--mmerp-color-text);
-  cursor: default;
+  cursor: pointer;
   overflow-wrap: anywhere;
   padding-block: var(--mmerp-space-xxs);
   outline: 0;
@@ -53,9 +105,15 @@
 }
 
 .empty {
-  padding: var(--mmerp-space-xs) var(--mmerp-space-sm);
+  flex-shrink: 0;
+  padding: var(--mmerp-space-sm) var(--mmerp-space-md);
   font-size: var(--mmerp-font-size-sm);
   color: var(--mmerp-color-dimmed);
+}
+
+/* Base UI keeps the message's box mounted while there are results, so it must take no room. */
+.empty:empty {
+  padding: 0;
 }
 
 /* Above any dialog or drawer the popup opens from. */

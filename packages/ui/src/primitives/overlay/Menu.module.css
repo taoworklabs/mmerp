@@ -29,7 +29,7 @@
   border-radius: var(--mmerp-radius-md);
   font-size: var(--mmerp-font-size-sm);
   color: var(--mmerp-color-text);
-  cursor: default;
+  cursor: pointer;
   overflow-wrap: anywhere;
   padding-block: var(--mmerp-space-xxs);
 }

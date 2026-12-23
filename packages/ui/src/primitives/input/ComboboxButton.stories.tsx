@@ -129,3 +129,31 @@ export const LongOptions: Story = {
     expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(option.getBoundingClientRect().right)
   },
 }
+
+// A long list scrolls under the search box, which stays in place, and inside the popup's rounded frame.
+export const LongList: Story = {
+  args: {
+    value: null,
+    data: Array.from({ length: 30 }, (_, i) => ({ value: String(i), label: `Phòng ban ${i + 1}` })),
+    trigger: <Button aria-label="Chọn phòng ban">Chọn phòng ban</Button>,
+    searchable: true,
+    searchLabel: 'Tìm phòng ban',
+  },
+  render: (args) => <Controlled {...args} />,
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(within(canvasElement).getByRole('combobox', { name: 'Chọn phòng ban' }))
+    const list = await body.findByRole('listbox')
+    const popup = body.getByRole('dialog')
+    const search = body.getByRole('combobox', { name: 'Tìm phòng ban' })
+    await waitFor(() => expect(search).toHaveFocus())
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
+    expect(popup.scrollHeight).toBe(popup.clientHeight)
+
+    const top = search.getBoundingClientRect().top
+    // Up from the search box wraps to the last option.
+    await userEvent.keyboard('{ArrowUp}')
+    await waitFor(() => expect(list.scrollTop).toBeGreaterThan(0))
+    expect(search.getBoundingClientRect().top).toBe(top)
+  },
+}

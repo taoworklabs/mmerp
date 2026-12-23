@@ -44,8 +44,6 @@ const hiddenInputStyle: React.CSSProperties = {
   border: 0,
 }
 
-const searchWrapperStyle: React.CSSProperties = { marginBottom: 'var(--mmerp-space-xxs)' }
-
 // A button that opens a searchable, single-select list — the look FilterChip (and anything else
 // that picks one value from a button rather than a text field) builds its popup on.
 export function ComboboxButton({
@@ -60,7 +58,7 @@ export function ComboboxButton({
   renderOption,
   filter = defaultFilter,
   onSearch,
-  popupWidth = tokens.filterWidth.menu,
+  popupWidth = searchable ? tokens.filterWidth.menuSearch : tokens.filterWidth.menu,
 }: ComboboxButtonProps) {
   const [value, setValue] = useControllable<string | null>(valueProp, defaultValue)
   const [query, setQuery] = useState('')
@@ -95,16 +93,18 @@ export function ComboboxButton({
               Combobox primitive); a dialog needs its own accessible name, borrowed from the trigger. */}
           <BaseCombobox.Popup className={optionStyles.popup} style={{ width: popupWidth }} aria-labelledby={triggerId}>
             {searchable ? (
-              <BaseCombobox.InputGroup className={textInputStyles.wrapper} style={searchWrapperStyle} data-mmerp-control="">
-                <BaseCombobox.Input placeholder={searchLabel} aria-label={searchLabel} className={textInputStyles.input} />
-              </BaseCombobox.InputGroup>
+              <div className={optionStyles.search}>
+                <BaseCombobox.InputGroup className={textInputStyles.wrapper} data-mmerp-control="">
+                  <BaseCombobox.Input placeholder={searchLabel} aria-label={searchLabel} className={textInputStyles.input} />
+                </BaseCombobox.InputGroup>
+              </div>
             ) : (
               // Unlabelled otherwise: the trigger's own keydown handler moves focus here on
               // ArrowDown/ArrowUp, so it needs the trigger's name, not just its hidden look.
               <BaseCombobox.Input style={hiddenInputStyle} aria-labelledby={triggerId} />
             )}
             <BaseCombobox.Empty className={optionStyles.empty}>{nothingFound}</BaseCombobox.Empty>
-            <BaseCombobox.List>
+            <BaseCombobox.List className={optionStyles.list}>
               {(item: SelectItem) => (
                 <BaseCombobox.Item key={item.value} value={item.value} disabled={item.disabled} className={optionStyles.option}>
                   {renderOption ? renderOption(item) : item.label}

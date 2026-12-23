@@ -23,10 +23,10 @@ export function OrgUnitIcon({ kind, size = 24 }: { kind: OrgUnit['kind']; size?:
 
 // OrgUnitName is an org unit as one row of the tree: indented by depth, with its kind's icon.
 // Legal entities and groups are bold, as the roots of what sits under them.
-export function OrgUnitName({ unit, depth = 0 }: { unit: Pick<OrgUnit, 'kind' | 'name'>; depth?: number }) {
+export function OrgUnitName({ unit, depth = 0, iconSize }: { unit: Pick<OrgUnit, 'kind' | 'name'>; depth?: number; iconSize?: ThemeIconProps['size'] }) {
   return (
     <Group gap="xs" wrap={false} style={{ paddingLeft: `calc(var(--mmerp-space-lg) * ${depth})` }}>
-      <OrgUnitIcon kind={unit.kind} />
+      <OrgUnitIcon kind={unit.kind} size={iconSize} />
       <Text size="inherit" weight={unit.kind === 'company' || unit.kind === 'group' ? 600 : undefined} truncate>
         {unit.name}
       </Text>
