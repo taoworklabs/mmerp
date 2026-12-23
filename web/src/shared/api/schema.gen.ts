@@ -1538,7 +1538,7 @@ export interface paths {
         };
         /**
          * Read the statutory policy
-         * @description Insurance rates, caps, deductions, tax brackets and the other values payrolls are computed with, by effective date, each with where it comes from; the changes waiting for a second person; and a new bundle not in force yet. allowed_actions has propose and approve.
+         * @description Insurance rates, caps, deductions, tax brackets and the other values payrolls are computed with, by effective date, each with where it comes from; the changes waiting for a second person; and a new bundle not in force yet. allowed_actions has propose and approve. Needs hrm.policy.edit or hrm.policy.approve, at any org unit.
          */
         get: operations["get-policy"];
         put?: never;
@@ -1638,7 +1638,7 @@ export interface paths {
         };
         /**
          * Read the history of a statutory value
-         * @description Every change decided to one value, newest first, with who proposed and who decided it. Errors: not_found.
+         * @description Every change decided to one value, newest first, with who proposed and who decided it. Needs hrm.policy.edit or hrm.policy.approve, at any org unit. Errors: not_found.
          */
         get: operations["get-policy-history"];
         put?: never;

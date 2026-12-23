@@ -27,6 +27,9 @@ const (
 // Policy is the policy in force, what waits for a decision and what the actor may do.
 func (s *Service) Policy(ctx context.Context) (Policy, error) {
 	out := Policy{Values: []PolicyValue{}, Waiting: []PolicyChange{}, AllowedActions: []string{}}
+	if err := s.requirePolicyView(ctx); err != nil {
+		return out, err
+	}
 	r, err := s.readPolicy(ctx)
 	if err != nil {
 		return out, err
@@ -74,6 +77,9 @@ func (s *Service) Policy(ctx context.Context) (Policy, error) {
 
 // PolicyHistory is every change ever decided to one value, newest first.
 func (s *Service) PolicyHistory(ctx context.Context, key string) ([]PolicyChange, error) {
+	if err := s.requirePolicyView(ctx); err != nil {
+		return nil, err
+	}
 	r, err := s.readPolicy(ctx)
 	if err != nil {
 		return nil, err
@@ -92,6 +98,18 @@ func (s *Service) PolicyHistory(ctx context.Context, key string) ([]PolicyChange
 		out[i].Current = nil // what was in force then is the entry before it
 	}
 	return out, err
+}
+
+// requirePolicyView: who proposes or decides, at any org unit, may read the policy; the
+// changes name people and quote their reasons.
+func (s *Service) requirePolicyView(ctx context.Context) error {
+	for _, perm := range []string{PermPolicyEdit, PermPolicyApprove} {
+		sc, err := s.d.IAM.Scope(ctx, "hrm", perm)
+		if err != nil || sc.All || len(sc.Units) > 0 {
+			return err
+		}
+	}
+	return platform.ErrForbidden
 }
 
 type policyRights struct {

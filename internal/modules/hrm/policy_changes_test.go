@@ -93,7 +93,8 @@ func TestPolicyTakesTwoPeople(t *testing.T) {
 	_, err = f.hrm.ProposePolicyChange(f.approver(), law("si_employee", "2026-01-01", "0.09"))
 	wantErr(t, err, "forbidden")
 	// A grant at one legal entity does not reach a value every one of them uses.
-	_, err = f.hrm.ProposePolicyChange(f.ctxFor("one", "payroll@A"), law("si_employee", "2026-01-01", "0.09"))
+	one := f.ctxFor("one", "payroll@A")
+	_, err = f.hrm.ProposePolicyChange(one, law("si_employee", "2026-01-01", "0.09"))
 	wantErr(t, err, "forbidden")
 
 	waiting := func(ctx context.Context) []string {
@@ -109,9 +110,15 @@ func TestPolicyTakesTwoPeople(t *testing.T) {
 	if a := waiting(f.approver()); !slices.Equal(a, []string{"approve", "reject", "defer"}) {
 		t.Errorf("an approver may %v", a)
 	}
-	if a := waiting(f.hr); len(a) != 0 {
-		t.Errorf("anyone may %v", a)
+	if a := waiting(one); len(a) != 0 {
+		t.Errorf("payroll of one unit may %v", a)
 	}
+	// Proposals name people and quote their reasons: not for everyone signed in.
+	nobody := f.ctxFor("nobody", "hr@*")
+	_, err = f.hrm.Policy(nobody)
+	wantErr(t, err, "forbidden")
+	_, err = f.hrm.PolicyHistory(nobody, "si_employee")
+	wantErr(t, err, "forbidden")
 	_, err = f.hrm.ProposePolicyChange(f.pay, law("si_employee", "2026-01-01", "0.1"))
 	wantErr(t, err, "policy_change_waiting")
 

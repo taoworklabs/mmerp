@@ -29,14 +29,14 @@ type policyUpdateDecisionInput struct{ Body PolicyUpdateDecision }
 func registerPolicyHandlers(api huma.API, s *Service) {
 	huma.Register(api, huma.Operation{OperationID: "get-policy", Method: http.MethodGet, Path: "/hrm/policy",
 		Summary:     "Read the statutory policy",
-		Description: "Insurance rates, caps, deductions, tax brackets and the other values payrolls are computed with, by effective date, each with where it comes from; the changes waiting for a second person; and a new bundle not in force yet. allowed_actions has propose and approve."},
+		Description: "Insurance rates, caps, deductions, tax brackets and the other values payrolls are computed with, by effective date, each with where it comes from; the changes waiting for a second person; and a new bundle not in force yet. allowed_actions has propose and approve. Needs hrm.policy.edit or hrm.policy.approve, at any org unit."},
 		func(ctx context.Context, _ *struct{}) (*policyOutput, error) {
 			p, err := s.Policy(ctx)
 			return &policyOutput{Body: p}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "get-policy-history", Method: http.MethodGet, Path: "/hrm/policy/values/{key}/history",
 		Summary:     "Read the history of a statutory value",
-		Description: "Every change decided to one value, newest first, with who proposed and who decided it. Errors: not_found."},
+		Description: "Every change decided to one value, newest first, with who proposed and who decided it. Needs hrm.policy.edit or hrm.policy.approve, at any org unit. Errors: not_found."},
 		func(ctx context.Context, in *struct {
 			Key string `path:"key"`
 		}) (*policyHistoryOutput, error) {
