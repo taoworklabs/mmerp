@@ -99,8 +99,9 @@ func (q *Queries) MyOvertime(ctx context.Context, arg MyOvertimeParams) ([]MyOve
 }
 
 const myPayrollLine = `-- name: MyPayrollLine :one
-SELECT p.id, l.employee_id, d.number, p.period_start, l.data
+SELECT p.id, l.employee_id, u.name AS employer, d.number, p.period_start, l.data
 FROM hrm.payroll_lines l JOIN hrm.payrolls p ON p.id = l.payroll_id JOIN record.documents d ON d.id = p.id
+JOIN iam.org_units u ON u.id = d.legal_entity_id
 WHERE l.employee_id = ANY($1::bigint[]) AND p.id = $2 AND d.status = 'posted'
 ORDER BY l.employee_id DESC LIMIT 1
 `
@@ -113,6 +114,7 @@ type MyPayrollLineParams struct {
 type MyPayrollLineRow struct {
 	ID          int64
 	EmployeeID  int64
+	Employer    string
 	Number      string
 	PeriodStart pgtype.Date
 	Data        []byte
@@ -125,6 +127,7 @@ func (q *Queries) MyPayrollLine(ctx context.Context, arg MyPayrollLineParams) (M
 	err := row.Scan(
 		&i.ID,
 		&i.EmployeeID,
+		&i.Employer,
 		&i.Number,
 		&i.PeriodStart,
 		&i.Data,

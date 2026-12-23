@@ -5971,6 +5971,8 @@ export interface components {
             amounts: components["schemas"]["PayrollAmounts"];
             /** Format: int64 */
             employee_id: number;
+            /** @description The legal entity that paid */
+            employer_name: string;
             number: string;
             overtime_hours: string;
             paid_days: string;
@@ -5988,7 +5990,7 @@ export interface components {
              */
             employee_id: number;
             /** @description The legal entity that paid */
-            employer: string;
+            employer_name: string;
             /** Format: int64 */
             net: number;
             /** Format: int64 */

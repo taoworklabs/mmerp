@@ -23,8 +23,9 @@ import { tableAppearanceVars, type TableAppearance } from '../../primitives/data
 
 export type { Column, ColumnKind, ColumnRole } from './columns.ts'
 
-// Selection of rows for a bulk action: the keys of the selected rows on this page.
-export type Selection = { selected: ReadonlySet<string | number>; onChange: (next: Set<string | number>) => void }
+// Selection of rows for a bulk action: the keys of the selected rows on this page. The disabled
+// ones keep their state, whether clicked or by selecting all.
+export type Selection = { selected: ReadonlySet<string | number>; onChange: (next: Set<string | number>) => void; disabled?: ReadonlySet<string | number> }
 
 export interface DataTableLabels {
   actions: string // aria-label of the menu column
@@ -103,7 +104,8 @@ export function DataTable<T>({
   }, [])
   const banded = columns.some((c) => c.band)
   const keys = rows.map(rowKey)
-  const all = !!selection && keys.length > 0 && keys.every((k) => selection.selected.has(k))
+  const free = keys.filter((k) => !selection?.disabled?.has(k))
+  const all = !!selection && free.length > 0 && free.every((k) => selection.selected.has(k))
   const some = !!selection && keys.some((k) => selection.selected.has(k))
 
   // The parent applies a sort a render later; a click before then toggles from the one asked for.
@@ -150,7 +152,7 @@ export function DataTable<T>({
           <Table.Thead ref={thead.ref}>
             {banded && (
               <Table.Tr>
-                {selection && <SelectAll rowSpan={2} all={all} some={some} onToggle={() => toggleAll(selection, keys, all)} labels={labels} />}
+                {selection && <SelectAll rowSpan={2} all={all} some={some} disabled={free.length === 0} onToggle={() => toggleAll(selection, free, all)} labels={labels} />}
                 {columns.map((c, i) =>
                   !c.band ? (
                     <Header key={c.key} column={c} index={i} {...head(2)} />
@@ -169,7 +171,7 @@ export function DataTable<T>({
               </Table.Tr>
             )}
             <Table.Tr>
-              {selection && !banded && <SelectAll all={all} some={some} onToggle={() => toggleAll(selection, keys, all)} labels={labels} />}
+              {selection && !banded && <SelectAll all={all} some={some} disabled={free.length === 0} onToggle={() => toggleAll(selection, free, all)} labels={labels} />}
               {columns.map((c, i) => (!banded || c.band) && <Header key={c.key} column={c} index={i} {...head(1)} />)}
               {menu && !banded && (
                 <Table.Th style={{ width: 48 }}>
@@ -204,7 +206,7 @@ export function DataTable<T>({
                   >
                     {selection && (
                       <Table.Td className={styles.select}>
-                        <Checkbox label={<VisuallyHidden>{labels.selectRow}</VisuallyHidden>} checked={selection.selected.has(rowKey(row))} onChange={() => toggle(selection, rowKey(row))} />
+                        <Checkbox label={<VisuallyHidden>{labels.selectRow}</VisuallyHidden>} checked={selection.selected.has(rowKey(row))} disabled={selection.disabled?.has(rowKey(row))} onChange={() => toggle(selection, rowKey(row))} />
                       </Table.Td>
                     )}
                     <Cells columns={columns} row={row} renderLink={renderLink} onOpen={onRowClick && !renderLink ? () => onRowClick(row) : undefined} />
@@ -328,12 +330,12 @@ function ResizeHandle<T>({ column, cell, onResize, labels }: { column: Column<T>
   )
 }
 
-function SelectAll({ all, some, onToggle, rowSpan, labels }: { all: boolean; some: boolean; onToggle: () => void; rowSpan?: number; labels: DataTableLabels }) {
+function SelectAll({ all, some, disabled, onToggle, rowSpan, labels }: { all: boolean; some: boolean; disabled: boolean; onToggle: () => void; rowSpan?: number; labels: DataTableLabels }) {
   return (
     <Table.Th rowSpan={rowSpan} className={styles.select}>
       {/* Checkbox's aria-label prop lands on its outer wrapper, not the checkbox control itself
           (which names itself from the label's content); a visually hidden label fixes that. */}
-      <Checkbox label={<VisuallyHidden>{labels.selectAll}</VisuallyHidden>} checked={all} indeterminate={some && !all} onChange={onToggle} />
+      <Checkbox label={<VisuallyHidden>{labels.selectAll}</VisuallyHidden>} checked={all} indeterminate={some && !all} disabled={disabled} onChange={onToggle} />
     </Table.Th>
   )
 }
@@ -426,6 +428,7 @@ function Cards<T>({ columns, rows, rowKey, renderLink, onRowClick, selection, me
               renderLink={renderLink}
               onOpen={onRowClick && !renderLink ? () => onRowClick(row) : undefined}
               selected={selection?.selected.has(rowKey(row))}
+              selectDisabled={selection?.disabled?.has(rowKey(row))}
               onSelect={selection && (() => toggle(selection, rowKey(row)))}
               menu={menu}
               labels={labels}
@@ -447,6 +450,7 @@ function Card<T>({
   renderLink,
   onOpen,
   selected,
+  selectDisabled,
   onSelect,
   menu,
   labels,
@@ -457,6 +461,7 @@ function Card<T>({
   renderLink?: (row: T, children: ReactNode) => ReactElement
   onOpen?: () => void
   selected?: boolean
+  selectDisabled?: boolean
   onSelect?: () => void
   menu?: (row: T) => ReactNode
   labels: DataTableLabels
@@ -472,7 +477,7 @@ function Card<T>({
         <Group gap="xs" wrap={false} align="start">
           {onSelect && (
             <div className={styles.cardAction}>
-              <Checkbox label={<VisuallyHidden>{labels.selectRow}</VisuallyHidden>} checked={selected} onChange={onSelect} />
+              <Checkbox label={<VisuallyHidden>{labels.selectRow}</VisuallyHidden>} checked={selected} disabled={selectDisabled} onChange={onSelect} />
             </div>
           )}
           {!total && renderLink ? (

@@ -67,10 +67,11 @@ export function errorText(t: TFunction, err: unknown): string {
 }
 
 // codeText is the message for an error code the API returned inside a body (a line's error in
-// a preview) rather than as the response's error.
+// a preview) rather than as the response's error. The API sends dates as YYYY-MM-DD.
 export function codeText(t: TFunction, code: string, params: Record<string, unknown> = {}): string {
+  const shown = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDate(v) : v]))
   const keys = [...errorPrefixes.map((p) => `${p}.error.${code}`), `shared.error.${code}`]
-  return t(keys, { ...params, defaultValue: t('shared.error.unexpected_error') })
+  return t(keys, { ...shown, defaultValue: t('shared.error.unexpected_error') })
 }
 
 const intlLocale = (locale: string) => (locale === 'en' ? 'en-GB' : 'vi-VN')

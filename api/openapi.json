@@ -7684,6 +7684,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "employer_name": {
+            "description": "The legal entity that paid",
+            "type": "string"
+          },
           "number": {
             "type": "string"
           },
@@ -7709,6 +7713,7 @@
         "required": [
           "payroll_id",
           "employee_id",
+          "employer_name",
           "number",
           "period_start",
           "standard_days",
@@ -7727,7 +7732,7 @@
             "format": "int64",
             "type": "integer"
           },
-          "employer": {
+          "employer_name": {
             "description": "The legal entity that paid",
             "type": "string"
           },
@@ -7747,7 +7752,7 @@
         "required": [
           "payroll_id",
           "employee_id",
-          "employer",
+          "employer_name",
           "period_start",
           "net"
         ],

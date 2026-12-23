@@ -448,6 +448,15 @@ func TestEmployeeCurrentContract(t *testing.T) {
 	if c := cur(); c == nil || c.ID != id {
 		t.Fatalf("with appendix: %+v", c)
 	}
+	// It is current through the last day, and not after.
+	for left, current := range map[string]bool{day(1): true, day(-2): false} {
+		if _, err := f.system.Exec(f.admin, `UPDATE hrm.employees SET termination_date = $2 WHERE id = $1`, f.emp, left); err != nil {
+			t.Fatal(err)
+		}
+		if c := cur(); (c != nil) != current {
+			t.Fatalf("left on %s: %+v", left, c)
+		}
+	}
 }
 
 func TestEmployeeCurrentContractNeedsContractView(t *testing.T) {
