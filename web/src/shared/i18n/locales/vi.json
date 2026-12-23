@@ -146,6 +146,8 @@
   "shared.document.action.send": "Gửi",
   "shared.document.action.post": "Ghi sổ",
   "shared.document.create_and": "Tạo và {{action}}",
+  "shared.document.created_earlier": "Lần tạo trước bị mất kết nối nên chứng từ này có thể mang số liệu cũ và chưa được gửi. Kiểm tra lại trước khi gửi.",
+  "shared.document.send_unknown": "Mất kết nối khi gửi nên chưa rõ kết quả. Xem trạng thái của chứng từ này trước khi gửi lại hoặc tạo mới.",
   "shared.document.created_not_sent": "Đã tạo bản nháp nhưng chưa gửi được: {{reason}}",
   "shared.document.action.withdraw": "Rút lại",
   "shared.document.action.cancel": "Hủy chứng từ",

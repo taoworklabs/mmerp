@@ -13,6 +13,8 @@ export type CreateSend = {
   // Called at the start of every submit: only the one right after arm() sends, so Enter and Ctrl+S
   // always create a draft.
   begin: () => void
+  // Called when a submit failed without a clear refusal, so the draft may exist after all.
+  lost: () => void
 }
 
 export const CreateSendContext = createContext<CreateSend | null>(null)

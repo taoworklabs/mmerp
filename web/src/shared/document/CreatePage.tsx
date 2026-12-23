@@ -30,11 +30,13 @@ type Props = {
 // created it refreshes the record, says so and opens it. The form is laid out as on the document's
 // page, so it does not move once created.
 export function CreatePage({ docType, actions, action = 'create', title, breadcrumbs, description, created, openAt, send: how, children }: Props) {
-  const { onCreated, send } = useCreateAndSend(docType, created, openAt, how)
+  const { onCreated, send, pending } = useCreateAndSend(docType, created, openAt, how)
   const gate = createGate(actions, action)
   if (gate === 'pending') return <PageSkeleton />
   if (gate === 'error' && !Array.isArray(actions)) return <ErrorPage queries={[actions]} />
   if (gate !== 'ok') return <ForbiddenPage />
+  // The footer must not gain a button under the pointer once the form shows.
+  if (pending) return <PageSkeleton />
   const allowed = Array.isArray(actions) ? actions : actions.data!
   return (
     <Page centered title={title} breadcrumbs={breadcrumbs} description={description}>

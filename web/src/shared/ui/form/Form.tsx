@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import { FormProvider, useFormContext, useFormState, type FieldErrors, type FieldValues, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useBlocker } from 'react-router'
-import { ApiError } from '@/shared/api/error'
+import { ApiError, isRefusal } from '@/shared/api/error'
 import { errorText } from '@/shared/i18n'
 import { useConfirm } from '../confirm'
 import { ModalFooter } from '../ModalFooter'
@@ -110,6 +110,7 @@ export function Form<T extends FieldValues>({ form, onSubmit, errorFields, id, c
       try {
         if ((await onSubmit(values)) !== false) form.reset(values)
       } catch (err) {
+        if (!isRefusal(err)) createSend?.lost()
         const field = err instanceof ApiError ? fieldOfError(errorFields, err) : undefined
         if (field) form.setError(field, { message: errorText(t, err) }, { shouldFocus: true })
         else setBanner(errorText(t, err))

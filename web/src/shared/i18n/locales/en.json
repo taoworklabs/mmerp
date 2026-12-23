@@ -146,6 +146,8 @@
   "shared.document.action.send": "Send",
   "shared.document.action.post": "Post",
   "shared.document.create_and": "Create and {{action}}",
+  "shared.document.created_earlier": "The connection was lost on an earlier attempt, so this document may hold the old values and was not sent. Check it before sending.",
+  "shared.document.send_unknown": "The connection was lost while sending, so the result is unknown. Check the status of this document before sending again or creating another.",
   "shared.document.created_not_sent": "The draft was created but not sent: {{reason}}",
   "shared.document.action.withdraw": "Withdraw",
   "shared.document.action.cancel": "Cancel document",

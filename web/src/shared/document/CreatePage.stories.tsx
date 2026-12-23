@@ -11,8 +11,15 @@ const docType = 'hrm.leave_request'
 
 function RequestForm({ onCreated }: { onCreated: (id: number) => Promise<void> }) {
   const form = useForm({ defaultValues: { date: '2026-03-10', reason: '' } })
+  async function create() {
+    if (submissions.lose === 'create') {
+      submissions.lose = null
+      throw new TypeError('Failed to fetch')
+    }
+    await onCreated(submissions.draft)
+  }
   return (
-    <Form form={form} onSubmit={() => onCreated(submissions.draft)}>
+    <Form form={form} onSubmit={create}>
       <FormSection title="Thông tin nghỉ" compact>
         <DateField name="date" label="Từ ngày" required />
         <TextField name="reason" label="Lý do" required />
@@ -107,5 +114,56 @@ export const NotSent: Story = {
     await userEvent.click(await page.findByRole('button', { name: 'Tạo và xác nhận' }))
     await expect(await page.findByRole('heading', { name: 'NP-2026-00002' })).toBeVisible()
     await expect(await page.findByText(/^Đã tạo bản nháp nhưng chưa gửi được: Không tìm được người duyệt/)).toBeVisible()
+  },
+}
+
+// The first answer was lost, so trying again may return the draft made then, with its old values: it
+// is opened to be checked, never sent.
+export const RetryAfterLostCreate: Story = {
+  tags: ['!dev', '!autodocs'],
+  args: { send: 'primary' },
+  play: async ({ canvasElement }) => {
+    submissions.lose = 'create'
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.type(await page.findByRole('textbox', { name: /^Lý do/ }), 'Khám bệnh')
+    await userEvent.click(await page.findByRole('button', { name: 'Tạo và xác nhận' }))
+    await expect(await page.findByText(/^Không kết nối được tới máy chủ/)).toBeVisible()
+    await userEvent.click(page.getByRole('button', { name: 'Tạo và xác nhận' }))
+    await expect(await page.findByText(/^Lần tạo trước bị mất kết nối/)).toBeVisible()
+    await expect(submissions.sent).toBe(0)
+  },
+}
+
+// The answer to sending was lost: the page must not claim the document was not sent.
+export const LostSend: Story = {
+  tags: ['!dev', '!autodocs'],
+  args: { send: 'primary' },
+  play: async ({ canvasElement }) => {
+    submissions.lose = 'send'
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.type(await page.findByRole('textbox', { name: /^Lý do/ }), 'Khám bệnh')
+    await userEvent.click(await page.findByRole('button', { name: 'Tạo và xác nhận' }))
+    await expect(await page.findByText(/^Mất kết nối khi gửi nên chưa rõ kết quả/)).toBeVisible()
+    await expect(page.queryByText(/chưa gửi được/)).toBeNull()
+  },
+}
+
+let answer = () => {}
+
+// The form waits for the send button, so the footer never moves under the pointer.
+export const WaitsForTheButtons: Story = {
+  tags: ['!dev', '!autodocs'],
+  args: { send: 'secondary' },
+  beforeEach: () => {
+    submissions.ready = new Promise((resolve) => {
+      answer = resolve
+    })
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await expect(page.queryByRole('button', { name: 'Tạo bản nháp' })).toBeNull()
+    answer()
+    await expect(await page.findByRole('button', { name: 'Tạo bản nháp' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Tạo và xác nhận' })).toBeVisible()
   },
 }
