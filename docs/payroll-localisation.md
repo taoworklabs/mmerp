@@ -1355,11 +1355,10 @@ Công thức, quy tắc nhiều tầng, marketplace và chữ ký bundle, dimens
 | Giới hạn | Hiện nay | Xử lý ở |
 | --- | --- | --- |
 | Hai kỳ trả trong một tháng: mỗi bảng lương trừ đủ giảm trừ, thuế có thể khấu trừ thiếu | Cảnh báo `paid_same_month` | N8 |
-| Năm chuyển sang trả vào tháng sau có 11 lần trả, nên chỉ có 11 tháng giảm trừ | Ghi trong tài liệu | N8, sau khi trả lời K6 |
 | Bắt đầu dùng giữa chừng và trả vào tháng sau: không lập được tờ khai quý đầu | Từ chối, nêu tháng thiếu | N10 |
 | Ngày trả gợi ý theo bảng lương trước | Người dùng sửa được | N11 |
 
-**Không suy ra số tháng được giảm trừ từ số lần trả lương.** Thời gian làm việc, kỳ lương, ngày trả, kỳ tính thuế và quyền được giảm trừ là năm khái niệm riêng. Cách tính cụ thể thuộc gói quốc gia, và chỉ xây khi đã xác minh căn cứ pháp lý (K6).
+**Không suy ra số tháng được giảm trừ từ số lần trả lương.** Thời gian làm việc, kỳ lương, ngày trả, kỳ tính thuế và quyền được giảm trừ là năm khái niệm riêng. Quyết toán năm theo đúng nguyên tắc này: người ủy quyền được đủ 12 tháng cho bản thân dù làm chưa đủ năm hay năm có 11 lần trả, xem [products/hrm.md](../products/hrm.md#reports).
 
 N3 thiết kế cho N8 từ đầu: giảm trừ thuộc về *người nộp thuế trong một kỳ tính thuế*, không thuộc về một bảng lương.
 
@@ -1473,7 +1472,7 @@ Cần kế toán hoặc chuyên gia xác nhận **trước khi xây N2, N3 và N
 | K3 | Hợp đồng thứ hai có tính vào kinh phí công đoàn 2%? | Không |
 | K4 | Khoản hỗ trợ trả đều hằng tháng có phải đóng BHXH? Điều 31.1.b tính cả khoản bổ sung thường xuyên, ổn định [3] | HR chọn; cảnh báo khi không đánh dấu |
 | K5 | Chênh lệch bảo hiểm hồi tố: chỉ liệt kê để làm hồ sơ truy đóng, hay trừ luôn vào kỳ mở? | Chỉ liệt kê |
-| K6 | Năm chỉ có 11 lần trả lương: quyết toán được giảm trừ bản thân mấy tháng, theo căn cứ nào? | Chưa có; giữ cách tính hiện nay |
+| K6 | Năm chỉ có 11 lần trả lương: quyết toán được giảm trừ bản thân mấy tháng, theo căn cứ nào? | **Đã rõ:** đủ 12 tháng, Điều 48.1.b Nghị định 253/2026/NĐ-CP. Đã xây |
 
 ## Nguồn
 

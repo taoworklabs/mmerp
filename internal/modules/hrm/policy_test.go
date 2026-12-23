@@ -110,7 +110,7 @@ func TestMoveLegalParams(t *testing.T) {
 }
 
 // The bundle holds what a new database was seeded with: a customer who changed nothing
-// inherits the values they had.
+// inherits the values they had. What came since is no value of theirs.
 func TestBundleMatchesSeeds(t *testing.T) {
 	f := newFixture(t)
 	rows, _ := f.system.Query(f.admin, `SELECT key || ' ' || effective_from, value FROM hrm.legal_params`)
@@ -120,6 +120,9 @@ func TestBundleMatchesSeeds(t *testing.T) {
 	f.check(err)
 	p, err := f.hrm.Policy(f.admin)
 	f.check(err)
+	p.Values = slices.DeleteFunc(p.Values, func(v hrm.PolicyValue) bool {
+		return v.Key == "personal_deduction_months" || v.Key == "pit_authorisation_contract_months"
+	})
 	if len(p.Values) != len(seeded) || len(seeded) == 0 {
 		t.Errorf("%d values, %d seeded", len(p.Values), len(seeded))
 	}

@@ -12,19 +12,70 @@ FROM hrm.contracts c JOIN record.documents d ON d.id = c.id LEFT JOIN hrm.contra
 WHERE d.status = 'posted' AND d.legal_entity_id = @legal_entity_id AND c.employee_id = ANY(@ids::bigint[])
 ORDER BY c.employee_id, c.start_date, c.id;
 
--- name: PITAuthorisationCandidates :many
--- Everyone on a posted payroll of the legal entity paid in the year, whether on that of the
--- December period, and which legal entity, if any, they authorised for the year.
-SELECT e.id, e.code, e.full_name, EXISTS (
-    SELECT 1 FROM hrm.payroll_periods dp JOIN hrm.payroll_lines dl ON dl.payroll_id = dp.posted_payroll_id
-    WHERE dp.legal_entity_id = @legal_entity_id AND dp.period_start = make_date(@year::int, 12, 1) AND dl.employee_id = e.id)::bool AS december,
-  a.legal_entity_id AS authorised_to
-FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
-  JOIN hrm.employees e ON e.id = l.employee_id
-  LEFT JOIN hrm.pit_authorisations a ON a.employee_id = e.id AND a.year = @year::int
-WHERE pp.legal_entity_id = @legal_entity_id AND p.pay_date >= make_date(@year::int, 1, 1)
-  AND p.pay_date <= make_date(@year::int, 12, 31)
-GROUP BY e.id, a.legal_entity_id ORDER BY lower(e.code);
+-- name: PITFinalisedOn :many
+-- The day the legal entity finalises the year on, one row when someone authorised it; null for
+-- those recorded before it was asked.
+SELECT DISTINCT finalised_on FROM hrm.pit_authorisations WHERE legal_entity_id = $1 AND year = $2 ORDER BY 1;
+
+-- name: PITPeople :many
+-- Everyone the legal entity paid in the year, one row a person: the newest of their profiles it
+-- paid, all of those (profiles), who they authorised, and what is known on the day it finalises
+-- (finalised_on) of whether they may. A contract is long on its own term, from contract_months:
+-- those that follow one another are never added up.
+WITH RECURSIVE pays AS (
+    SELECT l.employee_id, pp.legal_entity_id, p.pay_date FROM hrm.payroll_periods pp
+      JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
+    WHERE p.pay_date BETWEEN make_date(@year::int, 1, 1) AND make_date(@year::int, 12, 31)
+), up (paid, id, previous_id) AS (
+    SELECT e.id, e.id, e.previous_id FROM hrm.employees e
+    WHERE e.id IN (SELECT y.employee_id FROM pays y WHERE y.legal_entity_id = @legal_entity_id::bigint)
+    UNION ALL
+    SELECT u.paid, e.id, e.previous_id FROM up u JOIN hrm.employees e ON e.id = u.previous_id
+), person AS (
+    SELECT u.id AS root, max(u.paid)::bigint AS id, array_agg(u.paid ORDER BY u.paid)::bigint[] AS profiles
+    FROM up u WHERE u.previous_id IS NULL GROUP BY u.id
+), every (root, id) AS (
+    SELECT n.root, n.root FROM person n
+    UNION ALL
+    SELECT v.root, e.id FROM every v JOIN hrm.employees e ON e.previous_id = v.id
+), pay AS (
+    SELECT v.root, count(DISTINCT date_trunc('month', y.pay_date)) FILTER (WHERE y.legal_entity_id = @legal_entity_id::bigint) AS months,
+      bool_or(y.legal_entity_id <> @legal_entity_id::bigint) AS elsewhere
+    FROM every v JOIN pays y ON y.employee_id = v.id GROUP BY v.root
+), authorised AS (
+    SELECT DISTINCT ON (v.root) v.root, a.finalised_on, a.other_income, a.arrived_month, a.review_reasons, a.review_note
+    FROM every v JOIN hrm.pit_authorisations a ON a.employee_id = v.id
+    WHERE a.year = @year::int AND a.legal_entity_id = @legal_entity_id::bigint ORDER BY v.root, a.employee_id DESC
+), other AS (
+    SELECT DISTINCT v.root FROM every v JOIN hrm.pit_authorisations a ON a.employee_id = v.id
+    WHERE a.year = @year::int AND a.legal_entity_id <> @legal_entity_id::bigint
+), profile AS (
+    SELECT v.root, e.id, e.hire_date <= @finalised_on::date AND (e.termination_date IS NULL OR e.termination_date >= @finalised_on::date) AS employed
+    FROM every v JOIN hrm.employees e ON e.id = v.id
+), contract AS (
+    SELECT p.root, d.legal_entity_id = @legal_entity_id::bigint AS here,
+      p.employed AND (c.end_date IS NULL OR c.end_date >= @finalised_on::date) AS current,
+      c.start_date <= make_date(@year::int, 12, 31) AND (c.end_date IS NULL OR c.end_date >= make_date(@year::int, 1, 1)) AS in_year,
+      c.end_date IS NULL OR c.end_date + 1 >= c.start_date + make_interval(months => @contract_months::int) AS long
+    FROM profile p JOIN hrm.contracts c ON c.employee_id = p.id AND c.parent_id IS NULL AND c.start_date <= @finalised_on::date
+      JOIN record.documents d ON d.id = c.id AND d.status = 'posted'
+), fact AS (
+    SELECT c.root, bool_or(c.here AND (c.in_year OR c.current)) AS contracted, bool_or(c.here AND c.in_year AND c.long) AS long_in_year,
+      bool_or(c.here AND c.current AND c.long) AS long_now, bool_or(c.here AND c.current) AS here_now, bool_or(NOT c.here AND c.current) AS elsewhere_now
+    FROM contract c GROUP BY c.root
+)
+SELECT e.id, e.code, e.full_name, n.profiles, y.months::int AS months_paid,
+  EXISTS (SELECT 1 FROM hrm.payroll_periods dp JOIN hrm.payroll_lines dl ON dl.payroll_id = dp.posted_payroll_id
+    WHERE dp.legal_entity_id = @legal_entity_id::bigint AND dp.period_start = make_date(@year::int, 12, 1) AND dl.employee_id = ANY(n.profiles))::bool AS december,
+  (a.root IS NOT NULL)::bool AS authorised, (o.root IS NOT NULL)::bool AS elsewhere,
+  a.finalised_on, a.other_income, a.arrived_month, coalesce(a.review_reasons, '{}')::text[] AS review_reasons, a.review_note,
+  y.elsewhere::bool AS paid_elsewhere,
+  EXISTS (SELECT 1 FROM profile p WHERE p.root = n.root AND p.employed)::bool AS employed,
+  coalesce(f.contracted, false)::bool AS contracted, coalesce(f.long_in_year, false)::bool AS long_in_year, coalesce(f.long_now, false)::bool AS long_now,
+  coalesce(f.elsewhere_now AND NOT f.here_now, false)::bool AS moved
+FROM person n JOIN hrm.employees e ON e.id = n.id JOIN pay y ON y.root = n.root
+  LEFT JOIN authorised a ON a.root = n.root LEFT JOIN other o ON o.root = n.root LEFT JOIN fact f ON f.root = n.root
+ORDER BY lower(e.code);
 
 -- name: PayDates :many
 -- Every payroll of the legal entity not cancelled, by period, with when it pays; posted is the
@@ -35,28 +86,11 @@ FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
 WHERE d.legal_entity_id = @legal_entity_id AND d.status <> 'cancelled'
 ORDER BY p.period_start, p.id;
 
--- name: PITAuthorisedByOtherProfile :many
--- The employees among @ids who authorised another legal entity for the year on another profile.
-WITH RECURSIVE earlier (employee_id, id) AS (
-    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = ANY(@ids::bigint[]) AND e.previous_id IS NOT NULL
-    UNION ALL
-    SELECT x.employee_id, p.previous_id FROM earlier x JOIN hrm.employees p ON p.id = x.id WHERE p.previous_id IS NOT NULL
-), later (employee_id, id) AS (
-    SELECT n.previous_id, n.id FROM hrm.employees n WHERE n.previous_id = ANY(@ids::bigint[])
-    UNION ALL
-    SELECT x.employee_id, n.id FROM later x JOIN hrm.employees n ON n.previous_id = x.id
-), other (employee_id, id) AS (
-    SELECT * FROM earlier UNION ALL SELECT * FROM later
-)
-SELECT DISTINCT o.employee_id::bigint AS employee_id FROM other o JOIN hrm.pit_authorisations a ON a.employee_id = o.id
-WHERE a.year = @year::int AND a.legal_entity_id <> @legal_entity_id::bigint;
-
--- name: PITAuthorised :many
-SELECT employee_id FROM hrm.pit_authorisations WHERE legal_entity_id = $1 AND year = $2;
-
 -- name: DeletePITAuthorisations :exec
 DELETE FROM hrm.pit_authorisations WHERE legal_entity_id = $1 AND year = $2;
 
 -- name: InsertPITAuthorisations :exec
-INSERT INTO hrm.pit_authorisations (employee_id, year, legal_entity_id)
-SELECT unnest(@employee_ids::bigint[]), @year::int, @legal_entity_id;
+-- One element a person: arrived_months 0 and review_notes empty for none, review_reasons joined by commas.
+INSERT INTO hrm.pit_authorisations (employee_id, year, legal_entity_id, finalised_on, other_income, arrived_month, review_reasons, review_note)
+SELECT unnest(@employee_ids::bigint[]), @year::int, @legal_entity_id, @finalised_on::date, unnest(@other_incomes::text[]),
+  nullif(unnest(@arrived_months::int[]), 0), string_to_array(unnest(@review_reasons::text[]), ','), nullif(unnest(@review_notes::text[]), '');

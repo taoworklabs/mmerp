@@ -2,12 +2,12 @@
   "format": 1,
   "publisher": "mmerp",
   "country": "vn",
-  "revision": "2026-12",
+  "revision": "2026-12.2",
   "capabilities": {
     "payroll_calculation": {"support": "partial", "missing": "bonuses, payments outside the monthly payroll"},
     "taxation": {"support": "partial", "missing": "non-residents, contracts under 3 months, pay after leaving"},
     "statutory_contributions": {"support": "partial", "missing": "several employers, contracts not insured, the floor of the insured salary"},
-    "annual_reconciliation": {"support": "partial", "missing": "income of two profiles of one person"},
+    "annual_reconciliation": {"support": "partial", "missing": "income from two legal entities, charity, medical and education deductions"},
     "statutory_reporting": {"support": "partial", "missing": "withholding certificates"},
     "leave": {"support": "partial", "missing": "long unpaid leave does not reduce accrual"},
     "termination_benefits": {"support": "partial", "missing": "a termination entered after its month was paid"},
@@ -30,6 +30,8 @@
     {"id": "vn.union_employer", "kind": "rate", "from": "2026-01-01", "value": "0.02", "basis": "Luật Công đoàn 2024, Điều 29"},
     {"id": "vn.insurance_cap_multiplier", "kind": "number", "from": "2026-01-01", "value": "20"},
     {"id": "vn.personal_deduction", "kind": "amount", "from": "2026-01-01", "value": "15500000", "basis": "Nghị quyết 110/2025/UBTVQH15"},
+    {"id": "vn.personal_deduction_months", "kind": "number", "from": "2026-01-01", "value": "12", "basis": "Nghị định 253/2026/NĐ-CP, Điều 48.1.b", "use": "annual"},
+    {"id": "vn.pit_authorisation_contract_months", "kind": "number", "from": "2026-01-01", "value": "3", "basis": "Nghị định 253/2026/NĐ-CP, Điều 51.2.a", "use": "annual"},
     {"id": "vn.dependent_deduction", "kind": "amount", "from": "2026-01-01", "value": "6200000", "basis": "Nghị quyết 110/2025/UBTVQH15"},
     {
       "id": "vn.pit_brackets",

@@ -26,140 +26,196 @@ func (q *Queries) DeletePITAuthorisations(ctx context.Context, arg DeletePITAuth
 }
 
 const insertPITAuthorisations = `-- name: InsertPITAuthorisations :exec
-INSERT INTO hrm.pit_authorisations (employee_id, year, legal_entity_id)
-SELECT unnest($1::bigint[]), $2::int, $3
+INSERT INTO hrm.pit_authorisations (employee_id, year, legal_entity_id, finalised_on, other_income, arrived_month, review_reasons, review_note)
+SELECT unnest($1::bigint[]), $2::int, $3, $4::date, unnest($5::text[]),
+  nullif(unnest($6::int[]), 0), string_to_array(unnest($7::text[]), ','), nullif(unnest($8::text[]), '')
 `
 
 type InsertPITAuthorisationsParams struct {
 	EmployeeIds   []int64
 	Year          int32
 	LegalEntityID int64
+	FinalisedOn   pgtype.Date
+	OtherIncomes  []string
+	ArrivedMonths []int32
+	ReviewReasons []string
+	ReviewNotes   []string
 }
 
+// One element a person: arrived_months 0 and review_notes empty for none, review_reasons joined by commas.
 func (q *Queries) InsertPITAuthorisations(ctx context.Context, arg InsertPITAuthorisationsParams) error {
-	_, err := q.db.Exec(ctx, insertPITAuthorisations, arg.EmployeeIds, arg.Year, arg.LegalEntityID)
+	_, err := q.db.Exec(ctx, insertPITAuthorisations,
+		arg.EmployeeIds,
+		arg.Year,
+		arg.LegalEntityID,
+		arg.FinalisedOn,
+		arg.OtherIncomes,
+		arg.ArrivedMonths,
+		arg.ReviewReasons,
+		arg.ReviewNotes,
+	)
 	return err
 }
 
-const pITAuthorisationCandidates = `-- name: PITAuthorisationCandidates :many
-SELECT e.id, e.code, e.full_name, EXISTS (
-    SELECT 1 FROM hrm.payroll_periods dp JOIN hrm.payroll_lines dl ON dl.payroll_id = dp.posted_payroll_id
-    WHERE dp.legal_entity_id = $1 AND dp.period_start = make_date($2::int, 12, 1) AND dl.employee_id = e.id)::bool AS december,
-  a.legal_entity_id AS authorised_to
-FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
-  JOIN hrm.employees e ON e.id = l.employee_id
-  LEFT JOIN hrm.pit_authorisations a ON a.employee_id = e.id AND a.year = $2::int
-WHERE pp.legal_entity_id = $1 AND p.pay_date >= make_date($2::int, 1, 1)
-  AND p.pay_date <= make_date($2::int, 12, 31)
-GROUP BY e.id, a.legal_entity_id ORDER BY lower(e.code)
+const pITFinalisedOn = `-- name: PITFinalisedOn :many
+SELECT DISTINCT finalised_on FROM hrm.pit_authorisations WHERE legal_entity_id = $1 AND year = $2 ORDER BY 1
 `
 
-type PITAuthorisationCandidatesParams struct {
+type PITFinalisedOnParams struct {
 	LegalEntityID int64
 	Year          int32
 }
 
-type PITAuthorisationCandidatesRow struct {
-	ID           int64
-	Code         string
-	FullName     string
-	December     bool
-	AuthorisedTo pgtype.Int8
-}
-
-// Everyone on a posted payroll of the legal entity paid in the year, whether on that of the
-// December period, and which legal entity, if any, they authorised for the year.
-func (q *Queries) PITAuthorisationCandidates(ctx context.Context, arg PITAuthorisationCandidatesParams) ([]PITAuthorisationCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, pITAuthorisationCandidates, arg.LegalEntityID, arg.Year)
+// The day the legal entity finalises the year on, one row when someone authorised it; null for
+// those recorded before it was asked.
+func (q *Queries) PITFinalisedOn(ctx context.Context, arg PITFinalisedOnParams) ([]pgtype.Date, error) {
+	rows, err := q.db.Query(ctx, pITFinalisedOn, arg.LegalEntityID, arg.Year)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []PITAuthorisationCandidatesRow
+	var items []pgtype.Date
 	for rows.Next() {
-		var i PITAuthorisationCandidatesRow
+		var finalised_on pgtype.Date
+		if err := rows.Scan(&finalised_on); err != nil {
+			return nil, err
+		}
+		items = append(items, finalised_on)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pITPeople = `-- name: PITPeople :many
+WITH RECURSIVE pays AS (
+    SELECT l.employee_id, pp.legal_entity_id, p.pay_date FROM hrm.payroll_periods pp
+      JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
+    WHERE p.pay_date BETWEEN make_date($2::int, 1, 1) AND make_date($2::int, 12, 31)
+), up (paid, id, previous_id) AS (
+    SELECT e.id, e.id, e.previous_id FROM hrm.employees e
+    WHERE e.id IN (SELECT y.employee_id FROM pays y WHERE y.legal_entity_id = $1::bigint)
+    UNION ALL
+    SELECT u.paid, e.id, e.previous_id FROM up u JOIN hrm.employees e ON e.id = u.previous_id
+), person AS (
+    SELECT u.id AS root, max(u.paid)::bigint AS id, array_agg(u.paid ORDER BY u.paid)::bigint[] AS profiles
+    FROM up u WHERE u.previous_id IS NULL GROUP BY u.id
+), every (root, id) AS (
+    SELECT n.root, n.root FROM person n
+    UNION ALL
+    SELECT v.root, e.id FROM every v JOIN hrm.employees e ON e.previous_id = v.id
+), pay AS (
+    SELECT v.root, count(DISTINCT date_trunc('month', y.pay_date)) FILTER (WHERE y.legal_entity_id = $1::bigint) AS months,
+      bool_or(y.legal_entity_id <> $1::bigint) AS elsewhere
+    FROM every v JOIN pays y ON y.employee_id = v.id GROUP BY v.root
+), authorised AS (
+    SELECT DISTINCT ON (v.root) v.root, a.finalised_on, a.other_income, a.arrived_month, a.review_reasons, a.review_note
+    FROM every v JOIN hrm.pit_authorisations a ON a.employee_id = v.id
+    WHERE a.year = $2::int AND a.legal_entity_id = $1::bigint ORDER BY v.root, a.employee_id DESC
+), other AS (
+    SELECT DISTINCT v.root FROM every v JOIN hrm.pit_authorisations a ON a.employee_id = v.id
+    WHERE a.year = $2::int AND a.legal_entity_id <> $1::bigint
+), profile AS (
+    SELECT v.root, e.id, e.hire_date <= $3::date AND (e.termination_date IS NULL OR e.termination_date >= $3::date) AS employed
+    FROM every v JOIN hrm.employees e ON e.id = v.id
+), contract AS (
+    SELECT p.root, d.legal_entity_id = $1::bigint AS here,
+      p.employed AND (c.end_date IS NULL OR c.end_date >= $3::date) AS current,
+      c.start_date <= make_date($2::int, 12, 31) AND (c.end_date IS NULL OR c.end_date >= make_date($2::int, 1, 1)) AS in_year,
+      c.end_date IS NULL OR c.end_date + 1 >= c.start_date + make_interval(months => $4::int) AS long
+    FROM profile p JOIN hrm.contracts c ON c.employee_id = p.id AND c.parent_id IS NULL AND c.start_date <= $3::date
+      JOIN record.documents d ON d.id = c.id AND d.status = 'posted'
+), fact AS (
+    SELECT c.root, bool_or(c.here AND (c.in_year OR c.current)) AS contracted, bool_or(c.here AND c.in_year AND c.long) AS long_in_year,
+      bool_or(c.here AND c.current AND c.long) AS long_now, bool_or(c.here AND c.current) AS here_now, bool_or(NOT c.here AND c.current) AS elsewhere_now
+    FROM contract c GROUP BY c.root
+)
+SELECT e.id, e.code, e.full_name, n.profiles, y.months::int AS months_paid,
+  EXISTS (SELECT 1 FROM hrm.payroll_periods dp JOIN hrm.payroll_lines dl ON dl.payroll_id = dp.posted_payroll_id
+    WHERE dp.legal_entity_id = $1::bigint AND dp.period_start = make_date($2::int, 12, 1) AND dl.employee_id = ANY(n.profiles))::bool AS december,
+  (a.root IS NOT NULL)::bool AS authorised, (o.root IS NOT NULL)::bool AS elsewhere,
+  a.finalised_on, a.other_income, a.arrived_month, coalesce(a.review_reasons, '{}')::text[] AS review_reasons, a.review_note,
+  y.elsewhere::bool AS paid_elsewhere,
+  EXISTS (SELECT 1 FROM profile p WHERE p.root = n.root AND p.employed)::bool AS employed,
+  coalesce(f.contracted, false)::bool AS contracted, coalesce(f.long_in_year, false)::bool AS long_in_year, coalesce(f.long_now, false)::bool AS long_now,
+  coalesce(f.elsewhere_now AND NOT f.here_now, false)::bool AS moved
+FROM person n JOIN hrm.employees e ON e.id = n.id JOIN pay y ON y.root = n.root
+  LEFT JOIN authorised a ON a.root = n.root LEFT JOIN other o ON o.root = n.root LEFT JOIN fact f ON f.root = n.root
+ORDER BY lower(e.code)
+`
+
+type PITPeopleParams struct {
+	LegalEntityID  int64
+	Year           int32
+	FinalisedOn    pgtype.Date
+	ContractMonths int32
+}
+
+type PITPeopleRow struct {
+	ID            int64
+	Code          string
+	FullName      string
+	Profiles      []int64
+	MonthsPaid    int32
+	December      bool
+	Authorised    bool
+	Elsewhere     bool
+	FinalisedOn   pgtype.Date
+	OtherIncome   pgtype.Text
+	ArrivedMonth  pgtype.Int4
+	ReviewReasons []string
+	ReviewNote    pgtype.Text
+	PaidElsewhere bool
+	Employed      bool
+	Contracted    bool
+	LongInYear    bool
+	LongNow       bool
+	Moved         bool
+}
+
+// Everyone the legal entity paid in the year, one row a person: the newest of their profiles it
+// paid, all of those (profiles), who they authorised, and what is known on the day it finalises
+// (finalised_on) of whether they may. A contract is long on its own term, from contract_months:
+// those that follow one another are never added up.
+func (q *Queries) PITPeople(ctx context.Context, arg PITPeopleParams) ([]PITPeopleRow, error) {
+	rows, err := q.db.Query(ctx, pITPeople,
+		arg.LegalEntityID,
+		arg.Year,
+		arg.FinalisedOn,
+		arg.ContractMonths,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PITPeopleRow
+	for rows.Next() {
+		var i PITPeopleRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Code,
 			&i.FullName,
+			&i.Profiles,
+			&i.MonthsPaid,
 			&i.December,
-			&i.AuthorisedTo,
+			&i.Authorised,
+			&i.Elsewhere,
+			&i.FinalisedOn,
+			&i.OtherIncome,
+			&i.ArrivedMonth,
+			&i.ReviewReasons,
+			&i.ReviewNote,
+			&i.PaidElsewhere,
+			&i.Employed,
+			&i.Contracted,
+			&i.LongInYear,
+			&i.LongNow,
+			&i.Moved,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const pITAuthorised = `-- name: PITAuthorised :many
-SELECT employee_id FROM hrm.pit_authorisations WHERE legal_entity_id = $1 AND year = $2
-`
-
-type PITAuthorisedParams struct {
-	LegalEntityID int64
-	Year          int32
-}
-
-func (q *Queries) PITAuthorised(ctx context.Context, arg PITAuthorisedParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, pITAuthorised, arg.LegalEntityID, arg.Year)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []int64
-	for rows.Next() {
-		var employee_id int64
-		if err := rows.Scan(&employee_id); err != nil {
-			return nil, err
-		}
-		items = append(items, employee_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const pITAuthorisedByOtherProfile = `-- name: PITAuthorisedByOtherProfile :many
-WITH RECURSIVE earlier (employee_id, id) AS (
-    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = ANY($3::bigint[]) AND e.previous_id IS NOT NULL
-    UNION ALL
-    SELECT x.employee_id, p.previous_id FROM earlier x JOIN hrm.employees p ON p.id = x.id WHERE p.previous_id IS NOT NULL
-), later (employee_id, id) AS (
-    SELECT n.previous_id, n.id FROM hrm.employees n WHERE n.previous_id = ANY($3::bigint[])
-    UNION ALL
-    SELECT x.employee_id, n.id FROM later x JOIN hrm.employees n ON n.previous_id = x.id
-), other (employee_id, id) AS (
-    SELECT employee_id, id FROM earlier UNION ALL SELECT employee_id, id FROM later
-)
-SELECT DISTINCT o.employee_id::bigint AS employee_id FROM other o JOIN hrm.pit_authorisations a ON a.employee_id = o.id
-WHERE a.year = $1::int AND a.legal_entity_id <> $2::bigint
-`
-
-type PITAuthorisedByOtherProfileParams struct {
-	Year          int32
-	LegalEntityID int64
-	Ids           []int64
-}
-
-// The employees among @ids who authorised another legal entity for the year on another profile.
-func (q *Queries) PITAuthorisedByOtherProfile(ctx context.Context, arg PITAuthorisedByOtherProfileParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, pITAuthorisedByOtherProfile, arg.Year, arg.LegalEntityID, arg.Ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []int64
-	for rows.Next() {
-		var employee_id int64
-		if err := rows.Scan(&employee_id); err != nil {
-			return nil, err
-		}
-		items = append(items, employee_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

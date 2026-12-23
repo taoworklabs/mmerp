@@ -245,7 +245,7 @@ func TestAuthorisationsByPayDate(t *testing.T) {
 	f.timesheet(f.a, "2026-12", map[int64][]string{f.emp: full("2026-12"), late: full("2026-12")})
 	f.check(f.send(f.paidOn("2026-12", "2027-01-05")))
 	people := func(year int) string {
-		a, err := f.hrm.PITAuthorisations(f.rep, f.c, year)
+		a, err := f.hrm.PITAuthorisations(f.rep, f.c, year, nil)
 		f.check(err)
 		var out []string
 		for _, p := range a.People {
