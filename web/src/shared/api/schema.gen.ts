@@ -4818,7 +4818,10 @@ export interface components {
             /** @enum {string} */
             status: "active" | "terminated";
             termination: components["schemas"]["TerminationRef"];
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Last day employed; one still to come reads null without hrm.termination.view at the unit
+             */
             termination_date: string | null;
             transfer: components["schemas"]["EmployeeTransferRef"];
             /** @description Login of the linked account */
@@ -4872,7 +4875,10 @@ export interface components {
             phone: string | null;
             /** @enum {string} */
             status: "active" | "terminated";
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Last day employed; one still to come reads null without hrm.termination.view at the unit
+             */
             termination_date: string | null;
         };
         EmployeePatch: {
@@ -5039,7 +5045,10 @@ export interface components {
             org_unit_id: number;
             phone: string | null;
             sensitive?: components["schemas"]["SensitiveValues"];
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Last day employed; one still to come reads null without hrm.termination.view at the unit
+             */
             termination_date: string | null;
             /** @description Login of the linked account */
             user_login: string | null;
@@ -6324,7 +6333,10 @@ export interface components {
              */
             previous_id?: number;
             sensitive?: components["schemas"]["SensitiveValues"];
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Last day employed; one still to come reads null without hrm.termination.view at the unit
+             */
             termination_date: string | null;
             /** @description Login of the linked account */
             user_login: string | null;
@@ -9658,7 +9670,7 @@ export interface components {
             /** Format: int64 */
             org_unit_id: number;
             org_unit_name: string;
-            /** @description The last day of the span; null while it goes on */
+            /** @description The last day of the span; null while it goes on, and for a last day employed still to come without hrm.termination.view */
             to_date: string | null;
             transfer: components["schemas"]["EmployeeTransferRef"];
         };

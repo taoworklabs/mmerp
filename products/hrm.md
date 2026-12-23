@@ -484,6 +484,8 @@ The system does not collect health information. A leave request's `reason` is pl
 
 Dedicated view permissions: `hrm.employee.sensitive` (role `sensitive_viewer`) for sensitive fields of profiles and dependants; `hrm.salary.view` (role `payroll`) for every per-person amount: contract amounts, payroll lines and adjustments; calculating and exporting payrolls also need this permission. The `payroll_viewer` role only sees payroll totals by department, not anyone's amounts. An employee reads their own payslips (posted payrolls only) without these permissions; every such read is audited, and amounts never enter the audit data.
 
+Who is about to leave is known only with `hrm.termination.view` at the employee's unit. Without it, a last day still to come is left out of the employee list and profile, the work history, the profile's history (a termination since cancelled included) and the Excel export; the status stays "active" as for anyone else. A last day already past shows to whoever may view the employee. An export file holding such a date downloads only while the actor may still know it.
+
 **Copies of salary data** are protected like the original:
 
 | Where | Protection |

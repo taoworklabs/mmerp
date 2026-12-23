@@ -16,7 +16,7 @@ type EmployeeFields struct {
 	ManagerID       *int64  `json:"manager_id"`
 	UserLogin       *string `json:"user_login" maxLength:"200" doc:"Login of the linked account"`
 	HireDate        string  `json:"hire_date" format:"date"`
-	TerminationDate *string `json:"termination_date" format:"date"`
+	TerminationDate *string `json:"termination_date" format:"date" doc:"Last day employed; one still to come reads null without hrm.termination.view at the unit"`
 	// Ordinary personal data; the ID and account numbers themselves are sensitive.
 	NationalIDIssuedOn  *string `json:"national_id_issued_on" format:"date"`
 	NationalIDIssuedBy  *string `json:"national_id_issued_by" maxLength:"200"`
@@ -142,7 +142,7 @@ type EmployeeListItem struct {
 	Email           *string `json:"email"`
 	Phone           *string `json:"phone"`
 	HireDate        string  `json:"hire_date" format:"date"`
-	TerminationDate *string `json:"termination_date" format:"date"`
+	TerminationDate *string `json:"termination_date" format:"date" doc:"Last day employed; one still to come reads null without hrm.termination.view at the unit"`
 	Status          string  `json:"status" enum:"active,terminated"`
 }
 

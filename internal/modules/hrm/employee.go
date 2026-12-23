@@ -46,11 +46,11 @@ func (s *Service) Employees(ctx context.Context, f EmployeeFilter) (EmployeeList
 	if err != nil {
 		return out, err
 	}
-	today, err := s.d.Setting.Today(ctx)
+	l, err := s.leaving(ctx)
 	if err != nil {
 		return out, err
 	}
-	page, err := employeeList.Run(ctx, employeeQuery(sc, f, today))
+	page, err := employeeList.Run(ctx, employeeQuery(sc, f, l.today))
 	if err != nil {
 		return out, err
 	}
@@ -58,8 +58,8 @@ func (s *Service) Employees(ctx context.Context, f EmployeeFilter) (EmployeeList
 	for _, r := range page.Items {
 		out.Items = append(out.Items, EmployeeListItem{
 			ID: r.ID, Code: r.Code, FullName: r.FullName, OrgUnitID: r.OrgUnitID, OrgUnitName: r.OrgUnitName, JobTitleName: platform.TextPtr(r.JobTitleName),
-			Email: platform.TextPtr(r.Email), Phone: platform.TextPtr(r.Phone), HireDate: *platform.DatePtr(r.HireDate), TerminationDate: platform.DatePtr(r.TerminationDate),
-			Status: status(r.TerminationDate, today),
+			Email: platform.TextPtr(r.Email), Phone: platform.TextPtr(r.Phone), HireDate: *platform.DatePtr(r.HireDate), TerminationDate: l.date(r.OrgUnitID, r.TerminationDate),
+			Status: status(r.TerminationDate, l.today),
 		})
 	}
 	return out, nil
@@ -143,12 +143,12 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 	if err != nil {
 		return Employee{}, err
 	}
-	today, err := s.d.Setting.Today(ctx)
+	l, err := s.leaving(ctx)
 	if err != nil {
 		return Employee{}, err
 	}
 	var transfer *EmployeeTransferRef
-	if status(e.TerminationDate, today) == "active" {
+	if status(e.TerminationDate, l.today) == "active" {
 		if transfer, actions, err = s.employeeTransfer(ctx, e.ID, e.OrgUnitID, actions); err != nil {
 			return Employee{}, err
 		}
@@ -163,7 +163,7 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 		if err != nil {
 			return Employee{}, err
 		}
-		r, err := store.CurrentContract.Run(ctx, store.CurrentContractParams{EmployeeID: id, At: today, AllUnits: sc.All, Units: sc.Units})
+		r, err := store.CurrentContract.Run(ctx, store.CurrentContractParams{EmployeeID: id, At: l.today, AllUnits: sc.All, Units: sc.Units})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return Employee{}, err
 		}
@@ -177,11 +177,11 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 			FullName: e.FullName, DateOfBirth: platform.DatePtr(e.DateOfBirth), Gender: platform.TextPtr(e.Gender),
 			Phone: platform.TextPtr(e.Phone), Email: platform.TextPtr(e.Email), Address: platform.TextPtr(e.Address), OrgUnitID: e.OrgUnitID,
 			JobTitleID: platform.Int8Ptr(e.JobTitleID), ManagerID: platform.Int8Ptr(e.ManagerID), UserLogin: platform.TextPtr(e.UserLogin), HireDate: *platform.DatePtr(e.HireDate),
-			TerminationDate:    platform.DatePtr(e.TerminationDate),
+			TerminationDate:    l.date(e.OrgUnitID, e.TerminationDate),
 			NationalIDIssuedOn: platform.DatePtr(e.NationalIDIssuedOn), NationalIDIssuedBy: platform.TextPtr(e.NationalIDIssuedBy), NationalIDExpiresOn: platform.DatePtr(e.NationalIDExpiresOn), BankName: platform.TextPtr(e.BankName), EmergencyName: platform.TextPtr(e.EmergencyName), EmergencyRelation: platform.TextPtr(e.EmergencyRelation), EmergencyPhone: platform.TextPtr(e.EmergencyPhone),
 		},
 		ShiftTypeID: platform.Int8Ptr(e.ShiftTypeID), AttendanceCode: platform.TextPtr(e.AttendanceCode),
-		OrgUnitName: e.OrgUnitName, JobTitleName: platform.TextPtr(e.JobTitleName), ManagerCode: platform.TextPtr(e.ManagerCode), ManagerName: platform.TextPtr(e.ManagerName), Status: status(e.TerminationDate, today),
+		OrgUnitName: e.OrgUnitName, JobTitleName: platform.TextPtr(e.JobTitleName), ManagerCode: platform.TextPtr(e.ManagerCode), ManagerName: platform.TextPtr(e.ManagerName), Status: status(e.TerminationDate, l.today),
 		Sensitive: SensitivePresence{
 			NationalID: e.NationalID != nil, SocialInsuranceNo: e.SocialInsuranceNo != nil,
 			TaxCode: e.TaxCode != nil, BankAccount: e.BankAccount != nil,

@@ -1145,6 +1145,12 @@ func (s *Service) entries(ctx context.Context, ref Ref) ([]timedEntry, error) {
 	if err != nil {
 		return nil, err
 	}
+	var hidden []string
+	if t := s.types[ref.Type]; t.HistoryHides != nil {
+		if hidden, err = t.HistoryHides(ctx, ref.ID); err != nil {
+			return nil, err
+		}
+	}
 	allowed := map[Action]bool{}
 	out := make([]timedEntry, 0, len(rows))
 	for _, r := range rows {
@@ -1165,6 +1171,13 @@ func (s *Service) entries(ctx context.Context, ref Ref) ([]timedEntry, error) {
 			}
 		}
 		if changes, ok := e.Data["changes"].(map[string]any); ok {
+			before := len(changes)
+			for _, field := range hidden {
+				delete(changes, field)
+			}
+			if len(changes) == 0 && before > 0 {
+				continue
+			}
 			for _, c := range changes {
 				if c, ok := c.(map[string]any); ok && c["sensitive"] == true {
 					c["old"], c["new"] = nil, nil
