@@ -1,6 +1,6 @@
 import type { PendingDoc, Rule, Start } from '@/shared/api/accounting'
 import type { Column } from '@/shared/ui/DataTable'
-import type { Maybe, MoneyData, StateLook } from '@/shared/ui/value'
+import type { Maybe, MoneyData } from '@/shared/ui/value'
 import { defineActive, defineEntity, defineState, dong } from '@/shared/value'
 
 export const account = defineEntity({ identity: 'code-first' })
@@ -23,13 +23,11 @@ export const startState = defineState<StartState>({
 })
 export const startStateOf = (s: Pick<Start, 'fixed' | 'start_date'>): StartState => (s.fixed ? 'fixed' : s.start_date ? 'open' : 'unset')
 
-// The document stays out of the ledger until someone acts, whoever is looking.
-const stuck = (tone: StateLook['tone'], label: string): StateLook => ({ label, tone, waits: true, mine: label })
 export const pendingReason = defineState<PendingDoc['reason']>({
   queued: { label: 'accounting.pending.reason_queued', tone: 'info' },
-  unmapped: stuck('warning', 'accounting.pending.reason_unmapped'),
-  unbalanced: stuck('danger', 'accounting.pending.reason_unbalanced'),
-  too_large: stuck('danger', 'accounting.pending.reason_too_large'),
+  unmapped: { label: 'accounting.pending.reason_unmapped', tone: 'warning' },
+  unbalanced: { label: 'accounting.pending.reason_unbalanced', tone: 'danger' },
+  too_large: { label: 'accounting.pending.reason_too_large', tone: 'danger' },
 })
 
 // entrySide is one side of an entry's line. A line books on one side only: the other has no amount,

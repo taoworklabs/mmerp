@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { DotLabel } from '@/shared/ui/DotLabel'
 import { StatusBadge, type StatusTone } from '@/shared/ui/StatusBadge'
 
 export type DocStatus = 'draft' | 'pending_approval' | 'posted' | 'cancelled'
@@ -13,10 +12,9 @@ export function useStatusLabel() {
   return (docType: string, status: string) => t(`${docType}.status.${status}`, { defaultValue: t(`shared.document.status.${status}`) })
 }
 
-// DocumentStatus is a document's status on its own page; where another record names it, among others,
-// brief shows a badge only while it waits for someone.
-export function DocumentStatus({ docType, status, brief }: { docType: string; status: DocStatus; brief?: boolean }) {
+// DocumentStatus is a status by itself, of no document in particular (one an entry of the history
+// names). A document's own is DocumentState, which knows whose move it is.
+export function DocumentStatus({ docType, status }: { docType: string; status: DocStatus }) {
   const label = useStatusLabel()
-  if (brief && status !== 'pending_approval') return <DotLabel tone={tone[status]}>{label(docType, status)}</DotLabel>
   return <StatusBadge tone={tone[status]}>{label(docType, status)}</StatusBadge>
 }

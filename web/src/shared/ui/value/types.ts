@@ -31,14 +31,14 @@ export type Maybe<V> = V | null | Missing
 
 export type Severity = 'warning' | 'critical'
 
-// StateLook is how one state of a lifecycle reads. One that waits for someone also says how it reads
-// to who must act.
-export type StateLook = { label: string; tone: StatusTone; icon?: Icon } & ({ waits?: undefined; mine?: undefined } | { waits: true; mine: string })
+// StateLook is how one state of a lifecycle reads. mine is how it reads to who must act, for one that
+// waits for someone.
+export type StateLook = { label: string; tone: StatusTone; icon?: Icon; mine?: string }
 
 // StateData is a record's state, and what is true of it for this record and this viewer.
 export type StateData<S extends string> = {
   state: S
-  // Whose move it is, as the API says; left out when not known, so a state that waits still stands out.
+  // Whose move it is, as the API says; left out when not known.
   action?: 'me' | 'others'
   // Something wrong or due, judged and worded by the module.
   notice?: { severity: Severity; text: string; icon?: Icon }

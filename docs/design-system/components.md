@@ -78,20 +78,21 @@ Where each one goes, and how many per place: `actions.md`.
 
 | Component | Use |
 | --- | --- |
-| `DocumentStatus` (`shared/document`) | On the document's own page, and `brief` (a badge only while it waits) where another record names it: a document's `draft` / `pending_approval` / `posted` / `cancelled`. Colours are fixed: neutral, warning, success, danger. A document type may rename the label (`<doc_type>.status.<status>`), never recolour it |
+| `DocumentState` (`shared/document`) | A document's `draft` / `pending_approval` / `posted` / `cancelled`, on its own page and preview (`place="detail"`) and where another record names it. Colours are fixed: neutral, warning, success, danger. A document type may rename the label (`<doc_type>.status.<status>`), never recolour it |
+| `DocumentStatus` (`shared/document`) | A status by itself, of no document in particular: one a history entry names |
 | `StatusBadge tone=…` (`shared/ui/StatusBadge`) | A mark that is no state, in a table or a form: `success`, `neutral`, `info`, `warning`, `danger` |
 
-Both render a tinted badge: 20px tall, 12px text, weight 500, radius 4, sentence case, no dot; `StatusBadge` takes an `icon` where the state asks for attention. The label always names the state. The badge is a `span`, so it may sit inside a sentence (the activity feed's "moved to Pending"). How far a document has come (delivered, invoiced, paid) is a `defineProgress` value: an empty, half or full ring and "Chưa", "Một phần", "Đủ", named by the column's heading or the field's label, and by itself elsewhere ("Giao hàng: Một phần"). The stage is the API's, never worked out from figures. Only a posted document has progress; one with none of it says so ("Không cần"). What is no stage (a quotation ordered) is a state, in `neutral` or `info`, so the four document colours keep their meaning.
+All render one badge, the same in a table as on a page: 20px tall, 12px text, weight 500, radius 4, sentence case, a barely tinted ground (step 0 of the tone's ramp) inside a clear edge (step 3; gray 4); `StatusBadge` takes an `icon` where the state asks for attention. The label always names the state. The badge is a `span`, so it may sit inside a sentence (the activity feed's "moved to Pending"). How far a document has come (delivered, invoiced, paid) is a `defineProgress` value: an empty, half or full ring and "Chưa", "Một phần", "Đủ", named by the column's heading or the field's label, and by itself elsewhere ("Giao hàng: Một phần"). The stage is the API's, never worked out from figures. Only a posted document has progress; one with none of it says so ("Không cần"). What is no stage (a quotation ordered) is a state, in `neutral` or `info`, so the four document colours keep their meaning.
 
-A table says a state through its definition (`defineState`, `@/shared/value`), which decides between a dot and a badge:
+A state is said through its definition (`defineState`, `@/shared/value`), which gives its words and its tone:
 
 | The state | In a table, or on a line under a title | On the record's own page |
 | --- | --- | --- |
-| Asks nothing of anyone (at work, cancelled, waiting for someone else) | `DotLabel`: a dot and its name | A badge |
-| Waits for the viewer, or for someone not known | A badge; to the viewer in words of its own ("Chờ bạn duyệt") | A badge; a document's says "Chờ duyệt" to everyone, whom it waits on being in the popover behind it |
-| Carries a notice the module judged (`warning`, `critical`) | The notice's own badge with an icon, first when critical; an action asked of the viewer stays beside it | Both |
+| Any | Its badge | The same badge |
+| Waits for the viewer | The same badge, in words of its own ("Chờ bạn duyệt") | The same |
+| Carries a notice the module judged (`warning`, `critical`) | The notice's own badge with an icon stands for it; an action asked of the viewer stays beside it | Both |
 
-A document's list takes its status column from `useStatusColumn(docType)` (`shared/document`); a type whose posted documents go further (a quotation ordered) builds its own from `documentLooks` and `documentStateOf`. The approvals inbox tells whose move it is. A request to cancel leaves the document posted, so its approver sees "Chờ bạn duyệt hủy" as a notice. While the inbox is not known, a pending document keeps its badge.
+A document's list takes its status column from `useStatusColumn(docType)` (`shared/document`); a type whose posted documents go further (a quotation ordered) builds its own from `documentLooks` and `documentStateOf`. The approvals inbox tells whose move it is. A request to cancel leaves the document posted, so its approver sees "Chờ bạn duyệt hủy" as a notice. While the inbox is not known, a pending document says "Chờ duyệt".
 
 A `StatusBadge` of an area's own is left for a mark that is no state (the default warehouse, what is left in stock).
 
@@ -188,7 +189,6 @@ To switch between views of one feed (an activity feed's All · Comments · Chang
 | `CountList`, `CountRow` | Overview pages: a figure a row, opening the list it counts; loading without `value`, failed with `onRetry` |
 | `PersonName`, `PersonAvatar` | A person: initials on a colour derived from the name, round |
 | `defineEntity`, `defineState`, `defineActive`, `defineProgress`, `defineMoney`, `defineQuantity`, `amount`, `quantity`, `figure`, `percent`, `phone`, `email`, `code`, `valueColumn` (`@/shared/value`); `partner`, `item`, `warehouse`, `docNumber`, `orgUnit` (`@/shared/master`) | What a value is, said once (`<area>/values.ts`, or `shared/master` for master data), and the table column showing it. An entity declares what tells its records apart (`name-first`, `code-first`, `name-only`, `code-only`), whether it is a person, and its own link; a page says only the part it plays (`as('primary' \| 'reference' \| 'metadata')`). A page never picks the avatar, icon, colour, weight or badge. A quantity comes from the API as a string and stays one, with its unit after it (`quantity`), or named by the heading or the row (`figure`); a zero is a dimmed "0". A missing value says why: absent ("–"), not applicable, no permission |
-| `DotLabel` | A state as an 8px dot and its name; used through `defineState` |
 | `OrgUnitName`, `OrgUnitIcon` | An org unit with its kind icon (square, radius 4); `OrgUnitIcon` is the kind's tinted icon alone (`size`) |
 
 ## Detail pages (`shared/detail`)

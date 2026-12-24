@@ -16,8 +16,8 @@ export const payment = defineProgress({ what: 'sales.payment_state.title' })
 // quoteStateOf is where a quotation has got to: a confirmed one may since have been ordered, or have
 // run out. What waits for the viewer still shows first.
 export function quoteStateOf(state: StateData<DocStatus>, { ordered, expired }: Pick<DocListItem, 'ordered' | 'expired'>): StateData<DocStatus | 'ordered' | 'expired'> {
-  if (state.state !== 'posted' || state.notice || !(ordered || expired)) return state
-  return { state: ordered ? 'ordered' : 'expired' }
+  if (state.state !== 'posted' || !(ordered || expired)) return state
+  return { ...state, state: ordered ? 'ordered' : 'expired' }
 }
 
 const paid: Record<PaymentState, Stage> = { unpaid: 'none', partial: 'partial', paid: 'full' }

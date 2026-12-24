@@ -13,7 +13,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "The badge for the four document statuses, fixed colours: draft, pending, posted, cancelled.\n\n**Use when** showing a document's status.\n\n**Avoid** a module's own progress (delivery, payment): use StatusBadge.",
+          "The badge of each document status, fixed colours: draft, pending, posted, cancelled.\n\n**Use when** a text names a status. A document's own status is `DocumentState`, which also says whether it waits for the viewer.\n\n**Avoid** a module's own progress (delivery, payment): use StatusBadge.",
       },
     },
   },

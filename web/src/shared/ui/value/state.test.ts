@@ -1,28 +1,17 @@
-import { describe, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 import { stateView } from './state'
 import type { StateLook } from './types'
 
 const active: StateLook = { label: 'active', tone: 'success' }
 const cancelled: StateLook = { label: 'cancelled', tone: 'danger' }
-const pending: StateLook = { label: 'pending', tone: 'warning', waits: true, mine: 'pending_mine' }
+const pending: StateLook = { label: 'pending', tone: 'warning', mine: 'pending_mine' }
 const critical = { severity: 'critical', text: 'Quá hạn' } as const
 const warning = { severity: 'warning', text: 'Sắp hết hạn' } as const
 
-describe('how much a state stands out', () => {
-  test.each([
-    ['an ordinary state is a dot', active, {}, 'dot'],
-    ['one that ended is a dot too: nobody has to act', cancelled, {}, 'dot'],
-    ['waiting for someone else is a dot', pending, { action: 'others' as const }, 'dot'],
-    ['waiting for the viewer is a badge', pending, { action: 'me' as const }, 'badge'],
-    ['waiting for who knows whom stays a badge', pending, {}, 'badge'],
-    ['a notice says it all to the eye', active, { notice: warning }, 'heard'],
-  ])('%s', (_, look, data, emphasis) => {
-    expect(stateView(look, { state: 's', ...data }, 'cell').emphasis).toBe(emphasis)
-  })
-  test('on its own page every state is a badge', () => {
-    expect(stateView(active, { state: 's' }, 'detail').emphasis).toBe('badge')
-    expect(stateView(active, { state: 's', notice: warning }, 'detail').emphasis).toBe('badge')
-  })
+test('a notice says it all in a table, and stands beside the state on the record\'s page', () => {
+  expect(stateView(active, { state: 's' }, 'cell').heard).toBe(false)
+  expect(stateView(active, { state: 's', notice: warning }, 'cell').heard).toBe(true)
+  expect(stateView(active, { state: 's', notice: warning }, 'detail').heard).toBe(false)
 })
 
 test('the words change only for who must act', () => {
@@ -34,7 +23,7 @@ test('the words change only for who must act', () => {
 // What is critical is not hidden by the action asked of the viewer, nor the other way round.
 test.each(['cell', 'inline', 'detail'] as const)('an action of mine and a critical notice both show, %s', (place) => {
   const view = stateView(pending, { state: 's', action: 'me', notice: critical }, place)
-  expect(view).toMatchObject({ label: 'pending_mine', emphasis: 'badge', notice: { text: 'Quá hạn', mark: { tone: 'danger' } } })
+  expect(view).toMatchObject({ label: 'pending_mine', heard: false, notice: { text: 'Quá hạn', mark: { tone: 'danger' } } })
 })
 
 test('a notice keeps its own severity, whatever the state is', () => {

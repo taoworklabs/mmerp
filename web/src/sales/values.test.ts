@@ -27,5 +27,5 @@ test('a confirmed quotation goes on to be ordered or to run out', () => {
 
 test('a cancellation waiting for the viewer is not hidden by what the quotation became', () => {
   const asked = { state: 'posted', notice: { severity: 'warning', text: 'x' } } as const
-  expect(quoteStateOf(asked, { ordered: true, expired: false })).toBe(asked)
+  expect(quoteStateOf(asked, { ordered: true, expired: false })).toEqual({ ...asked, state: 'ordered' })
 })

@@ -4,7 +4,7 @@ import type { DocListItem } from '@/shared/api/sales'
 import { defineEntity, defineState, phone, valueColumn } from './index'
 
 const label = { label: 'x', tone: 'success' } as const
-const waiting = { label: 'x', tone: 'warning', waits: true, mine: 'y' } as const
+const waiting = { label: 'x', tone: 'warning', mine: 'y' } as const
 
 // The unions of the API, whole.
 export const employee = defineState<EmployeeListItem['status']>({ active: label, terminated: label })
@@ -23,9 +23,6 @@ export const inferred = defineState({ active: label })
 
 // @ts-expect-error a plain string would let any state be missing
 export const widened = defineState<string>({ active: label })
-
-// @ts-expect-error a state that waits says how it reads to who must act
-export const wordless = defineState<'open'>({ open: { label: 'x', tone: 'warning', waits: true } })
 
 const person = defineEntity({ identity: 'name-first', nature: 'person' })
 // @ts-expect-error only the three roles

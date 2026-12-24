@@ -5,7 +5,7 @@ import { api as coreApi, type PartnerPatch } from '@/shared/api/core'
 import { api, unwrap, type Customer, type CustomerPatch, type NewCustomer } from '@/shared/api/sales'
 import { useInvalidateRecord } from '@/shared/area'
 import { defineFields, kinds, RecentRecords, useRecordForm, useStatusChange, type Access, type FieldGroup } from '@/shared/detail'
-import { DocumentStatus } from '@/shared/document'
+import { DocumentState } from '@/shared/document'
 import { formatDate, formatMoney } from '@/shared/i18n'
 import { canEditPartner, PartnerLink, partnerOf, useIdentityFields, useNewPartnerRole } from '@/shared/master'
 import { TabTable, type RecordTab } from '@/shared/ui/page'
@@ -226,7 +226,7 @@ export function RecentOrders({ customer }: { customer: number }) {
         key: d.id,
         href: `/sales/orders/${d.id}`,
         title: d.number,
-        badge: <DocumentStatus docType={docTypeOf('order')} status={d.status} brief />,
+        badge: <DocumentState docType={docTypeOf('order')} doc={d} />,
         meta: formatDate(d.date),
         value: formatMoney(d.total),
       })}

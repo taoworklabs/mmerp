@@ -82,14 +82,14 @@ Every column has a `kind`, what it holds (`text`, the default, is left out); `Da
 | `code` | Document numbers, employee or customer codes, logins, tax codes, phones | `dimmed`, tabular figures | One line |
 | `date` | Dates, periods, months (`formatDate`, `formatMonthShort`: 08/2026), date and time | `dimmed`, tabular figures | One line |
 | `number` | Quantities, money, rates | Right-aligned, tabular figures; money in minor units through `formatNumber`, the unit in the header ("Đơn giá (đ)") | One line |
-| `status` | `DocumentStatus`, `StatusBadge`, a `defineState` or `defineProgress` column | The badge, a dot and text, or a ring and text | One line |
+| `status` | A `defineState`, `defineActive` or `defineProgress` column, `StatusBadge` | The badge, or a ring and text | One line |
 
 Spare room goes to every column in proportion to its content, so the gaps between columns stay even.
 
 | Column | Rule |
 | --- | --- |
 | Identifier | First, `role: 'title'`, sticky on horizontal scroll (its edge rule shows only then), never wraps, links the row (`href`); weight 500 in the main text colour whatever its kind (`code` for a number, `person` for a name), linked or not. Spare room is shared by every column in proportion to its content, so the gaps stay even |
-| Status | Last before the menu, `role: 'status'`, `kind: 'status'`: the document status (`DocumentStatus`), or, in a list, `useStatusColumn(docType)`, which says "Chờ bạn duyệt" to who has it in their approvals inbox. Module progress (delivery, payment) has columns of its own (`defineProgress`), as in `sales/components/docColumns.tsx` |
+| Status | Last before the menu, `role: 'status'`, `kind: 'status'`: for documents, `useStatusColumn(docType)`, which says "Chờ bạn duyệt" to who has it in their approvals inbox. Module progress (delivery, payment) has columns of its own (`defineProgress`), as in `sales/components/docColumns.tsx` |
 | Results (net pay, total) | Last of the figures, `strong: true` |
 
 - A zero is a value: an `amount`, `quantity` or `figure` column shows a dimmed "0", and "–" only where there is none (not filled in, the side a journal line does not have). A total row leaves an empty cell blank. A `number` column rendered as plain text still shows its zero as "–"; render `''`, never a dash of your own. A width the user dragged wins over the kind's.

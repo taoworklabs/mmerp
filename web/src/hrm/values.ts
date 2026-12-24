@@ -30,14 +30,14 @@ export const jobTitleState = defineActive({ on: 'hrm.job_title.in_use', off: 'hr
 export const contractTypeState = defineActive({ on: 'hrm.contract_type.in_use', off: 'hrm.contract_type.retired' })
 // A contract type from before its kind was asked: someone has to say it.
 export const missingCategory = defineState<'none'>({
-  none: { label: 'hrm.contract_type.category.none', tone: 'warning', waits: true, mine: 'hrm.contract_type.category.none' },
+  none: { label: 'hrm.contract_type.category.none', tone: 'warning' },
 })
 export const leaveTypeState = defineActive({ on: 'hrm.leave_type.in_use', off: 'hrm.leave_type.retired' })
 export const shiftTypeState = defineActive({ on: 'hrm.shift_type.in_use', off: 'hrm.shift_type.retired' })
 
 // Deferred is a pending change put off; its day follows the word.
 export const policyChangeState = defineState<PolicyChange['status'] | 'deferred'>({
-  pending: { label: 'hrm.policy.undecided', tone: 'warning', waits: true, mine: 'shared.document.status.awaiting_me' },
+  pending: { label: 'hrm.policy.undecided', tone: 'warning', mine: 'shared.document.status.awaiting_me' },
   deferred: { label: 'hrm.policy.deferred_until', tone: 'neutral' },
   approved: { label: 'hrm.policy.status.approved', tone: 'success' },
   replaced: { label: 'hrm.policy.status.replaced', tone: 'neutral' },
@@ -48,20 +48,20 @@ export const policyChangeState = defineState<PolicyChange['status'] | 'deferred'
 export const policySource = defineState<PolicyValue['source']>({
   bundle: { label: 'hrm.policy.source.bundle', tone: 'neutral' },
   own: { label: 'hrm.policy.source.own', tone: 'info' },
-  legacy_unknown: { label: 'hrm.policy.source.legacy_unknown', tone: 'warning', waits: true, mine: 'hrm.policy.source.legacy_unknown' },
+  legacy_unknown: { label: 'hrm.policy.source.legacy_unknown', tone: 'warning' },
 })
 
 // A new bundle that would change what the company set itself: whoever approves it must look.
 export const policyConflict = defineState<'conflict'>({
-  conflict: { label: 'hrm.policy.update_conflict', tone: 'warning', waits: true, mine: 'hrm.policy.update_conflict' },
+  conflict: { label: 'hrm.policy.update_conflict', tone: 'warning' },
 })
 
 type AnswerState = 'unconfirmed' | 'outdated' | 'held' | 'confirmed'
 
 export const answerState = defineState<AnswerState>({
-  unconfirmed: { label: 'hrm.question.unconfirmed', tone: 'warning', waits: true, mine: 'hrm.question.unconfirmed' },
-  outdated: { label: 'hrm.question.outdated', tone: 'warning', waits: true, mine: 'hrm.question.outdated' },
-  held: { label: 'hrm.question.held', tone: 'danger', waits: true, mine: 'hrm.question.held' },
+  unconfirmed: { label: 'hrm.question.unconfirmed', tone: 'warning' },
+  outdated: { label: 'hrm.question.outdated', tone: 'warning' },
+  held: { label: 'hrm.question.held', tone: 'danger' },
   confirmed: { label: 'hrm.question.confirmed', tone: 'success' },
 })
 
@@ -74,7 +74,7 @@ export function answerStateOf({ answers: [last] }: Pick<LegalEntityAnswers, 'ans
 
 // What an employee stated under a rule since changed: it has to be asked again.
 export const factState = defineState<'outdated'>({
-  outdated: { label: 'hrm.fact.outdated', tone: 'warning', waits: true, mine: 'hrm.fact.outdated' },
+  outdated: { label: 'hrm.fact.outdated', tone: 'warning' },
 })
 
 type Eligibility = NonNullable<PITAuthorisationPerson['eligibility']>
@@ -85,7 +85,7 @@ export const authorisationState = defineState<AuthorisationState>({
   authorised: { label: 'hrm.pit_authorisations.authorised', tone: 'success' },
   not_authorised: { label: 'hrm.pit_authorisations.not_authorised', tone: 'neutral' },
   elsewhere: { label: 'hrm.pit_authorisations.elsewhere', tone: 'neutral' },
-  review: { label: 'hrm.pit_authorisations.eligibility.review', tone: 'warning', waits: true, mine: 'hrm.pit_authorisations.eligibility.review' },
+  review: { label: 'hrm.pit_authorisations.eligibility.review', tone: 'warning' },
   ineligible: { label: 'hrm.pit_authorisations.eligibility.ineligible', tone: 'danger' },
   unsupported: { label: 'hrm.pit_authorisations.eligibility.unsupported', tone: 'neutral' },
 })

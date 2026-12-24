@@ -10,16 +10,17 @@ export interface BadgeProps extends Omit<React.ComponentPropsWithRef<'span'>, 'c
 }
 
 export function Badge({ tone = 'primary', variant = 'light', className, style, ...props }: BadgeProps) {
-  // Badge reads raw ramp steps rather than the shared "-light"/"-light-color" tokens: it needs more
-  // contrast than other tinted surfaces at this small a size.
+  // Badge reads raw ramp steps: a tint barely off the page, held by an edge strong enough to carry
+  // the colour, and text darker than other tinted surfaces have at this small a size.
   const color = ramp(tone)
-  const lightBgStep = tone === 'neutral' ? 2 : 1
+  // The gray ramp's third step is no darker than a divider.
+  const edgeStep = tone === 'neutral' ? 4 : 3
   const vars: StyleVars = {
     ...style,
     '--mmerp-badge-bg':
-      variant === 'filled' ? `var(--mmerp-color-${color}-6)` : variant === 'outline' ? 'transparent' : `var(--mmerp-color-${color}-${lightBgStep})`,
+      variant === 'filled' ? `var(--mmerp-color-${color}-6)` : variant === 'outline' ? 'transparent' : `var(--mmerp-color-${color}-0)`,
     '--mmerp-badge-color': variant === 'filled' ? 'var(--mmerp-color-on-fill)' : variant === 'outline' ? `var(--mmerp-color-${color}-6)` : `var(--mmerp-color-${color}-8)`,
-    '--mmerp-badge-border': variant === 'outline' ? `var(--mmerp-color-${color}-6)` : 'transparent',
+    '--mmerp-badge-border': variant === 'outline' ? `var(--mmerp-color-${color}-6)` : variant === 'filled' ? 'transparent' : `var(--mmerp-color-${color}-${edgeStep})`,
   }
   return <span className={cx(styles.root, className)} style={vars} data-variant={variant} {...props} />
 }

@@ -8,7 +8,7 @@ export { DocumentPreview, previewRows, type PreviewRow } from './DocumentPreview
 export { DocumentScreen } from './DocumentScreen'
 export { DocumentStatus, useStatusLabel, type DocStatus } from './DocumentStatus'
 export { DocumentStatusFilter } from './DocumentStatusFilter'
-export { useStatusColumn } from './statusColumn'
+export { DocumentState, useStatusColumn } from './statusColumn'
 export { defineDocumentState, documentLooks, documentStateOf, useAwaitingMe, type Awaiting } from './documentState'
 export { documentKeys } from './keys'
 export { useDocumentMutation } from './useDocumentMutation'

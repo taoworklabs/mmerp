@@ -141,6 +141,7 @@
   "shared.document.status.posted": "Posted",
   "shared.document.status.cancelled": "Cancelled",
   "shared.document.status.awaiting_me": "Awaiting you",
+  "shared.document.status.cancel_pending": "Cancellation pending",
   "shared.document.status.cancel_awaiting_me": "Cancellation awaiting you",
   "shared.document.status_filter": "Status",
   "shared.document.action.print": "Print",

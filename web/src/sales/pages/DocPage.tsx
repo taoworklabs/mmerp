@@ -5,13 +5,14 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, unwrap, type Doc } from '@/shared/api/sales'
 import { useInvalidateRecord } from '@/shared/area'
-import { DocumentScreen, DocumentStatus } from '@/shared/document'
+import { documentStateOf, DocumentScreen, DocumentState, useAwaitingMe } from '@/shared/document'
 import { errorText, formatMoney } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { notifySuccess } from '@/shared/ui/notify'
 import { icon } from '@/shared/ui/theme'
 import { DocForm } from '../components/DocForm'
 import { DocProgress } from '../components/DocProgress'
+import { quoteState, quoteStateOf } from '../values'
 import { useDoc } from '../hooks/useSales'
 import { deliveryDocType, docTypeOf, invoiceDocType, pathOf, quoteDocType, type Kind } from '../keys'
 
@@ -23,6 +24,7 @@ export function DocPage({ kind }: { kind: Kind }) {
   const list = `/sales/${pathOf(kind)}`
   const doc = useDoc(kind, id)
 
+  const awaiting = useAwaitingMe(docType)
   const state = loaded(doc, { to: list, label: t(`sales.${pathOf(kind)}.back`) })
   if (!state.ok) return state.fallback
   const d = state.data
@@ -44,7 +46,7 @@ export function DocPage({ kind }: { kind: Kind }) {
                 <Anchor render={<Link to={`/sales/deliveries/${r.id}`} />} size="sm">
                   {t('sales.order.delivery_link', { number: r.number })}
                 </Anchor>
-                <DocumentStatus docType={deliveryDocType} status={r.status} brief />
+                <DocumentState docType={deliveryDocType} doc={r} />
               </Group>
             ))}
             <Anchor render={<Link to={`/sales/deliveries?order_id=${d.id}`} />} size="sm">
@@ -59,7 +61,7 @@ export function DocPage({ kind }: { kind: Kind }) {
                 <Anchor render={<Link to={`/sales/invoices/${r.id}`} />} size="sm">
                   {t('sales.order.invoice_link', { number: r.number })}
                 </Anchor>
-                <DocumentStatus docType={invoiceDocType} status={r.status} brief />
+                <DocumentState docType={invoiceDocType} doc={r} />
               </Group>
             ))}
             <Anchor render={<Link to={`/sales/invoices?order_id=${d.id}`} />} size="sm">
@@ -68,6 +70,7 @@ export function DocPage({ kind }: { kind: Kind }) {
           </Group>
         ),
       ]}
+      state={kind === 'quote' ? quoteState.render(quoteStateOf(documentStateOf(t, d, awaiting), d), 'detail') : undefined}
       badges={
         <>
           <DocProgress doc={d} />

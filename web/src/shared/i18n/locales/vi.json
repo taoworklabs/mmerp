@@ -141,6 +141,7 @@
   "shared.document.status.posted": "Đã ghi sổ",
   "shared.document.status.cancelled": "Đã hủy",
   "shared.document.status.awaiting_me": "Chờ bạn duyệt",
+  "shared.document.status.cancel_pending": "Chờ duyệt hủy",
   "shared.document.status.cancel_awaiting_me": "Chờ bạn duyệt hủy",
   "shared.document.status_filter": "Trạng thái",
   "shared.document.action.print": "In",

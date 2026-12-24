@@ -136,7 +136,7 @@ type Status = 'draft' | 'pending' | 'posted' | 'cancelled'
 // The app's keys, so the stories read as it will.
 const state = defineState<Status>({
   draft: { label: 'shared.document.status.draft', tone: 'neutral' },
-  pending: { label: 'shared.document.status.pending_approval', tone: 'warning', waits: true, mine: 'shared.document.status.awaiting_me' },
+  pending: { label: 'shared.document.status.pending_approval', tone: 'warning', mine: 'shared.document.status.awaiting_me' },
   posted: { label: 'shared.document.status.posted', tone: 'success' },
   cancelled: { label: 'shared.document.status.cancelled', tone: 'danger' },
 })
@@ -155,8 +155,8 @@ export const States: Story = {
   render: () => (
     <Stack gap="lg">
       <InList
-        title="Trong danh sách: không ai phải làm gì"
-        hint="Chấm và chữ."
+        title="Trong danh sách"
+        hint="Badge nền nhạt, viền rõ, giống hệt ở trang chi tiết."
         rows={asOrders([
           ['Đang soạn', { state: 'draft' }],
           ['Đã xong', { state: 'posted' }],
@@ -167,7 +167,7 @@ export const States: Story = {
       />
       <InList
         title="Trong danh sách: cần chú ý"
-        hint="Badge. Cảnh báo có thêm icon."
+        hint="Chờ bạn thì đổi chữ. Cảnh báo có thêm icon."
         rows={asOrders([
           ['Chờ tôi duyệt', { state: 'pending', action: 'me' }],
           ['Chờ duyệt, chưa rõ ai', { state: 'pending' }],
@@ -177,7 +177,7 @@ export const States: Story = {
         ])}
         columns={stateColumns}
       />
-      <Panel title="Cạnh tiêu đề trang chi tiết" description="Luôn là badge, vì cả trang chỉ có một.">
+      <Panel title="Cạnh tiêu đề trang chi tiết" description="Cùng một badge; cảnh báo đứng cạnh chứ không thay cho trạng thái.">
         <Stack gap="md">
           <Group gap="xs">
             <Title order={3}>DH-0145</Title>

@@ -31,6 +31,5 @@ export const jobState = defineState<Job['state']>({
   running: { label: 'core.jobs.state.running', tone: 'info' },
   retrying: { label: 'core.jobs.state.retrying', tone: 'warning' },
   completed: { label: 'core.jobs.state.completed', tone: 'success' },
-  // Not tried again: whoever started it has to look, so it stands out.
-  failed: { label: 'core.jobs.state.failed', tone: 'danger', waits: true, mine: 'core.jobs.state.failed' },
+  failed: { label: 'core.jobs.state.failed', tone: 'danger' },
 })

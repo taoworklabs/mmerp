@@ -10,7 +10,7 @@ import { documentKeys } from './keys'
 // for it ("Đã xác nhận"). A type whose posted documents go further adds those states to them.
 export const documentLooks = (posted = 'shared.document.status.posted'): Record<DocStatus, StateLook> => ({
   draft: { label: 'shared.document.status.draft', tone: tone.draft },
-  pending_approval: { label: 'shared.document.status.pending_approval', tone: tone.pending_approval, waits: true, mine: 'shared.document.status.awaiting_me' },
+  pending_approval: { label: 'shared.document.status.pending_approval', tone: tone.pending_approval, mine: 'shared.document.status.awaiting_me' },
   posted: { label: posted, tone: tone.posted },
   cancelled: { label: 'shared.document.status.cancelled', tone: tone.cancelled },
 })
@@ -29,7 +29,7 @@ export function useAwaitingMe(docType: string): Awaiting | undefined {
   return new Map(inbox.data.items.filter((i) => i.doc_type === docType).map((i) => [i.doc_id, i.action]))
 }
 
-// documentStateOf is a document's status as its list shows it to the viewer. A request to cancel
+// documentStateOf is a document's status as the viewer sees it, in a list or on its page. A request to cancel
 // leaves the document posted, so only the inbox tells that it waits for them.
 export function documentStateOf(t: TFunction, { id, status }: { id: number; status: DocStatus }, awaiting: Awaiting | undefined): StateData<DocStatus> {
   if (status === 'pending_approval') return { state: status, action: awaiting && (awaiting.has(id) ? 'me' : 'others') }
