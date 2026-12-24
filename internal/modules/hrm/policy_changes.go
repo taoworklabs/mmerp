@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -559,6 +560,11 @@ func (r policyRules) compare(locale string) (changes, conflicts []PolicyDiff, er
 			changes = append(changes, PolicyDiff{Key: e.ID, Name: new(nameIn(e.Names, locale)), EffectiveFrom: e.From})
 		}
 	}
+	for _, q := range r.update.Questions {
+		if !slices.ContainsFunc(r.bundle.Questions, func(o pay.Question) bool { return reflect.DeepEqual(o, q) }) {
+			changes = append(changes, PolicyDiff{Key: vn.LegalKey(q.ID, ""), Question: true, EffectiveFrom: q.From})
+		}
+	}
 	return changes, conflicts, nil
 }
 
@@ -586,6 +592,19 @@ func effect(p *pay.Policy) (string, error) {
 		r.Elements[i].From, r.Elements[i].Recognition = "", ""
 	}
 	return pay.Digest(r)
+}
+
+// asked is what a bundle asks about a legal entity in a period, whatever it cites. It decides
+// whether a payroll may be sent, so a bundle that asks otherwise moves the payroll too.
+func asked(b pay.Bundle, at pay.Period) []pay.Question {
+	var out []pay.Question
+	for _, q := range b.Questions {
+		if q.From <= at.End {
+			q.Basis = ""
+			out = append(out, q)
+		}
+	}
+	return out
 }
 
 // waitingUpdates are the statutory changes no one has decided or deferred that would change
@@ -647,7 +666,7 @@ func (s *Service) waitingUpdates(ctx context.Context, p store.GetPayrollRow) ([]
 		return out, nil
 	}
 	moved, err := moves(b.rules.over(*b.rules.update, b.rules.updateDigest))
-	if moved {
+	if moved || !reflect.DeepEqual(asked(b.rules.bundle, b.period()), asked(*b.rules.update, b.period())) {
 		out = append(out, WaitingUpdate{Revision: &b.rules.update.Revision})
 	}
 	return out, err

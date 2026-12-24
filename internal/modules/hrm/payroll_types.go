@@ -103,6 +103,9 @@ type Payroll struct {
 	// Statutory changes not decided yet that would change this payroll: a draft is not sent
 	// before each is approved, rejected or deferred.
 	PolicyUpdates []WaitingUpdate `json:"policy_updates" nullable:"false"`
+	// What someone must settle about the legal entity before it is sent; until then the amounts
+	// assume the ordinary value.
+	OpenQuestions []OpenQuestion `json:"open_questions" nullable:"false"`
 	// Other periods paid in the same month, until this payroll is posted: each takes the
 	// month's personal and dependent deductions, so too little tax may be withheld.
 	PaidSameMonth []OtherPayroll `json:"paid_same_month" nullable:"false"`

@@ -656,6 +656,28 @@
         ],
         "type": "object"
       },
+      "AnsweredLegalEntity": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "replaces": {
+            "description": "last, as read; null when it had no answer. Another one since refuses the request",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "replaces"
+        ],
+        "type": "object"
+      },
       "ApproveInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -6807,6 +6829,249 @@
         ],
         "type": "object"
       },
+      "LegalEntityAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "type": "string"
+          },
+          "confirmed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "confirmed_by": {
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date_kind": {
+            "enum": [
+              "formed",
+              "until"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "option": {
+            "type": "string"
+          },
+          "outdated": {
+            "description": "The policy has come to ask otherwise: it has to be given again",
+            "type": "boolean"
+          },
+          "unserved_from": {
+            "description": "Payrolls are not sent from this day; null when all may be",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unserved_to": {
+            "description": "Through this day; null for no end",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "option",
+          "date",
+          "outdated",
+          "from",
+          "basis",
+          "confirmed_by",
+          "confirmed_at",
+          "unserved_from",
+          "unserved_to"
+        ],
+        "type": "object"
+      },
+      "LegalEntityAnswerInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/LegalEntityAnswerInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "basis": {
+            "description": "The document or fact it rests on",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "date": {
+            "description": "Left out only on the usual answer, for legal entities known to have been there",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from_month": {
+            "description": "The first pay period it holds for; left out: each one's first period still open",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "legal_entities": {
+            "items": {
+              "$ref": "#/components/schemas/AnsweredLegalEntity"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "option": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "legal_entities",
+          "option",
+          "basis"
+        ],
+        "type": "object"
+      },
+      "LegalEntityAnswers": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "description": "The one that holds last first",
+            "items": {
+              "$ref": "#/components/schemas/LegalEntityAnswer"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "known": {
+            "description": "Its closed payrolls show it was there early enough for the usual answer",
+            "type": "boolean"
+          },
+          "last": {
+            "description": "The answer given last, to send back as the one a new answer replaces",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "open_from": {
+            "description": "The first day a new answer may hold from",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "known",
+          "open_from",
+          "last",
+          "answers"
+        ],
+        "type": "object"
+      },
+      "LegalEntityQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "type": "string"
+          },
+          "from": {
+            "description": "Payrolls of periods from this day need an answer",
+            "format": "date",
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "legal_entities": {
+            "items": {
+              "$ref": "#/components/schemas/LegalEntityAnswers"
+            },
+            "type": "array"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionOption"
+            },
+            "type": "array"
+          },
+          "param": {
+            "description": "The value that turns on the answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "param",
+          "from",
+          "basis",
+          "options",
+          "legal_entities"
+        ],
+        "type": "object"
+      },
+      "LegalEntityQuestions": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/LegalEntityQuestions.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/LegalEntityQuestion"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions",
+          "allowed_actions"
+        ],
+        "type": "object"
+      },
       "LegalEntitySetting": {
         "additionalProperties": false,
         "properties": {
@@ -9484,6 +9749,36 @@
         ],
         "type": "object"
       },
+      "OpenQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "option": {
+            "description": "The answer; null while unconfirmed",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "outdated: answered, and the policy has come to ask otherwise; unserved: the answer calls for a value the policy does not hold yet",
+            "enum": [
+              "unconfirmed",
+              "outdated",
+              "unserved"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "status",
+          "option"
+        ],
+        "type": "object"
+      },
       "Option": {
         "additionalProperties": false,
         "properties": {
@@ -10817,6 +11112,12 @@
           "number": {
             "type": "string"
           },
+          "open_questions": {
+            "items": {
+              "$ref": "#/components/schemas/OpenQuestion"
+            },
+            "type": "array"
+          },
           "paid_same_month": {
             "items": {
               "$ref": "#/components/schemas/OtherPayroll"
@@ -10877,6 +11178,7 @@
           "computed_at",
           "sources_changed",
           "policy_updates",
+          "open_questions",
           "paid_same_month",
           "columns",
           "totals",
@@ -11646,6 +11948,10 @@
           "old": {
             "$ref": "#/components/schemas/PolicyContent",
             "description": "Left out when the version is new, and for an element"
+          },
+          "question": {
+            "description": "A question about each legal entity, by its key; no value",
+            "type": "boolean"
           }
         },
         "required": [
@@ -14855,6 +15161,64 @@
           "code",
           "name",
           "is_default"
+        ],
+        "type": "object"
+      },
+      "QuestionOption": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "description": "The date given with it: formed or converted on, or holds until",
+            "enum": [
+              "formed",
+              "until"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "description": "The first day it may be formed on",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "months": {
+            "description": "Months it lasts from the month formed in; 0 for good",
+            "format": "int64",
+            "type": "integer"
+          },
+          "to": {
+            "description": "The last day it may be formed on",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unserved_from": {
+            "description": "Payrolls from this day are not sent while the answer lasts",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usual": {
+            "description": "May be given for several legal entities at once, and without a date where known",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "months",
+          "unserved_from",
+          "usual"
         ],
         "type": "object"
       },
@@ -25010,6 +25374,75 @@
           }
         },
         "summary": "Approve, reject or defer a proposed change",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/policy/legal-entities": {
+      "get": {
+        "description": "The questions no data answers, such as which case of a decree a legal entity falls under, with every answer given, by whom and on what basis. Those of a new bundle show before it is in force. allowed_actions has answer. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either.",
+        "operationId": "get-legal-entity-questions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalEntityQuestions"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Read what the policy asks about each legal entity",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/policy/legal-entities/answers": {
+      "post": {
+        "description": "Several at once take a usual answer only, and never replace one that stands. An answer is never edited: a new one holds from its period on, never from a closed one. Needs hrm.policy.edit tenant-wide. Errors: invalid_request, legal_entity_answered when one was given since it was read, legal_entity_history_unknown.",
+        "operationId": "answer-legal-entity-question",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LegalEntityAnswerInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Confirm an answer for one or several legal entities",
         "tags": [
           "hrm",
           "hrm"

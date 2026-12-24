@@ -109,6 +109,69 @@ func (q *Queries) LegalEntities(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
+const legalEntityFactOn = `-- name: LegalEntityFactOn :one
+SELECT value FROM hrm.legal_entity_facts WHERE legal_entity_id = $1 AND key = $2 AND from_date <= $3
+ORDER BY from_date DESC, id DESC LIMIT 1
+`
+
+type LegalEntityFactOnParams struct {
+	LegalEntityID int64
+	Key           string
+	OnDate        pgtype.Date
+}
+
+func (q *Queries) LegalEntityFactOn(ctx context.Context, arg LegalEntityFactOnParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, legalEntityFactOn, arg.LegalEntityID, arg.Key, arg.OnDate)
+	var value []byte
+	err := row.Scan(&value)
+	return value, err
+}
+
+const legalEntityFacts = `-- name: LegalEntityFacts :many
+SELECT f.id, f.legal_entity_id, f.value, f.from_date, f.basis, f.confirmed_at, u.name AS confirmed_by
+FROM hrm.legal_entity_facts f JOIN iam.users u ON u.id = f.confirmed_by
+WHERE f.key = $1 ORDER BY f.legal_entity_id, f.from_date DESC, f.id DESC
+`
+
+type LegalEntityFactsRow struct {
+	ID            int64
+	LegalEntityID int64
+	Value         []byte
+	FromDate      pgtype.Date
+	Basis         string
+	ConfirmedAt   pgtype.Timestamptz
+	ConfirmedBy   string
+}
+
+// Answers to a question, the one that holds first: the latest to start, then the latest given.
+func (q *Queries) LegalEntityFacts(ctx context.Context, key string) ([]LegalEntityFactsRow, error) {
+	rows, err := q.db.Query(ctx, legalEntityFacts, key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LegalEntityFactsRow
+	for rows.Next() {
+		var i LegalEntityFactsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.LegalEntityID,
+			&i.Value,
+			&i.FromDate,
+			&i.Basis,
+			&i.ConfirmedAt,
+			&i.ConfirmedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockPolicyChange = `-- name: LockPolicyChange :one
 SELECT id, object_id, jurisdiction, effective_from, content, kind, status, created_by FROM hrm.policy_changes WHERE id = $1 FOR UPDATE
 `
@@ -293,6 +356,45 @@ func (q *Queries) PolicyDeferral(ctx context.Context, digest string) (PolicyDefe
 	return i, err
 }
 
+const policyEntities = `-- name: PolicyEntities :many
+SELECT u.id, u.name, min(p.period_start)::date AS first_closed, max(p.period_end)::date AS last_closed
+FROM iam.org_units u LEFT JOIN hrm.payroll_periods p ON p.legal_entity_id = u.id AND p.posted_payroll_id IS NOT NULL
+WHERE u.kind = 'company' GROUP BY u.id, u.name ORDER BY lower(u.name), u.id
+`
+
+type PolicyEntitiesRow struct {
+	ID          int64
+	Name        string
+	FirstClosed pgtype.Date
+	LastClosed  pgtype.Date
+}
+
+// Every legal entity, with the first and last month of its closed payrolls.
+func (q *Queries) PolicyEntities(ctx context.Context) ([]PolicyEntitiesRow, error) {
+	rows, err := q.db.Query(ctx, policyEntities)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PolicyEntitiesRow
+	for rows.Next() {
+		var i PolicyEntitiesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.FirstClosed,
+			&i.LastClosed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const policyInForce = `-- name: PolicyInForce :one
 SELECT b.id, b.digest, b.content FROM hrm.policy_reviews r JOIN hrm.policy_bundles b ON b.id = r.bundle_id
 WHERE r.decision = 'approved' ORDER BY r.id DESC LIMIT 1
@@ -383,4 +485,32 @@ func (q *Queries) ReviewPolicyBundle(ctx context.Context, arg ReviewPolicyBundle
 		arg.DecidedBy,
 	)
 	return err
+}
+
+const saveLegalEntityFact = `-- name: SaveLegalEntityFact :one
+INSERT INTO hrm.legal_entity_facts (legal_entity_id, key, value, from_date, basis, confirmed_by)
+VALUES ($1, $2, $3, $4, $5, $6) RETURNING id
+`
+
+type SaveLegalEntityFactParams struct {
+	LegalEntityID int64
+	Key           string
+	Value         []byte
+	FromDate      pgtype.Date
+	Basis         string
+	ConfirmedBy   int64
+}
+
+func (q *Queries) SaveLegalEntityFact(ctx context.Context, arg SaveLegalEntityFactParams) (int64, error) {
+	row := q.db.QueryRow(ctx, saveLegalEntityFact,
+		arg.LegalEntityID,
+		arg.Key,
+		arg.Value,
+		arg.FromDate,
+		arg.Basis,
+		arg.ConfirmedBy,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }

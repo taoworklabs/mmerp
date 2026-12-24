@@ -269,8 +269,11 @@ func (s *Service) payrollBeforeSubmit(ctx context.Context, d record.Doc) error {
 		return platform.OrErr(err, ErrPayrollSourceChanged)
 	}
 	waiting, err := s.waitingUpdates(ctx, p)
-	if err != nil || len(waiting) == 0 {
+	if err != nil {
 		return err
+	}
+	if len(waiting) == 0 {
+		return s.requireAnswers(ctx, p)
 	}
 	return &platform.Error{Status: http.StatusConflict, Code: "policy_updates_waiting", Params: map[string]any{"count": len(waiting)}}
 }
@@ -322,6 +325,10 @@ func (s *Service) payrollTransition(ctx context.Context, d record.Doc, from reco
 	}
 	if changed, err := s.sourcesChanged(ctx, p); err != nil || changed {
 		return platform.OrErr(err, ErrPayrollSourceChanged)
+	}
+	// An answer may have changed while it waited for approval.
+	if err := s.requireAnswers(ctx, p); err != nil {
+		return err
 	}
 	lines, err := s.payrollLines(ctx, d.ID)
 	if err != nil {
@@ -683,7 +690,7 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		out = Payroll{ID: id, Number: d.Number, Status: string(d.Status), Version: d.Version, LegalEntityID: p.LegalEntityID,
 			LegalEntityName: p.LegalEntityName, PeriodStart: *platform.DatePtr(p.PeriodStart), PeriodEnd: *platform.DatePtr(p.PeriodEnd),
 			PayDate: *platform.DatePtr(p.PayDate), ComputedAt: platform.Instant(p.ComputedAt), PolicyUpdates: []WaitingUpdate{},
-			PaidSameMonth: []OtherPayroll{}, AllowedActions: actions}
+			PaidSameMonth: []OtherPayroll{}, OpenQuestions: []OpenQuestion{}, AllowedActions: actions}
 		if d.Status == record.Draft || d.Status == record.PendingApproval {
 			others, err := store.PaidSameMonth.Run(ctx, store.PaidSameMonthParams{LegalEntityID: p.LegalEntityID, PeriodStart: p.PeriodStart, PayDate: p.PayDate})
 			if err != nil {
@@ -691,6 +698,11 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 			}
 			for _, o := range others {
 				out.PaidSameMonth = append(out.PaidSameMonth, OtherPayroll{ID: o.ID, Number: o.Number, PeriodStart: *platform.DatePtr(o.PeriodStart)})
+			}
+		}
+		if d.Status == record.Draft || d.Status == record.PendingApproval {
+			if out.OpenQuestions, err = s.openQuestions(ctx, p); err != nil {
+				return err
 			}
 		}
 		if p.ComputedAt.Valid && (d.Status == record.Draft || d.Status == record.PendingApproval) {

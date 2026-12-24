@@ -83,6 +83,13 @@ func (b Bundle) check(ext Extension) error {
 			}
 		}
 	}
+	for _, q := range b.Questions {
+		identity(q.ID, "", q.From)
+		if _, ok := kinds[q.ID]; ok {
+			p.add(q.ID, "is both a param and a question")
+		}
+		q.check(kinds, &p)
+	}
 	if len(p) == 0 {
 		b.checkResolved(ext, &p)
 	}

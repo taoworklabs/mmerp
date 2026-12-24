@@ -207,6 +207,15 @@ function PayrollState({ payroll: p, computing, failed }: { payroll: Payroll; com
           {canPolicy && <Anchor render={<Link to="/hrm/policy" />}>{t('hrm.payroll.policy_updates_open')}</Anchor>}
         </Notice>
       )}
+      {p.open_questions.map((q) => (
+        <Notice key={q.key} tone="warning" title={t(`hrm.payroll.question.${q.status}`, { name: p.legal_entity_name })}>
+          {t(`hrm.payroll.question.${q.status}_hint`, {
+            question: t(`hrm.question.${q.key}`, { defaultValue: q.key }),
+            option: q.option && t(`hrm.question.${q.key}.${q.option}`, { defaultValue: q.option }),
+          })}{' '}
+          {canPolicy && <Anchor render={<Link to="/hrm/policy" />}>{t('hrm.payroll.policy_updates_open')}</Anchor>}
+        </Notice>
+      ))}
       {p.paid_same_month.length > 0 && (
         <Notice tone="warning" title={t('hrm.payroll.paid_same_month', { month: formatMonth(p.pay_date.slice(0, 7)) })}>
           {t('hrm.payroll.paid_same_month_hint', { payrolls: p.paid_same_month.map((o) => `${o.number} (${formatMonth(o.period_start.slice(0, 7))})`).join(', ') })}

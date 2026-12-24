@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // These files change approval rules other files rely on, or check tenant-wide counts.
-const exclusive = /\/(payroll|pit-authorisations|hrm-overview|navigation|product-disabled|personal-space|approval-flows|approval-actions|approval-lines|approval-delegation|approval-overdue|accounting|closing|sales-to-cash|purchasing)\.spec\.ts$/
+const exclusive = /\/(payroll|legal-entity-case|pit-authorisations|hrm-overview|navigation|product-disabled|personal-space|approval-flows|approval-actions|approval-lines|approval-delegation|approval-overdue|accounting|closing|sales-to-cash|purchasing)\.spec\.ts$/
 
 // make e2e file=<name> runs only the files matching it, one at a time and without the rest first.
 const picked = !!process.env.E2E_FILE

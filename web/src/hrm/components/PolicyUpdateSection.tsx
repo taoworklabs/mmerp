@@ -32,15 +32,15 @@ export function PolicyUpdateSection({ update, values, approve }: { update: Polic
       role: 'title',
       // An element has a name and no page of its own; a value only the new bundle has, none yet.
       render: (d) =>
-        d.name ?? (values.some((v) => v.key === d.key) ? <Anchor render={<Link to={`/hrm/policy/${d.key}`} />}>{policyName(t, d.key)}</Anchor> : policyName(t, d.key)),
+        d.question ? t(`hrm.question.${d.key}`, { defaultValue: d.key }) : d.name ?? (values.some((v) => v.key === d.key) ? <Anchor render={<Link to={`/hrm/policy/${d.key}`} />}>{policyName(t, d.key)}</Anchor> : policyName(t, d.key)),
     },
     { key: 'from', header: t('hrm.policy.effective_from'), role: 'meta', kind: 'date', render: (d) => formatDate(d.effective_from) },
-    { key: 'old', header: t('hrm.policy.old_value'), role: 'meta', render: (d) => (d.name ? '–' : contentText(t, kind(d), d.old)) },
+    { key: 'old', header: t('hrm.policy.old_value'), role: 'meta', render: (d) => (d.name || d.question ? '–' : contentText(t, kind(d), d.old)) },
     {
       key: 'new',
       header: t('hrm.policy.new_value'),
       role: 'meta',
-      render: (d) => (d.name ? t('hrm.policy.update_rule') : d.new ? contentText(t, kind(d), d.new) : t('hrm.policy.update_removed')),
+      render: (d) => (d.question ? t('hrm.policy.update_question') : d.name ? t('hrm.policy.update_rule') : d.new ? contentText(t, kind(d), d.new) : t('hrm.policy.update_removed')),
     },
     {
       key: 'conflict',

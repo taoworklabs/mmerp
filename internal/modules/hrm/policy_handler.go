@@ -24,6 +24,8 @@ type policyDecisionInput struct {
 	Body PolicyDecision
 }
 
+type legalEntityQuestionsOutput struct{ Body LegalEntityQuestions }
+
 type policyUpdateDecisionInput struct{ Body PolicyUpdateDecision }
 
 func registerPolicyHandlers(api huma.API, s *Service) {
@@ -68,5 +70,18 @@ func registerPolicyHandlers(api huma.API, s *Service) {
 		Description: "The bundle this version of the app brings is in force once approved. Needs hrm.policy.approve tenant-wide. Errors: policy_change_decided when another was read, policy_update_conflicts, policy_reason_required, invalid_policy_deferral."},
 		func(ctx context.Context, in *policyUpdateDecisionInput) (*struct{}, error) {
 			return nil, s.DecidePolicyUpdate(ctx, in.Body)
+		})
+	huma.Register(api, huma.Operation{OperationID: "get-legal-entity-questions", Method: http.MethodGet, Path: "/hrm/policy/legal-entities",
+		Summary:     "Read what the policy asks about each legal entity",
+		Description: "The questions no data answers, such as which case of a decree a legal entity falls under, with every answer given, by whom and on what basis. Those of a new bundle show before it is in force. allowed_actions has answer. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either."},
+		func(ctx context.Context, _ *struct{}) (*legalEntityQuestionsOutput, error) {
+			q, err := s.LegalEntityQuestions(ctx)
+			return &legalEntityQuestionsOutput{Body: q}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "answer-legal-entity-question", Method: http.MethodPost, Path: "/hrm/policy/legal-entities/answers", DefaultStatus: http.StatusNoContent,
+		Summary:     "Confirm an answer for one or several legal entities",
+		Description: "Several at once take a usual answer only, and never replace one that stands. An answer is never edited: a new one holds from its period on, never from a closed one. Needs hrm.policy.edit tenant-wide. Errors: invalid_request, legal_entity_answered when one was given since it was read, legal_entity_history_unknown."},
+		func(ctx context.Context, in *struct{ Body LegalEntityAnswerInput }) (*struct{}, error) {
+			return nil, s.AnswerLegalEntities(ctx, in.Body)
 		})
 }

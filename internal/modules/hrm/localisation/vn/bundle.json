@@ -2,11 +2,11 @@
   "format": 1,
   "publisher": "mmerp",
   "country": "vn",
-  "revision": "2026-12.2",
+  "revision": "2026-12.3",
   "capabilities": {
     "payroll_calculation": {"support": "partial", "missing": "bonuses, payments outside the monthly payroll"},
     "taxation": {"support": "partial", "missing": "non-residents, contracts under 3 months, pay after leaving"},
-    "statutory_contributions": {"support": "partial", "missing": "several employers, contracts not insured, the floor of the insured salary"},
+    "statutory_contributions": {"support": "partial", "missing": "several employers, contracts not insured, the floor of the insured salary, the occupational accident rates of Decree 424/2026 other than the ordinary ones (0% for small enterprises formed from cooperatives and household businesses, old 0.3% decisions after 2027)"},
     "annual_reconciliation": {"support": "partial", "missing": "income from two legal entities, charity, medical and education deductions"},
     "statutory_reporting": {"support": "partial", "missing": "withholding certificates"},
     "leave": {"support": "partial", "missing": "long unpaid leave does not reduce accrual"},
@@ -25,6 +25,8 @@
     {"id": "vn.hi_employee", "kind": "rate", "from": "2026-01-01", "value": "0.015"},
     {"id": "vn.ui_employee", "kind": "rate", "from": "2026-01-01", "value": "0.01", "basis": "Luật Việc làm 2025"},
     {"id": "vn.si_employer", "kind": "rate", "from": "2026-01-01", "value": "0.175"},
+    {"id": "vn.si_employer", "kind": "rate", "from": "2027-02-01", "value": "0.173", "basis": "Nghị định 424/2026/NĐ-CP, Điều 3.1.a (TNLĐ-BNN 0,3%)"},
+    {"id": "vn.si_employer", "kind": "rate", "from": "2028-01-01", "value": "0.175", "basis": "Nghị định 424/2026/NĐ-CP, Điều 3.1.b (TNLĐ-BNN 0,5%)"},
     {"id": "vn.hi_employer", "kind": "rate", "from": "2026-01-01", "value": "0.03"},
     {"id": "vn.ui_employer", "kind": "rate", "from": "2026-01-01", "value": "0.01", "basis": "Luật Việc làm 2025"},
     {"id": "vn.union_employer", "kind": "rate", "from": "2026-01-01", "value": "0.02", "basis": "Luật Công đoàn 2024, Điều 29"},
@@ -50,6 +52,20 @@
     {"id": "vn.ot_exempt_hours_year", "kind": "number", "from": "2026-01-01", "value": "200"},
     {"id": "vn.ot_hours_per_day", "kind": "number", "from": "2026-01-01", "value": "8"},
     {"id": "vn.insurance_skip_days", "kind": "number", "from": "2026-01-01", "value": "14"}
+  ],
+  "questions": [
+    {
+      "id": "vn.oa_case",
+      "param": "vn.si_employer",
+      "from": "2027-02-01",
+      "basis": "Nghị định 424/2026/NĐ-CP, Điều 3.1 và 7.2",
+      "options": [
+        {"id": "existing", "date": "formed", "to": "2027-01-31", "usual": true},
+        {"id": "formed_later", "date": "formed", "from": "2027-02-01"},
+        {"id": "reduced_decision", "date": "until", "unserved_from": "2028-01-01"},
+        {"id": "small_converted", "date": "formed", "from": "2027-02-01", "to": "2030-12-31", "months": 12, "unserved_from": "2027-02-01"}
+      ]
+    }
   ],
   "elements": [
     {

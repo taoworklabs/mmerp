@@ -8,6 +8,7 @@ import { Notice } from '@/shared/ui/Notice'
 import { QueryView } from '@/shared/ui/QueryView'
 import { Section } from '@/shared/ui/Section'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { LegalEntityQuestions } from '../components/LegalEntityQuestions'
 import { PolicySource } from '../components/PolicySource'
 import { PolicyUpdateSection } from '../components/PolicyUpdateSection'
 import { usePolicy } from '../hooks/usePolicy'
@@ -75,6 +76,7 @@ export function PolicyPage() {
                   <DataTable label={t('hrm.policy.waiting')} columns={waiting} rows={p.waiting} rowKey={(c) => c.id} href={link} />
                 </Section>
               )}
+              <LegalEntityQuestions />
               <Section title={t('hrm.policy.in_force')} description={t('hrm.policy.bundle', { publisher: p.publisher, revision: p.revision })}>
                 {unknown.length > 0 && (
                   <Notice tone="warning" title={t('hrm.policy.unknown_title', { count: unknown.length })}>
