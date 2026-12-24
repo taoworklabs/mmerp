@@ -16,6 +16,8 @@ type Policy struct {
 	jurisdiction string
 	resolved     Resolved
 	params       map[string]Param // by the period
+	facts        map[string]Fact
+	classes      map[string]class // each by the date it goes by
 	elements     []element        // contributions, then taxes
 }
 
@@ -26,7 +28,8 @@ type element struct {
 	deduct     map[string]bool
 	allowances []allowance
 	floor, cap *decimal.Decimal
-	rules      []rule
+	rows       []row
+	rules      []rule // what each row comes to
 }
 
 type allowance struct {
@@ -35,15 +38,8 @@ type allowance struct {
 }
 
 type rule struct {
-	id       string
-	when     []condition
 	coverage Coverage
 	calc     Calc // nil unless covered
-}
-
-type condition struct {
-	fact, op string
-	value    decimal.Decimal
 }
 
 // Unsupported is a situation the policy cannot price. It is always an error: a value guessed
@@ -66,6 +62,12 @@ const (
 	// FactMissing, AmountMissing: a rule asks for something the case does not say.
 	FactMissing   = "fact_missing"
 	AmountMissing = "amount_missing"
+	// FactInvalid: the case says of a fact something that is none of its options.
+	FactInvalid = "fact_invalid"
+	// ClassMissing: no version of the classification is in force.
+	ClassMissing = "class_missing"
+	// ClassUnresolved: no rule of the classification holds, and it has no value for that.
+	ClassUnresolved = "class_unresolved"
 )
 
 func (u *Unsupported) Error() string { return "pay: " + u.Code + ": " + u.Object }
@@ -84,7 +86,6 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 		return nil, fmt.Errorf("pay: period from %q to %q, paid on %q", at.Start, at.End, at.PayDate)
 	}
 	paramKey := func(p Param) version { return version{p.ID, p.Jurisdiction, p.From} }
-	elementKey := func(e Element) version { return version{e.ID, e.Jurisdiction, e.From} }
 
 	params, paidParams := map[string]int{}, map[string]int{}
 	first, last, onPayDate := latest(b.Params, at.Start, jurisdiction, paramKey), latest(b.Params, at.End, jurisdiction, paramKey), latest(b.Params, at.PayDate, jurisdiction, paramKey)
@@ -101,30 +102,20 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 		}
 	}
 
-	elements := map[string]int{}
-	first, last, onPayDate = latest(b.Elements, at.Start, jurisdiction, elementKey), latest(b.Elements, at.End, jurisdiction, elementKey), latest(b.Elements, at.PayDate, jurisdiction, elementKey)
-	for _, e := range b.Elements {
-		// The version at the end of the period says which date the element goes by; one that
-		// begins between then and the pay date says it itself.
-		i, ok := last[e.ID]
-		if !ok {
-			if i, ok = onPayDate[e.ID]; !ok || b.Elements[i].Recognition != ByPayDate {
-				continue
-			}
-		}
-		if b.Elements[i].Recognition == ByPayDate {
-			if i, ok = onPayDate[e.ID]; ok {
-				elements[e.ID] = i
-			}
-			continue
-		}
-		if j, ok := first[e.ID]; !ok || i != j {
-			return nil, changesWithin(elementKey(b.Elements[i]))
-		}
-		elements[e.ID] = i
+	elements, err := inForce(b.Elements, at, jurisdiction, func(e Element) (version, Recognition) {
+		return version{e.ID, e.Jurisdiction, e.From}, e.Recognition
+	})
+	if err != nil {
+		return nil, err
+	}
+	classes, err := inForce(b.Classifications, at, jurisdiction, func(c Classification) (version, Recognition) {
+		return version{c.ID, c.Jurisdiction, c.From}, c.Recognition
+	})
+	if err != nil {
+		return nil, err
 	}
 
-	p := &Policy{jurisdiction: jurisdiction, params: map[string]Param{}, resolved: Resolved{Jurisdiction: jurisdiction}}
+	p := &Policy{jurisdiction: jurisdiction, params: map[string]Param{}, facts: b.facts(), classes: map[string]class{}, resolved: Resolved{Jurisdiction: jurisdiction, Facts: b.Facts}}
 	// What an element recognised by pay date reads.
 	byPayDate := &Policy{jurisdiction: jurisdiction, params: map[string]Param{}}
 	for i, v := range b.Params {
@@ -146,6 +137,19 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 			p.resolved.Elements = append(p.resolved.Elements, e)
 		}
 	}
+	for i, c := range b.Classifications {
+		if j, ok := classes[c.ID]; !ok || i != j {
+			continue
+		}
+		p.resolved.Classifications = append(p.resolved.Classifications, c)
+		from := p
+		if c.Recognition == ByPayDate {
+			from = byPayDate
+		}
+		if p.classes[c.ID], err = from.compileClass(c); err != nil {
+			return nil, fmt.Errorf("pay: %s: %w", c.ID, err)
+		}
+	}
 	contributions := map[string]bool{}
 	for _, class := range []Class{Contribution, Tax} {
 		for _, e := range p.resolved.Elements {
@@ -156,7 +160,7 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 			if e.Recognition == ByPayDate {
 				from = byPayDate
 			}
-			c, err := from.compile(e, ext, contributions)
+			c, err := from.compile(e, ext, contributions, p.classes)
 			if err != nil {
 				return nil, fmt.Errorf("pay: %s: %w", e.ID, err)
 			}
@@ -178,15 +182,15 @@ func (b Bundle) ReadBy(param string) (period, payDate bool) {
 	if slices.ContainsFunc(b.Params, func(p Param) bool { return p.ID == param && p.Use == Annual }) {
 		return false, false
 	}
+	read := func(by Recognition, reads bool) {
+		payDate = payDate || reads && by == ByPayDate
+		period = period || reads && by != ByPayDate
+	}
 	for _, e := range b.Elements {
-		if !e.reads(param) {
-			continue
-		}
-		if e.Recognition == ByPayDate {
-			payDate = true
-		} else {
-			period = true
-		}
+		read(e.Recognition, e.reads(param))
+	}
+	for _, c := range b.Classifications {
+		read(c.Recognition, slices.ContainsFunc(c.Rules, func(r ClassRule) bool { return compares(r.When, param) }))
 	}
 	return period || !payDate, payDate
 }
@@ -197,9 +201,12 @@ func (e Element) reads(param string) bool {
 	return in(e.Base.Floor) || in(e.Base.Cap) ||
 		slices.ContainsFunc(e.Base.Allowances, func(a Allowance) bool { return a.Amount == o }) ||
 		slices.ContainsFunc(e.Who, func(r Rule) bool {
-			return slices.ContainsFunc(r.When, func(c Condition) bool { return c.Value == o }) ||
-				bytes.Contains(r.Args, []byte(`"`+string(o)+`"`))
+			return compares(r.When, param) || bytes.Contains(r.Args, []byte(`"`+string(o)+`"`))
 		})
+}
+
+func compares(when []Condition, param string) bool {
+	return slices.ContainsFunc(when, func(c Condition) bool { return c.Value == Operand("$"+param) })
 }
 
 type version struct{ id, jurisdiction, from string }
@@ -223,6 +230,40 @@ func latest[T any](all []T, day, jurisdiction string, key func(T) version) map[s
 	return best
 }
 
+// inForce is the index of the version of each object that applies to a period, by the date the
+// object goes by.
+func inForce[T any](all []T, at Period, jurisdiction string, read func(T) (version, Recognition)) (map[string]int, error) {
+	out := map[string]int{}
+	key := func(o T) version { k, _ := read(o); return k }
+	first, last, onPayDate := latest(all, at.Start, jurisdiction, key), latest(all, at.End, jurisdiction, key), latest(all, at.PayDate, jurisdiction, key)
+	for _, o := range all {
+		id := key(o).id
+		// The version at the end of the period says which date the object goes by; one that
+		// begins between then and the pay date says it itself.
+		i, ok := last[id]
+		if !ok {
+			if i, ok = onPayDate[id]; !ok {
+				continue
+			}
+			if _, by := read(all[i]); by != ByPayDate {
+				continue
+			}
+		}
+		k, by := read(all[i])
+		if by == ByPayDate {
+			if i, ok = onPayDate[id]; ok {
+				out[id] = i
+			}
+			continue
+		}
+		if j, ok := first[id]; !ok || i != j {
+			return nil, changesWithin(k)
+		}
+		out[id] = i
+	}
+	return out, nil
+}
+
 func changesWithin(v version) error {
 	return &Unsupported{Code: PolicyChangesWithinPeriod, Object: v.id, Jurisdiction: v.jurisdiction, From: v.from}
 }
@@ -241,11 +282,14 @@ func (b Bundle) jurisdictions() []string {
 	for _, e := range b.Elements {
 		out = append(out, e.Jurisdiction)
 	}
+	for _, c := range b.Classifications {
+		out = append(out, c.Jurisdiction)
+	}
 	slices.Sort(out)
 	return slices.DeleteFunc(slices.Compact(out), func(j string) bool { return j == "" })
 }
 
-func (p *Policy) compile(e Element, ext Extension, contributions map[string]bool) (element, error) {
+func (p *Policy) compile(e Element, ext Extension, contributions map[string]bool, classes map[string]class) (element, error) {
 	out := element{id: e.ID, class: e.Class, include: e.Base.Include, deduct: map[string]bool{}}
 	for _, d := range e.Base.Deduct {
 		switch {
@@ -277,13 +321,15 @@ func (p *Policy) compile(e Element, ext Extension, contributions map[string]bool
 		return out, fmt.Errorf("floor %s is above cap %s", out.floor, out.cap)
 	}
 	for _, r := range e.Who {
-		c := rule{id: r.ID, coverage: r.Coverage}
-		for _, w := range r.When {
-			v, err := p.Number(w.Value)
-			if err != nil {
-				return out, err
+		c := rule{coverage: r.Coverage}
+		when, err := p.tests(r.When)
+		if err != nil {
+			return out, err
+		}
+		for _, w := range when {
+			if _, ok := classes[w.id]; w.about == ofClass && !ok {
+				return out, &Unsupported{Code: ClassMissing, Object: w.id}
 			}
-			c.when = append(c.when, condition{fact: w.Fact, op: w.Op, value: v})
 		}
 		if r.Coverage == Covered {
 			m, ok := ext.method(r.Method)
@@ -294,7 +340,7 @@ func (p *Policy) compile(e Element, ext Extension, contributions map[string]bool
 				return out, fmt.Errorf("rule %s: %w", r.ID, err)
 			}
 		}
-		out.rules = append(out.rules, c)
+		out.rows, out.rules = append(out.rows, row{id: r.ID, when: when, unsettled: r.Unsettled}), append(out.rules, c)
 	}
 	return out, nil
 }

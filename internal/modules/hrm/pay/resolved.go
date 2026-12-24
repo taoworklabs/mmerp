@@ -22,6 +22,9 @@ type Resolved struct {
 	Jurisdiction string    `json:"jurisdiction"`
 	Params       []Param   `json:"params"`
 	Elements     []Element `json:"elements"`
+	// What is in force of what rules ask; Facts are the bundle's.
+	Facts           []Fact           `json:"facts,omitempty"`
+	Classifications []Classification `json:"classifications,omitempty"`
 }
 
 // Resolved returns what the policy was made of.

@@ -12,14 +12,6 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-// facts are what conditions and allowances may ask of a case.
-var facts = []string{
-	"age",                 // in full years, on the day the element goes by
-	"dependents",          // people deducted for in the period
-	"personal_allowances", // 1 when this pay takes the person's own allowance, else 0
-	"unpaid_days",         // working days neither worked nor paid
-}
-
 // built are the capabilities this package serves from data alone, each with the class it needs.
 var built = map[Capability]Class{Taxation: Tax, StatutoryContributions: Contribution, PayrollCalculation: ""}
 
@@ -71,12 +63,21 @@ func (b Bundle) check(ext Extension) error {
 		}
 		kinds[v.ID], uses[v.ID] = v.Kind, v.Use
 	}
-	for _, e := range b.Elements {
-		if _, ok := kinds[e.ID]; ok {
-			p.add(e.ID, "is both a param and an element")
+	b.checkFacts(&p)
+	facts := b.facts()
+	for _, c := range b.Classifications {
+		identity(c.ID, c.Jurisdiction, c.From)
+		b.checkClassification(c, facts, &p)
+		for id, use := range uses {
+			if use == Annual && slices.ContainsFunc(c.Rules, func(r ClassRule) bool { return compares(r.When, id) }) {
+				p.add(c.ID, "reads %s, which is only for settling a year", id)
+			}
 		}
+	}
+	b.checkIDs(&p)
+	for _, e := range b.Elements {
 		identity(e.ID, e.Jurisdiction, e.From)
-		b.checkElement(e, ext, &p)
+		b.checkElement(e, ext, facts, &p)
 		for id, use := range uses {
 			if use == Annual && e.reads(id) {
 				p.add(e.ID, "reads %s, which is only for settling a year", id)
@@ -85,9 +86,6 @@ func (b Bundle) check(ext Extension) error {
 	}
 	for _, q := range b.Questions {
 		identity(q.ID, "", q.From)
-		if _, ok := kinds[q.ID]; ok {
-			p.add(q.ID, "is both a param and a question")
-		}
 		q.check(kinds, &p)
 	}
 	if len(p) == 0 {
@@ -134,7 +132,7 @@ func checkRate(id string, rate decimal.Decimal, p *problems) {
 	}
 }
 
-func (b Bundle) checkElement(e Element, ext Extension, p *problems) {
+func (b Bundle) checkElement(e Element, ext Extension, facts map[string]Fact, p *problems) {
 	if e.Class != Contribution && e.Class != Tax {
 		p.add(e.ID, "unknown class %q", e.Class)
 	}
@@ -156,7 +154,7 @@ func (b Bundle) checkElement(e Element, ext Extension, p *problems) {
 		p.add(e.ID, "only a tax deducts contributions")
 	}
 	for _, a := range e.Base.Allowances {
-		if !slices.Contains(facts, a.Per) {
+		if f, ok := facts[a.Per]; !ok || f.Kind != NumberFact {
 			p.add(e.ID, "allowance per unknown fact %q", a.Per)
 		}
 	}
@@ -170,12 +168,7 @@ func (b Bundle) checkElement(e Element, ext Extension, p *problems) {
 			p.add(e.ID, "rule %s: the last rule, and only it, has no condition", r.ID)
 		}
 		for _, w := range r.When {
-			if !slices.Contains(facts, w.Fact) {
-				p.add(e.ID, "rule %s asks for unknown fact %q", r.ID, w.Fact)
-			}
-			if ops[w.Op] == nil {
-				p.add(e.ID, "rule %s: unknown operator %q", r.ID, w.Op)
-			}
+			b.checkCondition(e.ID, r.ID, w, facts, p)
 		}
 		switch r.Coverage {
 		case Covered:
@@ -228,9 +221,49 @@ func (b Bundle) checkCapabilities(ext Extension, p *problems) {
 	}
 }
 
+// checkIDs refuses one ID for two kinds of thing: a trace names each by it alone.
+func (b Bundle) checkIDs(p *problems) {
+	used := map[string]string{}
+	use := func(id, kind string) {
+		if k, ok := used[id]; ok && k != kind {
+			p.add(id, "is both %s and %s", k, kind)
+		}
+		used[id] = kind
+	}
+	for _, v := range b.Params {
+		use(v.ID, "a param")
+	}
+	for _, f := range b.Facts {
+		use(f.ID, "a fact")
+	}
+	for _, c := range b.Classifications {
+		use(c.ID, "a classification")
+	}
+	for _, t := range b.Tags {
+		use(t, "a tag")
+	}
+	for _, e := range b.Elements {
+		use(e.ID, "an element")
+	}
+	for _, q := range b.Questions {
+		use(q.ID, "a question")
+	}
+}
+
 // checkResolved resolves the bundle on every date something changes, in every jurisdiction
 // work can be in: versions that are right one by one may still not fit together.
 func (b Bundle) checkResolved(ext Extension, p *problems) {
+	for _, at := range b.dates() {
+		if _, err := b.Resolve(ext, Period{Start: at.day, End: at.day, PayDate: at.day}, at.jurisdiction); err != nil {
+			p.add(at.jurisdiction+" on "+at.day, "%v", err)
+		}
+	}
+}
+
+type place struct{ day, jurisdiction string }
+
+// dates are every day something changes, in every jurisdiction work can be in.
+func (b Bundle) dates() []place {
 	var days []string
 	for _, v := range b.Params {
 		days = append(days, v.From)
@@ -238,8 +271,12 @@ func (b Bundle) checkResolved(ext Extension, p *problems) {
 	for _, e := range b.Elements {
 		days = append(days, e.From)
 	}
+	for _, c := range b.Classifications {
+		days = append(days, c.From)
+	}
 	slices.Sort(days)
 	days = slices.Compact(days)
+	var out []place
 	all := b.jurisdictions()
 	for _, j := range all {
 		// One with parts of its own may leave values to them, as a country does to its regions.
@@ -247,9 +284,8 @@ func (b Bundle) checkResolved(ext Extension, p *problems) {
 			continue
 		}
 		for _, day := range days {
-			if _, err := b.Resolve(ext, Period{Start: day, End: day, PayDate: day}, j); err != nil {
-				p.add(j+" on "+day, "%v", err)
-			}
+			out = append(out, place{day, j})
 		}
 	}
+	return out
 }
