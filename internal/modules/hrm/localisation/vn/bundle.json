@@ -2,7 +2,7 @@
   "format": 1,
   "publisher": "mmerp",
   "country": "vn",
-  "revision": "2026-12.6",
+  "revision": "2026-12.7",
   "capabilities": {
     "payroll_calculation": {"support": "partial", "missing": "bonuses, payments outside the monthly payroll"},
     "taxation": {"support": "partial", "missing": "non-residents, contracts under 3 months, pay after leaving"},
@@ -104,6 +104,41 @@
       ],
       "unstated": "none",
       "revision": 1
+    },
+    {
+      "id": "vn.tax_residence",
+      "names": {"vi": "Cư trú thuế", "en": "Tax residence"},
+      "kind": "choice",
+      "owner": "person",
+      "options": [
+        {"id": "resident", "names": {"vi": "Cư trú", "en": "Resident"}},
+        {"id": "non_resident", "names": {"vi": "Không cư trú", "en": "Non-resident"}},
+        {"id": "unconfirmed", "names": {"vi": "Chưa xác định", "en": "Not determined"}}
+      ],
+      "unstated": "unconfirmed"
+    },
+    {
+      "id": "vn.tax_commitment",
+      "names": {"vi": "Cam kết để tạm chưa khấu trừ thuế 10%", "en": "Commitment not to have 10% withheld for now"},
+      "kind": "choice",
+      "owner": "employment",
+      "options": [
+        {"id": "none", "names": {"vi": "Không có", "en": "None"}},
+        {"id": "given", "names": {"vi": "Đã nhận cam kết: cả năm chỉ có thu nhập thuộc diện khấu trừ 10%, kể cả ở nơi khác, và ước tính sau giảm trừ chưa đến mức phải nộp thuế", "en": "Received: all year the only income is of the kind 10% is withheld from, other payers included, and it is estimated to stay below what is taxed after allowances"}}
+      ],
+      "unstated": "none",
+      "lasts": {"every": "year"}
+    },
+    {
+      "id": "vn.tax_withhold_small",
+      "names": {"vi": "Yêu cầu khấu trừ thuế cả khi khoản trả dưới ngưỡng", "en": "Asks for tax to be withheld from payments under the threshold too"},
+      "kind": "choice",
+      "owner": "employment",
+      "options": [
+        {"id": "no", "names": {"vi": "Không yêu cầu", "en": "Does not ask"}},
+        {"id": "yes", "names": {"vi": "Có yêu cầu", "en": "Asks"}}
+      ],
+      "unstated": "no"
     }
   ],
   "questions": [

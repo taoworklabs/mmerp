@@ -175,6 +175,7 @@ var PayrollOvertime = data.ManyArg("hrm.PayrollOvertime", newQ, (*Queries).Payro
 var PayrollContracts = data.ManyArg("hrm.PayrollContracts", newQ, (*Queries).PayrollContracts)
 var PayrollContractKinds = data.ManyArg("hrm.PayrollContractKinds", newQ, (*Queries).PayrollContractKinds)
 var PayrollFacts = data.ManyArg("hrm.PayrollFacts", newQ, (*Queries).PayrollFacts)
+var PayrollProfiles = data.ManyArg("hrm.PayrollProfiles", newQ, (*Queries).PayrollProfiles)
 var PayrollDependents = data.ManyArg("hrm.PayrollDependents", newQ, (*Queries).PayrollDependents)
 var DeductedAtPrevious = data.ManyArg("hrm.DeductedAtPrevious", newQ, (*Queries).DeductedAtPrevious)
 var PayrollLeaveBalances = data.ManyArg("hrm.PayrollLeaveBalances", newQ, (*Queries).PayrollLeaveBalances)

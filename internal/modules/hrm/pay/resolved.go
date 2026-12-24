@@ -78,6 +78,15 @@ func (b Bundle) AskedFrom(fact string) string {
 // Asks tells whether a rule in force turns on a fact.
 func (p *Policy) Asks(fact string) bool { return p.resolved.asks(fact) }
 
+// AsksBy tells whether a rule in force turns on what a fact is on one of the dates of a period.
+func (p *Policy) AsksBy(fact string, by Recognition) bool {
+	other := func(r Recognition) bool { return (r == ByPayDate) != (by == ByPayDate) }
+	r := p.resolved
+	r.Elements = slices.DeleteFunc(slices.Clone(r.Elements), func(e Element) bool { return other(e.Recognition) })
+	r.Classifications = slices.DeleteFunc(slices.Clone(r.Classifications), func(c Classification) bool { return other(c.Recognition) })
+	return r.asks(fact)
+}
+
 // Questions are those a rule in force turns on the answer to.
 func (p *Policy) Questions() []Question { return p.questions }
 

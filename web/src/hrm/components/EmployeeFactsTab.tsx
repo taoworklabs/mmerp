@@ -31,6 +31,12 @@ const options = (t: TFunction, f: EmployeeFact) =>
 
 const valueText = (t: TFunction, f: EmployeeFact, v: string) => options(t, f).find((o) => o.value === v)?.label ?? (f.kind === 'number' ? formatDecimal(v, 6) : v)
 
+// The months a statement holds, the last one only when something ends it.
+const months = (s: EmployeeFact['statements'][number]) => {
+  const from = formatMonthShort(s.from.slice(0, 7))
+  return s.until ? `${from} – ${formatMonthShort(s.until.slice(0, 7))}` : from
+}
+
 // EmployeeFactsTab is what an employee states for insurance and tax. All of it is sensitive: shown
 // only with view_sensitive, and each load is audited.
 export function EmployeeFactsTab({ employee }: { employee: Employee }) {
@@ -65,6 +71,7 @@ function Facts({ employee }: { employee: Employee }) {
       render: (f) => {
         const s = f.statements[0]
         if (s && s.outdated) return <StatusBadge tone="warning">{t('hrm.fact.outdated')}</StatusBadge>
+        if (s && s.expired) return <StatusBadge tone="warning">{t('hrm.fact.expired')}</StatusBadge>
         if (s) return valueText(t, f, s.value)
         return (
           <Text size="sm" tone="dimmed">
@@ -77,7 +84,7 @@ function Facts({ employee }: { employee: Employee }) {
         )
       },
     },
-    { key: 'from', header: t('hrm.fact.from'), role: 'meta', kind: 'date', render: (f) => (f.statements[0] ? formatMonthShort(f.statements[0].from.slice(0, 7)) : null) },
+    { key: 'from', header: t('hrm.fact.from'), role: 'meta', kind: 'date', render: (f) => (f.statements[0] ? months(f.statements[0]) : null) },
     { key: 'note', header: t('hrm.fact.note'), role: 'meta', render: (f) => f.statements[0]?.note },
     {
       key: 'by',
@@ -108,6 +115,8 @@ type Values = { value: string | null; from_month: string | null; note: string }
 function StateModal({ employeeId, fact: f, openFrom, onClose }: { employeeId: number; fact: EmployeeFact; openFrom: string; onClose: () => void }) {
   const { t } = useTranslation()
   const form = useForm<Values>({ mode: 'onTouched', defaultValues: { value: null, from_month: openFrom, note: '' } })
+  const earliest = t('hrm.fact.from_hint', { month: formatMonthShort(openFrom) })
+  const hint = f.lasts ? `${earliest} ${t(`hrm.fact.lasts.${f.lasts}`)}` : earliest
   async function save(v: Values) {
     await unwrap(
       api.POST('/hrm/employees/{id}/facts', {
@@ -126,7 +135,7 @@ function StateModal({ employeeId, fact: f, openFrom, onClose }: { employeeId: nu
         ) : (
           <SelectField name="value" label={t('hrm.fact.answer')} required data={options(t, f)} />
         )}
-        <MonthField name="from_month" label={t('hrm.fact.from_month')} description={t('hrm.fact.from_hint', { month: formatMonthShort(openFrom) })} required />
+        <MonthField name="from_month" label={t('hrm.fact.from_month')} description={hint} required />
         <TextField name="note" label={t('hrm.fact.note')} description={t('hrm.fact.note_hint')} multiline maxLength={500} />
         {f.statements.length > 0 && (
           <Stack gap="xs">
@@ -135,7 +144,7 @@ function StateModal({ employeeId, fact: f, openFrom, onClose }: { employeeId: nu
             </Text>
             {f.statements.map((s) => (
               <Text key={s.created_at} size="sm">
-                {formatMonthShort(s.from.slice(0, 7))}: {valueText(t, f, s.value)}
+                {months(s)}: {valueText(t, f, s.value)}
                 {s.note ? ` · ${s.note}` : ''}
               </Text>
             ))}

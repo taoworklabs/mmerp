@@ -53,6 +53,18 @@ test('tax and insurance statements: stated, stated again, kept, and refused from
   await form.getByRole('button', { name: 'Hủy' }).click()
   await expect(row).toContainText('03/2026')
 
+  // A commitment holds for its year: the form says so, the table to when.
+  const commitment = table.getByRole('row').filter({ hasText: 'Cam kết' })
+  await expect(commitment).toContainText('Chưa khai, coi là: Không có')
+  await expect(table.getByRole('row').filter({ hasText: 'Cư trú thuế' })).toContainText('Chưa khai, coi là: Chưa xác định')
+  await commitment.getByRole('button', { name: /^Cam kết/ }).click()
+  await expect(form.getByText('sang năm phải khai lại')).toBeVisible()
+  const year = new Date().getFullYear()
+  await ok(api.post(`/api/hrm/employees/${emp}/facts`, { data: { key: 'vn.tax_commitment', value: 'given', from_month: `${year}-01`, replaces: null } }))
+  await form.getByRole('button', { name: 'Hủy' }).click()
+  await expect(commitment).toContainText('Đã nhận cam kết')
+  await expect(commitment).toContainText(`01/${year} – 12/${year}`)
+
   const plain = await as(browser, login.plain, `/hrm/employees/${emp}?tab=facts`)
   await expect(plain.getByRole('tab', { name: 'Thuế & bảo hiểm' })).toBeVisible()
   await expect(plain.getByRole('table', { name: 'Khai báo thuế và bảo hiểm' })).toHaveCount(0)

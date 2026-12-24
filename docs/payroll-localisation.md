@@ -1336,7 +1336,7 @@ Mỗi dòng một PR.
 | --- | --- | --- |
 | N1 | **Đã xây**, xem [products/hrm.md](../products/hrm.md#pay-date). Ngày trả lương `pay_date`, `Recognition`; quý kê khai theo ngày ghi nhận. Dòng cũ nhận `period_end` | V1 |
 | N2 | **Diện tham gia và căn cứ đóng**: tính chất hợp đồng, điều kiện bảo hiểm, tách TNLĐ-BNN **đã xây**, xem [products/hrm.md](../products/hrm.md#who-joins-which-fund). Còn lại: mức TNLĐ-BNN theo pháp nhân (N2e), sàn căn cứ (N2f) | V3, V4, V6 |
-| N3 | **Phân loại thuế và cách khấu trừ**: `employee_facts`, khấu trừ 10% và 20%, trả sau nghỉ việc. Cần N1. Phần engine **đã xây**, xem [products/hrm.md](../products/hrm.md#payroll-engine) | V2, V3 |
+| N3 | **Phân loại thuế và cách khấu trừ**: `employee_facts`, khấu trừ 10% và 20%, trả sau nghỉ việc. Cần N1. Phần engine và dữ kiện theo ngày trả **đã xây**, xem [products/hrm.md](../products/hrm.md#pay-date); bundle Việt Nam chưa dùng tới | V2, V3 |
 | N8 | **Lũy kế thuế và nhiều lần trả**: đợt trả ngoài kỳ, cộng dồn thu nhập và giảm trừ theo kỳ tính thuế | V2, thưởng, [giới hạn của N1](#giới-hạn-còn-lại-sau-n1) |
 | N4 | **Nhiều việc làm**: `persons`, việc làm song song, ưu tiên hợp đồng, trả thay bảo hiểm | V5 |
 | N10 | **Số dư đầu kỳ của lương** ([dưới đây](#n10-số-dư-đầu-kỳ-của-lương)). Cần N8 | Bắt đầu dùng giữa năm |

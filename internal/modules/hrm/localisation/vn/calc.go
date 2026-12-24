@@ -58,6 +58,9 @@ type PayInput struct {
 	DeductedAtPrevious bool `json:"deducted_at_previous,omitempty"`
 	// What the contract is and what the employee stated, as far as the policy asked.
 	Stated *Stated `json:"stated,omitempty"`
+	// The same as of the day of payment, for what goes by that day; nil when the policy asked
+	// nothing that way.
+	StatedOnPayDate *Stated `json:"stated_on_pay_date,omitempty"`
 }
 
 // Stated are the facts of a case that come from no calculation.
@@ -66,6 +69,8 @@ type Stated struct {
 	Choices map[string]string          `json:"choices,omitempty"`
 	// Stated under a question that has since come to ask something else.
 	Lapsed []string `json:"lapsed,omitempty"`
+	// The employee's statements it was read from, by fact: only those as of the day of payment.
+	Statements map[string]int64 `json:"statements,omitempty"`
 }
 
 // PayResult is one employee's pay, with the overtime hours and the warnings it raised.
@@ -213,7 +218,13 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 		}
 		cases[i] = caseOf(policy, x)
 		cases[i].Amounts["vn.taxable"] = decimal.NewFromInt(gross - exempt[i])
-		cases[i].Facts["personal_allowances"], cases[i].Facts["dependents"] = personal, decimal.NewFromInt(int64(x.Dependents))
+		all := []map[string]decimal.Decimal{cases[i].Facts}
+		if on := cases[i].OnPayDate; on != nil {
+			all = append(all, on.Facts)
+		}
+		for _, facts := range all {
+			facts["personal_allowances"], facts["dependents"] = personal, decimal.NewFromInt(int64(x.Dependents))
+		}
 	}
 	results, err := policy.Compute(mode, cases)
 	if err != nil {
@@ -245,6 +256,10 @@ func caseOf(policy *pay.Policy, x PayInput) pay.Case {
 		c.Choices, c.Lapsed = x.Stated.Choices, x.Stated.Lapsed
 	}
 	c.Facts["unpaid_days"] = x.UnpaidDays
+	if s := x.StatedOnPayDate; s != nil {
+		c.OnPayDate = &pay.Said{Facts: map[string]decimal.Decimal{"unpaid_days": x.UnpaidDays}, Choices: s.Choices, Lapsed: s.Lapsed}
+		maps.Copy(c.OnPayDate.Facts, s.Facts)
+	}
 	return c
 }
 

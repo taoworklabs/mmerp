@@ -43,6 +43,9 @@ type basisEmployee struct {
 	Allowance *allowanceBasis `json:"allowance,omitempty"`
 	// The statements the policy asks for, by ID: one is never edited.
 	Stated []int64 `json:"stated,omitempty"`
+	// The same, and their contract, as of the pay date, when the policy asks for them that way.
+	StatedOnPayDate []int64 `json:"stated_on_pay_date,omitempty"`
+	PayDay          *payDay `json:"pay_day,omitempty"`
 	// Omitted when false, like StartHalf below.
 	DeductedAtPrevious bool `json:"deducted_at_previous,omitempty"`
 }
@@ -90,6 +93,7 @@ type payrollBasis struct {
 	employer employer
 
 	statements map[int64][]store.PayrollFactsRow
+	onPayDate  map[int64][]store.PayrollFactsRow
 	paid       string // the pay date
 	rules      policyRules
 	region     string
@@ -177,9 +181,14 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 			b.Kinds[k.ID] = k.Category.String
 		}
 	}
-	if b.statements, err = statementsOn(ctx, b.policy, ids, ps); err != nil {
+	if b.statements, err = statementsOn(ctx, b.policy, pay.ByPeriod, ids, ps); err != nil {
 		return b, err
 	}
+	paid, onPayDate, err := readPayDays(ctx, b.policy, legalEntity, ids, b.period(), b.paid)
+	if err != nil {
+		return b, err
+	}
+	b.onPayDate = onPayDate
 
 	deps, err := store.PayrollDependents.Run(ctx, ids)
 	if err != nil {
@@ -203,6 +212,12 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 		e.Dependents = digests[e.ID]
 		for _, f := range b.statements[e.ID] {
 			e.Stated = append(e.Stated, f.ID)
+		}
+		if d, ok := paid[e.ID]; ok {
+			e.PayDay = &d
+			for _, f := range b.onPayDate[d.Profile] {
+				e.StatedOnPayDate = append(e.StatedOnPayDate, f.ID)
+			}
 		}
 		e.DeductedAtPrevious = slices.Contains(deducted, e.ID)
 		if e.Leave != nil && *e.Leave <= pe {
@@ -403,12 +418,23 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		} else if n := len(x.Segments); n > 0 {
 			x.InsuredTerms = x.Segments[n-1].Terms
 		}
+		var viewed []int64
 		if len(b.statements[e.ID]) > 0 {
-			if err := s.d.Audit.RecordFor(ctx, "hrm.employee_facts_viewed", audit.Ref{Type: employeeType, ID: e.ID}, nil); err != nil {
+			viewed = append(viewed, e.ID)
+		}
+		by := deref(e.PayDay).Profile
+		if len(b.onPayDate[by]) > 0 && !slices.Contains(viewed, by) {
+			viewed = append(viewed, by)
+		}
+		for _, id := range viewed {
+			if err := s.d.Audit.RecordFor(ctx, "hrm.employee_facts_viewed", audit.Ref{Type: employeeType, ID: id}, nil); err != nil {
 				return nil, nil, err
 			}
 		}
 		if last[i], err = state(ctx, b.policy, &x, cs, b.statements[e.ID]); err != nil {
+			return nil, nil, err
+		}
+		if err := stateOnPayDate(ctx, b.policy, &x, e.PayDay, b.onPayDate[by]); err != nil {
 			return nil, nil, err
 		}
 		for _, o := range b.Overtime {

@@ -25,7 +25,12 @@ type Fact struct {
 	// Revision goes up when the fact comes to ask something else under the same ID: what was stated
 	// before no longer answers it.
 	Revision int `json:"revision,omitempty"`
+	// Lasts is the window a statement ends with, counted from the day it holds from, such as a
+	// declaration made for one tax year; nil when it holds until another is made.
+	Lasts *Window `json:"lasts,omitempty"`
 
+	// by: the only date of a period it says something of; empty for either.
+	by Recognition
 	// total: added up over the people of a legal entity from what they are, so none of what they
 	// are may turn on it.
 	total bool
@@ -43,6 +48,24 @@ type Statement struct {
 // Standing tells whether a statement still says something of f.
 func (f Fact) Standing(s Statement) bool {
 	return s.Kind == f.Kind && s.Revision == f.Revision && f.Allows(s.Value)
+}
+
+// Until is the last day a statement made to hold from a day does, empty when nothing ends it.
+func (f Fact) Until(from string) string {
+	if f.Lasts == nil {
+		return ""
+	}
+	_, to, err := f.Lasts.Span(from)
+	if err != nil {
+		return from // no bundle has such a window, and a day is no date
+	}
+	return to
+}
+
+// Holds tells whether a statement made to hold from a day still does on another.
+func (f Fact) Holds(from, day string) bool {
+	to := f.Until(from)
+	return from <= day && (to == "" || day <= to)
 }
 
 // Allows tells whether value is one f may have.
@@ -90,7 +113,9 @@ const (
 	OfLegalEntity FactOwner = "legal_entity"
 )
 
-// common are the facts that mean the same in every country.
+// common are the facts that mean the same in every country. Those of a contract are of the one the
+// case goes by on the date that what asks goes by: the longest of the period, or the one in force on
+// the day of payment, the last one when it is over.
 var common = []Fact{
 	{ID: "age", Kind: NumberFact, Owner: OfPerson},                     // in full years, on the day the element goes by
 	{ID: "dependents", Kind: NumberFact, Owner: OfPerson},              // people deducted for in the period
@@ -98,10 +123,18 @@ var common = []Fact{
 	{ID: "unpaid_days", Kind: NumberFact, Owner: OfEmployment},         // working days neither worked nor paid
 	// Working days not paid under contracts of the relationship the case goes by: absences, and days
 	// under another kind of contract.
-	{ID: "days_outside", Kind: NumberFact, Owner: OfEmployment},
+	{ID: "days_outside", Kind: NumberFact, Owner: OfEmployment, by: ByPeriod},
 	// The same, not paid under the longest of those contracts: days under a shorter one count too.
-	{ID: "days_off_longest", Kind: NumberFact, Owner: OfEmployment},
-	{ID: "shortest_months", Kind: NumberFact, Owner: OfEmployment}, // full months of the shortest of those contracts; 1200 without an end
+	{ID: "days_off_longest", Kind: NumberFact, Owner: OfEmployment, by: ByPeriod},
+	// Full months of the shortest contract of that relationship worked under in the period, or in
+	// force on the day of payment when it goes by that; 1200 without an end.
+	{ID: "shortest_months", Kind: NumberFact, Owner: OfEmployment},
+	// Where the day of payment stands to the employment with whoever pays: under a contract; on its
+	// last day; past the end of the last contract while still employed; or after the employment ended.
+	{ID: "contract_standing", Kind: ChoiceFact, Owner: OfEmployment, by: ByPayDate,
+		Options: []Choice{{ID: "in_force"}, {ID: "last_day"}, {ID: "lapsed"}, {ID: "ended"}}},
+	// Work of the period was done under a contract of another relationship than the one of that day.
+	{ID: "mixed_relationships", Kind: NumberFact, Owner: OfEmployment, flag: true, by: ByPayDate},
 	{ID: "relationship", Kind: ChoiceFact, Owner: OfEmployment, Options: []Choice{{ID: "employment"}, {ID: "probation"}, {ID: "service"}}},
 	{ID: "contract_term", Kind: ChoiceFact, Owner: OfEmployment, Options: []Choice{{ID: "fixed"}, {ID: "indefinite"}}},
 	{ID: "contract_months", Kind: NumberFact, Owner: OfEmployment}, // full months of a fixed term
@@ -196,6 +229,14 @@ func (b Bundle) checkFacts(p *problems) {
 				p.add(f.ID, "%q is neither 1 nor 0", v)
 			}
 		}
+		if f.Lasts != nil {
+			if _, _, err := f.Lasts.Span("2000-01-01"); err != nil {
+				p.add(f.ID, "%v", err)
+			}
+			if i >= 0 {
+				p.add(f.ID, "how long it lasts is not a bundle's to say")
+			}
+		}
 		if f.Revision < 0 {
 			p.add(f.ID, "revision %d", f.Revision)
 		}
@@ -247,7 +288,7 @@ func (v value) String() string {
 }
 
 // of reads a fact from a case; ok is false when it is unknown.
-func (f Fact) of(c Case) (v value, ok bool, err error) {
+func (f Fact) of(c Said) (v value, ok bool, err error) {
 	if f.Kind == ChoiceFact {
 		if v.choice, ok = c.Choices[f.ID]; ok && !f.option(v.choice) {
 			return v, false, &Unsupported{Code: FactInvalid, Object: f.ID}

@@ -5021,6 +5021,11 @@ export interface components {
              * @description The statement made last, to send back as the one a new one replaces
              */
             last: number | null;
+            /**
+             * @description A statement holds to the end of the one it starts in; null: until another is made
+             * @enum {string|null}
+             */
+            lasts: "month" | "quarter" | "year" | null;
             /** @description Null for a fact every country shares, which the app names */
             name: string | null;
             options: components["schemas"]["FactOption"][];
@@ -5341,11 +5346,18 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             created_by: string;
+            /** @description Its last day is past */
+            expired: boolean;
             /** Format: date */
             from: string;
             note: string | null;
             /** @description The policy has come to ask otherwise: it has to be stated again */
             outdated: boolean;
+            /**
+             * Format: date
+             * @description The last day it holds, unless another takes its place before; null when nothing ends it
+             */
+            until: string | null;
             /** @description An option's ID, or a plain decimal */
             value: string;
         };

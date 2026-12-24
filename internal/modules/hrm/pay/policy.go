@@ -27,6 +27,7 @@ type Policy struct {
 type element struct {
 	id    string
 	class Class
+	by    Recognition
 	on    string // the day it is recognised
 	rows  []row
 	rules []rule          // what each row comes to
@@ -360,7 +361,7 @@ func (p *Policy) compileBase(b Base, contributions map[string]bool) (base, error
 
 // compile reads an element with what is in force; on is the day it is recognised.
 func (p *Policy) compile(e Element, ext Extension, contributions map[string]bool, classes map[string]class, on string) (element, error) {
-	out := element{id: e.ID, class: e.Class, on: on, pools: map[string]bool{}}
+	out := element{id: e.ID, class: e.Class, by: e.Recognition, on: on, pools: map[string]bool{}}
 	own, err := p.compileBase(e.Base, contributions)
 	if err != nil {
 		return out, err

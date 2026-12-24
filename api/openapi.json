@@ -3945,6 +3945,18 @@
               "null"
             ]
           },
+          "lasts": {
+            "description": "A statement holds to the end of the one it starts in; null: until another is made",
+            "enum": [
+              "month",
+              "quarter",
+              "year"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "description": "Null for a fact every country shares, which the app names",
             "type": [
@@ -3986,6 +3998,7 @@
           "options",
           "unstated",
           "trial",
+          "lasts",
           "last",
           "statements"
         ],
@@ -4997,6 +5010,10 @@
           "created_by": {
             "type": "string"
           },
+          "expired": {
+            "description": "Its last day is past",
+            "type": "boolean"
+          },
           "from": {
             "format": "date",
             "type": "string"
@@ -5011,6 +5028,14 @@
             "description": "The policy has come to ask otherwise: it has to be stated again",
             "type": "boolean"
           },
+          "until": {
+            "description": "The last day it holds, unless another takes its place before; null when nothing ends it",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "value": {
             "description": "An option's ID, or a plain decimal",
             "type": "string"
@@ -5019,8 +5044,10 @@
         "required": [
           "value",
           "from",
+          "until",
           "note",
           "outdated",
+          "expired",
           "created_by",
           "created_at"
         ],

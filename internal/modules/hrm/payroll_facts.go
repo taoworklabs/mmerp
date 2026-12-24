@@ -19,14 +19,17 @@ import (
 // before there were any.
 var contractFacts = []string{"relationship", "contract_term", "contract_months", "part_time", "days_outside", "days_off_longest", "shortest_months"}
 
-func asksContract(p *pay.Policy) bool { return slices.ContainsFunc(contractFacts, p.Asks) }
+func asksContract(p *pay.Policy) bool {
+	return slices.ContainsFunc(contractFacts, func(f string) bool { return p.AsksBy(f, pay.ByPeriod) })
+}
 
-// statementsOn are the employees' statements in force on a day of what the policy asks, by employee.
-func statementsOn(ctx context.Context, p *pay.Policy, ids []int64, day string) (map[int64][]store.PayrollFactsRow, error) {
+// statementsOn are the employees' statements in force on a day of what the policy asks for what goes
+// by it, by employee. One that has run out says nothing any more.
+func statementsOn(ctx context.Context, p *pay.Policy, by pay.Recognition, ids []int64, day string) (map[int64][]store.PayrollFactsRow, error) {
 	rows, err := store.PayrollFacts.Run(ctx, store.PayrollFactsParams{Ids: ids, OnDate: platform.NullDate(&day)})
 	out := map[int64][]store.PayrollFactsRow{}
 	for _, r := range rows {
-		if p.Asks(r.Key) {
+		if f, _ := p.Fact(r.Key); p.AsksBy(r.Key, by) && f.Holds(*platform.DatePtr(r.FromDate), day) {
 			out[r.EmployeeID] = append(out[r.EmployeeID], r)
 		}
 	}
@@ -37,11 +40,26 @@ func statementsOn(ctx context.Context, p *pay.Policy, ids []int64, day string) (
 // has it go by that contract's terms. It returns the last day of the month under a contract like
 // that one, empty without any.
 func state(ctx context.Context, p *pay.Policy, x *vn.PayInput, contracts []payContract, statements []store.PayrollFactsRow) (last string, err error) {
+	said, err := opened(ctx, p, statements)
+	if err != nil {
+		return "", err
+	}
+	if asksContract(p) {
+		last = goBy(x, contracts, &said)
+	}
+	if len(said.Facts)+len(said.Choices)+len(said.Lapsed) > 0 {
+		x.Stated = &said
+	}
+	return last, nil
+}
+
+// opened reads what employees stated as the policy asks it.
+func opened(ctx context.Context, p *pay.Policy, statements []store.PayrollFactsRow) (vn.Stated, error) {
 	said := vn.Stated{Facts: map[string]decimal.Decimal{}, Choices: map[string]string{}}
 	for _, r := range statements {
 		v, err := openFact(ctx, r.Data)
 		if err != nil {
-			return "", err
+			return said, err
 		}
 		f, ok := p.Fact(r.Key)
 		switch {
@@ -52,17 +70,11 @@ func state(ctx context.Context, p *pay.Policy, x *vn.PayInput, contracts []payCo
 			said.Choices[r.Key] = v.Value
 		default:
 			if said.Facts[r.Key], err = decimal.NewFromString(v.Value); err != nil {
-				return "", err
+				return said, err
 			}
 		}
 	}
-	if asksContract(p) {
-		last = goBy(x, contracts, &said)
-	}
-	if len(said.Facts)+len(said.Choices)+len(said.Lapsed) > 0 {
-		x.Stated = &said
-	}
-	return last, nil
+	return said, nil
 }
 
 // goBy picks the contract a period goes by, the longest labour contract worked under in it, or the
@@ -152,7 +164,8 @@ func partTimeAt(contracts []payContract, original *payContract, day string) *boo
 func labour(c *payContract) bool { return c.Category == nil || *c.Category == "employment" }
 
 // restated is the inputs of a payroll as a policy asks them in a month: contracts and people as they
-// were in the payroll's own, statements and the legal entity's answers as they stand in that month.
+// were in the payroll's own and on its pay date, statements and the legal entity's answers as they
+// stand in that month and on its pay date.
 // Whose statements it opens goes in read.
 func (s *Service) restated(ctx context.Context, p *pay.Policy, entity int64, period, at pay.Period, rows []store.PayrollLinesRow, in []vn.PayInput, read map[int64]bool) ([]vn.PayInput, error) {
 	ids := make([]int64, len(rows))
@@ -163,7 +176,11 @@ func (s *Service) restated(ctx context.Context, p *pay.Policy, entity int64, per
 	if err != nil {
 		return nil, err
 	}
-	statements, err := statementsOn(ctx, p, ids, at.Start)
+	statements, err := statementsOn(ctx, p, pay.ByPeriod, ids, at.Start)
+	if err != nil {
+		return nil, err
+	}
+	paid, onPayDate, err := readPayDays(ctx, p, entity, ids, period, at.PayDate)
 	if err != nil {
 		return nil, err
 	}
@@ -174,6 +191,16 @@ func (s *Service) restated(ctx context.Context, p *pay.Policy, entity int64, per
 		}
 		out[i].Stated = nil
 		if last[i], err = state(ctx, p, &out[i], contracts[ids[i]], statements[ids[i]]); err != nil {
+			return nil, err
+		}
+		var on *payDay
+		if d, ok := paid[ids[i]]; ok {
+			on = &d
+			if len(onPayDate[d.Profile]) > 0 {
+				read[d.Profile] = true
+			}
+		}
+		if err := stateOnPayDate(ctx, p, &out[i], on, onPayDate[deref(on).Profile]); err != nil {
 			return nil, err
 		}
 	}
