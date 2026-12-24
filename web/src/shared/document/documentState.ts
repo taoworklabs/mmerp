@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import { api, unwrap } from '@/shared/api/core'
+import { api, unwrap, type ApprovalInstance } from '@/shared/api/core'
 import type { StateData, StateLook } from '@/shared/ui/value'
 import { defineState } from '@/shared/value'
 import { cancelledIcon, tone, type DocStatus } from './DocumentStatus'
@@ -37,4 +37,12 @@ export function documentStateOf(t: TFunction, { id, status }: { id: number; stat
   // Asked to post what no longer waits: the inbox was read before someone else decided.
   if (!asked || asked === 'post') return { state: status }
   return { state: status, notice: { severity: 'warning', text: t(asked === 'cancel' ? 'shared.document.status.cancel_awaiting_me' : 'shared.document.status.awaiting_me') } }
+}
+
+// waitsBeside is what a document's page adds beside its status, as an i18n key: another action (to
+// cancel it) waits for approval. Asked of the viewer, the status itself says so; an older request
+// still in their inbox does not count.
+export function waitsBeside({ id, status }: { id: number; status: DocStatus }, inst: Pick<ApprovalInstance, 'action' | 'status'>, awaiting: Awaiting | undefined): string | null {
+  if (inst.status !== 'open' || status === 'pending_approval' || awaiting?.get(id) === inst.action) return null
+  return inst.action === 'cancel' ? 'shared.document.status.cancel_pending' : 'shared.document.status.pending_approval'
 }

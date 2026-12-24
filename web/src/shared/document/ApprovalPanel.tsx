@@ -19,7 +19,7 @@ import { ContentSkeleton, ErrorState } from '@/shared/ui/states'
 import { icon } from '@/shared/ui/theme'
 import classes from './ApprovalPanel.module.css'
 import type { DocStatus } from './DocumentStatus'
-import { useAwaitingMe } from './documentState'
+import { useAwaitingMe, waitsBeside } from './documentState'
 import { documentKeys } from './keys'
 
 // actionLabel names an approval action: post and cancel are core's, the rest the type's product's.
@@ -73,12 +73,12 @@ export function ApprovalPanel({ docType, id, onDone, sticky, subject, decideElse
 export function ApprovalStatus({ docType, id, subject, status, children }: { docType: string; id: number; subject?: string; status: DocStatus; children: ReactNode }) {
   const { t } = useTranslation()
   const inst = useApproval(docType, id).data?.instance
-  // Asked of the viewer, the status itself says so.
-  const mine = useAwaitingMe(docType)?.has(id)
+  const awaiting = useAwaitingMe(docType)
   const [asked, setOpen] = useState<boolean | null>(null)
   // Pressed inside, it stays: the pointer leaving for a dialog it opened must not close both.
   const [pinned, setPinned] = useState(false)
   if (!inst) return children
+  const beside = waitsBeside({ id, status }, inst, awaiting)
   // With several steps to vote on, the header has no buttons: they are in here, so it starts open.
   const open = asked ?? votingSteps(inst).length > 1
   return (
@@ -92,7 +92,7 @@ export function ApprovalStatus({ docType, id, subject, status, children }: { doc
     >
       <Popover.Trigger openOnHover delay={150} closeDelay={200} className={classes.status}>
         {children}
-        {inst.status === 'open' && status !== 'pending_approval' && !mine && <Lozenge tone="warning">{t(inst.action === 'cancel' ? 'shared.document.status.cancel_pending' : 'shared.document.status.pending_approval')}</Lozenge>}
+        {beside && <Lozenge tone="warning">{t(beside)}</Lozenge>}
         {status === 'draft' && inst.status === 'rejected' && <Lozenge tone="danger">{t('shared.approval.step_status.rejected')}</Lozenge>}
         <IconChevronDown {...icon.text} aria-hidden />
       </Popover.Trigger>
