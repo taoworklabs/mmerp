@@ -24,7 +24,7 @@ function Components() {
             </Group>
             <Group>
               <Lozenge tone="neutral">Nháp</Lozenge><Lozenge tone="warning">Chờ duyệt</Lozenge>
-              <Lozenge tone="success">Đã duyệt</Lozenge><Lozenge tone="danger">Đã hủy</Lozenge><Lozenge tone="info">Thông tin</Lozenge>
+              <Lozenge tone="success">Đã duyệt</Lozenge><Lozenge tone="danger">Từ chối</Lozenge><Lozenge tone="info">Thông tin</Lozenge>
             </Group>
             <Alert tone="info" title="Thông tin">Các thay đổi sẽ được lưu sau khi bạn xác nhận.</Alert>
           </Stack>

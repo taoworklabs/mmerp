@@ -78,12 +78,12 @@ Where each one goes, and how many per place: `actions.md`.
 
 | Component | Use |
 | --- | --- |
-| `DocumentState` (`shared/document`) | A document's `draft` / `pending_approval` / `posted` / `cancelled`, on its own page and preview (`place="detail"`) and where another record names it. Colours are fixed: neutral, warning, success, danger. A document type may rename the label (`<doc_type>.status.<status>`), never recolour it |
+| `DocumentState` (`shared/document`) | A document's `draft` / `pending_approval` / `posted` / `cancelled`, on its own page and preview (`place="detail"`) and where another record names it. Colours are fixed: neutral, warning, success, neutral. A document type may rename the label (`<doc_type>.status.<status>`), never recolour it |
 | `DocumentStatus` (`shared/document`) | A status by itself, of no document in particular: one a history entry names |
 | `StatusLozenge tone=…` (`shared/ui/StatusLozenge`) | A mark that is no state, in a table or a form: `success`, `neutral`, `info`, `warning`, `danger` |
 | `Badge` (`@mmerp/ui`) | A count, round: the fields still to fix in a section. On the corner of an icon it is an `Indicator` |
 
-All but `Badge` render one `Lozenge`, the same in a table as on a page: 20px tall, 12px text, weight 500, radius 4, sentence case, dark text (step 8 of the tone's ramp) on its tint (step 0; gray 1) inside a 1px edge (step 2; gray 4); `StatusLozenge` takes an `icon` where the state asks for attention. The label always names the state. The lozenge is a `span`, so it may sit inside a sentence (the activity feed's "moved to Pending"). How far a document has come (delivered, invoiced, paid) is a `defineProgress` value: an empty, half or full ring and "Chưa", "Một phần", "Đủ", named by the column's heading or the field's label, and by itself elsewhere ("Giao hàng: Một phần"). The stage is the API's, never worked out from figures. Only a posted document has progress; one with none of it says so ("Không cần"). What is no stage (a quotation ordered) is a state, in `neutral` or `info`, so the four document colours keep their meaning.
+All but `Badge` render one `Lozenge`, the same in a table as on a page: 20px tall, 12px text, weight 500, radius 4, sentence case, dark text (step 8 of the tone's ramp) on its tint (step 0; gray 1) inside a 1px edge (step 2; gray 4); `StatusLozenge` takes an `icon` where the state asks for attention. The label always names the state. The lozenge is a `span`, so it may sit inside a sentence (the activity feed's "moved to Pending"). How far a document has come (delivered, invoiced, paid) is a `defineProgress` value: an empty, half or full ring and "Chưa", "Một phần", "Đủ", named by the column's heading or the field's label, and by itself elsewhere ("Giao hàng: Một phần"). The stage is the API's, never worked out from figures. Only a posted document has progress; one with none of it says so ("Không cần"). What is no stage (a quotation ordered) is a state, in `neutral` or `info`, so the document colours keep their meaning.
 
 A state is said through its definition (`defineState`, `@/shared/value`), which gives its words and its tone:
 
@@ -100,7 +100,7 @@ A `StatusLozenge` of an area's own is left for a mark that is no state (the defa
 What a lozenge is for, after [Atlassian's](https://atlassian.design/components/lozenge/usage):
 
 - Only what changes what someone does or how they read the record: a state, a permission, something short or due. What merely sorts a record (an account tracked by partner, a type) is quiet text after the name ("· Theo đối tác"), never a lozenge.
-- The tone is the meaning: `neutral` a draft, a default, something no longer used; `info` under way; `success` done, approved, in use; `warning` waits for someone or is about to be due; `danger` failed, refused, blocked or cancelled; `discovery` something new.
+- The tone is the meaning: `neutral` a draft, a default, something cancelled or no longer used; `info` under way; `success` done, approved, in use; `warning` waits for someone or is about to be due; `danger` failed, refused or blocked; `discovery` something new.
 - One to three words, in sentence case. A longer one is cut with "…" where there is no room, and what is cut cannot be read, so shorten the words first.
 - An icon only for a warning or a meaning everyone knows; the words say it all without the colour or the icon.
 - It does nothing when pressed. Where it opens something (the approval's steps), a chevron beside it says so.

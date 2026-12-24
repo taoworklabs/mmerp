@@ -3,7 +3,7 @@ import { stateView } from './state'
 import type { StateLook } from './types'
 
 const active: StateLook = { label: 'active', tone: 'success' }
-const cancelled: StateLook = { label: 'cancelled', tone: 'danger' }
+const cancelled: StateLook = { label: 'cancelled', tone: 'neutral' }
 const pending: StateLook = { label: 'pending', tone: 'warning', mine: 'pending_mine' }
 const critical = { severity: 'critical', text: 'Quá hạn' } as const
 const warning = { severity: 'warning', text: 'Sắp hết hạn' } as const

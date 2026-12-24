@@ -138,7 +138,7 @@ const state = defineState<Status>({
   draft: { label: 'shared.document.status.draft', tone: 'neutral' },
   pending: { label: 'shared.document.status.pending_approval', tone: 'warning', mine: 'shared.document.status.awaiting_me' },
   posted: { label: 'shared.document.status.posted', tone: 'success' },
-  cancelled: { label: 'shared.document.status.cancelled', tone: 'danger' },
+  cancelled: { label: 'shared.document.status.cancelled', tone: 'neutral' },
 })
 const late = { severity: 'critical', text: 'Quá hạn 3 ngày' } as const
 const soon = { severity: 'warning', text: 'Còn 5 ngày', icon: IconCalendarEvent } as const

@@ -50,7 +50,7 @@ Each colour is a ten-step scale, palest (0) to darkest (9). Components read it b
 | primary | default | `#1868DB` | `#E9F2FE` | `#1558BC` | The one primary action, links, focus, selected item |
 | success | `"success"` | `#5B7F24` | `#EFFFD6` | `#4C6B1F` | Posted, active, done |
 | warning | `"warning"` | `#BD5B00` | `#FFF5DB` | `#9E4C00` | Pending approval, needs attention |
-| danger | `"danger"` | `#C9372C` | `#FFECEB` | `#AE2E24` | Errors, destructive actions, cancelled |
+| danger | `"danger"` | `#C9372C` | `#FFECEB` | `#AE2E24` | Errors, destructive actions, what failed or was refused |
 | info | `"info"` | `#1868DB` | `#E9F2FE` | `#1558BC` | Neutral information; same scale as primary |
 | discovery | `"discovery"` | `#964AC0` | `#F8EEFE` | `#803FA5` | Something new or in beta; nothing else |
 

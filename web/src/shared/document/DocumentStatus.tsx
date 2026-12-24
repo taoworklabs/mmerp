@@ -3,8 +3,9 @@ import { StatusLozenge, type StatusTone } from '@/shared/ui/StatusLozenge'
 
 export type DocStatus = 'draft' | 'pending_approval' | 'posted' | 'cancelled'
 
-// Colours are fixed for every document type; only the label may be overridden.
-export const tone: Record<DocStatus, StatusTone> = { draft: 'neutral', pending_approval: 'warning', posted: 'success', cancelled: 'danger' }
+// Colours are fixed for every document type; only the label may be overridden. Cancelled asks nothing
+// of anyone, so it is quiet: red is for what went wrong.
+export const tone: Record<DocStatus, StatusTone> = { draft: 'neutral', pending_approval: 'warning', posted: 'success', cancelled: 'neutral' }
 
 // statusLabel is <doc_type>.status.<status> when the area defines it, else the default label.
 export function useStatusLabel() {

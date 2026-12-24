@@ -63,7 +63,7 @@ All of them live in the `@mmerp/ui` tokens. Area code uses only token names or `
 | table header | `#F4F5F6` | Background of a table's column header row: a step deeper than the sunken rows; a list page's table sets it to its section's colour |
 | `success` | Green, `#5B7F24` | Posted status, success notifications |
 | `warning` | Orange, `#BD5B00` | Pending approval status, warnings |
-| `danger` | Red `#C9372C` (text `#AE2E24`) | Errors, destructive actions, cancelled status |
+| `danger` | Red `#C9372C` (text `#AE2E24`) | Errors, destructive actions, what failed or was refused |
 | `info` | Blue, same as `primary` | Neutral information |
 | `discovery` | Purple `#964AC0` | Marks something new or in beta; nothing else |
 
@@ -80,7 +80,7 @@ Status colours are fixed for every document type. `<DocumentState>` (or `useStat
 | `draft` | Grey | Nháp / Draft |
 | `pending_approval` | `warning` | Chờ duyệt / Pending approval |
 | `posted` | `success` | Đã ghi sổ / Posted |
-| `cancelled` | `danger` | Đã hủy / Cancelled |
+| `cancelled` | Grey | Đã hủy / Cancelled |
 
 A document type may change the **label**, never the colour, through the translation key `<doc_type>.status.<status>` in the area's `meta` translation file. Examples: a `posted` leave request is "Đã duyệt" (Approved), a `posted` payroll is "Đã chốt" (Finalised), a `posted` contract is "Có hiệu lực" (In effect). A module's own progress (delivery, payment…) is a ring and a word (`defineProgress`), never a document status.
 
