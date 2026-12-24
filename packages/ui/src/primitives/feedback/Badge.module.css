@@ -11,7 +11,8 @@
   text-overflow: ellipsis;
   padding: 0 var(--mmerp-space-xs);
   border-radius: var(--mmerp-radius-sm);
-  border: 2px solid var(--mmerp-badge-border);
+  /* 2px on screen: browsers round a border down, so at 90% zoom an exact 2px is drawn as 1. */
+  border: 2.25px solid var(--mmerp-badge-border);
   background: var(--mmerp-badge-bg);
   color: var(--mmerp-badge-color);
   font-size: var(--mmerp-font-size-xs);
