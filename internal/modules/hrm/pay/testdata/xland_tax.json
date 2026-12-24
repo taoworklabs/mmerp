@@ -1,0 +1,80 @@
+{
+  "format": 1,
+  "publisher": "acme",
+  "country": "xx",
+  "revision": "2026-tax",
+  "capabilities": {
+    "payroll_calculation": {"support": "supported"},
+    "taxation": {"support": "supported"},
+    "statutory_contributions": {"support": "supported"},
+    "annual_reconciliation": {"support": "unsupported"},
+    "statutory_reporting": {"support": "unsupported"},
+    "leave": {"support": "unsupported"},
+    "termination_benefits": {"support": "unsupported"},
+    "electronic_filing": {"support": "unsupported"}
+  },
+  "tags": ["xx.paid", "xx.insurable", "xx.taxable"],
+  "params": [
+    {"id": "xx.pension_rate", "kind": "rate", "from": "2026-01-01", "value": "0.1"},
+    {"id": "xx.pension_employer", "kind": "rate", "from": "2026-01-01", "value": "0.2"},
+    {"id": "xx.pension_cap", "kind": "amount", "from": "2026-01-01", "value": "1000000"},
+    {"id": "xx.temporary_rate", "kind": "rate", "from": "2026-01-01", "value": "0.15"},
+    {"id": "xx.allowance", "kind": "amount", "from": "2026-01-01", "value": "50000"},
+    {"id": "xx.tax_table", "kind": "brackets", "from": "2026-01-01", "brackets": [{"upper": "200000", "rate": "0.1"}, {"rate": "0.3"}]}
+  ],
+  "facts": [
+    {
+      "id": "xx.contract",
+      "names": {"en": "Contract"},
+      "kind": "choice",
+      "owner": "employment",
+      "options": [{"id": "open", "names": {"en": "Open"}}, {"id": "temporary", "names": {"en": "Temporary"}}],
+      "unstated": "open"
+    }
+  ],
+  "elements": [
+    {
+      "id": "xx.pension",
+      "names": {"en": "Pension fund"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "recognition": "pay_date",
+      "base": {"include": ["xx.insurable"], "cap": {"of": "$xx.pension_cap"}},
+      "who": [
+        {
+          "id": "all",
+          "coverage": "covered",
+          "method": "rate_share",
+          "args": {"employee": "$xx.pension_rate", "employer": "$xx.pension_employer"},
+          "accumulate": {"pool": "wages", "window": {"every": "year", "start": "04-06"}, "over_withheld": "refund", "policy_change": "restate"}
+        }
+      ]
+    },
+    {
+      "id": "xx.income_tax",
+      "names": {"en": "Income tax"},
+      "class": "tax",
+      "from": "2026-01-01",
+      "recognition": "pay_date",
+      "base": {"include": ["xx.taxable"], "deduct": ["contributions"], "allowances": [{"amount": "$xx.allowance", "per": "personal_allowances"}]},
+      "who": [
+        {
+          "id": "temporary",
+          "names": {"en": "Temporary contract"},
+          "when": [{"fact": "xx.contract", "in": ["temporary"]}],
+          "coverage": "covered",
+          "method": "rate",
+          "args": {"rate": "$xx.temporary_rate"},
+          "base": {"include": ["xx.paid"]}
+        },
+        {
+          "id": "progressive",
+          "coverage": "covered",
+          "method": "brackets",
+          "args": {"table": "$xx.tax_table"},
+          "accumulate": {"pool": "progressive", "window": {"every": "month"}, "over_withheld": "manual_review", "policy_change": "refuse"}
+        }
+      ]
+    }
+  ]
+}

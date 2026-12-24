@@ -21,6 +21,9 @@ type Case struct {
 	// Lapsed are facts someone stated under a question that has since come to ask something else:
 	// what counts while nobody states them is only a trial then, never silence.
 	Lapsed []string
+	// Before is what was recognised earlier, for the rules that accumulate; nil is not said, which
+	// such a rule refuses, and not nothing.
+	Before *Before
 }
 
 // Result is one element of one case, with what explains it.
@@ -31,13 +34,17 @@ type Result struct {
 	Coverage Coverage
 	By       string // who covers it elsewhere
 	Why      Trace  // how it was picked
-	// Amount is what the base included; Allowances what was taken off it, in the element's
-	// order; Base what the method was given, after deductions, floor and cap.
+	// Amount is what the base included of this payment; Allowances what was taken off, in the
+	// order of the base; Base what the method was given, after deductions, floor and cap. Where
+	// the rule accumulates, the last two are of the whole window.
 	Amount     decimal.Decimal
 	Allowances []int64
 	Base       decimal.Decimal
-	Employee   int64
-	Employer   int64
+	// What each side pays, below zero when too much withheld earlier is handed back.
+	Employee int64
+	Employer int64
+	// Running is set where the rule accumulates.
+	Running *Running
 }
 
 // Compute works out every element of every case, as [case][element]. Contributions come first,
@@ -55,14 +62,23 @@ func (p *Policy) Compute(mode platform.Rounding, cases []Case) ([][]Result, erro
 		people[i] = asking{p: p, c: c, classes: map[string]classified{}}
 	}
 	for _, e := range p.elements {
+		owed, running := make([]owing, len(cases)), map[inPool]bool{}
 		employee, employer := make([]decimal.Decimal, len(cases)), make([]decimal.Decimal, len(cases))
 		for i := range people {
-			r, s, err := e.apply(&people[i], out[i])
+			r, o, err := e.apply(&people[i], out[i])
 			if err != nil {
 				return nil, fmt.Errorf("pay: case %d, %s: %w", i, e.id, err)
 			}
+			if r.Running != nil {
+				// Each would be computed as if the other did not exist.
+				of := inPool{r.Running.Kept.Account, r.Running.Kept.Pool}
+				if running[of] {
+					return nil, fmt.Errorf("pay: case %d: %w", i, &Unsupported{Code: AccumulationOrder, Object: e.id, From: e.on})
+				}
+				running[of] = true
+			}
 			out[i] = append(out[i], r)
-			employee[i], employer[i] = s.Employee, s.Employer
+			owed[i], employee[i], employer[i] = o, o.Employee, o.Employer
 		}
 		for i, v := range Column(mode, employee) {
 			out[i][len(out[i])-1].Employee = v
@@ -70,77 +86,109 @@ func (p *Policy) Compute(mode platform.Rounding, cases []Case) ([][]Result, erro
 		for i, v := range Column(mode, employer) {
 			out[i][len(out[i])-1].Employer = v
 		}
+		for i, o := range owed {
+			o.close(mode, &out[i][len(out[i])-1])
+		}
 	}
 	return out, nil
 }
 
+type inPool struct {
+	account Account
+	pool    string
+}
+
 // apply is one element for one case, unrounded; done holds the elements before it.
-func (e *element) apply(x *asking, done []Result) (Result, Shares, error) {
+func (e *element) apply(x *asking, done []Result) (Result, owing, error) {
 	r := Result{Element: e.id, Class: e.class, Allowances: []int64{}}
-	for _, tag := range e.include {
-		v, ok := x.c.Amounts[tag]
-		if !ok {
-			return r, Shares{}, &Unsupported{Code: AmountMissing, Object: tag}
-		}
-		r.Amount = r.Amount.Add(v)
+	if err := e.abandons(x.c.Jurisdiction, x.c.Before); err != nil {
+		return r, owing{}, err
 	}
 	i, why, unknown, err := x.first(e.rows)
 	if err != nil {
-		return r, Shares{}, err
+		return r, owing{}, err
 	}
 	if unknown != nil {
-		return r, Shares{}, unknown
+		return r, owing{}, unknown
 	}
 	if i < 0 {
-		return r, Shares{}, errors.New("no rule applies")
+		return r, owing{}, errors.New("no rule applies")
 	}
-	r.Rule, r.Coverage, r.By, r.Why = e.rows[i].id, e.rules[i].coverage, e.rules[i].by, why
-	base := r.Amount
+	is := e.rules[i]
+	r.Rule, r.Coverage, r.By, r.Why = e.rows[i].id, is.coverage, is.by, why
+	for _, tag := range is.base.include {
+		v, ok := x.c.Amounts[tag]
+		if !ok {
+			return r, owing{}, &Unsupported{Code: AmountMissing, Object: tag}
+		}
+		r.Amount = r.Amount.Add(v)
+	}
+	var deducted int64
 	for _, d := range done {
-		if e.deduct[d.Element] {
-			base = base.Sub(decimal.NewFromInt(d.Employee))
+		if is.base.deduct[d.Element] {
+			deducted += d.Employee
 		}
 	}
-	for _, a := range e.allowances {
-		n, known, err := x.p.facts[a.per].of(x.c)
+	by := is.price
+	if is.per != "" {
+		c, err := x.class(is.per)
 		if err != nil {
-			return r, Shares{}, err
-		}
-		if !known {
-			return r, Shares{}, &Unsupported{Code: FactMissing, Object: a.per}
-		}
-		v := platform.Round(a.amount.Mul(n.number))
-		r.Allowances = append(r.Allowances, v)
-		base = base.Sub(decimal.NewFromInt(v))
-	}
-	base = decimal.Max(base, decimal.Zero)
-	if e.floor != nil && base.IsPositive() {
-		base = decimal.Max(base, *e.floor)
-	}
-	if e.cap != nil {
-		base = decimal.Min(base, *e.cap)
-	}
-	r.Base = base
-	calc := e.rules[i].calc
-	if per := e.rules[i].per; per != "" {
-		c, err := x.class(per)
-		if err != nil {
-			return r, Shares{}, err
+			return r, owing{}, err
 		}
 		if c.unknown != nil {
-			return r, Shares{}, c.unknown
+			return r, owing{}, c.unknown
 		}
-		if !slices.ContainsFunc(r.Why.Asked, func(a Asked) bool { return a.What == per }) {
-			r.Why.Asked = append(r.Why.Asked, Asked{What: per, Value: c.value, Source: Computed, Why: &c.why})
+		if !slices.ContainsFunc(r.Why.Asked, func(a Asked) bool { return a.What == is.per }) {
+			r.Why.Asked = append(r.Why.Asked, Asked{What: is.per, Value: c.value, Source: Computed, Why: &c.why})
 		}
-		if other, ok := e.rules[i].calcs[c.value]; ok {
-			calc = other
+		if other, ok := is.prices[c.value]; ok {
+			by = other
 		}
 	}
-	if calc == nil {
-		return r, Shares{}, nil
+	amount, off, out := r.Amount, deducted, owing{}
+	if a := is.running; a != nil {
+		if out.held, err = e.before(a, by, x.c.Before); err != nil {
+			return r, owing{}, err
+		}
+		if out.way, err = a.way(e.id, x.c.Before); err != nil {
+			return r, owing{}, err
+		}
+		amount, off = amount.Add(out.held.Amount), off+out.held.Deducted
+		r.Running = &Running{Amount: amount, Kept: Prior{Account: x.c.Before.Account, Element: e.id,
+			Scope: a.scope, Place: by.place, Pool: a.Pool, From: a.from, To: a.to, On: e.on, Seq: x.c.Before.Seq, Shape: a.shape, Price: by.key, Amount: r.Amount, Deducted: deducted}}
 	}
-	return r, calc(base), nil
+	if r.Base, r.Allowances, err = is.base.left(x, amount.Sub(decimal.NewFromInt(off))); err != nil {
+		return r, owing{}, err
+	}
+	if by.calc != nil {
+		out.Shares = by.calc(r.Base)
+	}
+	return r, out, nil
+}
+
+// left is what the method is given of an amount: less the allowances, within the floor and cap.
+func (b base) left(x *asking, amount decimal.Decimal) (decimal.Decimal, []int64, error) {
+	taken := []int64{}
+	for _, a := range b.allowances {
+		n, known, err := x.p.facts[a.per].of(x.c)
+		if err != nil {
+			return amount, taken, err
+		}
+		if !known {
+			return amount, taken, &Unsupported{Code: FactMissing, Object: a.per}
+		}
+		v := platform.Round(a.amount.Mul(n.number))
+		taken = append(taken, v)
+		amount = amount.Sub(decimal.NewFromInt(v))
+	}
+	amount = decimal.Max(amount, decimal.Zero)
+	if b.floor != nil && amount.IsPositive() {
+		amount = decimal.Max(amount, *b.floor)
+	}
+	if b.cap != nil {
+		amount = decimal.Min(amount, *b.cap)
+	}
+	return amount, taken, nil
 }
 
 // Judge tells whether an element applies to a case and why, without its amounts.

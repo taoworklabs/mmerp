@@ -139,6 +139,9 @@ Product description: [products/hrm.md](./products/hrm.md).
 - **Coverage** (vi: "Diện tham gia"): why an element is or is not paid for someone: `covered`, `covered_elsewhere` (with who covers), `not_covered` or `suspended`.
 - **Unsettled rule** (`unsettled`, vi: "Luật chưa rõ"): a rule of a policy bundle the law leaves open, with the question it leaves. Amounts under it are a trial; a payroll with one is not sent.
 - **Open item** (`open_items`, vi: "Còn thông tin chưa khai", "Luật chưa quy định rõ"): what a payroll's amounts only assume: a fact nobody stated, or an unsettled rule.
+- **Accumulation window** (`accumulate`, vi: "Cửa sổ lũy kế"): the month, quarter or year over which a policy rule adds up what one payer pays one person. **Pool** (vi: "nhóm thu nhập"): the kind of income that adds up within it.
+- **Recognised** (vi: "Ghi nhận"): the day an element counts a payment on, its pay date or the end of its period. Neither the day the payroll was posted nor proof that the money left.
+- **Over-withheld** (`over_withheld`, vi: "Khấu trừ thừa"): what earlier payments of a window withheld beyond what the window owes. It is **returned** (vi: "trả lại"), **carried** (vi: "treo lại") to later payments of the window, or **set aside** (vi: "để dành quyết toán") for the settlement of the year.
 - **Contract class** (`vn.contract_class`, vi: "Diện hợp đồng"): the classification of a contract for insurance: for services, under a month, below the floor, probation, or ordinary.
 - **Jurisdiction** (vi: "Nơi áp dụng luật"): where a rule applies, as a path from the country down (`vn`, `vn.r1` for minimum wage region I). Not a language, currency or time zone.
 - **Minimum wage region** (`hrm.wage_region`, vi: "Vùng lương tối thiểu"): region I–IV of a legal entity, a legal-entity setting; decides the unemployment insurance (BHTN) ceiling.

@@ -36,8 +36,10 @@ func (r Resolved) asks(fact string) bool {
 	return slices.ContainsFunc(r.Classifications, func(c Classification) bool {
 		return slices.ContainsFunc(c.Rules, func(r ClassRule) bool { return in(r.When) })
 	}) || slices.ContainsFunc(r.Elements, func(e Element) bool {
-		return slices.ContainsFunc(e.Who, func(r Rule) bool { return in(r.When) }) ||
-			slices.ContainsFunc(e.Base.Allowances, func(a Allowance) bool { return a.Per == fact })
+		per := func(b Base) bool {
+			return slices.ContainsFunc(b.Allowances, func(a Allowance) bool { return a.Per == fact })
+		}
+		return per(e.Base) || slices.ContainsFunc(e.Who, func(r Rule) bool { return in(r.When) || r.Base != nil && per(*r.Base) })
 	})
 }
 

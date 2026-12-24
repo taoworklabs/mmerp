@@ -25,14 +25,19 @@ type Policy struct {
 }
 
 type element struct {
-	id         string
-	class      Class
+	id    string
+	class Class
+	on    string // the day it is recognised
+	rows  []row
+	rules []rule          // what each row comes to
+	pools map[string]bool // its rules accumulate in
+}
+
+type base struct {
 	include    []string
 	deduct     map[string]bool
 	allowances []allowance
 	floor, cap *decimal.Decimal
-	rows       []row
-	rules      []rule // what each row comes to
 }
 
 type allowance struct {
@@ -43,9 +48,11 @@ type allowance struct {
 type rule struct {
 	coverage Coverage
 	by       string
-	calc     Calc   // nil unless covered
+	base     base
+	price    price  // without a calculation unless covered
 	per      string // the classification that may pick another
-	calcs    map[string]Calc
+	prices   map[string]price
+	running  *running // nil: payment by payment
 }
 
 // Unsupported is a situation the policy cannot price. It is always an error: a value guessed
@@ -53,7 +60,7 @@ type rule struct {
 type Unsupported struct {
 	Code, Object string
 	Jurisdiction string // of the param or element, when it has one of its own
-	From         string // the version that begins within the period
+	From         string // the version that begins within the period, or the day of the payment in the way
 }
 
 const (
@@ -176,7 +183,11 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 			if e.Recognition == ByPayDate {
 				from = byPayDate
 			}
-			c, err := from.compile(e, ext, contributions, p.classes)
+			on := at.End
+			if e.Recognition == ByPayDate {
+				on = at.PayDate
+			}
+			c, err := from.compile(e, ext, contributions, p.classes, on)
 			if err != nil {
 				return nil, fmt.Errorf("pay: %s: %w", e.ID, err)
 			}
@@ -212,14 +223,21 @@ func (b Bundle) ReadBy(param string) (period, payDate bool) {
 }
 
 func (e Element) reads(param string) bool {
+	return e.Base.reads(param) || slices.ContainsFunc(e.Who, func(r Rule) bool {
+		return compares(r.When, param) || names(r.Args, param) || r.Base != nil && r.Base.reads(param) ||
+			r.Per != nil && slices.ContainsFunc(slices.Collect(maps.Values(r.Per.Args)), func(a json.RawMessage) bool { return names(a, param) })
+	})
+}
+
+func (b Base) reads(param string) bool {
 	o := Operand("$" + param)
 	in := func(l *Limit) bool { return l != nil && (l.Of == o || l.Times == o) }
-	return in(e.Base.Floor) || in(e.Base.Cap) ||
-		slices.ContainsFunc(e.Base.Allowances, func(a Allowance) bool { return a.Amount == o }) ||
-		slices.ContainsFunc(e.Who, func(r Rule) bool {
-			in := func(args []byte) bool { return bytes.Contains(args, []byte(`"`+string(o)+`"`)) }
-			return compares(r.When, param) || in(r.Args) || r.Per != nil && slices.ContainsFunc(slices.Collect(maps.Values(r.Per.Args)), func(a json.RawMessage) bool { return in(a) })
-		})
+	return in(b.Floor) || in(b.Cap) || slices.ContainsFunc(b.Allowances, func(a Allowance) bool { return a.Amount == o })
+}
+
+// names tells whether a method's arguments read a param.
+func names(args []byte, param string) bool {
+	return bytes.Contains(args, []byte(`"$`+param+`"`))
 }
 
 func compares(when []Condition, param string) bool {
@@ -306,9 +324,9 @@ func (b Bundle) jurisdictions() []string {
 	return slices.DeleteFunc(slices.Compact(out), func(j string) bool { return j == "" })
 }
 
-func (p *Policy) compile(e Element, ext Extension, contributions map[string]bool, classes map[string]class) (element, error) {
-	out := element{id: e.ID, class: e.Class, include: e.Base.Include, deduct: map[string]bool{}}
-	for _, d := range e.Base.Deduct {
+func (p *Policy) compileBase(b Base, contributions map[string]bool) (base, error) {
+	out := base{include: b.Include, deduct: map[string]bool{}}
+	for _, d := range b.Deduct {
 		switch {
 		case d == AllContributions:
 			for id := range contributions {
@@ -320,7 +338,7 @@ func (p *Policy) compile(e Element, ext Extension, contributions map[string]bool
 			return out, fmt.Errorf("deducts %q, which is not a contribution in force", d)
 		}
 	}
-	for _, a := range e.Base.Allowances {
+	for _, a := range b.Allowances {
 		v, err := p.Number(a.Amount)
 		if err != nil {
 			return out, err
@@ -328,17 +346,33 @@ func (p *Policy) compile(e Element, ext Extension, contributions map[string]bool
 		out.allowances = append(out.allowances, allowance{amount: v, per: a.Per})
 	}
 	var err error
-	if out.floor, err = p.limit(e.Base.Floor); err != nil {
+	if out.floor, err = p.limit(b.Floor); err != nil {
 		return out, err
 	}
-	if out.cap, err = p.limit(e.Base.Cap); err != nil {
+	if out.cap, err = p.limit(b.Cap); err != nil {
 		return out, err
 	}
 	if out.floor != nil && out.cap != nil && out.floor.GreaterThan(*out.cap) {
 		return out, fmt.Errorf("floor %s is above cap %s", out.floor, out.cap)
 	}
+	return out, nil
+}
+
+// compile reads an element with what is in force; on is the day it is recognised.
+func (p *Policy) compile(e Element, ext Extension, contributions map[string]bool, classes map[string]class, on string) (element, error) {
+	out := element{id: e.ID, class: e.Class, on: on, pools: map[string]bool{}}
+	own, err := p.compileBase(e.Base, contributions)
+	if err != nil {
+		return out, err
+	}
 	for _, r := range e.Who {
-		c := rule{coverage: r.Coverage}
+		c, of := rule{coverage: r.Coverage, base: own}, e.Base
+		if r.Base != nil {
+			of = *r.Base
+			if c.base, err = p.compileBase(of, contributions); err != nil {
+				return out, fmt.Errorf("rule %s: %w", r.ID, err)
+			}
+		}
 		if r.By != nil {
 			c.by = r.By.ID
 		}
@@ -356,16 +390,32 @@ func (p *Policy) compile(e Element, ext Extension, contributions map[string]bool
 			if !ok {
 				return out, fmt.Errorf("rule %s: unknown method %q", r.ID, r.Method)
 			}
-			if c.calc, err = m(r.Args, p); err != nil {
+			priced := func(args json.RawMessage) (price, error) {
+				calc, err := m(args, p)
+				if err != nil {
+					return price{}, err
+				}
+				if r.Accumulate == nil {
+					return price{calc: calc}, nil
+				}
+				return p.price(e, of, r.Method, args, calc)
+			}
+			if c.price, err = priced(r.Args); err != nil {
 				return out, fmt.Errorf("rule %s: %w", r.ID, err)
+			}
+			if r.Accumulate != nil {
+				if c.running, err = accumulate(*r.Accumulate, of, e.Jurisdiction, on); err != nil {
+					return out, fmt.Errorf("rule %s: %w", r.ID, err)
+				}
+				out.pools[r.Accumulate.Pool] = true
 			}
 			if r.Per != nil {
 				if _, ok := classes[r.Per.Class]; !ok {
 					return out, &Unsupported{Code: ClassMissing, Object: r.Per.Class}
 				}
-				c.per, c.calcs = r.Per.Class, map[string]Calc{}
+				c.per, c.prices = r.Per.Class, map[string]price{}
 				for value, args := range r.Per.Args {
-					if c.calcs[value], err = m(args, p); err != nil {
+					if c.prices[value], err = priced(args); err != nil {
 						return out, fmt.Errorf("rule %s for %s: %w", r.ID, value, err)
 					}
 				}

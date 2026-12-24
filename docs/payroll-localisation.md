@@ -192,8 +192,7 @@ Không cấu hình nào tắt được các điều sau; chúng nằm trong engi
 | Số cố định, phần trăm, bậc lũy tiến, trần, sàn, prorate | Đã có, gom lại | Primitive trong `pay` |
 | Làm tròn theo dòng/tổng | Đã có | Chỉ áp dụng cho khoản doanh nghiệp trả ở nước có luật làm tròn riêng |
 | Trace, kiểm bất biến | **Ngay** | [F.4](#f4-trace-và-ảnh-chụp) |
-| Lũy kế trong tháng tính thuế | Cùng đợt trả ngoài kỳ | `Case.Prior`, đọc từ bảng lương đã chốt |
-| Lũy kế năm | Nước thứ hai | Cùng cơ chế, không có bảng lũy kế riêng để phải đồng bộ |
+| Lũy kế theo tháng, quý, năm | Engine **đã có**; bảng lương chưa dùng (N3) | `Rule.Accumulate` và `Case.Before`, xem [products/hrm.md](../products/hrm.md#payroll-engine). Không có bảng lũy kế riêng để phải đồng bộ |
 | Bảng điều kiện | **Ngay**: VN cần cho bảo hiểm và thuế | [D.3](#d3-policy-có-kiểu) |
 | Bảng tra tỷ lệ theo khoảng | Đợt 2; trước đó bằng nhiều dòng điều kiện | Phương pháp `table_rate` |
 | Làm tròn theo bước, theo hướng | Nước thứ hai | `Element.Rounding` |
@@ -472,7 +471,7 @@ Danh mục phương pháp dùng chung, giữ nhỏ có chủ ý:
 | --- | --- | --- |
 | `rate_share` | Căn cứ × tỷ lệ của từng bên | Đợt 1 |
 | `brackets` | Lũy tiến từng phần, theo kỳ hoặc quy năm | Đợt 1 |
-| `rate` | Một tỷ lệ trên căn cứ | Đợt 2 |
+| `rate` | Một tỷ lệ trên căn cứ, chỉ phía người lao động | N3 |
 | `fixed`, `per_unit` | Số cố định; đơn giá × số lượng | Đợt 2 |
 | `table_rate` | Tỷ lệ hoặc số tiền tra theo khoảng của một trường | Đợt 2. Trước đó viết thành nhiều dòng điều kiện, mỗi dải một dòng |
 | `total_then_split` | Làm tròn tổng, một bên lấy phần dư (CPF) | Gói thử Singapore |
@@ -551,11 +550,12 @@ type Rule struct {
 | VN: BHXH, BHYT, BHTN, công đoàn, quy tắc 14 ngày, lũy tiến, giảm trừ ✓ | Có | — |
 | VN: TNLĐ-BNN riêng, hợp đồng thứ hai | Có | — |
 | VN: khấu trừ 10%, 20% | Có | — |
+| Xland bản thuế: hợp đồng tạm một tỷ lệ trên căn cứ riêng, trần theo năm từ 06/04, thuế cộng dồn theo tháng ✓ | Có, không dòng Go nào | — |
 | Xland bản tháng: bốn quỹ, tỷ lệ theo tuổi, bốn bậc, người phụ thuộc, thuế địa phương, đổi giữa năm ✓ | Có, không dòng Go nào | — |
 | VN: tăng ca | Hệ số, giới hạn | Cách dựng đơn giá giờ; hạn mức giờ miễn thuế |
 | VN: cộng phép, trợ cấp thôi việc, quyết toán, D02-LT | Chỉ các con số | Thuật toán, mẫu biểu |
 | Singapore: CPF ✓ (lương thường trên 750 SGD, công dân) | Có, mỗi dải tuổi một dòng, thêm phương pháp `total_then_split` | Xếp OW/AW theo ngày trả; trần AW theo năm |
-| Mỹ: Social Security, Medicare | Có, `Window = fiscal_year` | Phương pháp thuế liên bang và bang |
+| Mỹ: Social Security, Medicare | Có, cửa sổ `year` | Phương pháp thuế liên bang và bang |
 | Nhật: 標準報酬月額 | Phần tỷ lệ | Xác định bậc; 年末調整 |
 
 ### D.4 Vòng đời bundle
@@ -735,7 +735,7 @@ Dùng để kiểm từ vựng của engine, không phát hành. Số liệu CPF
 | --- | --- |
 | Tỷ lệ theo tuổi: ≤55 là 17/20; >55–60 là 16/18; >60–65 là 12,5/12,5; >65–70 là 9/7,5; >70 là 7,5/5 | Phương pháp `table_rate`, chiều `age` |
 | Trần lương thường (OW) 8.000 SGD/tháng | `Cap` |
-| Trần lương bổ sung (AW) = 102.000 − OW chịu CPF trong năm | Trần theo năm, đọc `Case.Prior` |
+| Trần lương bổ sung (AW) = 102.000 − OW chịu CPF trong năm | Trần theo năm, đọc `Case.Before` |
 | OW nếu thuộc công việc tháng đó và trả trước ngày 14 tháng sau, nếu không là AW | Tag khoản lương + `pay_date` |
 | Thường trú nhân năm 1, năm 2 có bảng riêng | Fact `sg.pr_since`, một dòng điều kiện cho mỗi bảng |
 | Lương 500–750 SGD: phần nhân viên tăng dần | Phương pháp riêng của gói |
@@ -952,7 +952,7 @@ Bước 1, 2, 3, 6, 7 đã có; bước 4 tách từ `calcPayroll`; bước 5 l�
 | 6 | Khấu trừ sau thuế | Pha 1–5 |
 | 7 | `net`, `cost` | Engine cộng theo `class` |
 
-Trong một pha, các khoản xếp theo `Base`. Mỗi khoản đi qua cùng sáu bước: `Who` → `Base` → `Window` → phương pháp → `Prorate` → `Rounding`. Tính theo cả lô chứ không từng người, vì chế độ làm tròn `total` phân bổ phần dư giữa nhiều người.
+Trong một pha, các khoản xếp theo `Base`. Mỗi khoản đi qua: `Who` → `Base` → phần đã ghi nhận trước trong cửa sổ, nếu dòng khai lũy kế → phương pháp → làm tròn → trừ phần đã khấu trừ. Tính theo cả lô chứ không từng người, vì chế độ làm tròn `total` phân bổ phần dư giữa nhiều người.
 
 ### F.3 Lỗi
 
@@ -1336,7 +1336,7 @@ Mỗi dòng một PR.
 | --- | --- | --- |
 | N1 | **Đã xây**, xem [products/hrm.md](../products/hrm.md#pay-date). Ngày trả lương `pay_date`, `Recognition`; quý kê khai theo ngày ghi nhận. Dòng cũ nhận `period_end` | V1 |
 | N2 | **Diện tham gia và căn cứ đóng**: tính chất hợp đồng, điều kiện bảo hiểm, tách TNLĐ-BNN **đã xây**, xem [products/hrm.md](../products/hrm.md#who-joins-which-fund). Còn lại: mức TNLĐ-BNN theo pháp nhân (N2e), sàn căn cứ (N2f) | V3, V4, V6 |
-| N3 | **Phân loại thuế và cách khấu trừ**: `employee_facts`, khấu trừ 10% và 20%, trả sau nghỉ việc. Cần N1 | V2, V3 |
+| N3 | **Phân loại thuế và cách khấu trừ**: `employee_facts`, khấu trừ 10% và 20%, trả sau nghỉ việc. Cần N1. Phần engine **đã xây**, xem [products/hrm.md](../products/hrm.md#payroll-engine) | V2, V3 |
 | N8 | **Lũy kế thuế và nhiều lần trả**: đợt trả ngoài kỳ, cộng dồn thu nhập và giảm trừ theo kỳ tính thuế | V2, thưởng, [giới hạn của N1](#giới-hạn-còn-lại-sau-n1) |
 | N4 | **Nhiều việc làm**: `persons`, việc làm song song, ưu tiên hợp đồng, trả thay bảo hiểm | V5 |
 | N10 | **Số dư đầu kỳ của lương** ([dưới đây](#n10-số-dư-đầu-kỳ-của-lương)). Cần N8 | Bắt đầu dùng giữa năm |
@@ -1490,8 +1490,8 @@ Cần kế toán hoặc chuyên gia xác nhận **trước khi xây N2, N3 và N
 
 | # | Câu hỏi | Mặc định tạm |
 | --- | --- | --- |
-| K1 | Khấu trừ 10% xét theo ngày trả sau ngày nghỉ, hay mọi khoản trả cho người đã nghỉ? Hướng dẫn của Thuế Hà Nội có câu không phụ thuộc thời điểm trả [2]; tôi chưa đọc được nguyên văn Điều 50.2 | `pay_date` sau ngày nghỉ, từ 5.000.000 đ mỗi lần |
-| K2 | Người đã nghỉ có được làm cam kết để tạm chưa khấu trừ? Các nguồn trái nhau | Không |
+| K1 | Khấu trừ 10% xét theo ngày trả sau ngày nghỉ, hay mọi khoản trả cho người đã nghỉ? | **Đã rõ:** trả *sau* khi hợp đồng chấm dứt, Điều 50.2 Nghị định 253/2026/NĐ-CP; Thuế Đà Nẵng trả lời cùng cách hiểu. Trả đúng ngày chấm dứt thì chưa rõ |
+| K2 | Người đã nghỉ có được làm cam kết để tạm chưa khấu trừ? | **Đã rõ một phần:** chỉ người *chỉ có* thu nhập diện 10% trong năm. Người đã có thu nhập lũy tiến, kể cả ở nơi khác, thì không |
 | K3 | Hợp đồng thứ hai có tính vào kinh phí công đoàn 2%? | Không |
 | K4 | Khoản hỗ trợ trả đều hằng tháng có phải đóng BHXH? Điều 31.1.b tính cả khoản bổ sung thường xuyên, ổn định [3] | HR chọn; cảnh báo khi không đánh dấu |
 | K5 | Chênh lệch bảo hiểm hồi tố: chỉ liệt kê để làm hồ sơ truy đóng, hay trừ luôn vào kỳ mở? | Chỉ liệt kê |
