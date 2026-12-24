@@ -88,7 +88,7 @@ func registerPolicyHandlers(api huma.API, s *Service) {
 		})
 	huma.Register(api, huma.Operation{OperationID: "get-policy-impact", Method: http.MethodGet, Path: "/hrm/policy/update/impact",
 		Summary:     "Preview what a new policy bundle would change",
-		Description: "Computes the latest closed payroll of each legal entity again, under the rules in force and under the bundle waiting for approval, for its own month and each later one something takes effect in. Saves nothing. Sums over fewer than three people need hrm.salary.view. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either."},
+		Description: "Computes the latest closed payroll of each legal entity again, under the rules in force and under the bundle waiting for approval, for its own month and each later one something takes effect in. Saves nothing. Without hrm.salary.view only the last month has sums, each over three people at least. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either."},
 		func(ctx context.Context, _ *struct{}) (*policyImpactOutput, error) {
 			v, err := s.PolicyImpact(ctx)
 			return &policyImpactOutput{CacheControl: "no-store", Body: v}, err

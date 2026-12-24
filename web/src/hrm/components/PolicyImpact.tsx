@@ -66,7 +66,7 @@ export function PolicyImpact({ digest }: { digest: string }) {
     <Stack gap="xs">
       <Text weight={600}>{t('hrm.impact.title')}</Text>
       <Text size="sm" tone="dimmed">
-        {t('hrm.impact.hint')}
+        {t('hrm.impact.hint')} {query.data.legal_entities.some((e) => !e.detail && e.months.length > 0) && t('hrm.impact.hidden_hint')}
       </Text>
       <DataTable
         label={t('hrm.impact.title')}
