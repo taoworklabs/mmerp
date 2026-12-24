@@ -89,10 +89,10 @@ Spare room goes to every column in proportion to its content, so the gaps betwee
 | Column | Rule |
 | --- | --- |
 | Identifier | First, `role: 'title'`, sticky on horizontal scroll (its edge rule shows only then), never wraps, links the row (`href`); weight 500 in the main text colour whatever its kind (`code` for a number, `person` for a name), linked or not. Spare room is shared by every column in proportion to its content, so the gaps stay even |
-| Status | Last before the menu, `role: 'status'`, `kind: 'status'`: the document status (`DocumentStatus`), or its `defineDocumentState` definition with `documentStateOf`, which says "Chờ bạn duyệt" to who has it in their approvals inbox. Module progress (delivery, payment) has columns of its own (`defineProgress`), as in `sales/components/docColumns.tsx`; lists not yet moved keep a progress badge beside the status |
+| Status | Last before the menu, `role: 'status'`, `kind: 'status'`: the document status (`DocumentStatus`), or, in a list, `useStatusColumn(docType)`, which says "Chờ bạn duyệt" to who has it in their approvals inbox. Module progress (delivery, payment) has columns of its own (`defineProgress`), as in `sales/components/docColumns.tsx` |
 | Results (net pay, total) | Last of the figures, `strong: true` |
 
-- A zero in a `number` column and an empty cell show "–" in `dimmed` (a total row leaves an empty cell blank), so the eye stops on cells that hold something; render `''`, never a dash of your own. A `defineMoney` column shows zero as a dimmed "0": it is a value, and only a missing one is "–". A width the user dragged wins over the kind's.
+- A zero is a value: an `amount`, `quantity` or `figure` column shows a dimmed "0", and "–" only where there is none (not filled in, the side a journal line does not have). A total row leaves an empty cell blank. A `number` column rendered as plain text still shows its zero as "–"; render `''`, never a dash of your own. A width the user dragged wins over the kind's.
 - A column of people, records, states, progress, money or contacts comes from its definition: `valueColumn(employee.as('primary'), { …, value: (row) => … })` (`components.md`).
 - A phone or an email is written out, to be read, selected and copied; its copy button shows on hover or focus. Ending a selection does not open the row.
 - A department is its name; when another in sight has the same one, its parent follows (`sharedNames`).
@@ -160,7 +160,7 @@ const [selected, setSelected] = useState<Set<string | number>>(new Set())
 
 ## Figures and totals
 
-- Many number columns: group with `band` (two-level header, each band opening with a rule); results last with `strong`; zero shown as "–" in `dimmed`.
+- Many number columns: group with `band` (two-level header, each band opening with a rule); results last with `strong`; a zero is a dimmed "0", and the side a balance is not on is "–".
 - Totals: `group={{ of, total }}` adds a row naming each group and a total row after it ("Tổng"); `footer` adds a grand total row that sticks to the bottom of a capped scroll area.
 
 ## Inline editing in cells

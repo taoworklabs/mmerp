@@ -79,9 +79,9 @@ Where each one goes, and how many per place: `actions.md`.
 | Component | Use |
 | --- | --- |
 | `DocumentStatus` (`shared/document`) | On the document's own page, and `brief` (a badge only while it waits) where another record names it: a document's `draft` / `pending_approval` / `posted` / `cancelled`. Colours are fixed: neutral, warning, success, danger. A document type may rename the label (`<doc_type>.status.<status>`), never recolour it |
-| `StatusBadge tone=…` (`shared/ui/StatusBadge`) | A catalog record's state or a module's own progress: `success`, `neutral`, `info`, `warning`, `danger` |
+| `StatusBadge tone=…` (`shared/ui/StatusBadge`) | A mark that is no state, in a table or a form: `success`, `neutral`, `info`, `warning`, `danger` |
 
-Both render a tinted badge: 20px tall, 12px text, weight 500, radius 4, sentence case, no dot; `StatusBadge` takes an `icon` where the state asks for attention. The label always names the state. The badge is a `span`, so it may sit inside a sentence (the activity feed's "moved to Pending"). How far a document has come (delivered, invoiced, paid) is a `defineProgress` value: an empty, half or full ring and "Chưa", "Một phần", "Đủ", named by the column's heading or the field's label, and by itself elsewhere ("Giao hàng: Một phần"). The stage is the API's, never worked out from figures. Only a posted document has progress; one with none of it says so ("Không cần"). Areas not yet moved, and what is no stage (a quotation ordered), use a `StatusBadge` in `neutral` or `info`, so the four document colours keep their meaning.
+Both render a tinted badge: 20px tall, 12px text, weight 500, radius 4, sentence case, no dot; `StatusBadge` takes an `icon` where the state asks for attention. The label always names the state. The badge is a `span`, so it may sit inside a sentence (the activity feed's "moved to Pending"). How far a document has come (delivered, invoiced, paid) is a `defineProgress` value: an empty, half or full ring and "Chưa", "Một phần", "Đủ", named by the column's heading or the field's label, and by itself elsewhere ("Giao hàng: Một phần"). The stage is the API's, never worked out from figures. Only a posted document has progress; one with none of it says so ("Không cần"). What is no stage (a quotation ordered) is a state, in `neutral` or `info`, so the four document colours keep their meaning.
 
 A table says a state through its definition (`defineState`, `@/shared/value`), which decides between a dot and a badge:
 
@@ -93,12 +93,16 @@ A table says a state through its definition (`defineState`, `@/shared/value`), w
 
 A document's list takes its status column from `useStatusColumn(docType)` (`shared/document`); a type whose posted documents go further (a quotation ordered) builds its own from `documentLooks` and `documentStateOf`. The approvals inbox tells whose move it is. A request to cancel leaves the document posted, so its approver sees "Chờ bạn duyệt hủy" as a notice. While the inbox is not known, a pending document keeps its badge.
 
-Lists not yet moved to definitions keep `StatusBadge` in every row.
+A `StatusBadge` of an area's own is left for a mark that is no state (the default warehouse, what is left in stock).
 
 A document list filters by status with `DocumentStatusFilter` (`shared/document`). Any other status label outside the badge comes from `useStatusLabel()` (`shared/document`): `label(docType, status)`, with the same `docType` the area passes to `DocumentStatus` (its record type, e.g. `docTypeOf(kind)` in sales).
 
 ```tsx
-<StatusBadge tone={active ? 'success' : 'neutral'}>{t(active ? 'sales.customer.status.active' : 'sales.customer.status.inactive')}</StatusBadge>
+// sales/values.ts
+export const customerState = defineActive({ on: 'sales.customer.status.active', off: 'sales.customer.status.inactive' })
+// a list, then the record's page
+valueColumn(customerState, { key: 'active', header: t('sales.customer.status'), role: 'status', value: (c) => c.active })
+status={customerState.render(c.active, 'detail')}
 ```
 
 ## Notice (banner)
