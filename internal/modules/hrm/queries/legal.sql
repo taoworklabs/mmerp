@@ -82,3 +82,27 @@ ORDER BY from_date DESC, id DESC LIMIT 1;
 -- name: SaveLegalEntityFact :one
 INSERT INTO hrm.legal_entity_facts (legal_entity_id, key, value, from_date, basis, confirmed_by)
 VALUES (@legal_entity_id, @key, @value, @from_date, @basis, @confirmed_by) RETURNING id;
+
+-- name: LegalEntityPayrolls :many
+-- The closed payrolls of a legal entity that counted its people, by month.
+SELECT p.id, d.number, p.period_start, p.period_end, p.pay_date, p.headcount
+FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN record.documents d ON d.id = p.id
+WHERE pp.legal_entity_id = @legal_entity_id AND p.headcount IS NOT NULL ORDER BY p.period_start;
+
+-- name: LegalEntityMonths :many
+-- What was said of a legal entity's months, the first said first.
+SELECT m.id, m.month, m.least, m.most, m.payroll_id, m.classes, m.basis, m.confirmed_at, u.name AS confirmed_by
+FROM hrm.legal_entity_months m JOIN iam.users u ON u.id = m.confirmed_by
+WHERE m.legal_entity_id = @legal_entity_id ORDER BY m.month, m.id;
+
+-- name: LastPayrollMonth :one
+-- The latest month a legal entity has a payroll of, in whatever state.
+SELECT max(p.period_start)::date FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id WHERE d.legal_entity_id = @legal_entity_id;
+
+-- name: StateHeadcount :exec
+INSERT INTO hrm.legal_entity_months (legal_entity_id, month, least, most, basis, confirmed_by)
+VALUES (@legal_entity_id, @month, @least::int, @most::int, @basis, @confirmed_by);
+
+-- name: SettleHeadcount :exec
+INSERT INTO hrm.legal_entity_months (legal_entity_id, month, payroll_id, classes, basis, confirmed_by)
+VALUES (@legal_entity_id, @month, @payroll_id::bigint, @classes::text, @basis, @confirmed_by);

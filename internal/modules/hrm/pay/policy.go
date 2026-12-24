@@ -2,8 +2,10 @@ package pay
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -19,6 +21,7 @@ type Policy struct {
 	facts        map[string]Fact
 	classes      map[string]class // each by the date it goes by
 	elements     []element        // contributions, then taxes
+	questions    []Question
 }
 
 type element struct {
@@ -40,7 +43,9 @@ type allowance struct {
 type rule struct {
 	coverage Coverage
 	by       string
-	calc     Calc // nil unless covered
+	calc     Calc   // nil unless covered
+	per      string // the classification that may pick another
+	calcs    map[string]Calc
 }
 
 // Unsupported is a situation the policy cannot price. It is always an error: a value guessed
@@ -156,6 +161,11 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 			p.resolved.Facts = append(p.resolved.Facts, f)
 		}
 	}
+	for _, q := range b.Questions {
+		if p.resolved.asks(q.ID) {
+			p.questions = append(p.questions, q)
+		}
+	}
 	contributions := map[string]bool{}
 	for _, class := range []Class{Contribution, Tax} {
 		for _, e := range p.resolved.Elements {
@@ -207,7 +217,8 @@ func (e Element) reads(param string) bool {
 	return in(e.Base.Floor) || in(e.Base.Cap) ||
 		slices.ContainsFunc(e.Base.Allowances, func(a Allowance) bool { return a.Amount == o }) ||
 		slices.ContainsFunc(e.Who, func(r Rule) bool {
-			return compares(r.When, param) || bytes.Contains(r.Args, []byte(`"`+string(o)+`"`))
+			in := func(args []byte) bool { return bytes.Contains(args, []byte(`"`+string(o)+`"`)) }
+			return compares(r.When, param) || in(r.Args) || r.Per != nil && slices.ContainsFunc(slices.Collect(maps.Values(r.Per.Args)), func(a json.RawMessage) bool { return in(a) })
 		})
 }
 
@@ -347,6 +358,17 @@ func (p *Policy) compile(e Element, ext Extension, contributions map[string]bool
 			}
 			if c.calc, err = m(r.Args, p); err != nil {
 				return out, fmt.Errorf("rule %s: %w", r.ID, err)
+			}
+			if r.Per != nil {
+				if _, ok := classes[r.Per.Class]; !ok {
+					return out, &Unsupported{Code: ClassMissing, Object: r.Per.Class}
+				}
+				c.per, c.calcs = r.Per.Class, map[string]Calc{}
+				for value, args := range r.Per.Args {
+					if c.calcs[value], err = m(args, p); err != nil {
+						return out, fmt.Errorf("rule %s for %s: %w", r.ID, value, err)
+					}
+				}
 			}
 		}
 		out.rows, out.rules = append(out.rows, row{id: r.ID, when: when, unsettled: r.Unsettled != nil}), append(out.rules, c)

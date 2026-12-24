@@ -111,6 +111,8 @@ type Payroll struct {
 	OpenQuestions []OpenQuestion `json:"open_questions" nullable:"false"`
 	// What the amounts only assume, until it is posted: it is not sent while there is any.
 	OpenItems []OpenItem `json:"open_items" nullable:"false"`
+	// What the legal entity is by the rules the payroll turns on; null when it turns on none.
+	LegalEntity *EntityStanding `json:"legal_entity"`
 	// Other periods paid in the same month, until this payroll is posted: each takes the
 	// month's personal and dependent deductions, so too little tax may be withheld.
 	PaidSameMonth []OtherPayroll `json:"paid_same_month" nullable:"false"`

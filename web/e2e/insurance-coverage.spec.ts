@@ -66,6 +66,6 @@ test('a payroll with someone the law leaves open is computed and not sent', asyn
   await expect(page.getByText('Có trường hợp luật chưa quy định rõ')).toBeVisible()
   await expect(page.getByText(/BHYT · Hợp đồng thử việc ký riêng/)).toContainText(code.probation)
   await page.getByRole('button', { name: 'Chốt', exact: true }).click()
-  await expect(page.getByText(/^Có người thuộc trường hợp luật chưa quy định rõ/)).toBeVisible()
+  await expect(page.getByText(/^Bảng lương có trường hợp luật chưa quy định rõ/)).toBeVisible()
   await expect(page.getByRole('main').getByText('Đã chốt', { exact: true })).toHaveCount(0)
 })

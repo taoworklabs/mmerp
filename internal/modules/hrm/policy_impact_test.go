@@ -251,8 +251,9 @@ func TestPolicyImpactKeepsPayPrivate(t *testing.T) {
 	closed("2026-04")
 	boss := f.approver()
 	// leaves takes whoever is insured on more or less than ten million out of a fund.
-	leaves := func(element int, op string) func(*pay.Bundle) {
+	leaves := func(id, op string) func(*pay.Bundle) {
 		return func(b *pay.Bundle) {
+			element := slices.IndexFunc(b.Elements, func(e pay.Element) bool { return e.ID == id })
 			b.Elements[element].Who = slices.Insert(slices.Clone(b.Elements[element].Who), 0,
 				pay.Rule{ID: "some", When: []pay.Condition{{Amount: "vn.insured", Op: op, Value: "10000000"}}, Coverage: pay.NotCovered})
 		}
@@ -263,11 +264,11 @@ func TestPolicyImpactKeepsPayPrivate(t *testing.T) {
 	}{
 		{"everyone", "3/3", func(b *pay.Bundle) { set(b, "vn.ui_employer", "0.02") }},
 		{"nobody", "0/3", func(b *pay.Bundle) { set(b, "vn.ot_hours_per_day", "9") }},
-		{"one", "few/3", leaves(2, ">")},
-		{"two", "few/3", leaves(2, "<")},
+		{"one", "few/3", leaves("vn.hi", ">")},
+		{"two", "few/3", leaves("vn.hi", "<")},
 		{"one amount among three", "3/3", func(b *pay.Bundle) {
 			set(b, "vn.ui_employee", "0.02")
-			leaves(3, ">")(b)
+			leaves("vn.ui", ">")(b)
 		}},
 	} {
 		f.hrm.Ship(next(t, c.change))

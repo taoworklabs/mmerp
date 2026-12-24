@@ -222,7 +222,7 @@ func (q *Queries) EnsurePayrollPeriod(ctx context.Context, arg EnsurePayrollPeri
 }
 
 const getPayroll = `-- name: GetPayroll :one
-SELECT p.id, p.period_start, p.period_end, p.computed_at, p.inputs_hash, p.policy, p.pay_date, d.legal_entity_id, u.name AS legal_entity_name
+SELECT p.id, p.period_start, p.period_end, p.computed_at, p.inputs_hash, p.policy, p.pay_date, p.headcount, d.legal_entity_id, u.name AS legal_entity_name
 FROM hrm.payrolls p
 JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id
@@ -237,6 +237,7 @@ type GetPayrollRow struct {
 	InputsHash      []byte
 	Policy          []byte
 	PayDate         pgtype.Date
+	Headcount       []byte
 	LegalEntityID   int64
 	LegalEntityName string
 }
@@ -252,6 +253,7 @@ func (q *Queries) GetPayroll(ctx context.Context, id int64) (GetPayrollRow, erro
 		&i.InputsHash,
 		&i.Policy,
 		&i.PayDate,
+		&i.Headcount,
 		&i.LegalEntityID,
 		&i.LegalEntityName,
 	)
@@ -1109,6 +1111,41 @@ func (q *Queries) PayrollWorkedDays(ctx context.Context, arg PayrollWorkedDaysPa
 	return items, nil
 }
 
+const peopleOf = `-- name: PeopleOf :many
+WITH RECURSIVE up (profile, id, previous_id) AS (
+    SELECT e.id, e.id, e.previous_id FROM hrm.employees e WHERE e.id = ANY($1::bigint[])
+    UNION ALL
+    SELECT u.profile, e.id, e.previous_id FROM up u JOIN hrm.employees e ON e.id = u.previous_id
+)
+SELECT profile::bigint AS profile, id::bigint AS person FROM up WHERE previous_id IS NULL
+`
+
+type PeopleOfRow struct {
+	Profile int64
+	Person  int64
+}
+
+// Whose each profile is: the first of the profiles of the same person it follows.
+func (q *Queries) PeopleOf(ctx context.Context, ids []int64) ([]PeopleOfRow, error) {
+	rows, err := q.db.Query(ctx, peopleOf, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PeopleOfRow
+	for rows.Next() {
+		var i PeopleOfRow
+		if err := rows.Scan(&i.Profile, &i.Person); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const postedPayroll = `-- name: PostedPayroll :one
 SELECT posted_payroll_id FROM hrm.payroll_periods WHERE legal_entity_id = $1 AND period_start = $2
 `
@@ -1151,17 +1188,23 @@ func (q *Queries) PostedTimesheetUnits(ctx context.Context, periodStart pgtype.D
 }
 
 const savePayrollResult = `-- name: SavePayrollResult :exec
-UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = $1, policy = $2 WHERE id = $3
+UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = $1, policy = $2, headcount = $3 WHERE id = $4
 `
 
 type SavePayrollResultParams struct {
 	InputsHash []byte
 	Policy     []byte
+	Headcount  []byte
 	ID         int64
 }
 
 func (q *Queries) SavePayrollResult(ctx context.Context, arg SavePayrollResultParams) error {
-	_, err := q.db.Exec(ctx, savePayrollResult, arg.InputsHash, arg.Policy, arg.ID)
+	_, err := q.db.Exec(ctx, savePayrollResult,
+		arg.InputsHash,
+		arg.Policy,
+		arg.Headcount,
+		arg.ID,
+	)
 	return err
 }
 

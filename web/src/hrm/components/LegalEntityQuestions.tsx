@@ -16,6 +16,7 @@ import { Section } from '@/shared/ui/Section'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { usePolicyChanged } from '../hooks/usePolicy'
 import { hrmKeys } from '../keys'
+import { EntityMonths } from './EntityMonths'
 
 const month = (day: string) => formatMonthShort(day.slice(0, 7))
 
@@ -31,6 +32,7 @@ export function LegalEntityQuestions() {
             // Keyed by what is stored: ticks do not outlive the answers they led to.
             <QuestionSection key={JSON.stringify(q)} question={q} edit={d.allowed_actions.includes('answer')} />
           ))}
+          {d.months.length > 0 && <EntityMonths entities={d.months} edit={d.allowed_actions.includes('answer')} />}
         </>
       )}
     </QueryView>

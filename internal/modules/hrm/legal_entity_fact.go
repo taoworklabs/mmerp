@@ -3,14 +3,12 @@ package hrm
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"maps"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
@@ -48,19 +46,14 @@ func (s *Service) openQuestions(ctx context.Context, p store.GetPayrollRow) ([]O
 			continue
 		}
 		open := OpenQuestion{Key: vn.LegalKey(q.ID, ""), Status: "unconfirmed"}
-		raw, err := store.LegalEntityFactOn.Run(ctx, store.LegalEntityFactOnParams{LegalEntityID: p.LegalEntityID, Key: open.Key, OnDate: p.PeriodStart})
-		if errors.Is(err, pgx.ErrNoRows) {
-			out = append(out, open)
-			continue
-		}
+		a, o, err := answerOn(ctx, p.LegalEntityID, q, at.Start)
 		if err != nil {
 			return nil, err
 		}
-		var a pay.Answer
-		if err := json.Unmarshal(raw, &a); err != nil {
-			return nil, err
+		if a == nil {
+			out = append(out, open)
+			continue
 		}
-		o := q.Standing(a)
 		if o != nil && o.Serves(a.Date, at) {
 			continue
 		}
@@ -113,7 +106,7 @@ func known(o pay.Option, firstClosed pgtype.Date) bool {
 // LegalEntityQuestions lists what the policy asks about each legal entity where the actor may
 // read the policy, and what was answered.
 func (s *Service) LegalEntityQuestions(ctx context.Context) (LegalEntityQuestions, error) {
-	out := LegalEntityQuestions{Questions: []LegalEntityQuestion{}, AllowedActions: []string{}}
+	out := LegalEntityQuestions{Questions: []LegalEntityQuestion{}, Months: []LegalEntityMonths{}, AllowedActions: []string{}}
 	if err := s.requirePolicyView(ctx); err != nil {
 		return out, err
 	}
@@ -164,6 +157,18 @@ func (s *Service) LegalEntityQuestions(ctx context.Context) (LegalEntityQuestion
 			view.LegalEntities = append(view.LegalEntities, e)
 		}
 		out.Questions = append(out.Questions, view)
+	}
+	for _, le := range entities {
+		if !edit.Has(le.ID) && !approve.Has(le.ID) {
+			continue
+		}
+		months, _, err := s.watchedMonths(ctx, r, le.ID)
+		if err != nil {
+			return out, err
+		}
+		if len(months) > 0 {
+			out.Months = append(out.Months, LegalEntityMonths{ID: le.ID, Name: le.Name, Months: months})
+		}
 	}
 	may, err := s.policyRights(ctx)
 	if may.edit {
@@ -323,7 +328,14 @@ type OpenQuestion struct {
 // LegalEntityQuestions is what the policy asks about legal entities: allowed_actions has answer.
 type LegalEntityQuestions struct {
 	Questions      []LegalEntityQuestion `json:"questions" nullable:"false"`
+	Months         []LegalEntityMonths   `json:"months" nullable:"false" doc:"Of legal entities whose rate turns on how many people they insured in earlier months"`
 	AllowedActions []string              `json:"allowed_actions" nullable:"false"`
+}
+
+type LegalEntityMonths struct {
+	ID     int64              `json:"id"`
+	Name   string             `json:"name"`
+	Months []LegalEntityMonth `json:"months" nullable:"false"`
 }
 
 type LegalEntityQuestion struct {

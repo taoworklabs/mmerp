@@ -1105,6 +1105,37 @@
         ],
         "type": "object"
       },
+      "ChangedMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "description": "What it would cost the employer more, or less; null without hrm.salary.view",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "month": {
+            "description": "YYYY-MM",
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "payroll_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "payroll_id",
+          "number",
+          "cost"
+        ],
+        "type": "object"
+      },
       "Closing": {
         "additionalProperties": false,
         "properties": {
@@ -4740,6 +4771,22 @@
         ],
         "type": "object"
       },
+      "EntityClass": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "type": "object"
+      },
       "EntityImpact": {
         "additionalProperties": false,
         "properties": {
@@ -4782,6 +4829,56 @@
           "payroll_month",
           "months",
           "detail"
+        ],
+        "type": "object"
+      },
+      "EntityStanding": {
+        "additionalProperties": false,
+        "properties": {
+          "changed_months": {
+            "description": "Closed months that come to another rate by what is known now: the payroll is not sent before each is redone or stated as put right",
+            "items": {
+              "$ref": "#/components/schemas/ChangedMonth"
+            },
+            "type": "array"
+          },
+          "classes": {
+            "description": "What it is other than ordinary",
+            "items": {
+              "$ref": "#/components/schemas/EntityClass"
+            },
+            "type": "array"
+          },
+          "least": {
+            "description": "People insured here for sure, by any way of counting",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "missing_months": {
+            "description": "YYYY-MM: nothing tells how many people were insured, which the amounts turn on",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "most": {
+            "description": "Everyone who may count",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "classes",
+          "least",
+          "most",
+          "missing_months",
+          "changed_months"
         ],
         "type": "object"
       },
@@ -7550,6 +7647,164 @@
         ],
         "type": "object"
       },
+      "LegalEntityMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changed": {
+            "description": "The closed payroll would come to another rate now: cancel it and compute again, or state that it was put right",
+            "type": "boolean"
+          },
+          "confirmed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirmed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "least": {
+            "description": "Insured here for sure, by any way of counting",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "month": {
+            "type": "string"
+          },
+          "most": {
+            "description": "Everyone who may count",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "payroll_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "payroll_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "description": "missing: nothing tells, and later payrolls are not sent until someone states it",
+            "enum": [
+              "payroll",
+              "stated",
+              "missing"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "source",
+          "least",
+          "most",
+          "payroll_id",
+          "payroll_number",
+          "changed",
+          "basis",
+          "confirmed_by",
+          "confirmed_at"
+        ],
+        "type": "object"
+      },
+      "LegalEntityMonthInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/LegalEntityMonthInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "basis": {
+            "description": "The document it rests on",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "least": {
+            "description": "With most, or neither",
+            "format": "int64",
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "legal_entity_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "month": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "type": "string"
+          },
+          "most": {
+            "format": "int64",
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "month",
+          "basis"
+        ],
+        "type": "object"
+      },
+      "LegalEntityMonths": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/LegalEntityMonth"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "months"
+        ],
+        "type": "object"
+      },
       "LegalEntityQuestion": {
         "additionalProperties": false,
         "properties": {
@@ -7609,6 +7864,13 @@
             },
             "type": "array"
           },
+          "months": {
+            "description": "Of legal entities whose rate turns on how many people they insured in earlier months",
+            "items": {
+              "$ref": "#/components/schemas/LegalEntityMonths"
+            },
+            "type": "array"
+          },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/LegalEntityQuestion"
@@ -7618,6 +7880,7 @@
         },
         "required": [
           "questions",
+          "months",
           "allowed_actions"
         ],
         "type": "object"
@@ -10390,6 +10653,10 @@
             ],
             "type": "string"
           },
+          "legal_entity": {
+            "description": "About the legal entity, so everyone: no employees nor people are given",
+            "type": "boolean"
+          },
           "name": {
             "description": "Null for a fact every country shares, which the app names",
             "type": [
@@ -10420,6 +10687,7 @@
           "name",
           "case",
           "note",
+          "legal_entity",
           "employees",
           "people"
         ],
@@ -11790,6 +12058,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "legal_entity": {
+            "$ref": "#/components/schemas/EntityStanding"
+          },
           "legal_entity_id": {
             "format": "int64",
             "type": "integer"
@@ -11883,6 +12154,7 @@
           "policy_updates",
           "open_questions",
           "open_items",
+          "legal_entity",
           "paid_same_month",
           "columns",
           "totals",
@@ -26400,6 +26672,42 @@
           }
         },
         "summary": "Confirm an answer for one or several legal entities",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/policy/legal-entities/months": {
+      "post": {
+        "description": "With least and most: the count of a month no closed payroll tells. Without them: a closed payroll that has come to another rate was put right outside. Never edited: the latest statement of a month holds. Needs hrm.policy.edit tenant-wide. Errors: invalid_request, headcount_counted when a closed payroll tells the count.",
+        "operationId": "state-legal-entity-month",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LegalEntityMonthInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "State how many people a legal entity insured in a month, or that a closed month was put right",
         "tags": [
           "hrm",
           "hrm"

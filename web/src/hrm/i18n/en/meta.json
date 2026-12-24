@@ -163,7 +163,7 @@
   "hrm.error.legal_entity_answered": "Already confirmed by someone: {{names}}. Nothing was recorded. Close the form to load the new list, check it, and confirm one by one what should change.",
   "hrm.error.legal_entity_unserved": "This legal entity has a rate of its own that mmerp cannot compute yet, so this period's payroll cannot be sent.",
   "hrm.error.assumptions_unconfirmed": "The payroll assumes something nobody has stated. State it and compute again before sending.",
-  "hrm.error.policy_unsettled": "The law is not clear on someone in this payroll, so the amounts are only a trial. It cannot be sent yet.",
+  "hrm.error.policy_unsettled": "The law is not clear on a case in this payroll, so the amounts are only a trial. It cannot be sent yet.",
   "hrm.error.legal_entity_history_unknown": "No posted payroll shows when these were formed: {{names}}. Confirm each on its own, with the day it was formed.",
   "hrm.error.policy_update_conflicts": "{{count}} of your own values differ from the new bundle. Settle each one before approving.",
   "hrm.error.legal_param_missing": "No legal parameter \"{{key}}\" is in force on {{date}}.",
@@ -268,5 +268,8 @@
   "hrm.error.rehire_overlaps": "The hire date overlaps this employee's earlier employment.",
   "hrm.error.employee_rehired": "A new profile already follows this one.",
   "hrm.error.identity_rehired": "A new profile follows this one, and the account or time clock code would move to it. You need the same permission at the new profile's unit too.",
-  "hrm.error.termination_rehired": "A new profile follows this one, so the termination must end before its hire date and cannot be cancelled."
+  "hrm.error.termination_rehired": "A new profile follows this one, so the termination must end before its hire date and cannot be cancelled.",
+  "hrm.error.headcount_missing": "The legal entity's rate turns on how many people were insured in {{months}}, which is not known. Post those payrolls or state the number on the statutory policy page, compute again, then send.",
+  "hrm.error.headcount_changed": "The posted periods {{months}} come to another rate now. Cancel and compute those payrolls again, or record them as dealt with on the statutory policy page, then send.",
+  "hrm.error.headcount_counted": "This month has a posted payroll, which its people are counted from, so they cannot be stated."
 }

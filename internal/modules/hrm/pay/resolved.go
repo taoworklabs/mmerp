@@ -41,8 +41,43 @@ func (r Resolved) asks(fact string) bool {
 	})
 }
 
+// Owner is whose a fact is, by ID; one no bundle declares is what a legal entity answered.
+func (r Resolved) Owner(fact string) FactOwner {
+	for _, f := range slices.Concat(common, r.Facts) {
+		if f.ID == fact && f.Owner != "" {
+			return f.Owner
+		}
+	}
+	return OfLegalEntity
+}
+
+// Question tells that a fact is what a legal entity answered.
+func (r Resolved) Question(fact string) bool {
+	return r.asks(fact) && !slices.ContainsFunc(slices.Concat(common, r.Facts), func(f Fact) bool { return f.ID == fact })
+}
+
+// AskedFrom is the first day a rule of the bundle turns on a fact, empty when none does.
+func (b Bundle) AskedFrom(fact string) string {
+	out := ""
+	ask := func(r Resolved, from string) {
+		if r.asks(fact) && (out == "" || from < out) {
+			out = from
+		}
+	}
+	for _, e := range b.Elements {
+		ask(Resolved{Elements: []Element{e}}, e.From)
+	}
+	for _, c := range b.Classifications {
+		ask(Resolved{Classifications: []Classification{c}}, c.From)
+	}
+	return out
+}
+
 // Asks tells whether a rule in force turns on a fact.
 func (p *Policy) Asks(fact string) bool { return p.resolved.asks(fact) }
+
+// Questions are those a rule in force turns on the answer to.
+func (p *Policy) Questions() []Question { return p.questions }
 
 // Fact returns a fact a rule in force turns on.
 func (p *Policy) Fact(id string) (Fact, bool) { return p.facts[id], p.Asks(id) }

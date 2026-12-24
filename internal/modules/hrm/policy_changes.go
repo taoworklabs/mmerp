@@ -592,8 +592,8 @@ func (r policyRules) compare(locale string) (changes, conflicts []PolicyDiff, er
 	}
 	for _, f := range slices.Concat(r.update.Facts, r.bundle.Facts) {
 		same := func(o pay.Fact) bool { return o.ID == f.ID }
-		// A fact has no date of its own: what it says counts as far back as the rules go.
-		first := slices.MinFunc(r.update.Elements, func(a, b pay.Element) int { return cmp.Compare(a.From, b.From) }).From
+		// A fact has no date of its own: it counts from the first rule that asks it.
+		first := cmp.Or(r.update.AskedFrom(f.ID), r.bundle.AskedFrom(f.ID))
 		if err := rules(f.ID, first, f.Names, picked(r.bundle.Facts, same, factOnly), picked(r.update.Facts, same, factOnly)); err != nil {
 			return nil, nil, err
 		}

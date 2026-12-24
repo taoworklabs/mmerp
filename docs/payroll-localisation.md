@@ -1357,7 +1357,7 @@ Mỗi dòng một PR.
 | **Eligibility** | Xác định nghĩa vụ của từng quỹ |
 | **Calculation** | Tính số tiền |
 
-`Question` hiện nay làm thêm một việc tạm: `unserved_from` và `months` của lựa chọn nói khi nào mức thường không đúng, vì chưa có phân loại nào tính được mức riêng. N2 đưa việc đó vào phân loại của pháp nhân, rồi phải xem lại và bỏ các thuộc tính này. `Question` không được thành một rule engine thứ hai: không thêm điều kiện, phép so sánh hay mức tiền vào đó.
+Đến bundle `2026-12.5`, `Question` làm thêm một việc tạm: `unserved_from` và `months` của lựa chọn nói khi nào mức thường không đúng. Từ `2026-12.6`, phân loại `vn.oa_class` của pháp nhân làm việc đó và bundle phát hành không dùng hai thuộc tính này nữa; engine vẫn đọc được chúng, vì bundle cũ có thể còn đang dùng. `Question` không được thành một rule engine thứ hai: không thêm điều kiện, phép so sánh hay mức tiền vào đó.
 
 #### Đợt 3. Tự cấu hình
 

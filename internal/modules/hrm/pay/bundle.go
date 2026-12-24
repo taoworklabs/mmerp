@@ -135,9 +135,19 @@ type Rule struct {
 	// Method and its arguments, only when covered.
 	Method string          `json:"method,omitempty"`
 	Args   json.RawMessage `json:"args,omitempty"`
+	// Per gives other arguments to some values of a classification, such as a rate that turns on
+	// what the employer is. It says how much, never whether: that is for the conditions.
+	Per *Per `json:"per,omitempty"`
 	// Unsettled is what the law leaves open about the rule, by language: its amounts are a trial and
 	// do not count until it is settled.
 	Unsettled map[string]string `json:"unsettled,omitempty"`
+}
+
+// Per is the arguments in place of a rule's own, by value of a classification; a value left out
+// keeps the rule's.
+type Per struct {
+	Class string                     `json:"class"`
+	Args  map[string]json.RawMessage `json:"args"`
 }
 
 // Condition asks one thing of the case: a fact, a classification or an amount, by its tag. A

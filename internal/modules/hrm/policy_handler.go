@@ -118,4 +118,10 @@ func registerPolicyHandlers(api huma.API, s *Service) {
 		func(ctx context.Context, in *struct{ Body LegalEntityAnswerInput }) (*struct{}, error) {
 			return nil, s.AnswerLegalEntities(ctx, in.Body)
 		})
+	huma.Register(api, huma.Operation{OperationID: "state-legal-entity-month", Method: http.MethodPost, Path: "/hrm/policy/legal-entities/months", DefaultStatus: http.StatusNoContent,
+		Summary:     "State how many people a legal entity insured in a month, or that a closed month was put right",
+		Description: "With least and most: the count of a month no closed payroll tells. Without them: a closed payroll that has come to another rate was put right outside. Never edited: the latest statement of a month holds. Needs hrm.policy.edit tenant-wide. Errors: invalid_request, headcount_counted when a closed payroll tells the count."},
+		func(ctx context.Context, in *struct{ Body LegalEntityMonthInput }) (*struct{}, error) {
+			return nil, s.StateLegalEntityMonth(ctx, in.Body)
+		})
 }
