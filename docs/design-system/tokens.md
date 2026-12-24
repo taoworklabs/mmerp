@@ -17,10 +17,10 @@ Each colour is a ten-step scale, palest (0) to darkest (9). Components read it b
 | Step | Role | Why |
 | --- | --- | --- |
 | 0 | Tint behind alerts, selected items, set filter chips (`variant="light"`) | Palest step keeps large tinted areas quiet |
-| 1 | Tint behind badges (neutral: step 2) | A step deeper, so a status reads at a glance in a column of rows |
+| 1 | Badge text | Pale enough to read on the badge's deep ground |
 | 6 | Filled buttons and badges, links | ≥ 4.5:1 with white text on every scale |
-| 7 | Text on the tint; hover of a filled control | ≥ 5.5:1 on its own tint |
-| 8 | Badge text | ≥ 7:1 on the badge tint |
+| 7 | Text on the tint; hover of a filled control; a badge's edge | ≥ 5.5:1 on its own tint |
+| 8 | Ground of a badge | Deep, so a status reads at a glance in a column of rows; ≥ 7:1 under step 1 |
 
 ### Neutrals and surfaces
 
@@ -41,7 +41,7 @@ Each colour is a ten-step scale, palest (0) to darkest (9). Components read it b
 | surface sunken | `var(--mmerp-color-elevation-surface-sunken)` | `#F8F8F8` | Group and total rows, tile hover, grid cells that take no value |
 | table header | `var(--mmerp-color-table-header)` | `#F4F5F6` | A table's column header row (`DataTable`, `LinesTable`, `CellGrid`): a step deeper than the sunken rows. A list page's table (`ListPage`) sets it to its section's colour, so its header reads as part of the page |
 | disabled | automatic | `#F0F1F2` | Disabled input background |
-| neutral | `tone="neutral"` | tint `#F0F1F2`, text `#505258` (badges: `#DDDEE1`, `#3B3D42`) | Neutral badges, quiet icon buttons, empty-state icon |
+| neutral | `tone="neutral"` | tint `#F0F1F2`, text `#505258` (badges: ground `#3B3D42`, text `#F0F1F2`) | Neutral badges, quiet icon buttons, empty-state icon |
 
 ### Primary and semantic scales
 

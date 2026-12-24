@@ -156,7 +156,7 @@ export const States: Story = {
     <Stack gap="lg">
       <InList
         title="Trong danh sách"
-        hint="Badge nền nhạt, viền rõ, giống hệt ở trang chi tiết."
+        hint="Badge nền đậm, chữ sáng, giống hệt ở trang chi tiết."
         rows={asOrders([
           ['Đang soạn', { state: 'draft' }],
           ['Đã xong', { state: 'posted' }],
