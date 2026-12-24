@@ -64,9 +64,9 @@ func (f *jobsFixture) draftContract(c *client) (contract int64, number string) {
 		"phone":null,"email":null,"address":"12 Lê Lợi, Huế","org_unit_id":%d,"job_title_id":null,
 			"national_id_issued_on":null,"national_id_issued_by":null,"national_id_expires_on":null,"bank_name":null,"emergency_name":null,"emergency_relation":null,"emergency_phone":null,
 			"manager_id":null,"user_login":null,"hire_date":"2026-01-05","termination_date":null}`, f.p))
-	kind := f.id(f.head, "/api/hrm/contract-types", `{"name":"Xác định thời hạn","fixed_term":true,"active":true}`)
+	kind := f.id(f.head, "/api/hrm/contract-types", `{"name":"Xác định thời hạn","fixed_term":true,"active":true,"category":"employment"}`)
 	contract = f.id(c, "/api/hrm/contracts", fmt.Sprintf(`{"employee_id":%d,"contract_type_id":%d,"start_date":"2026-02-01","end_date":"2027-01-31",
-		"terms":{"salary":12345678,"lines":[{"kind":"support","name":"Hỗ trợ ăn trưa","amount":730000,"taxable":false}]}}`, emp, kind))
+		"terms":{"salary":12345678,"lines":[{"kind":"support","name":"Hỗ trợ ăn trưa","amount":730000,"taxable":false,"insured":false}]}}`, emp, kind))
 	var out struct {
 		Number         string
 		AllowedActions []string `json:"allowed_actions"`
