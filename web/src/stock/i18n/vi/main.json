@@ -27,7 +27,7 @@
   "stock.item.name": "Tên hàng",
   "stock.item.unit": "Đơn vị tính",
   "stock.item.unit_hint": "Ví dụ: cái, hộp, giờ, gói",
-  "stock.item.price": "Đơn giá mặc định (đ)",
+  "stock.item.price": "Đơn giá mặc định ({{currency}})",
   "stock.item.price_hint": "Điền sẵn vào dòng hàng, sửa được trên từng chứng từ",
   "stock.item.vat_rate": "Thuế suất GTGT",
   "stock.item.status": "Trạng thái",

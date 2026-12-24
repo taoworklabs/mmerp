@@ -1,3 +1,4 @@
+import { homeCurrency } from '@/shared/i18n'
 import type { MoneyData, QuantityData } from '@/shared/ui/value'
 import { defineMoney, defineQuantity } from './define'
 
@@ -9,5 +10,5 @@ export const figure = defineQuantity({ unit: 'column' })
 export const percent = defineQuantity({ unit: 'row' })
 export const percentOf = (value: string): QuantityData => ({ value, unit: '%' })
 
-// The books are in đồng only.
-export const dong = (minor: number): MoneyData => ({ minor, currency: 'VND' })
+// An amount in the currency the books are kept in, the only one so far.
+export const dong = (minor: number): MoneyData => ({ minor, currency: homeCurrency })

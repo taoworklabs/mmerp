@@ -27,7 +27,7 @@
   "stock.item.name": "Item name",
   "stock.item.unit": "Unit",
   "stock.item.unit_hint": "E.g. piece, box, hour, package",
-  "stock.item.price": "Default unit price (VND)",
+  "stock.item.price": "Default unit price ({{currency}})",
   "stock.item.price_hint": "Prefilled on lines; can be changed on each document",
   "stock.item.vat_rate": "VAT rate",
   "stock.item.status": "Status",

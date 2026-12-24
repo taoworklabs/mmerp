@@ -299,10 +299,12 @@ Every table, page and panel handles all of the following states. The `shared/ui`
 | --- | --- | --- |
 | Number | `1.234.567,5` | `1,234,567.5` |
 | VND money in a table | `1.234.567` (unit stated in the column header) | `1,234,567` |
-| Standalone VND money | `1.234.567 ₫` | `₫1,234,567` |
+| Standalone VND money | `1.234.567 đ` | `₫1,234,567` |
 | Date | `31/03/2026` | `31/03/2026` (en-GB) |
 | Date and time | `31/03/2026 14:05` | `31/03/2026 14:05` |
 | Date range | `01/03/2026 – 31/03/2026` | same as `vi` |
+
+The currency is set in one file, `shared/i18n/currency.ts`: which one amounts are in (`homeCurrency`) and the symbol a language uses where `Intl`'s is not the usual one (`đ` in `vi`). Where the symbol goes and how many decimals there are come from `Intl`. A text never writes a symbol or a currency's name itself: it says `{{currency}}` ("Tổng ({{currency}})") or `{{currency_name}}`, which every text has without being given it.
 
 Dates and times are shown in the tenant's time zone, not the browser's ([techstack.md](./techstack.md#time)). All formatting goes through `shared/i18n` functions; areas never call `Intl` or `toLocaleString` directly.
 

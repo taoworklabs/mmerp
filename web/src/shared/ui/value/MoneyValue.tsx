@@ -1,4 +1,4 @@
-import { formatAmount } from '@/shared/i18n'
+import { formatAmount, moneyParts } from '@/shared/i18n'
 import type { MoneyData } from './types'
 import classes from './value.module.css'
 
@@ -6,8 +6,7 @@ import classes from './value.module.css'
 export function MoneyValue({ value: { minor, currency }, bare }: { value: MoneyData; bare: boolean }) {
   return (
     <span className={`${classes.figure} ${minor === 0 ? classes.quiet : ''}`}>
-      {formatAmount(minor, currency)}
-      {!bare && <span className={classes.quiet}> {currency === 'VND' ? 'đ' : currency}</span>}
+      {bare ? formatAmount(minor, currency) : moneyParts(minor, currency).map((p, i) => (p.symbol ? <span key={i} className={classes.quiet}>{p.text}</span> : p.text))}
     </span>
   )
 }

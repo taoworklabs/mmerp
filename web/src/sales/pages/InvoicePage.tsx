@@ -3,7 +3,7 @@ import { IconCash } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { DocumentScreen, DocumentStatus } from '@/shared/document'
-import { formatMoney, formatNumber } from '@/shared/i18n'
+import { formatMoney } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { icon } from '@/shared/ui/theme'
 import { InvoiceForm } from '../components/InvoiceForm'
@@ -36,7 +36,7 @@ export function InvoicePage() {
             {d.receipts.map((r) => (
               <Group key={r.id} gap="xs" wrap={false} render={<span />}>
                 <Anchor render={<Link to={`/sales/receipts/${r.id}`} />} size="sm">
-                  {t('sales.invoice.receipt_link', { number: r.number, amount: formatNumber(r.amount) })}
+                  {t('sales.invoice.receipt_link', { number: r.number, amount: formatMoney(r.amount) })}
                 </Anchor>
                 <DocumentStatus docType={receiptDocType} status={r.status} brief />
               </Group>

@@ -183,8 +183,8 @@ test('one receipt settles the first invoice and part of the second; payment show
   await page.goto(`/sales/orders/${order}`)
   await progress(page, 'Thanh toán: Một phần')
   // The order shows what was received of it and what is still to come.
-  await expect(page.locator('dt:text-is("Đã thu") + dd')).toHaveText(/^1\.180\.000\s₫$/)
-  await expect(page.locator('dt:text-is("Còn phải thu") + dd')).toHaveText(/^1\.000\.000\s₫$/)
+  await expect(page.locator('dt:text-is("Đã thu") + dd')).toHaveText(/^1\.180\.000\sđ$/)
+  await expect(page.locator('dt:text-is("Còn phải thu") + dd')).toHaveText(/^1\.000\.000\sđ$/)
 
   const number = ((await (await staff.get(`/api/sales/receipts/${receipt}`)).json()) as { number: string }).number
   await expect.poll(() => net('112', number), { timeout: 60_000 }).toBe(1_180_000)

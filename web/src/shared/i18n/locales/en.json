@@ -117,7 +117,7 @@
   "shared.lines.field.description": "description",
   "shared.lines.field.unit_price": "unit price",
   "shared.lines.field.vat_rate": "VAT rate",
-  "shared.lines.item_meta": "{{unit}} · {{price}} VND",
+  "shared.lines.item_meta": "{{unit}} · {{price}}",
   "shared.lines.line_errors_one": "Line {{n}} has {{count}} error",
   "shared.lines.line_errors_other": "Line {{n}} has {{count}} errors",
   "shared.lines.list_price": "Differs from the catalogue price ({{price}}).",

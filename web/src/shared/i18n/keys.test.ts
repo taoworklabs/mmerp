@@ -64,3 +64,8 @@ test('every action in a record history and every job kind has a text', () => {
   expect([...actions].filter((a) => !known(all, `shared.history.${a}`) && !known(all, a))).toEqual([])
   expect([...kinds].filter((k) => !known(meta, `core.jobs.kind.${k}`))).toEqual([])
 })
+
+test('no text names a currency itself: shared/i18n/currency.ts does', () => {
+  const named = Object.entries(json).flatMap(([path, b]) => Object.entries(b).filter(([, text]) => /[₫€£¥]|\$(?!t\()|\bVND\b|\(đ\)|\}\} đ(?!\p{L})/u.test(text)).map(([k]) => `${path}: ${k}`))
+  expect(named).toEqual([])
+})
