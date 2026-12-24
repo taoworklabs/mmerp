@@ -88,7 +88,8 @@ func NewService(d Deps) *Service {
 	for _, a := range []string{"hrm.leave_accrued", "hrm.leave_carried_over", "hrm.leave_carry_expired", "hrm.leave_carry_reversed"} {
 		d.Record.RestrictHistory(a, "")
 	}
-	for _, a := range []string{"hrm.employee_sensitive_viewed", "hrm.employee_sensitive_exported", "hrm.dependents_viewed", "hrm.dependent_saved", "hrm.dependent_deleted"} {
+	for _, a := range []string{"hrm.employee_sensitive_viewed", "hrm.employee_sensitive_exported", "hrm.dependents_viewed", "hrm.dependent_saved", "hrm.dependent_deleted",
+		"hrm.employee_facts_viewed", "hrm.employee_fact_stated"} {
 		d.Record.RestrictHistory(a, record.ViewFiles)
 	}
 	d.Record.Register(record.Type{

@@ -124,7 +124,7 @@ This lets tenants configure rules such as "leave over 3 days needs director appr
 - A statement is never edited: a new one holds from its month on, the latest made winning for the same month. It never starts in a closed payroll period of the legal entity, nor before the month they were hired. It replaces the one its author read; another one since refuses it (`employee_fact_changed`).
 - Until something is stated, the bundle says what counts: a plain meaning (Vietnamese, no pension), or an assumption to compute with.
 - A statement keeps how it was asked. Under a bundle that asks otherwise it no longer counts and is shown as such.
-- The whole statement, its note included, is sensitive: encrypted, read with `hrm.employee.sensitive`, every read audited; the audit log names the fact only inside its encrypted change.
+- The whole statement, its note included, is sensitive: encrypted, read with `hrm.employee.sensitive`, every read audited; the audit log names the fact only inside its encrypted change, and the profile's history shows that one was made or read only to who may read them.
 - Rehired, someone keeps the statements about the person, not those about the job they left.
 
 ## Leave

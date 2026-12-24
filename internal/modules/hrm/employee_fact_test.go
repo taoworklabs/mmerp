@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
@@ -131,6 +132,19 @@ func TestEmployeeFactsAreSensitive(t *testing.T) {
 		}
 	}
 	reader := f.ctxFor("reader", "viewer@*", "sensitive_viewer@*")
+	// That something was stated is news too: the profile's history tells only who may read it.
+	for name, c := range map[string]struct {
+		ctx  context.Context
+		sees bool
+	}{"viewer": {f.ctxFor("viewer", "viewer@*"), false}, "sensitive viewer": {reader, true}} {
+		h, err := f.rec.History(c.ctx, record.Ref{Type: "hrm.employee", ID: f.emp})
+		f.check(err)
+		for _, action := range []string{"hrm.employee_fact_stated", "hrm.employee_facts_viewed"} {
+			if got := slices.ContainsFunc(h, func(e record.HistoryEntry) bool { return e.Action == action }); got != c.sees {
+				t.Errorf("%s sees %s: %v", name, action, got)
+			}
+		}
+	}
 	if v, err := f.hrm.EmployeeFacts(reader, f.emp); err != nil || len(v.Facts) != 4 {
 		t.Errorf("who may read: %v", err)
 	}
