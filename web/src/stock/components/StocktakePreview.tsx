@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { DocumentPreview } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
+import { warehouse } from '@/shared/master'
 import { useStocktake } from '../hooks/useStock'
 import { stocktakeDocType } from '../keys'
 
@@ -13,7 +14,7 @@ export default function StocktakePreview({ id }: { id: number }) {
       docType={stocktakeDocType}
       query={useStocktake(id)}
       rows={(d) => [
-        [t('stock.preview.warehouse'), `${d.warehouse_code} · ${d.warehouse_name}`],
+        [t('stock.preview.warehouse'), warehouse.as('reference').render({ code: d.warehouse_code, name: d.warehouse_name }, 'detail')],
         [t('stock.preview.date'), formatDate(d.date)],
         [t('stock.preview.lines'), String(d.lines.length)],
       ]}

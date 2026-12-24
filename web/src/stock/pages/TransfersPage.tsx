@@ -4,14 +4,16 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type TransferListItem, type TransferSort } from '@/shared/api/core'
-import { DocumentStatus, DocumentStatusFilter, type DocStatus } from '@/shared/document'
+import { DocumentStatusFilter, useStatusColumn, type DocStatus } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
-import type { Column } from '@/shared/ui/DataTable'
+import { docNumber, warehouse as warehouseDef } from '@/shared/master'
+import type { ListColumn } from '@/shared/ui/listView'
 import { FilterChip, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
 import { ListPage } from '@/shared/ui/page'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { valueColumn } from '@/shared/value'
 import { useTransferActions, useWarehouseOptions } from '../hooks/useStock'
 import { stockKeys, transferDocType } from '../keys'
 
@@ -47,13 +49,14 @@ export function TransfersPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<TransferListItem>[] = [
-    { key: 'number', header: t('stock.doc.number'), role: 'title', kind: 'code', sortable: true, render: (d) => d.number },
+  const statusColumn = useStatusColumn<TransferListItem>(transferDocType)
+  const columns: ListColumn<TransferListItem>[] = [
+    valueColumn(docNumber.as('primary'), { key: 'number', header: t('stock.doc.number'), role: 'title', sortable: true, value: (d) => ({ id: d.id, code: d.number }) }),
     { key: 'date', header: t('stock.transfer.date'), role: 'meta', kind: 'date', sortable: true, render: (d) => formatDate(d.date) },
-    { key: 'from', header: t('stock.transfer.from_warehouse'), role: 'meta', render: (d) => `${d.from_warehouse_code} · ${d.from_warehouse_name}` },
-    { key: 'to', header: t('stock.transfer.to_warehouse'), role: 'meta', render: (d) => `${d.to_warehouse_code} · ${d.to_warehouse_name}` },
+    valueColumn(warehouseDef.as('reference'), { key: 'from', header: t('stock.transfer.from_warehouse'), role: 'meta', value: (d) => ({ id: d.from_warehouse_id, name: d.from_warehouse_name, code: d.from_warehouse_code }) }),
+    valueColumn(warehouseDef.as('reference'), { key: 'to', header: t('stock.transfer.to_warehouse'), role: 'meta', value: (d) => ({ id: d.to_warehouse_id, name: d.to_warehouse_name, code: d.to_warehouse_code }) }),
     { key: 'note', header: t('stock.transfer.note'), role: 'meta', render: (d) => d.note },
-    { key: 'status', header: t('stock.doc.status'), role: 'status', kind: 'status', render: (d) => <DocumentStatus docType={transferDocType} status={d.status} /> },
+    statusColumn,
   ]
   const view = useListView('stock.transfers', columns)
 

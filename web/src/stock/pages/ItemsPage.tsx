@@ -5,16 +5,16 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type Item, type ItemSort } from '@/shared/api/core'
 import { useCan } from '@/shared/auth/me'
-import { formatNumber } from '@/shared/i18n'
-import { type Column } from '@/shared/ui/DataTable'
+import type { ListColumn } from '@/shared/ui/listView'
 import { FilterChip, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
 import { ListPage } from '@/shared/ui/page'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
-import { useVatRates } from '@/shared/master'
+import { item, useVatRates } from '@/shared/master'
+import { amount, code, dong, valueColumn } from '@/shared/value'
 import { stockKeys } from '../keys'
+import { itemState } from '../values'
 
 const sorts = ['code', '-code', 'name', '-name'] as const satisfies readonly ItemSort[]
 const defaults = { filters: { q: '', active: '' }, sort: 'code', sorts: [...sorts], pageSize: 50 }
@@ -48,20 +48,14 @@ export function ItemsPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<Item>[] = [
-    { key: 'name', header: t('stock.item.name'), role: 'title', sortable: true, render: (x) => x.name },
-    { key: 'code', header: t('stock.item.code'), role: 'meta', kind: 'code', sortable: true, render: (x) => x.code },
+  const columns: ListColumn<Item>[] = [
+    valueColumn(item.as('primary'), { key: 'name', header: t('stock.item.name'), role: 'title', sortable: true, value: (x) => ({ id: x.id, name: x.name }) }),
+    valueColumn(code, { key: 'code', header: t('stock.item.code'), role: 'meta', sortable: true, value: (x) => x.code }),
     { key: 'unit', header: t('stock.item.unit'), role: 'hidden', kind: 'code', render: (x) => x.unit },
-    { key: 'price', header: t('stock.item.price'), role: 'meta', kind: 'number', render: (x) => formatNumber(x.price) },
+    valueColumn(amount, { key: 'price', header: t('stock.item.price'), role: 'meta', value: (x) => dong(x.price) }),
     { key: 'tracking', header: t('stock.item.tracking'), role: 'meta', render: (x) => t(`stock.item.tracking_${x.tracking}`) },
     { key: 'vat_rate', header: t('stock.item.vat_rate'), role: 'hidden', kind: 'number', render: (x) => vat.label(x.vat_rate) },
-    {
-      key: 'active',
-      header: t('stock.item.status'),
-      role: 'status',
-      kind: 'status',
-      render: (x) => <StatusBadge tone={x.active ? 'success' : 'neutral'}>{t(x.active ? 'stock.item.in_use' : 'stock.item.retired')}</StatusBadge>,
-    },
+    valueColumn(itemState, { key: 'active', header: t('stock.item.status'), role: 'status', value: (x) => x.active }),
   ]
   const view = useListView('stock.items', columns)
   return (

@@ -34,7 +34,6 @@
   "stock.item.in_use": "Đang bán",
   "stock.item.retired": "Ngừng bán",
   "stock.doc.number": "Số chứng từ",
-  "stock.doc.status": "Trạng thái",
   "stock.doc.section.lines": "Dòng hàng",
   "stock.line.add": "Thêm dòng hàng",
   "stock.line.item": "Mặt hàng ({{n}})",

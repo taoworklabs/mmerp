@@ -34,7 +34,6 @@
   "stock.item.in_use": "On sale",
   "stock.item.retired": "Retired",
   "stock.doc.number": "Number",
-  "stock.doc.status": "Status",
   "stock.doc.section.lines": "Lines",
   "stock.line.add": "Add line",
   "stock.line.item": "Item ({{n}})",

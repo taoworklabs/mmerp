@@ -4,10 +4,10 @@ import type { ItemDetail } from '@/shared/api/core'
 import { DetailView, FieldEditProvider, FieldGroups } from '@/shared/detail'
 import { loaded } from '@/shared/ui/loaded'
 import { ErrorState } from '@/shared/ui/states'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { useItemFacts, useItemOverview, useItemStatus, useItemTabs, useStockOf, WarehouseStock } from '../components/ItemOverview'
 import { useItem } from '../hooks/useStock'
 import { itemDocType } from '../keys'
+import { itemState } from '../values'
 
 export function ItemPage() {
   const { t } = useTranslation()
@@ -31,7 +31,7 @@ function ItemView({ item: it }: { item: ItemDetail }) {
       <DetailView
         title={it.name}
         breadcrumbs={[{ label: t('stock.items.title'), to: '/stock/items' }]}
-        status={<StatusBadge tone={it.active ? 'success' : 'neutral'}>{t(it.active ? 'stock.item.in_use' : 'stock.item.retired')}</StatusBadge>}
+        status={itemState.render(it.active, 'detail')}
         subtitle={it.code}
         warning={status.error && <ErrorState message={status.error} />}
         facts={facts}

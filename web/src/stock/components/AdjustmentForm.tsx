@@ -4,7 +4,9 @@ import { useForm, type Path } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError, unwrap, type Adjustment, type AdjustmentLine, type StockItem } from '@/shared/api/core'
 import { useDocumentMutation } from '@/shared/document'
-import { errorText, formatDate, formatDecimal, formatNumber } from '@/shared/i18n'
+import { item, warehouse as warehouseDef } from '@/shared/master'
+import { amount, code, dong, quantity } from '@/shared/value'
+import { errorText, formatDate } from '@/shared/i18n'
 import { DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, MoneyField, SelectField, TextField, type ErrorFields, type LineColumn } from '@/shared/ui/form'
 import { adjustmentDocType } from '../keys'
 import { useWarehouseOptions } from '../hooks/useStock'
@@ -149,7 +151,8 @@ export function AdjustmentForm({ doc, onCreated }: Props) {
       key: 'item',
       header: t('stock.line.item_col'),
       required: true,
-      value: (l) => `${l.item_code} · ${l.item_name}`,
+      names: true,
+      value: (l) => item.as('reference').render({ code: l.item_code, name: l.item_name }, 'cell'),
       cell: (i, bare, line) => (
         <StockItemField
           name={`lines.${i}.item_id`}
@@ -171,7 +174,7 @@ export function AdjustmentForm({ doc, onCreated }: Props) {
       key: 'lot',
       header: t('stock.on_hand.lot'),
       width: 128,
-      value: (l) => l.lot?.code ?? '',
+      value: doc?.lines.some((l) => l.lot) ? (l) => code.render(l.lot?.code ?? null, 'cell') : undefined,
       cell: (i, bare) =>
         lines[i]?.tracking === 'lot' && <TextField name={`lines.${i}.lot_code`} label={t('stock.adjustment.line.lot', { n: i + 1 })} bare={bare} required maxLength={100} />,
     },
@@ -179,7 +182,7 @@ export function AdjustmentForm({ doc, onCreated }: Props) {
       key: 'expiry',
       header: t('stock.on_hand.expiry'),
       width: 144,
-      value: (l) => (l.lot?.expiry ? formatDate(l.lot.expiry) : ''),
+      value: doc?.lines.some((l) => l.lot?.expiry) ? (l) => formatDate(l.lot?.expiry) : undefined,
       cell: (i, bare) =>
         lines[i]?.tracking === 'lot' &&
         incoming(lines[i].quantity) && <DateField name={`lines.${i}.expiry`} label={t('stock.adjustment.line.expiry', { n: i + 1 })} bare={bare} clearable />,
@@ -188,7 +191,7 @@ export function AdjustmentForm({ doc, onCreated }: Props) {
       key: 'serial',
       header: t('stock.on_hand.serial'),
       width: 144,
-      value: (l) => l.serial ?? '',
+      value: doc?.lines.some((l) => l.serial) ? (l) => code.render(l.serial ?? null, 'cell') : undefined,
       cell: (i, bare) =>
         lines[i]?.tracking === 'serial' && <TextField name={`lines.${i}.serial`} label={t('stock.adjustment.line.serial', { n: i + 1 })} bare={bare} required maxLength={100} />,
     },
@@ -198,7 +201,7 @@ export function AdjustmentForm({ doc, onCreated }: Props) {
       numeric: true,
       required: true,
       width: 112,
-      value: (l) => `${formatDecimal(l.quantity, 3)} ${l.unit}`,
+      value: (l) => quantity.render({ value: l.quantity, unit: l.unit }, 'cell'),
       cell: (i, bare) => <DecimalField name={`lines.${i}.quantity`} label={t('stock.line.quantity', { n: i + 1 })} bare={bare} required scale={3} allowNegative />,
     },
     {
@@ -206,7 +209,7 @@ export function AdjustmentForm({ doc, onCreated }: Props) {
       header: t('stock.adjustment.line.unit_cost_col'),
       numeric: true,
       width: 128,
-      value: (l) => (l.unit_cost == null ? '' : formatNumber(l.unit_cost)),
+      value: (l) => (l.unit_cost == null ? '' : amount.render(dong(l.unit_cost), 'cell')),
       cell: (i, bare) =>
         incoming(lines[i]?.quantity ?? '') && <MoneyField name={`lines.${i}.unit_cost`} label={t('stock.adjustment.line.unit_cost', { n: i + 1 })} bare={bare} required />,
     },
@@ -216,7 +219,7 @@ export function AdjustmentForm({ doc, onCreated }: Props) {
     <Form form={form} onSubmit={save} errorFields={errorFields}>
       <FormSection title={t('stock.adjustment.section.general')} description={t('stock.adjustment.section.general_hint')} icon={IconAdjustmentsHorizontal}>
         <DateField name="date" label={t('stock.adjustment.date')} required readOnly={ro} />
-        <SelectField name="warehouse_id" label={t('stock.adjustment.warehouse')} required readOnly={ro} data={warehouses} />
+        <SelectField name="warehouse_id" label={t('stock.adjustment.warehouse')} required readOnly={ro} read={doc && warehouseDef.as('reference').render({ code: doc.warehouse_code, name: doc.warehouse_name }, 'detail')} data={warehouses} />
         <TextField name="reason" label={t('stock.adjustment.reason')} required maxLength={500} wide readOnly={ro} />
       </FormSection>
       <FormSection

@@ -8,9 +8,10 @@ import { useInvalidateRecord } from '@/shared/area'
 import { useCan, useMe } from '@/shared/auth/me'
 import { defineFields, kinds, RecentRecords, useRecordForm, useStatusChange, type Access, type Facts, type FieldGroup } from '@/shared/detail'
 import { formatDate, formatDecimal, today as todayIn } from '@/shared/i18n'
-import { useVatRates } from '@/shared/master'
+import { useVatRates, warehouse } from '@/shared/master'
 import type { Column } from '@/shared/ui/DataTable'
 import { TabTable, type RecordTab } from '@/shared/ui/page'
+import { code, quantity, valueColumn } from '@/shared/value'
 import { useItemRows, useItemStock } from '../hooks/useStock'
 import { itemDocType, stockKeys } from '../keys'
 import { stockCardPath } from '../stock'
@@ -183,7 +184,7 @@ export function WarehouseStock({ it }: { it: ItemDetail }) {
         href: stockCardPath(w.warehouse_id, it.id, today),
         title: w.warehouse_name,
         meta: w.warehouse_code,
-        value: `${formatDecimal(w.on_hand, 3)} ${it.unit}`,
+        value: quantity.render({ value: w.on_hand, unit: it.unit }, 'detail'),
       })}
     />
   )
@@ -202,11 +203,11 @@ function ItemRows({ it }: { it: ItemDetail }) {
   const [paging, setPaging] = useState({ page: 1, pageSize: 20 })
   const rows = useItemRows(it.id, paging)
   const columns: Column<OnHandRow>[] = [
-    { key: 'warehouse', header: t('stock.on_hand.warehouse'), role: 'title', render: (r) => r.warehouse_code },
-    { key: 'lot', header: t('stock.on_hand.lot'), role: 'meta', kind: 'code', render: (r) => r.lot_code ?? '' },
+    valueColumn(warehouse.as('primary'), { key: 'warehouse', header: t('stock.on_hand.warehouse'), role: 'title', value: (r) => ({ id: r.warehouse_id, code: r.warehouse_code }) }),
+    valueColumn(code, { key: 'lot', header: t('stock.on_hand.lot'), role: 'meta', value: (r) => r.lot_code ?? null }),
     { key: 'expiry', header: t('stock.on_hand.expiry'), role: 'meta', kind: 'date', render: (r) => (r.expiry ? formatDate(r.expiry) : '') },
-    { key: 'serial', header: t('stock.on_hand.serial'), role: 'meta', kind: 'code', render: (r) => r.serial_code ?? '' },
-    { key: 'quantity', header: t('stock.on_hand.quantity'), role: 'meta', kind: 'number', strong: true, render: (r) => formatDecimal(r.quantity, 3) },
+    valueColumn(code, { key: 'serial', header: t('stock.on_hand.serial'), role: 'meta', value: (r) => r.serial_code ?? null }),
+    valueColumn(quantity, { key: 'quantity', header: t('stock.on_hand.quantity'), role: 'meta', strong: true, value: (r) => ({ value: r.quantity, unit: r.unit }) }),
   ]
   return (
     <TabTable
