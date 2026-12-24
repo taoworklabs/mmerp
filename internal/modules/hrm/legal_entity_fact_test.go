@@ -2,6 +2,7 @@ package hrm_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
+	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
 const oaCase = "oa_case"
@@ -326,26 +328,26 @@ func TestAnswerWhileAnotherIsGiven(t *testing.T) {
 	f.check(f.send(f.draft(f.c, f.a, "2027-01")))
 	f.check(f.send(f.draft(f.c2, f.d2, "2027-01")))
 	both := f.read(f.c, f.c2)
-	first, err := f.core.System.Begin(f.admin)
-	f.check(err)
-	defer func() { _ = first.Rollback(context.Background()) }()
-	// As far as the first has come: a share of the lock is all it may leave to others.
-	for _, q := range []string{
-		`SELECT legal_entity_id FROM hrm.payroll_locks WHERE legal_entity_id = $1 FOR SHARE`,
-		`INSERT INTO hrm.legal_entity_facts (legal_entity_id, key, value, from_date, basis, confirmed_by)
-		 SELECT $1, 'oa_case', '{"option": "reduced_decision", "kind": "until", "date": "2028-06-30"}', '2027-02-01', 'Quyết định 12', min(id) FROM iam.users`,
-	} {
-		_, err := first.Exec(f.admin, q, f.c)
-		f.check(err)
-	}
 	second := make(chan error, 1)
-	go func() { second <- f.hrm.AnswerLegalEntities(f.pay, answers("existing", nil, both)) }()
-	select {
-	case err := <-second:
-		t.Fatalf("did not wait: %v", err)
-	case <-time.After(500 * time.Millisecond):
-	}
-	f.check(first.Commit(f.admin))
+	// As far as the first has come: a share of the lock is all it may leave to others.
+	f.check(platform.InTx(f.admin, func(ctx context.Context) error {
+		for _, q := range []string{
+			`SELECT legal_entity_id FROM hrm.payroll_locks WHERE legal_entity_id = $1 FOR SHARE`,
+			`INSERT INTO hrm.legal_entity_facts (legal_entity_id, key, value, from_date, basis, confirmed_by)
+			 SELECT $1, 'oa_case', '{"option": "reduced_decision", "kind": "until", "date": "2028-06-30"}', '2027-02-01', 'Quyết định 12', min(id) FROM iam.users`,
+		} {
+			if _, err := platform.DBFrom(ctx).Exec(ctx, q, f.c); err != nil {
+				return err
+			}
+		}
+		go func() { second <- f.hrm.AnswerLegalEntities(f.pay, answers("existing", nil, both)) }()
+		select {
+		case err := <-second:
+			return fmt.Errorf("the second did not wait: %v", err)
+		case <-time.After(500 * time.Millisecond):
+			return nil
+		}
+	}))
 	wantErr(t, <-second, "legal_entity_answered")
 	if c, c2 := f.entity(f.pay, f.c).Answers, f.entity(f.pay, f.c2).Answers; len(c) != 1 || c[0].Option != "reduced_decision" || len(c2) != 0 {
 		t.Errorf("C %+v, C2 %+v", c, c2)
