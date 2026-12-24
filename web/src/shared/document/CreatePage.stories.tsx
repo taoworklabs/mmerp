@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useForm } from 'react-hook-form'
 import { useLocation } from 'react-router'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { submissions } from '@/shared/storybook/api'
 import { DateField, Form, FormActions, FormSection, TextField } from '@/shared/ui/form'
 import { CreatePage } from './CreatePage'
@@ -85,7 +85,9 @@ export const SendAtOnce: Story = {
     const page = within(canvasElement.ownerDocument.body)
     await userEvent.type(await page.findByRole('textbox', { name: /^Lý do/ }), 'Khám bệnh')
     await userEvent.click(await page.findByRole('button', { name: 'Tạo và xác nhận' }))
-    await expect(await page.findByText('Đã gửi NP-2026-00002: đã duyệt.')).toBeVisible()
+    // A toast is in the page a moment before it starts to fade in.
+    const sent = await page.findByText('Đã gửi NP-2026-00002: đã duyệt.')
+    await waitFor(() => expect(sent).toBeVisible())
     await expect(submissions.sent).toBe(1)
   },
 }
