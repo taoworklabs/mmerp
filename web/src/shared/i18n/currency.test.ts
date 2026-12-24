@@ -1,5 +1,5 @@
 import i18next from 'i18next'
-import { afterAll, beforeAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { currencyVariables, formatMoney } from './currency'
 
 const text = { total: 'Total ({{currency}})', hint: 'In {{currency_name}}.' }
@@ -29,4 +29,18 @@ test('a text names the currency in the language it is read in', async () => {
   await i18next.changeLanguage('en')
   expect(i18next.t('total')).toBe('Total (₫)')
   expect(i18next.t('hint')).toBe('In Vietnamese Dong.')
+})
+
+// Every text asks for the currency, whether it names one or not.
+test('texts and amounts build nothing new once a language has been read', async () => {
+  await i18next.changeLanguage('vi')
+  i18next.t('hint')
+  const built = [vi.spyOn(Intl, 'NumberFormat'), vi.spyOn(Intl, 'DisplayNames')]
+  i18next.t('total')
+  i18next.t('hint')
+  formatMoney(1500)
+  for (const b of built) {
+    expect(b).not.toHaveBeenCalled()
+    b.mockRestore()
+  }
 })
