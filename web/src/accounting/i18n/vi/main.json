@@ -79,7 +79,7 @@
   "accounting.pending.missing_kinds": "Thiếu quy tắc cho",
   "accounting.pending.reason": "Lý do",
   "accounting.pending.reason_queued": "Chưa ghi sổ",
-  "accounting.pending.reason_unmapped": "Chờ quy tắc định khoản",
+  "accounting.pending.reason_unmapped": "Thiếu định khoản",
   "accounting.pending.reason_unbalanced": "Không cân",
   "accounting.pending.reason_too_large": "Quá nhiều dòng",
   "accounting.pending.empty": "Không có chứng từ chờ ghi sổ",

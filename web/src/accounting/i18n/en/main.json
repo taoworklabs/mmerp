@@ -79,7 +79,7 @@
   "accounting.pending.missing_kinds": "Missing rules for",
   "accounting.pending.reason": "Reason",
   "accounting.pending.reason_queued": "Not yet posted",
-  "accounting.pending.reason_unmapped": "Awaiting mapping",
+  "accounting.pending.reason_unmapped": "No mapping",
   "accounting.pending.reason_unbalanced": "Unbalanced",
   "accounting.pending.reason_too_large": "Too many lines",
   "accounting.pending.empty": "Nothing awaiting posting",

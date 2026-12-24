@@ -55,7 +55,7 @@ test('authorisations: judged on the finalisation day, taken with what the person
   await expect(table.getByRole('checkbox')).toHaveCount(0)
 
   await page.goto(`${url}&finalised_on=2027-03-20`)
-  await expect(row(code.short)).toContainText('Luật không cho ủy quyền')
+  await expect(row(code.short)).toContainText('Không được ủy quyền')
   await expect(row(code.short).getByRole('checkbox')).toBeDisabled()
   await page.getByRole('button', { name: 'Chọn người đủ điều kiện có lương tháng 12' }).click()
   const save = page.getByRole('button', { name: 'Lưu ủy quyền' })
