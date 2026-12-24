@@ -24,7 +24,7 @@ test.beforeAll(async ({ baseURL }) => {
   for (const type of ['hrm.contract', 'hrm.timesheet', 'hrm.overtime_request']) await api.delete(`/api/approval-rules/${type}`)
   await ok(api.put('/api/approval-rules/hrm.payroll', { data: { flow: toFlow([{ approver: { kind: 'user', user_ids: [dir] } }]), max_levels: 1, fallback_product: 'hrm', fallback_role: 'payroll' } }))
 
-  const kind = await created(api.post('/api/hrm/contract-types', { data: { name: `Không thời hạn ${run}`, fixed_term: false, active: true } }))
+  const kind = await created(api.post('/api/hrm/contract-types', { data: { name: `Không thời hạn ${run}`, fixed_term: false, active: true, category: 'employment' } }))
   const contract = await created(
     api.post('/api/hrm/contracts', { data: { employee_id: emp, contract_type_id: kind, start_date: '2026-01-01', end_date: null, terms: { salary: 22_000_000, lines: [] } } }),
   )

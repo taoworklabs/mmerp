@@ -38,6 +38,16 @@ type sensitiveOutput struct {
 	}
 }
 
+type employeeFactsOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         EmployeeFacts
+}
+
+type employeeFactInput struct {
+	platform.IDInput
+	Body EmployeeFactInput
+}
+
 type dependentsOutput struct {
 	CacheControl string `header:"Cache-Control"`
 	Body         []Dependent
@@ -114,6 +124,17 @@ func registerEmployeeHandlers(api huma.API, s *Service) {
 		func(ctx context.Context, in *platform.IDInput) (*workHistoryOutput, error) {
 			items, err := s.WorkHistory(ctx, in.ID)
 			return &workHistoryOutput{Body: items}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "list-employee-facts", Method: http.MethodGet, Path: "/hrm/employees/{id}/facts",
+		Description: "What the policy has the employee state for insurance and tax, such as nationality or a pension, with every statement made. Needs hrm.employee.sensitive at the employee's unit; each call is audited."},
+		func(ctx context.Context, in *platform.IDInput) (*employeeFactsOutput, error) {
+			f, err := s.EmployeeFacts(ctx, in.ID)
+			return &employeeFactsOutput{CacheControl: "no-store", Body: f}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "state-employee-fact", Method: http.MethodPost, Path: "/hrm/employees/{id}/facts", DefaultStatus: http.StatusNoContent,
+		Description: "A statement is never edited: a new one holds from its month on, never from a closed payroll period. Needs hrm.employee.edit and hrm.employee.sensitive. Errors: invalid_request, employee_fact_changed when one was made since it was read."},
+		func(ctx context.Context, in *employeeFactInput) (*struct{}, error) {
+			return nil, s.StateEmployeeFact(ctx, in.ID, in.Body)
 		})
 	huma.Register(api, huma.Operation{OperationID: "list-dependents", Method: http.MethodGet, Path: "/hrm/employees/{id}/dependents",
 		Description: "Each call is audited."},

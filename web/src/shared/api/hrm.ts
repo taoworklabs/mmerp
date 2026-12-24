@@ -16,6 +16,7 @@ export type JobTitle = components['schemas']['JobTitle']
 export type JobTitleInput = components['schemas']['JobTitleInput']
 export type WorkHistoryItem = components['schemas']['WorkHistoryItem']
 export type Dependent = components['schemas']['Dependent']
+export type EmployeeFact = components['schemas']['EmployeeFact']
 export type DependentInput = components['schemas']['DependentInput']
 export type EmployeeSort = NonNullable<NonNullable<operations['list-employees']['parameters']['query']>['sort']>
 export type Leave = components['schemas']['Leave']

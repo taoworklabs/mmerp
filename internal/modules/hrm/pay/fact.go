@@ -22,10 +22,50 @@ type Fact struct {
 	// fact is unknown, and a rule that turns on it stops the computation.
 	Unstated string `json:"unstated,omitempty"`
 	Trial    string `json:"trial,omitempty"`
+	// Revision goes up when the fact comes to ask something else under the same ID: what was stated
+	// before no longer answers it.
+	Revision int `json:"revision,omitempty"`
 
 	// total: added up over the people of a legal entity from what they are, so none of what they
 	// are may turn on it.
 	total bool
+	flag  bool // a number that is 1 or 0
+}
+
+// Statement is what someone said of a fact, as they were asked it: a later bundle may ask
+// otherwise. Value is an option's ID or a plain decimal.
+type Statement struct {
+	Kind     FactKind `json:"kind"`
+	Revision int      `json:"revision,omitempty"`
+	Value    string   `json:"value"`
+}
+
+// Standing tells whether a statement still says something of f.
+func (f Fact) Standing(s Statement) bool {
+	return s.Kind == f.Kind && s.Revision == f.Revision && f.Allows(s.Value)
+}
+
+// Allows tells whether value is one f may have.
+func (f Fact) Allows(value string) bool {
+	if f.Kind == ChoiceFact {
+		return f.option(value)
+	}
+	if f.flag {
+		return value == "0" || value == "1"
+	}
+	_, err := plain(value)
+	return err == nil
+}
+
+// Flag tells that f is a number that says yes, 1, or no, 0.
+func (f Fact) Flag() bool { return f.flag }
+
+// Fact returns a fact the bundle speaks of, with what every country says of it.
+func (b Bundle) Fact(id string) (Fact, bool) {
+	if !slices.ContainsFunc(b.Facts, func(f Fact) bool { return f.ID == id }) {
+		return Fact{}, false
+	}
+	return b.facts()[id], true
 }
 
 // Choice is one value of a fact or a classification. Its ID never comes to mean something else.
@@ -58,9 +98,9 @@ var common = []Fact{
 	{ID: "unpaid_days", Kind: NumberFact, Owner: OfEmployment},         // working days neither worked nor paid
 	{ID: "relationship", Kind: ChoiceFact, Owner: OfEmployment, Options: []Choice{{ID: "employment"}, {ID: "probation"}, {ID: "service"}}},
 	{ID: "contract_term", Kind: ChoiceFact, Owner: OfEmployment, Options: []Choice{{ID: "fixed"}, {ID: "indefinite"}}},
-	{ID: "contract_months", Kind: NumberFact, Owner: OfEmployment},   // full months of a fixed term
-	{ID: "part_time", Kind: NumberFact, Owner: OfEmployment},         // 1 or 0
-	{ID: "insured_elsewhere", Kind: NumberFact, Owner: OfEmployment}, // 1 when another employer pays the contributions, else 0
+	{ID: "contract_months", Kind: NumberFact, Owner: OfEmployment}, // full months of a fixed term
+	{ID: "part_time", Kind: NumberFact, Owner: OfEmployment, flag: true},
+	{ID: "insured_elsewhere", Kind: NumberFact, Owner: OfEmployment, flag: true}, // another employer pays the contributions
 	{ID: "insured_count", Kind: NumberFact, Owner: OfLegalEntity, total: true},
 }
 
@@ -72,7 +112,7 @@ func (b Bundle) facts() map[string]Fact {
 	}
 	for _, f := range b.Facts {
 		if known, ok := out[f.ID]; ok { // it only says what counts meanwhile
-			known.Unstated, known.Trial = f.Unstated, f.Trial
+			known.Unstated, known.Trial, known.Revision = f.Unstated, f.Trial, f.Revision
 			f = known
 		}
 		out[f.ID] = f
@@ -129,7 +169,12 @@ func (b Bundle) checkFacts(p *problems) {
 		} else if v != "" && f.Kind == NumberFact {
 			if _, err := plain(v); err != nil {
 				p.add(f.ID, "%v", err)
+			} else if i >= 0 && !(Fact{Kind: NumberFact, flag: common[i].flag}).Allows(v) {
+				p.add(f.ID, "%q is neither 1 nor 0", v)
 			}
+		}
+		if f.Revision < 0 {
+			p.add(f.ID, "revision %d", f.Revision)
 		}
 	}
 }

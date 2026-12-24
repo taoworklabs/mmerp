@@ -263,6 +263,9 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 		if err := s.copyDependents(ctx, *in.PreviousID, id); err != nil {
 			return err
 		}
+		if err := s.copyFacts(ctx, *in.PreviousID, id); err != nil {
+			return err
+		}
 		today, err := s.d.Setting.Today(ctx)
 		if err != nil {
 			return err

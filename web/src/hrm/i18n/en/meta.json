@@ -131,6 +131,8 @@
   "hrm.error.appendix_outside_contract": "The appendix must take effect within the original contract's term.",
   "hrm.error.invalid_contract_terms": "The salary cannot be negative, and salary allowances are always taxable.",
   "hrm.error.contract_line_name_required": "Line {{line}}: give the allowance or support a name.",
+  "hrm.error.contract_line_insured_required": "Line {{line}}: say whether this support counts towards insurance.",
+  "hrm.error.employee_fact_changed": "Someone has just stated this again. Nothing was recorded. Close the form to load it, then state again if needed.",
   "hrm.error.invalid_contract_line_amount": "Line {{line}}: the amount cannot be negative.",
   "hrm.error.contract_overlaps": "The employee already has a contract in force over this term. Cancel it or change the dates.",
   "hrm.error.contract_parent_not_posted": "The original contract is not in force yet. Get it approved first.",

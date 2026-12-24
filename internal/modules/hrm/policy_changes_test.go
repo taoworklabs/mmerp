@@ -365,6 +365,20 @@ func TestPolicyUpdateOfWords(t *testing.T) {
 	f.check(f.send(id))
 }
 
+// An update that only has employees state more, with no rule turning on it yet, is shown and
+// moves no payroll.
+func TestPolicyUpdateOfFacts(t *testing.T) {
+	f := payrollAprilFixture(t)
+	f.hrm.Ship(next(t, func(b *pay.Bundle) { b.Revision, b.Facts = "2026-old", nil }))
+	id := f.payroll("2026-04")
+	f.hrm.Ship(next(t, func(*pay.Bundle) {}))
+	u := f.policy(f.pay).Update
+	if u == nil || len(u.Changes) != 4 || deref(u.Changes[1].Name) != "Quốc tịch" {
+		t.Fatalf("update %+v", u)
+	}
+	f.check(f.send(id))
+}
+
 // An update that asks more of a case shows what it asks by, and holds up the payrolls whose rules
 // it changes; the payroll keeps those rules. Until it is approved nothing moves.
 func TestPolicyUpdateOfRules(t *testing.T) {
@@ -373,7 +387,7 @@ func TestPolicyUpdateOfRules(t *testing.T) {
 	name := func(vi string) map[string]string { return map[string]string{"vi": vi, "en": vi} }
 	ship := func(trial, unsettled string) {
 		f.hrm.Ship(next(t, func(b *pay.Bundle) {
-			b.Facts = []pay.Fact{{ID: "relationship", Trial: trial}}
+			b.Facts = append(slices.Clone(b.Facts), pay.Fact{ID: "relationship", Trial: trial})
 			b.Classifications = []pay.Classification{{ID: "vn.contract_class", Names: name("Diện hợp đồng"), Owner: pay.OfEmployment, From: "2026-01-01",
 				Values: []pay.Choice{{ID: "service", Names: name("Dịch vụ")}, {ID: "ordinary", Names: name("Thường")}},
 				Rules:  []pay.ClassRule{{ID: "service", When: []pay.Condition{{Fact: "relationship", In: []string{"service"}}}, Is: "service"}}, Otherwise: "ordinary"}}

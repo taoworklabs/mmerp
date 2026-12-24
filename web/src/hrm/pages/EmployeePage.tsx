@@ -10,6 +10,7 @@ import { MenuAction } from '@/shared/ui/MenuAction'
 import { BalancesTab } from '../components/BalancesTab'
 import { ContractsTab } from '../components/ContractsTab'
 import { DependentsTab } from '../components/DependentsTab'
+import { EmployeeFactsTab } from '../components/EmployeeFactsTab'
 import { useEmployeeFields } from '../components/EmployeeOverview'
 import { EmployeeStatus } from '../components/EmployeeStatus'
 import { useEmployeeFacts } from '../components/EmployeeSummary'
@@ -82,6 +83,7 @@ function EmployeeView({ employee: e }: { employee: Employee }) {
           { value: 'work-history', label: t('hrm.employee.tab.work_history'), content: <WorkHistoryTab employee={e} /> },
           { value: 'balances', label: t('hrm.employee.tab.leave'), content: <BalancesTab employee={e} /> },
           { value: 'dependents', label: t('hrm.employee.tab.dependents'), content: <DependentsTab employee={e} /> },
+          { value: 'facts', label: t('hrm.employee.tab.facts'), content: <EmployeeFactsTab employee={e} /> },
         ]}
         attachments={{ docType: employeeDocType, id: e.id }}
         activity={{ docType: employeeDocType, id: e.id }}

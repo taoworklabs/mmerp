@@ -13,6 +13,7 @@ type HrmContractType struct {
 	Name      string
 	Active    bool
 	FixedTerm bool
+	Category  pgtype.Text
 }
 
 type HrmEmployee struct {

@@ -9,11 +9,15 @@ type ContractTypeInput struct {
 	Name      string `json:"name" minLength:"1" maxLength:"100"`
 	FixedTerm bool   `json:"fixed_term" doc:"Contracts of this kind need an end date; the others may not have one"`
 	Active    bool   `json:"active"`
+	Category  string `json:"category" enum:"employment,probation,service" doc:"What it is by law: a labour contract, a probation contract signed on its own, or a contract for services"`
 }
 
 type ContractType struct {
-	ID int64 `json:"id"`
-	ContractTypeInput
+	ID        int64   `json:"id"`
+	Name      string  `json:"name"`
+	FixedTerm bool    `json:"fixed_term"`
+	Active    bool    `json:"active"`
+	Category  *string `json:"category" enum:"employment,probation,service" doc:"Null: not stated yet"`
 }
 
 // ContractLine is an allowance (insured, in the overtime rate) or a support (neither,
@@ -29,6 +33,7 @@ type ContractFields struct {
 	ContractTypeID int64         `json:"contract_type_id"`
 	StartDate      string        `json:"start_date" format:"date" doc:"Effective date"`
 	EndDate        *string       `json:"end_date" format:"date" doc:"Null: no end date"`
+	PartTime       *bool         `json:"part_time,omitempty" nullable:"true" doc:"Works less than full time; null: not stated"`
 	Terms          ContractTerms `json:"terms"`
 }
 
@@ -59,6 +64,7 @@ type Contract struct {
 	ContractTypeName string  `json:"contract_type_name"`
 	StartDate        string  `json:"start_date" format:"date"`
 	EndDate          *string `json:"end_date" format:"date"`
+	PartTime         *bool   `json:"part_time"`
 	// Null without hrm.salary.view; each read is audited.
 	Terms *ContractTerms `json:"terms"`
 	// edit, delete, submit, withdraw, cancel.

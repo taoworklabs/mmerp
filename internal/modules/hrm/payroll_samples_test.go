@@ -127,7 +127,7 @@ type payrollFixture struct {
 func newPayrollFixture(t *testing.T) *payrollFixture {
 	f := &payrollFixture{leaveFixture: newLeaveFixture(t), employees: map[string]int64{}}
 	f.pay = f.ctxFor("pay", "payroll@*", "hr@*", "sensitive_viewer@*", "leave_admin@*")
-	f.fixed = must(t)(f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "Xác định thời hạn", FixedTerm: true, Active: true}))
+	f.fixed = must(t)(f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "Xác định thời hạn", FixedTerm: true, Active: true, Category: "employment"}))
 	f.check(f.system.QueryRow(f.admin, `UPDATE hrm.leave_types SET paid = true WHERE id = $1 RETURNING id`, f.annual).Scan(new(int64)))
 	f.sick = must(t)(f.hrm.SaveLeaveType(f.hr, 0, hrm.LeaveTypeInput{Name: "Nghỉ ốm", Active: true}))
 	f.unpaid = must(t)(f.hrm.SaveLeaveType(f.hr, 0, hrm.LeaveTypeInput{Name: "Nghỉ không lương", Active: true}))
@@ -151,7 +151,7 @@ func (f *payrollFixture) contract(emp int64, s sample, start, end string) {
 		terms.Lines = append(terms.Lines, hrm.ContractLine{Kind: "allowance", Name: "Trách nhiệm", Amount: s.allowance, Taxable: true})
 	}
 	if s.support > 0 {
-		terms.Lines = append(terms.Lines, hrm.ContractLine{Kind: "support", Name: "Xăng xe", Amount: s.support, Taxable: true})
+		terms.Lines = append(terms.Lines, hrm.ContractLine{Kind: "support", Name: "Xăng xe", Amount: s.support, Taxable: true, Insured: new(false)})
 	}
 	id := must(f.t)(f.hrm.CreateContract(f.pay, hrm.NewContract{EmployeeID: emp, ContractFields: hrm.ContractFields{
 		ContractTypeID: f.fixed, StartDate: start, EndDate: &end, Terms: terms}}))

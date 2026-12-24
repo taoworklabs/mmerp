@@ -22,9 +22,23 @@ type Resolved struct {
 	Jurisdiction string    `json:"jurisdiction"`
 	Params       []Param   `json:"params"`
 	Elements     []Element `json:"elements"`
-	// What is in force of what rules ask; Facts are the bundle's.
+	// What is in force of what the elements ask, and only that: a fact no rule turns on yet moves
+	// no payroll.
 	Facts           []Fact           `json:"facts,omitempty"`
 	Classifications []Classification `json:"classifications,omitempty"`
+}
+
+// asks tells whether a rule in force turns on a fact.
+func (r Resolved) asks(fact string) bool {
+	in := func(when []Condition) bool {
+		return slices.ContainsFunc(when, func(c Condition) bool { return c.Fact == fact })
+	}
+	return slices.ContainsFunc(r.Classifications, func(c Classification) bool {
+		return slices.ContainsFunc(c.Rules, func(r ClassRule) bool { return in(r.When) })
+	}) || slices.ContainsFunc(r.Elements, func(e Element) bool {
+		return slices.ContainsFunc(e.Who, func(r Rule) bool { return in(r.When) }) ||
+			slices.ContainsFunc(e.Base.Allowances, func(a Allowance) bool { return a.Per == fact })
+	})
 }
 
 // Resolved returns what the policy was made of.

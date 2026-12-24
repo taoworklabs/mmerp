@@ -21,7 +21,7 @@ func (f *jobsFixture) payrollSetup() *client {
 	f.payGrant = f.id(f.admin, fmt.Sprintf("/api/users/%d/roles", pay), `{"product":"hrm","role":"payroll","org_unit_id":null}`)
 	f.id(f.admin, fmt.Sprintf("/api/users/%d/roles", pay), `{"product":"hrm","role":"hr","org_unit_id":null}`)
 	c := f.login("pay")
-	kind := f.id(f.head, "/api/hrm/contract-types", `{"name":"Không xác định thời hạn","fixed_term":false,"active":true}`)
+	kind := f.id(f.head, "/api/hrm/contract-types", `{"name":"Không xác định thời hạn","fixed_term":false,"active":true,"category":"employment"}`)
 	for _, e := range []int64{f.e1, f.e2} {
 		id := f.id(c, "/api/hrm/contracts", fmt.Sprintf(`{"employee_id":%d,"contract_type_id":%d,"start_date":"2026-01-01","end_date":null,
 			"terms":{"salary":22000000,"lines":[]}}`, e, kind))

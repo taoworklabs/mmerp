@@ -1080,6 +1080,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/employees/{id}/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What the policy has the employee state for insurance and tax, such as nationality or a pension, with every statement made. Needs hrm.employee.sensitive at the employee's unit; each call is audited. */
+        get: operations["list-employee-facts"];
+        put?: never;
+        /** @description A statement is never edited: a new one holds from its month on, never from a closed payroll period. Needs hrm.employee.edit and hrm.employee.sensitive. Errors: invalid_request, employee_fact_changed when one was made since it was read. */
+        post: operations["state-employee-fact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/employees/{id}/leave-balances": {
         parameters: {
             query?: never;
@@ -4205,6 +4223,7 @@ export interface components {
             /** Format: int64 */
             parent_id: number | null;
             parent_number: string | null;
+            part_time: boolean | null;
             /** Format: date */
             start_date: string;
             /** @enum {string} */
@@ -4216,6 +4235,7 @@ export interface components {
         ContractLine: {
             /** Format: int64 */
             amount: number;
+            insured?: boolean | null;
             /** @enum {string} */
             kind: "allowance" | "support";
             name: string;
@@ -4259,7 +4279,11 @@ export interface components {
         };
         ContractType: {
             active: boolean;
-            /** @description Contracts of this kind need an end date; the others may not have one */
+            /**
+             * @description Null: not stated yet
+             * @enum {string|null}
+             */
+            category: "employment" | "probation" | "service" | null;
             fixed_term: boolean;
             /** Format: int64 */
             id: number;
@@ -4273,6 +4297,11 @@ export interface components {
              */
             readonly $schema?: string;
             active: boolean;
+            /**
+             * @description What it is by law: a labour contract, a probation contract signed on its own, or a contract for services
+             * @enum {string}
+             */
+            category: "employment" | "probation" | "service";
             /** @description Contracts of this kind need an end date; the others may not have one */
             fixed_term: boolean;
             name: string;
@@ -4291,6 +4320,8 @@ export interface components {
              * @description Null: no end date
              */
             end_date: string | null;
+            /** @description Works less than full time; null: not stated */
+            part_time?: boolean | null;
             /**
              * Format: date
              * @description Effective date
@@ -4898,6 +4929,56 @@ export interface components {
              */
             version: number;
         };
+        EmployeeFact: {
+            key: string;
+            /**
+             * @description flag: 1 or 0
+             * @enum {string}
+             */
+            kind: "choice" | "flag" | "number";
+            /**
+             * Format: int64
+             * @description The statement made last, to send back as the one a new one replaces
+             */
+            last: number | null;
+            /** @description Null for a fact every country shares, which the app names */
+            name: string | null;
+            options: components["schemas"]["FactOption"][];
+            statements: components["schemas"]["FactStatement"][];
+            /** @description What amounts assume while nothing is stated, before they may count */
+            trial: string | null;
+            /** @description What counts while nothing is stated */
+            unstated: string | null;
+        };
+        EmployeeFactInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/EmployeeFactInput.json
+             */
+            readonly $schema?: string;
+            from_month: string;
+            key: string;
+            /** @description The document it rests on */
+            note?: string;
+            /**
+             * Format: int64
+             * @description last, as read; null when nothing was stated. Another one since refuses the request
+             */
+            replaces: number | null;
+            value: string;
+        };
+        EmployeeFacts: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/EmployeeFacts.json
+             */
+            readonly $schema?: string;
+            facts: components["schemas"]["EmployeeFact"][];
+            /** @description YYYY-MM: the first month a new statement may hold from */
+            open_from: string;
+        };
         EmployeeList: {
             /**
              * Format: uri
@@ -5137,6 +5218,22 @@ export interface components {
             /** @enum {string} */
             op?: "gt" | "gte" | "eq" | "within" | "has";
             value?: string;
+        };
+        FactOption: {
+            id: string;
+            name: string;
+        };
+        FactStatement: {
+            /** Format: date-time */
+            created_at: string;
+            created_by: string;
+            /** Format: date */
+            from: string;
+            note: string | null;
+            /** @description The policy has come to ask otherwise: it has to be stated again */
+            outdated: boolean;
+            /** @description An option's ID, or a plain decimal */
+            value: string;
         };
         Field: {
             key: string;
@@ -6344,6 +6441,8 @@ export interface components {
             end_date: string | null;
             /** Format: int64 */
             parent_id?: number;
+            /** @description Works less than full time; null: not stated */
+            part_time?: boolean | null;
             /**
              * Format: uuid
              * @description Generated once per form: sending it again returns the first document
@@ -12796,6 +12895,71 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-employee-facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeFacts"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "state-employee-fact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmployeeFactInput"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

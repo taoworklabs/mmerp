@@ -17,7 +17,7 @@ async function company(name: string, userLogin: string | null) {
   const c = await created(api.post('/api/org-units', { data: { parent_id: null, kind: 'company', name } }))
   const unit = await created(api.post('/api/org-units', { data: { parent_id: c, kind: 'department', name: `${name} P` } }))
   const emp = await created(api.post('/api/hrm/employees', { data: employee(`PS${run}${userLogin ? 'A' : 'B'}`, unit, { user_login: userLogin }) }))
-  const kind = await created(api.post('/api/hrm/contract-types', { data: { name: `Không thời hạn ${name}`, fixed_term: false, active: true } }))
+  const kind = await created(api.post('/api/hrm/contract-types', { data: { name: `Không thời hạn ${name}`, fixed_term: false, active: true, category: 'employment' } }))
   const contract = await created(
     api.post('/api/hrm/contracts', { data: { employee_id: emp, contract_type_id: kind, start_date: '2026-01-01', end_date: null, terms: { salary: 22_000_000, lines: [] } } }),
   )

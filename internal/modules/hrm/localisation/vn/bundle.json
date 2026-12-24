@@ -2,7 +2,7 @@
   "format": 1,
   "publisher": "mmerp",
   "country": "vn",
-  "revision": "2026-12.3",
+  "revision": "2026-12.4",
   "capabilities": {
     "payroll_calculation": {"support": "partial", "missing": "bonuses, payments outside the monthly payroll"},
     "taxation": {"support": "partial", "missing": "non-residents, contracts under 3 months, pay after leaving"},
@@ -52,6 +52,45 @@
     {"id": "vn.ot_exempt_hours_year", "kind": "number", "from": "2026-01-01", "value": "200"},
     {"id": "vn.ot_hours_per_day", "kind": "number", "from": "2026-01-01", "value": "8"},
     {"id": "vn.insurance_skip_days", "kind": "number", "from": "2026-01-01", "value": "14"}
+  ],
+  "facts": [
+    {"id": "insured_elsewhere", "unstated": "0"},
+    {
+      "id": "vn.nationality",
+      "names": {"vi": "Quốc tịch", "en": "Nationality"},
+      "kind": "choice",
+      "owner": "person",
+      "options": [
+        {"id": "vietnamese", "names": {"vi": "Việt Nam", "en": "Vietnamese"}},
+        {"id": "foreign", "names": {"vi": "Nước ngoài", "en": "Foreign"}}
+      ],
+      "unstated": "vietnamese"
+    },
+    {
+      "id": "vn.foreign_case",
+      "names": {"vi": "Người nước ngoài: trường hợp không tham gia BHXH", "en": "Foreigner: reason not to join social insurance"},
+      "kind": "choice",
+      "owner": "employment",
+      "options": [
+        {"id": "none", "names": {"vi": "Không thuộc trường hợp nào", "en": "None"}},
+        {"id": "transferred", "names": {"vi": "Di chuyển trong nội bộ doanh nghiệp", "en": "Transferred within the enterprise"}},
+        {"id": "pension_age", "names": {"vi": "Đủ tuổi nghỉ hưu khi ký hợp đồng", "en": "Of pension age when signing"}},
+        {"id": "treaty", "names": {"vi": "Theo điều ước quốc tế", "en": "Under an international treaty"}}
+      ],
+      "trial": "none"
+    },
+    {
+      "id": "vn.pension",
+      "names": {"vi": "Lương hưu, trợ cấp BHXH hằng tháng", "en": "Pension or monthly social insurance allowance"},
+      "kind": "choice",
+      "owner": "person",
+      "options": [
+        {"id": "none", "names": {"vi": "Không", "en": "None"}},
+        {"id": "eligible", "names": {"vi": "Đủ điều kiện hưởng lương hưu, chưa hưởng", "en": "Entitled to a pension, not drawing it"}},
+        {"id": "receiving", "names": {"vi": "Đang hưởng", "en": "Drawing it"}}
+      ],
+      "unstated": "none"
+    }
   ],
   "questions": [
     {

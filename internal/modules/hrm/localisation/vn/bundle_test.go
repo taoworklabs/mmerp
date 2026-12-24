@@ -57,6 +57,7 @@ func TestBundle(t *testing.T) {
 // content of a revision nor how the engine writes it may change. New content is a new revision.
 var released = map[string]string{
 	"2026-12.3": "371741b7224e1f0661a1beeead1cb0804fd48f88fffa4c5c82f32236d264caa5",
+	"2026-12.4": "25ea77dd4fb70c700efec73f2a27f22c32edd1ee8b2870820bac798af32efe4e",
 }
 
 func TestReleasedBundles(t *testing.T) {

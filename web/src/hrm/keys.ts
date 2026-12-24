@@ -28,6 +28,7 @@ export const hrmKeys = {
     detail: (id: number) => ['hrm', 'employees', id] as const,
     workHistory: (id: number) => ['hrm', 'employees', id, 'work-history'] as const,
     dependents: (id: number) => ['hrm', 'employees', id, 'dependents'] as const,
+    facts: (id: number) => ['hrm', 'employees', id, 'facts'] as const,
   },
   leaves: {
     actions: () => ['hrm', 'leaves', 'actions'] as const,

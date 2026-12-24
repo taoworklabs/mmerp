@@ -11,14 +11,17 @@ import { CheckboxField, DateField, Form, FormActions, FormRow, FormSection, Line
 import { useContractTypes } from '../hooks/useContract'
 import { contractDocType } from '../keys'
 
-export type Line = { kind: 'allowance' | 'support'; name: string; amount: number | null; taxable: boolean }
+export type Line = { kind: 'allowance' | 'support'; name: string; amount: number | null; taxable: boolean; insured?: boolean | null }
+// In the form a choice is text, and none is made yet for a support from before it was asked.
+type LineValues = Omit<Line, 'insured'> & { insured: 'yes' | 'no' | null }
 
 type Values = {
   contract_type_id: string | null
   start_date: string | null
   end_date: string | null
+  part_time: boolean
   salary: number | null
-  lines: Line[]
+  lines: LineValues[]
 }
 
 const errorFields: ErrorFields<Values> = {
@@ -30,6 +33,7 @@ const errorFields: ErrorFields<Values> = {
   invalid_contract_terms: 'salary',
   contract_line_name_required: 'lines.*.name',
   invalid_contract_line_amount: 'lines.*.amount',
+  contract_line_insured_required: 'lines.*.insured',
 }
 
 type Props = {
@@ -59,8 +63,9 @@ export function ContractForm({ doc, employeeId, parent, onCreated }: Props) {
       contract_type_id: doc ? String(doc.contract_type_id) : parent ? String(parent.contract_type_id) : null,
       start_date: doc?.start_date ?? null,
       end_date: doc?.end_date ?? null,
+      part_time: (doc ?? parent)?.part_time ?? false,
       salary: terms?.salary ?? null,
-      lines: terms?.lines.map((l) => ({ ...l })) ?? [],
+      lines: terms?.lines.map((l) => ({ ...l, insured: l.insured == null ? null : l.insured ? 'yes' : 'no' })) ?? [],
     },
   })
   // Inactive kinds stay visible on contracts that already use them.
@@ -76,9 +81,10 @@ export function ContractForm({ doc, employeeId, parent, onCreated }: Props) {
       contract_type_id: Number(v.contract_type_id),
       start_date: v.start_date ?? '',
       end_date: appendix || !fixedTerm ? null : v.end_date,
+      part_time: v.part_time,
       terms: {
         salary: v.salary ?? 0,
-        lines: v.lines.map((l) => ({ kind: l.kind, name: l.name.trim(), amount: l.amount ?? 0, taxable: l.kind === 'allowance' || l.taxable })),
+        lines: v.lines.map((l) => ({ kind: l.kind, name: l.name.trim(), amount: l.amount ?? 0, taxable: l.kind === 'allowance' || l.taxable, insured: l.kind === 'allowance' ? null : l.insured && l.insured === 'yes' })),
       },
     }
     if (doc) {
@@ -99,6 +105,11 @@ export function ContractForm({ doc, employeeId, parent, onCreated }: Props) {
         ) : (
           doc && <ReadValue label={t('hrm.contract.end_date')}>{t('hrm.contract.no_end')}</ReadValue>
         ))}
+      {ro && doc?.part_time == null ? (
+        <ReadValue label={t('hrm.contract.part_time')}>{t('hrm.contract.not_stated')}</ReadValue>
+      ) : (
+        <CheckboxField name="part_time" label={t('hrm.contract.part_time')} description={t('hrm.contract.part_time_hint')} readOnly={ro} />
+      )}
     </>
   )
   const linesTable = ro ? (
@@ -108,7 +119,7 @@ export function ContractForm({ doc, employeeId, parent, onCreated }: Props) {
       name="lines"
       label={t('hrm.contract.section_lines')}
       columns={lineColumns(t)}
-      newLine={() => ({ kind: 'allowance', name: '', amount: null, taxable: true })}
+      newLine={() => ({ kind: 'allowance', name: '', amount: null, taxable: true, insured: null })}
       addLabel={t('hrm.contract.add_line')}
       lineLabel={(n) => t('hrm.contract.line_title', { n })}
       removeLabel={(n) => t('hrm.contract.remove_line', { n })}
@@ -187,6 +198,13 @@ export function lineColumns(t: TFunction): LineColumn<Line>[] {
       value: (l) => (l.kind === 'support' ? t(l.taxable ? 'hrm.common.yes' : 'hrm.common.no') : ''),
       cell: (i, bare) => <TaxableCell index={i} bare={bare} />,
     },
+    {
+      key: 'insured',
+      header: t('hrm.contract.line_insured_col'),
+      width: 132,
+      value: (l) => (l.kind === 'support' ? (l.insured == null ? t('hrm.contract.not_stated') : t(l.insured ? 'hrm.common.yes' : 'hrm.common.no')) : ''),
+      cell: (i, bare) => <InsuredCell index={i} bare={bare} />,
+    },
   ]
 }
 
@@ -196,6 +214,25 @@ function TaxableCell({ index, bare }: { index: number; bare: boolean }) {
   const kind = useWatch({ name: `lines.${index}.kind` }) as Line['kind']
   if (kind !== 'support') return null
   return <CheckboxField name={`lines.${index}.taxable`} label={t('hrm.contract.line.taxable')} bare={bare} />
+}
+
+// InsuredCell asks only of a support, and picks nothing for the user; an allowance is always insured.
+function InsuredCell({ index, bare }: { index: number; bare: boolean }) {
+  const { t } = useTranslation()
+  const kind = useWatch({ name: `lines.${index}.kind` }) as Line['kind']
+  if (kind !== 'support') return null
+  return (
+    <SelectField
+      name={`lines.${index}.insured`}
+      label={t('hrm.contract.line_insured', { n: index + 1 })}
+      bare={bare}
+      required
+      data={[
+        { value: 'yes', label: t('hrm.common.yes') },
+        { value: 'no', label: t('hrm.common.no') },
+      ]}
+    />
+  )
 }
 
 // SavedLines shows the allowances and supports of a contract that is not edited.

@@ -5,13 +5,13 @@ SELECT * FROM hrm.contract_types ORDER BY lower(name);
 SELECT * FROM hrm.contract_types WHERE id = $1;
 
 -- name: CreateContractType :one
-INSERT INTO hrm.contract_types (name, fixed_term, active) VALUES ($1, $2, $3) RETURNING id;
+INSERT INTO hrm.contract_types (name, fixed_term, active, category) VALUES ($1, $2, $3, $4) RETURNING id;
 
 -- name: UpdateContractType :execrows
-UPDATE hrm.contract_types SET name = $2, fixed_term = $3, active = $4 WHERE id = $1;
+UPDATE hrm.contract_types SET name = $2, fixed_term = $3, active = $4, category = $5 WHERE id = $1;
 
 -- name: GetContract :one
-SELECT c.id, c.employee_id, c.contract_type_id, c.parent_id, c.start_date, c.end_date, c.terms,
+SELECT c.id, c.employee_id, c.contract_type_id, c.parent_id, c.start_date, c.end_date, c.terms, c.part_time,
        e.code AS employee_code, e.full_name AS employee_name, e.user_id AS employee_user_id,
        t.name AS contract_type_name, d.org_unit_id,
        p.parent_id AS parent_parent_id, p.start_date AS parent_start, p.end_date AS parent_end,
@@ -25,11 +25,11 @@ LEFT JOIN record.documents pd ON pd.id = c.parent_id
 WHERE c.id = $1;
 
 -- name: CreateContract :exec
-INSERT INTO hrm.contracts (id, employee_id, contract_type_id, parent_id, start_date, end_date, terms)
-VALUES ($1, $2, $3, $4, $5, $6, $7);
+INSERT INTO hrm.contracts (id, employee_id, contract_type_id, parent_id, start_date, end_date, terms, part_time)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
 -- name: UpdateContract :exec
-UPDATE hrm.contracts SET contract_type_id = $2, start_date = $3, end_date = $4, terms = $5 WHERE id = $1;
+UPDATE hrm.contracts SET contract_type_id = $2, start_date = $3, end_date = $4, terms = $5, part_time = $6 WHERE id = $1;
 
 -- name: DeleteContract :exec
 DELETE FROM hrm.contracts WHERE id = $1;
