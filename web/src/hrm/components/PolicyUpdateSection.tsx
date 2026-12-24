@@ -13,6 +13,7 @@ import { useAction } from '@/shared/ui/useAction'
 import { usePolicyChanged } from '../hooks/usePolicy'
 import { contentText, kindOf, policyName } from '../policy'
 import { DecisionModal } from './PolicyModals'
+import { PolicyImpact } from './PolicyImpact'
 
 // PolicyUpdateSection: the bundle this version of the app brings, what it changes, and the
 // decision to put it in force.
@@ -32,7 +33,7 @@ export function PolicyUpdateSection({ update, values, approve }: { update: Polic
       role: 'title',
       // An element has a name and no page of its own; a value only the new bundle has, none yet.
       render: (d) =>
-        d.question ? t(`hrm.question.${d.key}`, { defaultValue: d.key }) : d.name ?? (values.some((v) => v.key === d.key) ? <Anchor render={<Link to={`/hrm/policy/${d.key}`} />}>{policyName(t, d.key)}</Anchor> : policyName(t, d.key)),
+        d.question ? t(`hrm.question.${d.key}`, { defaultValue: d.key }) : d.fact ? t(`hrm.fact.${d.key}`, { defaultValue: d.name ?? d.key }) : d.name ?? (values.some((v) => v.key === d.key) ? <Anchor render={<Link to={`/hrm/policy/${d.key}`} />}>{policyName(t, d.key)}</Anchor> : policyName(t, d.key)),
     },
     { key: 'from', header: t('hrm.policy.effective_from'), role: 'meta', kind: 'date', render: (d) => formatDate(d.effective_from) },
     { key: 'old', header: t('hrm.policy.old_value'), role: 'meta', render: (d) => (d.name || d.question ? '–' : contentText(t, kind(d), d.old)) },
@@ -40,7 +41,7 @@ export function PolicyUpdateSection({ update, values, approve }: { update: Polic
       key: 'new',
       header: t('hrm.policy.new_value'),
       role: 'meta',
-      render: (d) => (d.question ? t('hrm.policy.update_question') : d.name ? t('hrm.policy.update_rule') : d.new ? contentText(t, kind(d), d.new) : t('hrm.policy.update_removed')),
+      render: (d) => (d.question ? t('hrm.policy.update_question') : d.fact ? t('hrm.policy.update_fact') : d.name ? t('hrm.policy.update_rule') : d.new ? contentText(t, kind(d), d.new) : t('hrm.policy.update_removed')),
     },
     {
       key: 'conflict',
@@ -91,6 +92,7 @@ export function PolicyUpdateSection({ update, values, approve }: { update: Polic
       ) : (
         <DataTable label={t('hrm.policy.update', { revision: update.revision })} columns={columns} rows={update.changes} rowKey={(d) => `${d.key}:${d.effective_from}`} />
       )}
+      <PolicyImpact digest={update.digest} />
       {action.dialog}
       {deferring && <DecisionModal decision="defer" send={(d) => decide({ ...d, decision: 'defer' })} onClose={() => setDeferring(false)} />}
     </Section>

@@ -373,7 +373,7 @@ func TestPolicyUpdateOfFacts(t *testing.T) {
 	id := f.payroll("2026-04")
 	f.hrm.Ship(next(t, func(*pay.Bundle) {}))
 	u := f.policy(f.pay).Update
-	if u == nil || len(u.Changes) != 4 || deref(u.Changes[1].Name) != "Quốc tịch" {
+	if u == nil || len(u.Changes) != 4 || deref(u.Changes[1].Name) != "Quốc tịch" || !u.Changes[0].Fact || !u.Changes[3].Fact {
 		t.Fatalf("update %+v", u)
 	}
 	f.check(f.send(id))

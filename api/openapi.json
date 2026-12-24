@@ -1912,6 +1912,42 @@
         ],
         "type": "object"
       },
+      "CoverageChange": {
+        "additionalProperties": false,
+        "properties": {
+          "element": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "new": {
+            "enum": [
+              "covered",
+              "covered_elsewhere",
+              "not_covered",
+              "suspended"
+            ],
+            "type": "string"
+          },
+          "old": {
+            "enum": [
+              "covered",
+              "covered_elsewhere",
+              "not_covered",
+              "suspended"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "element",
+          "name",
+          "old",
+          "new"
+        ],
+        "type": "object"
+      },
       "CreateDelegationOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -4704,6 +4740,59 @@
         ],
         "type": "object"
       },
+      "EntityImpact": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "description": "The actor may see who and by how much",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "months": {
+            "description": "The payroll's own, then each later one something takes effect in",
+            "items": {
+              "$ref": "#/components/schemas/ImpactMonth"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "payroll_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "payroll_month": {
+            "description": "YYYY-MM",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payroll_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "payroll_id",
+          "payroll_number",
+          "payroll_month",
+          "months",
+          "detail"
+        ],
+        "type": "object"
+      },
       "Error": {
         "additionalProperties": false,
         "properties": {
@@ -5086,6 +5175,177 @@
           }
         },
         "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "ImpactMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "affected": {
+            "description": "Whose amounts change, or who a contribution or tax applies to otherwise",
+            "format": "int64",
+            "type": "integer"
+          },
+          "cost_change": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "employees": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "month": {
+            "description": "YYYY-MM",
+            "type": "string"
+          },
+          "net_change": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "problem": {
+            "$ref": "#/components/schemas/ImpactProblem",
+            "description": "What keeps the rules from giving a payroll of the month at all"
+          },
+          "unpriced": {
+            "description": "Whom the new rules cannot price; not counted as affected",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "employees",
+          "affected",
+          "unpriced",
+          "net_change",
+          "cost_change",
+          "problem"
+        ],
+        "type": "object"
+      },
+      "ImpactPeople": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/ImpactPeople.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "columns": {
+            "description": "Names of the items",
+            "items": {
+              "$ref": "#/components/schemas/PayColumn"
+            },
+            "type": "array"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/ImpactPerson"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "digest",
+          "columns",
+          "people"
+        ],
+        "type": "object"
+      },
+      "ImpactPerson": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageChange"
+            },
+            "type": "array"
+          },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemChange"
+            },
+            "type": "array"
+          },
+          "new_cost": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "new_net": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "old_cost": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "old_net": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/ImpactProblem",
+            "description": "Set when the new rules cannot price them; no amounts then"
+          }
+        },
+        "required": [
+          "employee_id",
+          "code",
+          "full_name",
+          "old_net",
+          "new_net",
+          "old_cost",
+          "new_cost",
+          "items",
+          "coverage",
+          "problem"
+        ],
+        "type": "object"
+      },
+      "ImpactProblem": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "key": {
+            "description": "The value or fact it is about",
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "key",
           "name"
         ],
         "type": "object"
@@ -5755,6 +6015,40 @@
           "on_hand",
           "committed",
           "available"
+        ],
+        "type": "object"
+      },
+      "ItemChange": {
+        "additionalProperties": false,
+        "properties": {
+          "class": {
+            "enum": [
+              "earning",
+              "contribution_base",
+              "contribution",
+              "tax_base",
+              "tax",
+              "employer"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "new": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "old": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "class",
+          "old",
+          "new"
         ],
         "type": "object"
       },
@@ -12176,6 +12470,10 @@
             "format": "date",
             "type": "string"
           },
+          "fact": {
+            "description": "Something rules may ask of a case, by its key; no value",
+            "type": "boolean"
+          },
           "key": {
             "description": "A param's key, or an element's ID",
             "type": "string"
@@ -12228,6 +12526,35 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "PolicyImpact": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PolicyImpact.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "digest": {
+            "description": "Of the waiting bundle; empty without one",
+            "type": "string"
+          },
+          "legal_entities": {
+            "items": {
+              "$ref": "#/components/schemas/EntityImpact"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "digest",
+          "legal_entities"
         ],
         "type": "object"
       },
@@ -25819,6 +26146,106 @@
           }
         },
         "summary": "Approve or defer a new policy bundle",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/policy/update/impact": {
+      "get": {
+        "description": "Computes the latest closed payroll of each legal entity again, under the rules in force and under the bundle waiting for approval, for its own month and each later one something takes effect in. Saves nothing. Sums over fewer than three people need hrm.salary.view. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either.",
+        "operationId": "get-policy-impact",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyImpact"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Preview what a new policy bundle would change",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/policy/update/impact/{legal_entity}/{month}": {
+      "get": {
+        "description": "One month of a legal entity's preview, person by person. Also needs hrm.salary.view at the legal entity; audited like reading the payroll. Errors: not_found without a waiting bundle, a closed payroll or that month.",
+        "operationId": "get-policy-impact-people",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "legal_entity",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactPeople"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List who a new policy bundle would change",
         "tags": [
           "hrm",
           "hrm"

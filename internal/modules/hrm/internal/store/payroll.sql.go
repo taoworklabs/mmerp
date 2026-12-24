@@ -322,6 +322,34 @@ func (q *Queries) InsertPayrollSources(ctx context.Context, arg InsertPayrollSou
 	return err
 }
 
+const latestPostedPayroll = `-- name: LatestPostedPayroll :one
+SELECT p.id, d.number, p.period_start, p.period_end, p.pay_date FROM hrm.payroll_periods pp
+  JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN record.documents d ON d.id = p.id
+WHERE pp.legal_entity_id = $1 ORDER BY pp.period_start DESC LIMIT 1
+`
+
+type LatestPostedPayrollRow struct {
+	ID          int64
+	Number      string
+	PeriodStart pgtype.Date
+	PeriodEnd   pgtype.Date
+	PayDate     pgtype.Date
+}
+
+// The legal entity's closed payroll of the latest period.
+func (q *Queries) LatestPostedPayroll(ctx context.Context, legalEntityID int64) (LatestPostedPayrollRow, error) {
+	row := q.db.QueryRow(ctx, latestPostedPayroll, legalEntityID)
+	var i LatestPostedPayrollRow
+	err := row.Scan(
+		&i.ID,
+		&i.Number,
+		&i.PeriodStart,
+		&i.PeriodEnd,
+		&i.PayDate,
+	)
+	return i, err
+}
+
 const lockPayrollLock = `-- name: LockPayrollLock :exec
 SELECT legal_entity_id FROM hrm.payroll_locks WHERE legal_entity_id = $1 FOR UPDATE
 `

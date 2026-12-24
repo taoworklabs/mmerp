@@ -102,9 +102,15 @@ func total(t pay.ContractTerms) (total, taxFree decimal.Decimal) {
 // in total mode each item is summed unrounded over the payroll and allocated back, item by
 // item, so later items (insurance, then tax) build on amounts already rounded.
 func Calc(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayResult, error) {
+	out, _, err := CalcWhy(policy, mode, in)
+	return out, err
+}
+
+// CalcWhy is Calc with what the policy made of each employee, element by element.
+func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayResult, [][]pay.Result, error) {
 	limits, err := overtimeLimits(policy)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]PayResult, len(in))
 	col := func(f func(i int) decimal.Decimal) []int64 {
@@ -185,7 +191,7 @@ func Calc(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayResul
 	}
 	results, err := policy.Compute(mode, cases)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for i, x := range in {
 		items := []pay.PayItem{{Code: Earned, Class: pay.EarningItem, Amount: earned[i]}, {Code: Overtime, Class: pay.EarningItem, Amount: ot[i]},
@@ -198,7 +204,7 @@ func Calc(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayResul
 		items = append(append(items, employer...), pay.PayItem{Code: SeverancePay, Class: pay.EarningItem, Amount: sev[i]})
 		out[i].Amounts = pay.NewAmounts(items)
 	}
-	return out, nil
+	return out, results, nil
 }
 
 // withheld is what the employee pays of an element, after what explains it.

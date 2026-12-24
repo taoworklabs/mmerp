@@ -26,6 +26,21 @@ type policyDecisionInput struct {
 
 type legalEntityQuestionsOutput struct{ Body LegalEntityQuestions }
 
+type policyImpactOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         PolicyImpact
+}
+
+type policyImpactPeopleInput struct {
+	LegalEntity int64  `path:"legal_entity"`
+	Month       string `path:"month" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$"`
+}
+
+type policyImpactPeopleOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         ImpactPeople
+}
+
 type policyUpdateDecisionInput struct{ Body PolicyUpdateDecision }
 
 func registerPolicyHandlers(api huma.API, s *Service) {
@@ -70,6 +85,20 @@ func registerPolicyHandlers(api huma.API, s *Service) {
 		Description: "The bundle this version of the app brings is in force once approved. Needs hrm.policy.approve tenant-wide. Errors: policy_change_decided when another was read, policy_update_conflicts, policy_reason_required, invalid_policy_deferral."},
 		func(ctx context.Context, in *policyUpdateDecisionInput) (*struct{}, error) {
 			return nil, s.DecidePolicyUpdate(ctx, in.Body)
+		})
+	huma.Register(api, huma.Operation{OperationID: "get-policy-impact", Method: http.MethodGet, Path: "/hrm/policy/update/impact",
+		Summary:     "Preview what a new policy bundle would change",
+		Description: "Computes the latest closed payroll of each legal entity again, under the rules in force and under the bundle waiting for approval, for its own month and each later one something takes effect in. Saves nothing. Sums over fewer than three people need hrm.salary.view. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either."},
+		func(ctx context.Context, _ *struct{}) (*policyImpactOutput, error) {
+			v, err := s.PolicyImpact(ctx)
+			return &policyImpactOutput{CacheControl: "no-store", Body: v}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "get-policy-impact-people", Method: http.MethodGet, Path: "/hrm/policy/update/impact/{legal_entity}/{month}",
+		Summary:     "List who a new policy bundle would change",
+		Description: "One month of a legal entity's preview, person by person. Also needs hrm.salary.view at the legal entity; audited like reading the payroll. Errors: not_found without a waiting bundle, a closed payroll or that month."},
+		func(ctx context.Context, in *policyImpactPeopleInput) (*policyImpactPeopleOutput, error) {
+			v, err := s.PolicyImpactPeople(ctx, in.LegalEntity, in.Month)
+			return &policyImpactPeopleOutput{CacheControl: "no-store", Body: v}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "get-legal-entity-questions", Method: http.MethodGet, Path: "/hrm/policy/legal-entities",
 		Summary:     "Read what the policy asks about each legal entity",
