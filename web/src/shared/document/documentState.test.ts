@@ -18,3 +18,11 @@ test('a posted document whose cancellation waits for the viewer says so', () => 
   expect(documentStateOf(t, { id: 2, status: 'posted' }, inbox).notice?.text).toBe('shared.document.status.cancel_awaiting_me')
   expect(documentStateOf(t, { id: 9, status: 'posted' }, inbox)).toEqual({ state: 'posted' })
 })
+
+test('an action of the module on a posted document waits for the viewer too', () => {
+  expect(documentStateOf(t, { id: 3, status: 'posted' }, new Map([[3, 'convert']])).notice?.text).toBe('shared.document.status.awaiting_me')
+})
+
+test.each(['draft', 'posted', 'cancelled'] as const)('an inbox read before someone else decided asks nothing on a %s document', (status) => {
+  expect(documentStateOf(t, { id: 1, status }, inbox)).toEqual({ state: status })
+})

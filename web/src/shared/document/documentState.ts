@@ -34,6 +34,7 @@ export function useAwaitingMe(docType: string): Awaiting | undefined {
 export function documentStateOf(t: TFunction, { id, status }: { id: number; status: DocStatus }, awaiting: Awaiting | undefined): StateData<DocStatus> {
   if (status === 'pending_approval') return { state: status, action: awaiting && (awaiting.has(id) ? 'me' : 'others') }
   const asked = awaiting?.get(id)
-  if (!asked) return { state: status }
+  // Asked to post what no longer waits: the inbox was read before someone else decided.
+  if (!asked || asked === 'post') return { state: status }
   return { state: status, notice: { severity: 'warning', text: t(asked === 'cancel' ? 'shared.document.status.cancel_awaiting_me' : 'shared.document.status.awaiting_me') } }
 }
