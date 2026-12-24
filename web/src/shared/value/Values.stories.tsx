@@ -381,3 +381,28 @@ export const NoCodeOnCard: Story = {
     await expect(within(canvasElement).getByText('–')).not.toBeVisible()
   },
 }
+
+type Named = { id: number; name: string; code: string }
+const alike = ['Công ty TNHH MTV Thương mại và Dịch vụ Minh Phát', 'Công ty TNHH MTV Thương mại và Dịch vụ Minh Phú']
+
+// Names that differ only at their end are whole in their own list.
+export const LongNames: Story = {
+  tags: ['!dev', '!autodocs'],
+  render: () => (
+    <DataTable
+      label="Khách hàng"
+      rows={alike.map((name, i) => ({ id: i + 1, name, code: `KH000${i + 1}` }))}
+      rowKey={(c) => c.id}
+      columns={[
+        valueColumn(customer.as('primary'), { key: 'name', header: 'Tên khách hàng', role: 'title', value: (c: Named) => ({ id: c.id, name: c.name }) }),
+        valueColumn(code, { key: 'code', header: 'Mã', role: 'meta', value: (c: Named) => c.code }),
+      ]}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    for (const name of alike) {
+      const shown = within(canvasElement).getByText(name)
+      await expect(shown.scrollWidth).toBeLessThanOrEqual(shown.clientWidth)
+    }
+  },
+}

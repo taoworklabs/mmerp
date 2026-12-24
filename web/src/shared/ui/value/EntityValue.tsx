@@ -53,7 +53,7 @@ export function EntityValue({ value, place, role, identity, nature, link: Link }
       </span>
     )
   return (
-    <span className={classes.entity} data-place={place} data-leads={main.is}>
+    <span className={classes.entity} data-place={place} data-role={role} data-leads={main.is}>
       {nature === 'person' && !quiet && place !== 'inline' && <PersonAvatar name={value.name || main.text} size={24} />}
       {linked ? <Link id={value.id!}>{text}</Link> : text}
       {second && part(second, classes.quiet!)}
