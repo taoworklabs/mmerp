@@ -6,19 +6,21 @@ import styles from './Badge.module.css'
 
 export interface BadgeProps extends Omit<React.ComponentPropsWithRef<'span'>, 'color'> {
   tone?: Tone
-  variant?: 'deep' | 'filled' | 'outline'
+  variant?: 'light' | 'filled' | 'outline'
 }
 
-export function Badge({ tone = 'primary', variant = 'deep', className, style, ...props }: BadgeProps) {
-  // Badge reads raw ramp steps: pale text on the ramp's deep end, one step lighter at the edge, so a
-  // small mark carries its colour on any ground.
+export function Badge({ tone = 'primary', variant = 'light', className, style, ...props }: BadgeProps) {
+  // Badge reads raw ramp steps rather than the shared "-light"/"-light-color" tokens: it needs more
+  // contrast than other tinted surfaces at this small a size.
   const color = ramp(tone)
+  // The gray ramp starts paler, so its tint and edge sit deeper.
+  const [tint, edge] = tone === 'neutral' ? [2, 4] : [1, 2]
   const vars: StyleVars = {
     ...style,
     '--mmerp-badge-bg':
-      variant === 'filled' ? `var(--mmerp-color-${color}-6)` : variant === 'outline' ? 'transparent' : `var(--mmerp-color-${color}-8)`,
-    '--mmerp-badge-color': variant === 'filled' ? 'var(--mmerp-color-on-fill)' : variant === 'outline' ? `var(--mmerp-color-${color}-6)` : `var(--mmerp-color-${color}-1)`,
-    '--mmerp-badge-border': variant === 'outline' ? `var(--mmerp-color-${color}-6)` : variant === 'filled' ? 'transparent' : `var(--mmerp-color-${color}-7)`,
+      variant === 'filled' ? `var(--mmerp-color-${color}-6)` : variant === 'outline' ? 'transparent' : `var(--mmerp-color-${color}-${tint})`,
+    '--mmerp-badge-color': variant === 'filled' ? 'var(--mmerp-color-on-fill)' : variant === 'outline' ? `var(--mmerp-color-${color}-6)` : `var(--mmerp-color-${color}-8)`,
+    '--mmerp-badge-border': variant === 'outline' ? `var(--mmerp-color-${color}-6)` : variant === 'filled' ? 'transparent' : `var(--mmerp-color-${color}-${edge})`,
   }
   return <span className={cx(styles.root, className)} style={vars} data-variant={variant} {...props} />
 }
