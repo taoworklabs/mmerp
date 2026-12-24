@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { StatusBadge, type StatusTone } from '@/shared/ui/StatusBadge'
+import { StatusLozenge, type StatusTone } from '@/shared/ui/StatusLozenge'
 
 export type DocStatus = 'draft' | 'pending_approval' | 'posted' | 'cancelled'
 
@@ -16,5 +16,5 @@ export function useStatusLabel() {
 // names). A document's own is DocumentState, which knows whose move it is.
 export function DocumentStatus({ docType, status }: { docType: string; status: DocStatus }) {
   const label = useStatusLabel()
-  return <StatusBadge tone={tone[status]}>{label(docType, status)}</StatusBadge>
+  return <StatusLozenge tone={tone[status]}>{label(docType, status)}</StatusLozenge>
 }

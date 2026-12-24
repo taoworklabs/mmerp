@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { tableEmployees } from '../../primitives/data-display/tableSamples.ts'
-import { Badge } from '../../primitives/feedback/Badge.tsx'
+import { Lozenge } from '../../primitives/feedback/Lozenge.tsx'
 import { Menu } from '../../primitives/overlay/Menu.tsx'
 import { DataTable, type Column, type DataTableLabels, type Selection } from './DataTable.tsx'
 
@@ -18,7 +18,7 @@ const columns: Column<Employee>[] = [
     header: 'Trạng thái',
     role: 'status',
     kind: 'status',
-    render: (e) => <Badge tone={e.status === 'active' ? 'success' : 'neutral'}>{e.status === 'active' ? 'Đang làm' : 'Đã nghỉ'}</Badge>,
+    render: (e) => <Lozenge tone={e.status === 'active' ? 'success' : 'neutral'}>{e.status === 'active' ? 'Đang làm' : 'Đã nghỉ'}</Lozenge>,
   },
 ]
 

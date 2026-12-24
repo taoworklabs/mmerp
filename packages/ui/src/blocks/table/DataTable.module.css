@@ -152,7 +152,7 @@
   color: var(--mmerp-color-text);
 }
 
-/* A row no longer in force steps back; its badges keep their own colour. The tokens reach a cell's
+/* A row no longer in force steps back; its lozenges keep their own colour. The tokens reach a cell's
    own text (a name beside an avatar), which does not inherit. */
 .muted {
   --mmerp-color-text: var(--mmerp-color-placeholder);

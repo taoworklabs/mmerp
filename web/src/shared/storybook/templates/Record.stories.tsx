@@ -11,7 +11,7 @@ import { PersonAvatar } from '@/shared/ui/avatar'
 import { DataTable } from '@/shared/ui/DataTable'
 import { MissingValue } from '@/shared/ui/MissingValue'
 import { TabContent } from '@/shared/ui/page'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { StatusLozenge } from '@/shared/ui/StatusLozenge'
 
 // The record's attachments and activity are the sample document's.
 const doc = { docType: sample.type, id: sample.id }
@@ -91,7 +91,7 @@ function ProfilePage() {
           title="Nguyễn Văn An"
           breadcrumbs={[{ label: 'Nhân viên', to: '/' }]}
           leading={<PersonAvatar name="Nguyễn Văn An" size="lg" />}
-          status={<StatusBadge tone="success">Đang làm</StatusBadge>}
+          status={<StatusLozenge tone="success">Đang làm</StatusLozenge>}
           subtitle="NV0019 · Kế toán"
           contact={{ phone: p.phone, email: p.email }}
           // What the record's situation is, none of its own values; a missing one says so, with a

@@ -1,6 +1,6 @@
 import type { Icon } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
-import type { StatusTone } from '../StatusBadge'
+import type { StatusTone } from '../StatusLozenge'
 
 // Where a value shows; its definition decides its look there, never the page.
 // cell: a table's cell, its column naming it. detail: beside its label on a record's page or preview.

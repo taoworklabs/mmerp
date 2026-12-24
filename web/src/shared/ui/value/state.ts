@@ -1,5 +1,5 @@
 import type { Icon } from '@tabler/icons-react'
-import type { StatusTone } from '../StatusBadge'
+import type { StatusTone } from '../StatusLozenge'
 import type { Place, StateData, StateLook } from './types'
 
 type Mark = { tone: StatusTone; icon?: Icon }

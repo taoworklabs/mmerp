@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Doc, type DocFields, type LineInput } from '@/shared/api/sales'
 import { LinePrice, LinesPreview, LineUnit, PreviewNet, PreviewTotals, useDocumentMutation, usePickItem, type CatalogueItem } from '@/shared/document'
 import { formatDecimal, formatNumber } from '@/shared/i18n'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { StatusLozenge } from '@/shared/ui/StatusLozenge'
 import { CellAside, DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, LinesTotals, MoneyField, OrgUnitField, SelectField, TextField, type ErrorFields, type LineColumn } from '@/shared/ui/form'
 import { item, useVatRates } from '@/shared/master'
 import { amount, dong, figure, quantity } from '@/shared/value'
@@ -192,7 +192,7 @@ export function DocForm({ kind, doc, onCreated }: Props) {
           {quantity.render({ value: l.quantity, unit: l.unit }, 'cell')}
           {isShort(l.available, l.quantity) && (
             <div>
-              <AvailableBadge available={l.available} />
+              <AvailableLozenge available={l.available} />
             </div>
           )}
         </>
@@ -338,15 +338,15 @@ export function DocForm({ kind, doc, onCreated }: Props) {
 // Only stock lines carry what was delivered.
 const delivered = (l: Line) => (l.delivered === undefined ? delivery.render({ missing: 'notApplicable' }, 'cell') : figure.render({ value: l.delivered }, 'cell'))
 
-function AvailableBadge({ available }: { available?: string }) {
+function AvailableLozenge({ available }: { available?: string }) {
   const { t } = useTranslation()
-  return <StatusBadge tone="warning">{t('sales.line.available', { available: formatDecimal(available, 3) })}</StatusBadge>
+  return <StatusLozenge tone="warning">{t('sales.line.available', { available: formatDecimal(available, 3) })}</StatusLozenge>
 }
 
 // Shortage warns while the quantity is typed; lines added in the form carry no availability.
 function Shortage({ index, available }: { index: number; available?: string }) {
   const quantity = useWatch<Values, `lines.${number}.quantity`>({ name: `lines.${index}.quantity` })
-  return isShort(available, quantity ?? '') && <AvailableBadge available={available} />
+  return isShort(available, quantity ?? '') && <AvailableLozenge available={available} />
 }
 
 // Totals are the stored amounts of a document no longer edited.

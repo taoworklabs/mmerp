@@ -47,7 +47,7 @@ type Props = {
 
 // DocumentScreen is a document's DetailView with its lifecycle: number and status in the header,
 // approval decision and lifecycle buttons from allowed_actions, whom an open approval waits on as
-// the first key fact, its steps behind the status badge, then the page's sections, attachments and
+// the first key fact, its steps behind the status lozenge, then the page's sections, attachments and
 // activity in the side column. Without the edit action its forms only read.
 export function DocumentScreen({ docType, doc: d, list, subtitle, state, badges, facts = [], aside, subject, attachments, short, extraActions, actions, printLabel, printKind, tabs, notice, children }: Props) {
   const location = useLocation()
@@ -59,7 +59,7 @@ export function DocumentScreen({ docType, doc: d, list, subtitle, state, badges,
     if (sendError) void navigate({ search: location.search, hash: location.hash }, { replace: true, state: null })
   }, [sendError, navigate, location.search, location.hash])
   const waiting = useApprovalFact(docType, d.id)
-  // A sheet keeps whom it waits on behind its status badge.
+  // A sheet keeps whom it waits on behind its status lozenge.
   const shown = [...(waiting && !tabs ? [waiting] : []), ...facts].slice(0, 4) as Facts
   return (
     <DetailView

@@ -8,7 +8,7 @@ import { formatDecimal, formatNumber } from '@/shared/i18n'
 import { item } from '@/shared/master'
 import { amount, defineProgress, dong, figure, quantity } from '@/shared/value'
 import { Section } from '../Section'
-import { StatusBadge } from '../StatusBadge'
+import { StatusLozenge } from '../StatusLozenge'
 import { DecimalField, IntegerField, MoneyField, SelectField, TextField } from './fields'
 import { Form, FormActions, FormRow, FormSection } from './Form'
 import { CellAside, LinesTable, LinesTotals, type LineColumn } from './LinesTable'
@@ -128,7 +128,7 @@ const orderColumns = (lines: OrderLine[], progress: boolean): LineColumn<OrderLi
         {quantity.render({ value: l.quantity, unit: l.unit }, 'cell')}
         {l.available && (
           <div>
-            <StatusBadge tone="warning">{`Còn ${formatDecimal(l.available, 3)}`}</StatusBadge>
+            <StatusLozenge tone="warning">{`Còn ${formatDecimal(l.available, 3)}`}</StatusLozenge>
           </div>
         )}
       </>

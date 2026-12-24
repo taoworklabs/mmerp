@@ -16,11 +16,11 @@ Each colour is a ten-step scale, palest (0) to darkest (9). Components read it b
 
 | Step | Role | Why |
 | --- | --- | --- |
-| 0 | Tint behind alerts, selected items, set filter chips (`variant="light"`), badges (neutral: step 1) | Palest step keeps large tinted areas quiet |
-| 2 | Edge of a badge (neutral: step 4) | Deep enough to hold the pale tint together, so a status reads at a glance in a column of rows |
-| 6 | Filled buttons and badges, links | ≥ 4.5:1 with white text on every scale |
+| 0 | Tint behind alerts, selected items, set filter chips (`variant="light"`), lozenges (neutral: step 1) | Palest step keeps large tinted areas quiet |
+| 2 | Edge of a lozenge (neutral: step 4) | Deep enough to hold the pale tint together, so a status reads at a glance in a column of rows |
+| 6 | Filled buttons and lozenges, links | ≥ 4.5:1 with white text on every scale |
 | 7 | Text on the tint; hover of a filled control | ≥ 5.5:1 on its own tint |
-| 8 | Badge text | ≥ 7:1 on the badge tint |
+| 8 | Lozenge text | ≥ 7:1 on the lozenge tint |
 
 ### Neutrals and surfaces
 
@@ -37,11 +37,11 @@ Each colour is a ten-step scale, palest (0) to darkest (9). Components read it b
 | surface | `var(--mmerp-color-elevation-surface)`, default `Paper` background | `#FFFFFF` | Tables, forms, cards, the page |
 | card | `var(--mmerp-color-card)`, automatic on `Paper`, a framed `Panel`, `DataTable`, `DayGrid`, a framed feed | the surface | Every framed card; a theme fills them all here |
 | section | `var(--mmerp-color-section)`, automatic on `Panel plain`, `FormSection`, `Section`, the page header, a list page's table, the inbox | the page's colour | A page's flat sections; see [Filling cards and sections](#filling-cards-and-sections) |
-| on fill | automatic, `var(--mmerp-color-on-fill)` | `#FFFFFF` | Text and icons on a filled button, badge or checkbox, and on a tooltip |
+| on fill | automatic, `var(--mmerp-color-on-fill)` | `#FFFFFF` | Text and icons on a filled button, lozenge or checkbox, and on a tooltip |
 | surface sunken | `var(--mmerp-color-elevation-surface-sunken)` | `#F8F8F8` | Group and total rows, tile hover, grid cells that take no value |
 | table header | `var(--mmerp-color-table-header)` | `#F4F5F6` | A table's column header row (`DataTable`, `LinesTable`, `CellGrid`): a step deeper than the sunken rows. A list page's table (`ListPage`) sets it to its section's colour, so its header reads as part of the page |
 | disabled | automatic | `#F0F1F2` | Disabled input background |
-| neutral | `tone="neutral"` | tint `#F0F1F2`, text `#505258` (badges: text `#3B3D42`) | Neutral badges, quiet icon buttons, empty-state icon |
+| neutral | `tone="neutral"` | tint `#F0F1F2`, text `#505258` (lozenges: text `#3B3D42`) | Neutral lozenges, quiet icon buttons, empty-state icon |
 
 ### Primary and semantic scales
 
@@ -58,7 +58,7 @@ Field errors and the required `*` use `var(--mmerp-color-error)` = `#AE2E24`.
 
 Selected state, everywhere (navigation, menus, dropdown options, inbox rows): tint `var(--mmerp-color-primary-light)` and text `var(--mmerp-color-primary-light-color)`. Nothing else marks selection.
 
-Colour that means something is `tone`, on every kit component (`Button`, `ActionIcon`, `Badge`, `ThemeIcon`, `Indicator`, `Timeline.Item`, `Alert`, toasts, `Menu.Item`, `Text`, `Anchor`); `Text` and `Anchor` also take `dimmed`, and without a tone show their own colour. An avatar's colour means nothing, so `Avatar` takes `accent` (a decorative hue) instead. Avatars take their colour from `PersonAvatar` (derived from the name); set no colour on a person yourself.
+Colour that means something is `tone`, on every kit component (`Button`, `ActionIcon`, `Badge`, `Lozenge`, `ThemeIcon`, `Indicator`, `Timeline.Item`, `Alert`, toasts, `Menu.Item`, `Text`, `Anchor`); `Text` and `Anchor` also take `dimmed`, and without a tone show their own colour. An avatar's colour means nothing, so `Avatar` takes `accent` (a decorative hue) instead. Avatars take their colour from `PersonAvatar` (derived from the name); set no colour on a person yourself.
 
 Do:
 
@@ -83,7 +83,7 @@ Font: Inter Variable, self-hosted. Lines sit on a 4px grid.
 
 | Key | Size / line | Use |
 | --- | --- | --- |
-| `xs` | 12 / 16 | Captions, column headers, badges, field labels, form section descriptions. The minimum size |
+| `xs` | 12 / 16 | Captions, column headers, lozenges, field labels, form section descriptions. The minimum size |
 | `sm` | 14 / 20 | Body text, table cells, inputs, buttons, page descriptions |
 | `md` | 14 / 20 | Same as `sm` (the default size) |
 | `lg` | 16 / 24 | Larger body text |
@@ -125,7 +125,7 @@ The scale is closed: if a gap seems to need 6, 10 or 20, the layout needs anothe
 | Key | Value | Use |
 | --- | --- | --- |
 | `xs` | 2 | Not assigned to any component yet |
-| `sm` | 4 | Badges, tooltips, small icon tiles (`ThemeIcon` up to 28px) |
+| `sm` | 4 | Lozenges, tooltips, small icon tiles (`ThemeIcon` up to 28px) |
 | `md` | 6 | Default: buttons, inputs, navigation items, alerts, `Paper` (cards, tiles), table and feed frames, the activity feed's detail well, modals |
 | `lg` | 8 | Menus, popovers, dropdowns, toasts |
 | `full` | `9999px` | Anything round: avatars, page numbers in the paging bar, dots, count badges, pills (a box wider than tall becomes a pill) |

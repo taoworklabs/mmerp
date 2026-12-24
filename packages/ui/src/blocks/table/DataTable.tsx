@@ -451,7 +451,7 @@ function Cards<T>({ columns, rows, rowKey, renderLink, onRowClick, selection, mu
 }
 
 // Card is one row as a card; a total card has no link, checkbox or menu. Its lines are divs, not
-// paragraphs: a column may render blocks (a badge, a group), which a <p> cannot hold.
+// paragraphs: a column may render blocks (a lozenge, a group), which a <p> cannot hold.
 function Card<T>({
   columns,
   row,

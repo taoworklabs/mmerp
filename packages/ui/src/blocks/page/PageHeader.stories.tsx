@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, within } from 'storybook/test'
 import { Avatar } from '../../primitives/data-display/Avatar.tsx'
-import { Badge } from '../../primitives/feedback/Badge.tsx'
+import { Lozenge } from '../../primitives/feedback/Lozenge.tsx'
 import { Button } from '../../primitives/input/Button.tsx'
 import { Tabs } from '../../primitives/navigation/Tabs.tsx'
 import { Text } from '../../primitives/typography/Text.tsx'
@@ -59,7 +59,7 @@ export const Record: Story = {
             />
           }
           leading={<Avatar alt="Nguyễn Văn A">NA</Avatar>}
-          status={<Badge tone="success">Đang giao dịch</Badge>}
+          status={<Lozenge tone="success">Đang giao dịch</Lozenge>}
           description="customer@example.com"
           summary={
             <Text size="sm" tone="dimmed">

@@ -4,15 +4,6 @@
   text-align: right;
 }
 
-/* The number of fields still to fix, in a round badge. */
-.count.count {
-  min-width: 1.125rem;
-  height: 1.125rem;
-  padding: 0;
-  justify-content: center;
-  border-radius: var(--mmerp-radius-full);
-}
-
 .alert {
   color: var(--mmerp-color-danger-light-color);
 }

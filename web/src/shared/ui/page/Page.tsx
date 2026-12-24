@@ -13,7 +13,7 @@ export type PageHeaderProps = {
   description?: ReactNode
   // Shown left of the title, e.g. a person's avatar.
   leading?: ReactNode
-  // Right of the title: the record's status badge.
+  // Right of the title: the record's status lozenge.
   status?: ReactNode
   actions?: ReactNode
   // Under the title, over the tabs: the record's key facts (KeyFacts).

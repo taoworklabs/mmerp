@@ -1,64 +1,25 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, within } from 'storybook/test'
+import { Group } from '../layout/Group.tsx'
 import { Badge } from './Badge.tsx'
 
 const meta: Meta<typeof Badge> = {
   title: 'Feedback/Badge',
   component: Badge,
+  args: { tone: 'danger', children: 2, 'aria-label': '2 trường còn lỗi' },
 }
 
 export default meta
 
 type Story = StoryObj<typeof Badge>
 
-export const Primary: Story = {
-  args: { tone: 'primary', children: 'Mới' },
-}
+export const Default: Story = {}
 
-export const Success: Story = {
-  args: { tone: 'success', children: 'Đã duyệt' },
-}
-
-export const Warning: Story = {
-  args: { tone: 'warning', children: 'Chờ duyệt' },
-}
-
-export const Danger: Story = {
-  args: { tone: 'danger', children: 'Từ chối' },
-}
-
-export const Info: Story = {
-  args: { tone: 'info', children: 'Đang xử lý' },
-}
-
-export const Discovery: Story = {
-  args: { tone: 'discovery', children: 'Đề xuất' },
-}
-
-export const Gray: Story = {
-  args: { tone: 'neutral', children: 'Đã hủy' },
-}
-
-export const Filled: Story = {
-  args: { variant: 'filled', children: 'Đã ghi sổ' },
-}
-
-export const Outline: Story = {
-  args: { variant: 'outline', children: 'Bản nháp' },
-}
-
-const longStatus = 'Chờ trưởng phòng Kinh doanh, kế toán trưởng và giám đốc chi nhánh phê duyệt điều chỉnh đơn giá'
-
-export const Long: Story = {
-  args: { children: longStatus },
-  render: (args) => (
-    <div style={{ width: 120 }}>
-      <Badge {...args} />
-    </div>
+export const Counts: Story = {
+  render: () => (
+    <Group gap="xs">
+      <Badge>{3}</Badge>
+      <Badge tone="info">{12}</Badge>
+      <Badge tone="danger">{128}</Badge>
+    </Group>
   ),
-  play: async ({ canvasElement }) => {
-    const badge = within(canvasElement).getByText(longStatus)
-    expect(getComputedStyle(badge).textOverflow).toBe('ellipsis')
-    expect(badge.scrollWidth).toBeGreaterThan(badge.clientWidth)
-  },
 }

@@ -82,7 +82,7 @@ Every column has a `kind`, what it holds (`text`, the default, is left out); `Da
 | `code` | Document numbers, employee or customer codes, logins, tax codes, phones | `dimmed`, tabular figures | One line |
 | `date` | Dates, periods, months (`formatDate`, `formatMonthShort`: 08/2026), date and time | `dimmed`, tabular figures | One line |
 | `number` | Quantities, money, rates | Right-aligned, tabular figures; money in minor units through `formatNumber`, the unit in the header ("Đơn giá (đ)") | One line |
-| `status` | A `defineState`, `defineActive` or `defineProgress` column, `StatusBadge` | The badge, or a ring and text | One line |
+| `status` | A `defineState`, `defineActive` or `defineProgress` column, `StatusLozenge` | The lozenge, or a ring and text | One line |
 
 Spare room goes to every column in proportion to its content, so the gaps between columns stay even.
 

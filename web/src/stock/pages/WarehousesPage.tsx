@@ -12,7 +12,7 @@ import { CheckboxField, CodeField, FilterChip, Form, FormActions, LegalEntityFie
 import { useListView } from '@/shared/ui/ListView'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { StatusLozenge } from '@/shared/ui/StatusLozenge'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
 import { code, valueColumn } from '@/shared/value'
@@ -61,7 +61,7 @@ export function WarehousesPage() {
       render: (x) => (
         <Group gap="xs" wrap={false}>
           {warehouse.as('primary').render({ id: x.id, name: x.name }, 'cell')}
-          {x.is_default && <StatusBadge tone="neutral">{t('stock.warehouse.default')}</StatusBadge>}
+          {x.is_default && <StatusLozenge tone="neutral">{t('stock.warehouse.default')}</StatusLozenge>}
         </Group>
       ),
     },

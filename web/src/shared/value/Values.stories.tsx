@@ -16,7 +16,7 @@ const meta = {
         component: [
           'How each kind of value looks where it is met: a few rows of a list, a few fields of a record, the line under a title. Whole screens are under App/Pages.',
           '**Use when** a table or a record names a person, a customer, a state, an amount: take its definition (`<area>/values.ts`, `shared/master`) through `valueColumn`.',
-          "**Don't** pick an avatar, an icon, a colour or a badge in a page; change the definition.",
+          "**Don't** pick an avatar, an icon, a colour or a lozenge in a page; change the definition.",
         ].join('\n\n'),
       },
     },
@@ -156,7 +156,7 @@ export const States: Story = {
     <Stack gap="lg">
       <InList
         title="Trong danh sách"
-        hint="Badge nền màu nhạt, viền cùng tông, giống hệt ở trang chi tiết."
+        hint="Lozenge nền màu nhạt, viền cùng tông, giống hệt ở trang chi tiết."
         rows={asOrders([
           ['Đang soạn', { state: 'draft' }],
           ['Đã xong', { state: 'posted' }],
@@ -177,7 +177,7 @@ export const States: Story = {
         ])}
         columns={stateColumns}
       />
-      <Panel title="Cạnh tiêu đề trang chi tiết" description="Cùng một badge; cảnh báo đứng cạnh chứ không thay cho trạng thái.">
+      <Panel title="Cạnh tiêu đề trang chi tiết" description="Cùng một lozenge; cảnh báo đứng cạnh chứ không thay cho trạng thái.">
         <Stack gap="md">
           <Group gap="xs">
             <Title order={3}>DH-0145</Title>

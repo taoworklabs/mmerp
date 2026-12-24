@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { facts } from '@/shared/storybook/samples'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { Page } from '@/shared/ui/page'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { StatusLozenge } from '@/shared/ui/StatusLozenge'
 
 const crumbs = [
   { label: 'Nhân sự', to: '/' },
@@ -29,7 +29,7 @@ const meta = {
           'The frame every other template builds on: breadcrumbs, title, status, actions.',
           '**Use when** a page fits no other template: the home page, an area overview.',
           '**Avoid** when a more specific template fits; every other template is built on Page.',
-          '**Built from** Button, KeyFacts, PersonAvatar, StatusBadge.',
+          '**Built from** Button, KeyFacts, PersonAvatar, StatusLozenge.',
         ].join('\n\n'),
       },
     },
@@ -56,7 +56,7 @@ export const RecordHeader: Story = {
       breadcrumbs={crumbs}
       withBack
       leading={<PersonAvatar name="Nguyễn Văn An" size="lg" />}
-      status={<StatusBadge tone="success">Đang làm</StatusBadge>}
+      status={<StatusLozenge tone="success">Đang làm</StatusLozenge>}
       description="NV0019 · Kế toán"
       summary={<KeyFacts facts={facts} />}
       actions={<Button variant="default">Hủy</Button>}

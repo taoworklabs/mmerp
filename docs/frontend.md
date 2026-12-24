@@ -238,7 +238,7 @@ As in the backend: an area declares what it uses and does not rebuild it. All of
 
 | Component / hook | Job |
 | --- | --- |
-| `<DocumentState>` | Status badge, translated, saying when it waits for the viewer |
+| `<DocumentState>` | Status lozenge, translated, saying when it waits for the viewer |
 | `<DocumentActions>` | Renders buttons from `allowed_actions`, calls the transition API, handles `version` conflicts with a "data has changed, reload" dialog |
 | `<ApprovalPanel>` | Approval steps drawn as a progress path (approved, pending, not yet reached), the approvers, a button to replace the approver at the pending step, approve or reject buttons for exactly the open approval instance |
 | `<ActivityFeed>` | One timeline per record or document: comments (with a box to write one) and the audit log, newest first, filterable; sensitive fields are masked if the user lacks permission to view them. Each action has a translated label (from the area that owns the document), never a raw code. Consecutive entries by the same person, with the same action and no changed fields (for example viewing a payroll) are merged into one row with a count |
