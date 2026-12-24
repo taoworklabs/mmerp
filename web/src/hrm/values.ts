@@ -1,6 +1,6 @@
 import { IconCalendarEvent } from '@tabler/icons-react'
 import type { TFunction } from 'i18next'
-import type { EmployeeListItem, LegalEntityAnswers, PITAuthorisationPerson, PolicyChange, PolicyValue } from '@/shared/api/hrm'
+import type { EmployeeListItem, LegalEntityAnswers, LegalEntityMonth, PITAuthorisationPerson, PolicyChange, PolicyValue } from '@/shared/api/hrm'
 import { formatDate } from '@/shared/i18n'
 import type { EntityData, StateData } from '@/shared/ui/value'
 import { defineActive, defineEntity, defineState } from '@/shared/value'
@@ -71,6 +71,15 @@ export function answerStateOf({ answers: [last] }: Pick<LegalEntityAnswers, 'ans
   if (!last) return { state: 'unconfirmed' }
   return { state: last.outdated ? 'outdated' : last.unserved_from ? 'held' : 'confirmed' }
 }
+
+// How many people a legal entity insured in a month: told by its payroll, stated by someone, or not
+// known. One whose payroll came out otherwise has to be put right.
+export const entityMonthState = defineState<LegalEntityMonth['source'] | 'changed'>({
+  payroll: { label: 'hrm.entity_months.counted', tone: 'success' },
+  stated: { label: 'hrm.entity_months.stated', tone: 'success' },
+  missing: { label: 'hrm.entity_months.missing', tone: 'warning' },
+  changed: { label: 'hrm.entity_months.changed', tone: 'danger' },
+})
 
 // What an employee stated under a rule since changed: it has to be asked again.
 export const factState = defineState<'outdated'>({

@@ -5,13 +5,16 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type EntityImpact, type ImpactMonth, type ImpactPerson, type ImpactProblem, type PayColumn } from '@/shared/api/hrm'
 import { formatDate, formatMonthShort, formatNumber } from '@/shared/i18n'
+import { orgUnit } from '@/shared/master'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { Notice } from '@/shared/ui/Notice'
 import { FormModal } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { ContentSkeleton } from '@/shared/ui/states'
+import { amount, dong, valueColumn } from '@/shared/value'
 import { hrmKeys } from '../keys'
 import { itemName } from '../payItems'
+import { employee } from '../values'
 
 // A change of an amount keeps its sign, so more and less never look alike.
 const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : formatNumber(n))
@@ -43,7 +46,7 @@ export function PolicyImpact({ of }: { of: Of }) {
   const amounts = entities.some((e) => e.detail)
   const sum = (m: ImpactMonth | undefined, n: number | null | undefined) => (!m || m.problem || n == null ? null : n === 0 ? t('hrm.impact.same') : signed(n))
   const columns: Column<Row>[] = [
-    { key: 'entity', header: t('hrm.impact.legal_entity'), role: 'title', render: (r) => r.entity.name },
+    valueColumn(orgUnit.as('reference'), { key: 'entity', header: t('hrm.impact.legal_entity'), role: 'title', value: (r) => ({ id: r.entity.id, name: r.entity.name }) }),
     {
       key: 'basis',
       header: t('hrm.impact.basis'),
@@ -148,9 +151,9 @@ function PeopleTable({ people, columns: items }: { people: ImpactPerson[]; colum
     )
   }
   const columns: Column<ImpactPerson>[] = [
-    { key: 'person', header: t('hrm.impact.person'), role: 'title', render: (p) => `${p.code} · ${p.full_name}` },
-    { key: 'net', header: t('hrm.impact.net_from_to'), role: 'meta', kind: 'number', render: (p) => (p.problem ? '–' : formatNumber(p.new_net)) },
-    { key: 'change', header: t('hrm.impact.change'), role: 'meta', kind: 'number', render: (p) => (p.problem ? '–' : p.new_net === p.old_net ? t('hrm.impact.same') : signed(p.new_net - p.old_net)) },
+    valueColumn(employee.as('reference'), { key: 'person', header: t('hrm.impact.person'), role: 'title', value: (p) => ({ name: p.full_name, code: p.code }) }),
+    valueColumn(amount, { key: 'net', header: t('hrm.impact.net_from_to'), role: 'meta', value: (p) => (p.problem ? null : dong(p.new_net)) }),
+    { key: 'change', header: t('hrm.impact.change'), role: 'meta', kind: 'number', render: (p) => (p.problem ? '' : p.new_net === p.old_net ? t('hrm.impact.same') : signed(p.new_net - p.old_net)) },
     { key: 'why', header: t('hrm.impact.why'), role: 'meta', render: why },
   ]
   return <DataTable label={t('hrm.impact.affected')} columns={columns} rows={people} rowKey={(p) => p.employee_id} />
