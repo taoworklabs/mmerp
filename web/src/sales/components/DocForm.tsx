@@ -1,4 +1,3 @@
-import { Group } from '@mmerp/ui'
 import { IconFileDollar, IconListDetails, IconNotes } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -8,9 +7,11 @@ import { LinePrice, LinesPreview, LineUnit, PreviewNet, PreviewTotals, useDocume
 import { formatDecimal, formatNumber } from '@/shared/i18n'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { CellAside, DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, LinesTotals, MoneyField, OrgUnitField, SelectField, TextField, type ErrorFields, type LineColumn } from '@/shared/ui/form'
-import { useVatRates } from '@/shared/master'
+import { item, useVatRates } from '@/shared/master'
+import { amount, dong, figure, quantity } from '@/shared/value'
 import { isShort } from '../deliveryLines'
 import { docTypeOf, pathOf, salesKeys, type Kind } from '../keys'
+import { delivery } from '../values'
 import { CustomerField, ItemField } from './pickers'
 
 type LineValues = {
@@ -144,10 +145,14 @@ export function DocForm({ kind, doc, onCreated }: Props) {
   // The item cell fills description, price, VAT and unit from the catalogue; each but the unit
   // stays editable. Read-only lines show the stored amounts: the discount and the net instead of
   // the percentage. While editing, the net is the server's preview.
+  // Per line, only an order part way says more than the progress in its header.
+  const partWay = ro && doc?.status === 'posted' && (doc.delivery_state === 'partial' || doc.invoice_state === 'partial')
   const lineColumns: LineColumn<Line>[] = [
     {
       key: 'item',
       header: t('sales.line.item_col'),
+      names: true,
+      value: (l) => item.as('reference').render({ code: l.item_code, name: l.description }, 'cell'),
       required: true,
       width: 220,
       field: 'item_id',
@@ -172,7 +177,6 @@ export function DocForm({ kind, doc, onCreated }: Props) {
       header: t('sales.line.description_col'),
       required: true,
       field: 'description',
-      value: (l) => l.description,
       cell: (i, bare) => <TextField name={`lines.${i}.description`} label={t('sales.line.description', { n: i + 1 })} bare={bare} required maxLength={500} />,
     },
     {
@@ -183,22 +187,28 @@ export function DocForm({ kind, doc, onCreated }: Props) {
       width: 128,
       field: 'quantity',
       // The stock still free while the order waits: a warning only, sending is never blocked.
-      value: (l) => {
-        const qty = `${formatDecimal(l.quantity, 3)} ${l.unit}`
-        if (!isShort(l.available, l.quantity)) return qty
-        return (
-          <Group gap="xs" justify="end" wrap={false}>
-            {qty}
-            <AvailableBadge available={l.available} />
-          </Group>
-        )
-      },
+      value: (l) => (
+        <>
+          {quantity.render({ value: l.quantity, unit: l.unit }, 'cell')}
+          {isShort(l.available, l.quantity) && (
+            <div>
+              <AvailableBadge available={l.available} />
+            </div>
+          )}
+        </>
+      ),
       cell: (i, bare, line) => {
         const field = <DecimalField name={`lines.${i}.quantity`} label={t('sales.line.quantity', { n: i + 1 })} bare={bare} required scale={3} min={0} unit={<LineUnit index={i} />} />
         if (typeof line.available !== 'string') return field
         return <CellAside aside={<Shortage index={i} available={line.available} />}>{field}</CellAside>
       },
     },
+    ...(partWay
+      ? [
+          { key: 'delivered', header: t('sales.line.delivered_col'), numeric: true, value: (l: Line) => delivered(l) },
+          { key: 'invoiced', header: t('sales.line.invoiced_col'), numeric: true, value: (l: Line) => figure.render({ value: l.invoiced ?? '0' }, 'cell') },
+        ]
+      : []),
     {
       key: 'unit_price',
       header: t('sales.line.unit_price_col'),
@@ -206,7 +216,7 @@ export function DocForm({ kind, doc, onCreated }: Props) {
       required: true,
       width: 128,
       field: 'unit_price',
-      value: (l) => formatNumber(l.unit_price),
+      value: (l) => amount.render(dong(l.unit_price), 'cell'),
       cell: (i, bare) => (
         <CellAside aside={<LinePrice index={i} />}>
           <MoneyField name={`lines.${i}.unit_price`} label={t('sales.line.unit_price', { n: i + 1 })} bare={bare} required />
@@ -219,7 +229,7 @@ export function DocForm({ kind, doc, onCreated }: Props) {
       numeric: true,
       width: 88,
       field: 'discount_percent',
-      value: (l) => (l.discount ? formatNumber(l.discount) : ''),
+      value: doc?.lines.some((l) => l.discount) ? (l) => amount.render(dong(l.discount), 'cell') : undefined,
       cell: (i, bare) => <DecimalField name={`lines.${i}.discount_percent`} label={t('sales.line.discount', { n: i + 1 })} bare={bare} scale={2} min={0} />,
     },
     {
@@ -236,12 +246,9 @@ export function DocForm({ kind, doc, onCreated }: Props) {
       header: t('sales.line.net_col'),
       numeric: true,
       width: 128,
-      value: (l) => formatNumber(l.amount - l.discount),
+      value: (l) => amount.render(dong(l.amount - l.discount), 'cell'),
       cell: (i, bare) => <PreviewNet index={i} label={bare ? undefined : t('sales.line.net_col')} />,
     },
-    // Only stock lines carry what was delivered.
-    ...(ro && doc?.status === 'posted' && !quote ? [{ key: 'delivered', header: t('sales.line.delivered_col'), numeric: true, value: (l: Line) => l.delivered && formatDecimal(l.delivered, 3) }] : []),
-    ...(ro && doc?.status === 'posted' && !quote ? [{ key: 'invoiced', header: t('sales.line.invoiced_col'), numeric: true, value: (l: Line) => l.invoiced && formatDecimal(l.invoiced, 3) }] : []),
   ]
 
   return (
@@ -327,6 +334,9 @@ export function DocForm({ kind, doc, onCreated }: Props) {
     </Form>
   )
 }
+
+// Only stock lines carry what was delivered.
+const delivered = (l: Line) => (l.delivered === undefined ? delivery.render({ missing: 'notApplicable' }, 'cell') : figure.render({ value: l.delivered }, 'cell'))
 
 function AvailableBadge({ available }: { available?: string }) {
   const { t } = useTranslation()

@@ -39,6 +39,7 @@ export function RemoteSelectField<T extends RemoteRow>({
   error,
   onPicked,
   meta,
+  read,
 }: {
   name: string
   label: string
@@ -54,6 +55,8 @@ export function RemoteSelectField<T extends RemoteRow>({
   onPicked?: (row: T, previous: string | null) => void
   // A line under the option's label that tells like records apart (the unit and price of an item).
   meta?: (row: T) => ReactNode
+  // How `current` reads on a document no longer edited.
+  read?: ReactNode
 }) {
   const { t } = useTranslation()
   const [text, setText] = useState('')
@@ -75,6 +78,7 @@ export function RemoteSelectField<T extends RemoteRow>({
       readOnly={readOnly}
       bare={bare}
       error={error}
+      read={read}
       loading={found.isFetching}
       nothingFound={found.isError ? t('shared.form.search_failed') : t('shared.form.nothing_found')}
       renderOption={

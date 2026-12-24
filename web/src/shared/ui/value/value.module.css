@@ -24,7 +24,7 @@ td[data-fit] .entity[data-place='cell'] {
 /* On a record's page nothing is cut, and where text is free to wrap a long name does. */
 .entity[data-place='detail'] .cut,
 .entity[data-place='inline'] .cut,
-td:not([data-fit]) .entity[data-place='cell'] .cut,
+:is(td:not([data-fit]), dd) .entity[data-place='cell'] .cut,
 .entity[data-place='detail'] .code {
   overflow: visible;
   white-space: normal;
@@ -100,8 +100,8 @@ td:not([data-fit]) .entity[data-place='cell'] .cut,
   white-space: nowrap;
 }
 
-/* The column's heading says it. */
-td .progress[data-place='cell'] .what {
+/* The column's heading says it, or a card's label. */
+:is(td, dd) .progress[data-place='cell'] .what {
   display: none;
 }
 
@@ -113,4 +113,21 @@ td .progress[data-place='cell'] .what {
 .figure {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  display: inline-block;
+  min-width: 3.5em;
+  margin-inline-start: var(--mmerp-space-xxs);
+  color: var(--mmerp-color-dimmed);
+  text-align: start;
+}
+
+/* A code leads its name as running text where a cell wraps, so the name has the cell's whole width. */
+:is(td:not([data-fit]), dd) .entity[data-place='cell'][data-leads='code'] {
+  display: inline;
+}
+
+:is(td:not([data-fit]), dd) .entity[data-place='cell'][data-leads='code'] .code {
+  margin-inline-end: var(--mmerp-space-xs);
 }

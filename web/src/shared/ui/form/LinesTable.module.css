@@ -23,6 +23,7 @@
 /* Read-only lines are text at a table's row height, not compact inputs. */
 .table[data-readonly] td {
   height: var(--mmerp-table-row-height);
+  padding-block: var(--mmerp-space-xs);
 }
 
 /* "Add line" sits under the table, outside its frame, yet keeps the table's compact height. */

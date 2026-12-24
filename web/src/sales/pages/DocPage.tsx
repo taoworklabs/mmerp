@@ -44,7 +44,7 @@ export function DocPage({ kind }: { kind: Kind }) {
                 <Anchor render={<Link to={`/sales/deliveries/${r.id}`} />} size="sm">
                   {t('sales.order.delivery_link', { number: r.number })}
                 </Anchor>
-                <DocumentStatus docType={deliveryDocType} status={r.status} />
+                <DocumentStatus docType={deliveryDocType} status={r.status} brief />
               </Group>
             ))}
             <Anchor render={<Link to={`/sales/deliveries?order_id=${d.id}`} />} size="sm">
@@ -59,7 +59,7 @@ export function DocPage({ kind }: { kind: Kind }) {
                 <Anchor render={<Link to={`/sales/invoices/${r.id}`} />} size="sm">
                   {t('sales.order.invoice_link', { number: r.number })}
                 </Anchor>
-                <DocumentStatus docType={invoiceDocType} status={r.status} />
+                <DocumentStatus docType={invoiceDocType} status={r.status} brief />
               </Group>
             ))}
             <Anchor render={<Link to={`/sales/invoices?order_id=${d.id}`} />} size="sm">

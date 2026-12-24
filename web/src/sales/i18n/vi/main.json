@@ -221,7 +221,7 @@
   "sales.receipt.allocation.amount_col": "Số thu",
   "sales.receipt.allocation.amount": "Số thu ({{n}})",
   "sales.receipt.allocation.add": "Thêm hoá đơn",
-  "sales.line.invoiced_col": "Đã xuất hoá đơn",
+  "sales.line.invoiced_col": "Đã xuất HĐ",
   "sales.order.invoices_all": "Xem tất cả hoá đơn",
   "sales.customer.recent_orders": "Đơn bán hàng gần đây",
   "sales.customer.deactivate": "Ngừng giao dịch",

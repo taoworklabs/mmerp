@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
-import { formatNumber } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
+import { amount, dong } from '@/shared/value'
 import { ReceiptForm } from '../components/ReceiptForm'
 import { useReceipt } from '../hooks/useSales'
 import { receiptDocType } from '../keys'
@@ -21,7 +21,7 @@ export function ReceiptPage() {
       docType={receiptDocType}
       doc={d}
       list={{ label: t('sales.receipts.title'), to: list }}
-      subtitle={[d.customer_name, `${formatNumber(d.amount)} đ`]}
+      subtitle={[d.customer_name, amount.render(dong(d.amount), 'inline')]}
       attachments
       printLabel={t('sales.receipt.print')}
     >

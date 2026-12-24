@@ -51,3 +51,6 @@ export type Stage = 'none' | 'partial' | 'full'
 
 // An amount in the currency's smallest unit, as the API sends it.
 export type MoneyData = { minor: number; currency: string }
+
+// A decimal as the API sends it, a string, so no digit is lost on the way.
+export type QuantityData = { value: string; unit?: string }

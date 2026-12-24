@@ -197,9 +197,12 @@ export function formatAgo(iso: string, timeZone: string, now = new Date()): stri
 }
 
 // formatDecimal shows a decimal string from the API (e.g. "2.5") the way the user's language writes numbers: 2,5.
+// The string goes to Intl as it is: a float would lose the last digits of a long one.
 export function formatDecimal(s: string | null | undefined, maxDigits = 2): string {
   if (s === null || s === undefined || s === '') return ''
-  return new Intl.NumberFormat(intlLocale(i18n.language), { maximumFractionDigits: maxDigits }).format(Number(s))
+  // 'negative' writes no sign on a zero; the types know neither it nor a string yet.
+  const options = { maximumFractionDigits: maxDigits, signDisplay: 'negative' } as unknown as Intl.NumberFormatOptions
+  return new Intl.NumberFormat(intlLocale(i18n.language), options).format(s as unknown as number)
 }
 
 // currentYear is this year in the tenant time zone, not the browser's.

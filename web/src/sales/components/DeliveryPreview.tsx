@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { DocumentPreview } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
+import { warehouse } from '@/shared/master'
 import { useDelivery } from '../hooks/useSales'
 import { deliveryDocType } from '../keys'
 
@@ -14,7 +15,7 @@ export default function DeliveryPreview({ id }: { id: number }) {
       query={useDelivery(id)}
       rows={(d) => [
         [t('sales.preview.order'), d.order_number],
-        [t('sales.preview.warehouse'), `${d.warehouse_code} · ${d.warehouse_name}`],
+        [t('sales.preview.warehouse'), warehouse.as('reference').render({ code: d.warehouse_code, name: d.warehouse_name }, 'detail')],
         [t('sales.preview.date'), formatDate(d.date)],
         [t('sales.preview.lines'), String(d.lines.length)],
       ]}

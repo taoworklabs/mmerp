@@ -226,7 +226,7 @@ export function RecentOrders({ customer }: { customer: number }) {
         key: d.id,
         href: `/sales/orders/${d.id}`,
         title: d.number,
-        badge: <DocumentStatus docType={docTypeOf('order')} status={d.status} />,
+        badge: <DocumentStatus docType={docTypeOf('order')} status={d.status} brief />,
         meta: formatDate(d.date),
         value: formatMoney(d.total),
       })}

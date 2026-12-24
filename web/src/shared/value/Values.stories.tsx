@@ -4,8 +4,8 @@ import { IconCalendarEvent } from '@tabler/icons-react'
 import { Fragment, type ReactNode } from 'react'
 import { expect, userEvent, within } from 'storybook/test'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
-import type { EntityData, Maybe, MoneyData, Stage, StateData } from '@/shared/ui/value'
-import { defineEntity, defineMoney, defineProgress, defineState, email, phone, valueColumn } from './index'
+import type { EntityData, Maybe, MoneyData, QuantityData, Stage, StateData } from '@/shared/ui/value'
+import { defineEntity, defineMoney, defineProgress, defineQuantity, defineState, email, phone, valueColumn } from './index'
 
 const meta = {
   title: 'App/Values',
@@ -248,6 +248,52 @@ export const Money: Story = {
         ]}
       />
       <OnRecord rows={[['Đã thu', vnd.render(dong(513_840_000), 'detail')], ['Còn phải thu', vnd.render(dong(0), 'detail')]]} />
+    </Stack>
+  ),
+}
+
+const stock = defineQuantity({ unit: 'row' })
+const hours = defineQuantity({ unit: 'column', digits: 2 })
+const percent = defineQuantity({ unit: 'row', digits: 2 })
+type Stocked = { id: number; item: EntityData; left: QuantityData }
+const stocked: Stocked[] = [
+  { id: 1, item: { code: 'SP0107', name: 'Gạo ST25 túi 5kg' }, left: { value: '1200', unit: 'túi' } },
+  { id: 2, item: { code: 'SP0231', name: 'Hạt điều rang muối' }, left: { value: '2.5', unit: 'tạ' } },
+  { id: 3, item: { code: 'SP0310', name: 'Tiêu đen xay' }, left: { value: '0.125', unit: 'kg' } },
+  { id: 4, item: { code: 'SP0402', name: 'Nước mắm Phú Quốc' }, left: { value: '0', unit: 'chai' } },
+  { id: 5, item: { code: 'SP0405', name: 'Thùng giao hàng (xuất âm)' }, left: { value: '-15', unit: 'thùng' } },
+]
+type Worked = { id: number; name: string; hours: QuantityData; rate: QuantityData }
+const worked: Worked[] = [
+  { id: 1, name: 'Lê Thu Hà', hours: { value: '12.5', unit: 'giờ' }, rate: { value: '10', unit: '%' } },
+  { id: 2, name: 'Võ Nam', hours: { value: '8', unit: 'giờ' }, rate: { value: '7.25', unit: '%' } },
+]
+
+export const Quantity: Story = {
+  name: 'Số lượng',
+  render: () => (
+    <Stack gap="lg">
+      <InList
+        title="Trong danh sách: mỗi dòng một đơn vị"
+        hint="Đơn vị đứng sau số, chữ xám, nên các chữ số vẫn thẳng hàng. Không làm tròn mất số lẻ."
+        rows={stocked}
+        columns={[
+          valueColumn(item.as('primary'), { key: 'item', header: 'Mặt hàng', role: 'title', value: (s: Stocked) => s.item }),
+          valueColumn(stock, { key: 'left', header: 'Tồn kho', role: 'meta', value: (s: Stocked) => s.left }),
+        ]}
+      />
+      <InList
+        title="Trong danh sách: cả cột một đơn vị"
+        hint="Đơn vị nằm ở tiêu đề cột. Phần trăm luôn đi liền số."
+        rows={worked}
+        columns={[
+          { key: 'name', header: 'Nhân viên', role: 'title', render: (w: Worked) => w.name },
+          valueColumn(hours, { key: 'hours', header: 'Làm thêm (giờ)', role: 'meta', value: (w: Worked) => w.hours }),
+          valueColumn(percent, { key: 'rate', header: 'Hoa hồng', role: 'meta', value: (w: Worked) => w.rate }),
+        ]}
+      />
+      <OnRecord rows={[['Tồn kho', stock.render({ value: '1200', unit: 'túi' }, 'detail')], ['Làm thêm', hours.render({ value: '12.5', unit: 'giờ' }, 'detail')], ['Hoa hồng', percent.render({ value: '10', unit: '%' }, 'detail')]]} />
+      <UnderTitle title="SP0107" parts={['Gạo ST25 túi 5kg', stock.render({ value: '1200', unit: 'túi' }, 'inline')]} />
     </Stack>
   ),
 }

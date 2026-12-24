@@ -5,9 +5,9 @@ import { ContentSkeleton, ErrorState } from '@/shared/ui/states'
 import { DocumentStatus, type DocStatus } from './DocumentStatus'
 
 // A label–value row, or a falsy value for one the document leaves out.
-export type PreviewRow = [string, string] | false | null | undefined | ''
+export type PreviewRow = [string, ReactNode] | false | null | undefined | ''
 
-export const previewRows = (rows: PreviewRow[]): [string, string][] => rows.filter((r): r is [string, string] => !!r)
+export const previewRows = (rows: PreviewRow[]): [string, ReactNode][] => rows.filter((r): r is [string, ReactNode] => !!r)
 
 type Props<T> = {
   docType: string

@@ -11,7 +11,8 @@ import { errorText, formatDecimal, formatNumber, today } from '@/shared/i18n'
 import { DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, LinesTotals, SelectField, TextField, type ErrorFields, type LineColumn } from '@/shared/ui/form'
 import { Notice } from '@/shared/ui/Notice'
 import { ContentSkeleton, ErrorState, ForbiddenPage } from '@/shared/ui/states'
-import { useVatRates } from '@/shared/master'
+import { item, useVatRates } from '@/shared/master'
+import { amount, dong, quantity } from '@/shared/value'
 import { invoiceLinesFromOptions, withOwnInvoiceLines } from '../invoiceLines'
 import { invoiceOptions } from '../hooks/useSales'
 import { invoiceDocType } from '../keys'
@@ -104,7 +105,8 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
       key: 'order_line',
       header: t('sales.delivery.line.order_line_col'),
       required: true,
-      value: (l) => `${l.item_code} · ${l.description}`,
+      names: true,
+      value: (l) => item.as('reference').render({ code: l.item_code, name: l.description }, 'cell'),
       cell: (i, bare) => (
         <SelectField
           name={`lines.${i}.order_position`}
@@ -123,10 +125,10 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
       cell: (i, bare) => {
         const l = lineOf(i)
         if (!l) return null
-        const quantity = `${formatDecimal(l.remaining, 3)} ${l.unit}`
+        const left = `${formatDecimal(l.remaining, 3)} ${l.unit}`
         return (
           <Text size="sm" tone="dimmed">
-            {bare ? quantity : t('sales.invoice.line.remaining_hint', { quantity })}
+            {bare ? left : t('sales.invoice.line.remaining_hint', { quantity: left })}
           </Text>
         )
       },
@@ -136,7 +138,11 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
       header: t('sales.invoice.line.price'),
       numeric: true,
       width: 176,
-      value: (l) => `${formatNumber(l.unit_price)} · ${vat.label(l.vat_rate)}`,
+      value: (l) => (
+        <>
+          {amount.render(dong(l.unit_price), 'cell')} · {vat.label(l.vat_rate)}
+        </>
+      ),
       cell: (i) => (
         <Text size="sm" tone="dimmed">
           {priceOf(i)}
@@ -149,10 +155,10 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
       numeric: true,
       required: true,
       width: 112,
-      value: (l) => `${formatDecimal(l.quantity, 3)} ${l.unit}`,
+      value: (l) => quantity.render({ value: l.quantity, unit: l.unit }, 'cell'),
       cell: (i, bare) => <DecimalField name={`lines.${i}.quantity`} label={t('sales.line.quantity', { n: i + 1 })} bare={bare} required scale={3} />,
     },
-    ...(ro ? [{ key: 'net', header: t('sales.invoice.line.net'), numeric: true, width: 144, value: (l: Line) => formatNumber(l.amount - l.discount) }] : []),
+    ...(ro ? [{ key: 'net', header: t('sales.invoice.line.net'), numeric: true, width: 144, value: (l: Line) => amount.render(dong(l.amount - l.discount), 'cell') }] : []),
   ]
   const totals = doc && (
     <LinesTotals

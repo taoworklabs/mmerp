@@ -8,6 +8,8 @@ import { Link } from 'react-router'
 import { api, ApiError, unwrap, type Delivery, type DeliveryLineInput, type DeliveryOptions } from '@/shared/api/sales'
 import { useCan, useMe } from '@/shared/auth/me'
 import { useDocumentMutation } from '@/shared/document'
+import { item, warehouse as warehouseDef } from '@/shared/master'
+import { code, quantity } from '@/shared/value'
 import { errorText, formatDate, formatDecimal, today } from '@/shared/i18n'
 import { useConfirm } from '@/shared/ui/confirm'
 import { DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, SelectField, TextField, type ErrorFields, type LineColumn, type Option } from '@/shared/ui/form'
@@ -182,7 +184,8 @@ function Fields({ order, doc, onCreated, ro, initial }: Props & { ro: boolean; i
       key: 'order_line',
       header: t('sales.delivery.line.order_line_col'),
       required: true,
-      value: (l) => `${l.item_code} · ${l.description}`,
+      names: true,
+      value: (l) => item.as('reference').render({ code: l.item_code, name: l.description }, 'cell'),
       cell: (i, bare) => (
         <SelectField
           name={`lines.${i}.order_position`}
@@ -207,10 +210,10 @@ function Fields({ order, doc, onCreated, ro, initial }: Props & { ro: boolean; i
       cell: (i, bare) => {
         const l = lineOf(i)
         if (!l) return null
-        const quantity = `${formatDecimal(l.remaining, 3)} ${l.unit}`
+        const left = `${formatDecimal(l.remaining, 3)} ${l.unit}`
         return (
           <Text size="sm" tone="dimmed">
-            {bare ? quantity : t('sales.delivery.line.remaining_hint', { quantity })}
+            {bare ? left : t('sales.delivery.line.remaining_hint', { quantity: left })}
           </Text>
         )
       },
@@ -219,7 +222,7 @@ function Fields({ order, doc, onCreated, ro, initial }: Props & { ro: boolean; i
       key: 'lot',
       header: t('sales.on_hand.lot'),
       width: 240,
-      value: (l) => l.lot_code ?? '',
+      value: doc?.lines.some((l) => l.lot_code) ? (l) => code.render(l.lot_code ?? null, 'cell') : undefined,
       cell: (i, bare) => {
         const l = lineOf(i)
         if (l?.tracking !== 'lot') return null
@@ -236,7 +239,7 @@ function Fields({ order, doc, onCreated, ro, initial }: Props & { ro: boolean; i
       key: 'serial',
       header: t('sales.on_hand.serial'),
       width: 176,
-      value: (l) => l.serial_code ?? '',
+      value: doc?.lines.some((l) => l.serial_code) ? (l) => code.render(l.serial_code ?? null, 'cell') : undefined,
       cell: (i, bare) => {
         const l = lineOf(i)
         if (l?.tracking !== 'serial') return null
@@ -258,7 +261,7 @@ function Fields({ order, doc, onCreated, ro, initial }: Props & { ro: boolean; i
       numeric: true,
       required: true,
       width: 112,
-      value: (l) => `${formatDecimal(l.quantity, 3)} ${l.unit}`,
+      value: (l) => quantity.render({ value: l.quantity, unit: l.unit }, 'cell'),
       cell: (i, bare) => <DecimalField name={`lines.${i}.quantity`} label={t('sales.line.quantity', { n: i + 1 })} bare={bare} required scale={3} />,
     },
   ]
@@ -275,7 +278,7 @@ function Fields({ order, doc, onCreated, ro, initial }: Props & { ro: boolean; i
       )}
       <FormSection title={t('sales.delivery.section.general')} description={t('sales.delivery.section.general_hint')} icon={IconTruckDelivery}>
         <DateField name="date" label={t('sales.delivery.date')} required readOnly={ro} />
-        <SelectField name="warehouse_id" label={t('sales.delivery.warehouse')} required readOnly={ro} data={warehouses} onChange={(v) => void changeWarehouse(v)} />
+        <SelectField name="warehouse_id" label={t('sales.delivery.warehouse')} required readOnly={ro} read={doc && warehouseDef.as('reference').render({ code: doc.warehouse_code, name: doc.warehouse_name }, 'detail')} data={warehouses} onChange={(v) => void changeWarehouse(v)} />
         <TextField name="note" label={t('sales.delivery.note')} multiline maxLength={2000} readOnly={ro} />
       </FormSection>
       <FormSection

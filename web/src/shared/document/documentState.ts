@@ -1,20 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { api, unwrap } from '@/shared/api/core'
-import type { StateData } from '@/shared/ui/value'
+import type { StateData, StateLook } from '@/shared/ui/value'
 import { defineState } from '@/shared/value'
 import { tone, type DocStatus } from './DocumentStatus'
 import { documentKeys } from './keys'
 
-// defineDocumentState declares a document type's status for its lists; posted is the i18n key of the
-// type's own word for it ("Đã xác nhận").
-export const defineDocumentState = ({ posted = 'shared.document.status.posted' }: { posted?: string } = {}) =>
-  defineState<DocStatus>({
-    draft: { label: 'shared.document.status.draft', tone: tone.draft },
-    pending_approval: { label: 'shared.document.status.pending_approval', tone: tone.pending_approval, waits: true, mine: 'shared.document.status.awaiting_me' },
-    posted: { label: posted, tone: tone.posted },
-    cancelled: { label: 'shared.document.status.cancelled', tone: tone.cancelled },
-  })
+// documentLooks is how each status of a document reads; posted is the i18n key of the type's own word
+// for it ("Đã xác nhận"). A type whose posted documents go further adds those states to them.
+export const documentLooks = (posted = 'shared.document.status.posted'): Record<DocStatus, StateLook> => ({
+  draft: { label: 'shared.document.status.draft', tone: tone.draft },
+  pending_approval: { label: 'shared.document.status.pending_approval', tone: tone.pending_approval, waits: true, mine: 'shared.document.status.awaiting_me' },
+  posted: { label: posted, tone: tone.posted },
+  cancelled: { label: 'shared.document.status.cancelled', tone: tone.cancelled },
+})
+
+// defineDocumentState declares a document type's status for its lists.
+export const defineDocumentState = ({ posted }: { posted?: string } = {}) => defineState<DocStatus>(documentLooks(posted))
 
 // What each document waiting for the viewer asks of them, by document id.
 export type Awaiting = ReadonlyMap<number, string>

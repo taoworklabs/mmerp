@@ -1,4 +1,4 @@
-import { Anchor, Combobox, DateInput, NumberInput, PasswordInput, Select, Textarea, TextInput } from '@mmerp/ui'
+import { Combobox, DateInput, NumberInput, PasswordInput, Select, Textarea, TextInput } from '@mmerp/ui'
 import { IconCalendar } from '@tabler/icons-react'
 import type { ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +6,7 @@ import { calendarLocale, formatDate, formatMoney, formatNumber } from '@/shared/
 import { OrgUnitSelect, SensitiveValue, type Option } from '@/shared/ui/form'
 import { parseDate, useClearing, useNothingFound } from '@/shared/ui/form/fields'
 import { icon } from '@/shared/ui/theme'
+import { email as emailValue, phone as phoneValue } from '@/shared/value'
 import type { EditorProps, FieldKind } from './fields'
 
 type Text = string | null | undefined
@@ -204,14 +205,14 @@ export const kinds = {
   }),
   phone: <V extends Text>(): FieldKind<V> => ({
     short: true,
-    display: (v) => <Anchor href={`tel:${String(v).replace(/\s/g, '')}`}>{v}</Anchor>,
+    display: (v) => phoneValue.render(v ?? null, 'detail'),
     Editor: editor<V>(TextEditor),
     options: { type: 'tel', maxLength: 50, autoComplete: 'tel' },
     normalize: trimmed,
     check: (v, t) => (v && !phone.test(v) ? t('shared.detail.invalid_phone') : null),
   }),
   email: <V extends Text>(): FieldKind<V> => ({
-    display: (v) => <Anchor href={`mailto:${v}`}>{v}</Anchor>,
+    display: (v) => emailValue.render(v ?? null, 'detail'),
     Editor: editor<V>(TextEditor),
     options: { type: 'email', maxLength: 200, autoComplete: 'email' },
     normalize: trimmed,

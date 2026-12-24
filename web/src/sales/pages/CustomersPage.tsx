@@ -4,16 +4,18 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type CustomerListItem, type CustomerSort } from '@/shared/api/sales'
-import { type Column } from '@/shared/ui/DataTable'
+import type { ListColumn } from '@/shared/ui/listView'
+import { orgUnit, partner as customer } from '@/shared/master'
+import { code, phone, valueColumn } from '@/shared/value'
 import { FilterChip, SearchInput } from '@/shared/ui/form'
 import { ListPage } from '@/shared/ui/page'
 import { useListView } from '@/shared/ui/ListView'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
 import { usePartnerFilter } from '../components/partyFilters'
-import { CustomerStatus } from '../components/CustomerStatus'
 import { useCustomerActions } from '../hooks/useSales'
 import { salesKeys } from '../keys'
+import { customerState } from '../values'
 
 // Every sort the API offers; `satisfies` fails tsc if the API drops one.
 const sorts = ['code', '-code', 'name', '-name'] as const satisfies readonly CustomerSort[]
@@ -46,13 +48,13 @@ export function CustomersPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<CustomerListItem>[] = [
-    { key: 'name', header: t('sales.customer.full_name'), role: 'title', sortable: true, render: (c) => c.name },
-    { key: 'code', header: t('sales.customer.code'), role: 'meta', kind: 'code', sortable: true, render: (c) => c.code },
-    { key: 'tax_code', header: t('sales.customer.tax_code'), role: 'hidden', kind: 'code', render: (c) => c.tax_code ?? '' },
-    { key: 'phone', header: t('sales.customer.phone'), role: 'hidden', kind: 'code', render: (c) => c.phone ?? '' },
-    { key: 'org_unit', header: t('sales.customer.org_unit'), role: 'meta', render: (c) => c.org_unit_name },
-    { key: 'active', header: t('sales.customer.status'), role: 'status', kind: 'status', render: (c) => <CustomerStatus active={c.active} /> },
+  const columns: ListColumn<CustomerListItem>[] = [
+    valueColumn(customer.as('primary'), { key: 'name', header: t('sales.customer.full_name'), role: 'title', sortable: true, value: (c) => ({ id: c.id, name: c.name }) }),
+    valueColumn(code, { key: 'code', header: t('sales.customer.code'), role: 'meta', sortable: true, value: (c) => c.code }),
+    valueColumn(code, { key: 'tax_code', header: t('sales.customer.tax_code'), role: 'hidden', value: (c) => c.tax_code }),
+    valueColumn(phone, { key: 'phone', header: t('sales.customer.phone'), role: 'hidden', value: (c) => c.phone }),
+    valueColumn(orgUnit.as('reference'), { key: 'org_unit', header: t('sales.customer.org_unit'), role: 'meta', value: (c) => ({ name: c.org_unit_name }) }),
+    valueColumn(customerState, { key: 'active', header: t('sales.customer.status'), role: 'status', value: (c) => c.active }),
   ]
   const view = useListView('sales.customers', columns)
 

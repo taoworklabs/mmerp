@@ -1,5 +1,4 @@
-import type { InvoiceLineInput, InvoiceOptions, PaymentState } from '@/shared/api/sales'
-import type { StatusTone } from '@/shared/ui/StatusBadge'
+import type { InvoiceLineInput, InvoiceOptions } from '@/shared/api/sales'
 import { addQuantities } from './deliveryLines'
 
 const nothing = /^0+(\.0+)?$/
@@ -13,12 +12,4 @@ export function withOwnInvoiceLines(options: InvoiceOptions, own: InvoiceLineInp
   const taken = new Map<number, string>()
   for (const l of own) taken.set(l.order_position, addQuantities(taken.get(l.order_position) ?? '0', l.quantity))
   return { ...options, lines: options.lines.map((l) => ({ ...l, remaining: addQuantities(l.remaining, taken.get(l.order_position) ?? '0') })) }
-}
-
-// paymentStateBadge: how much of an invoice has been received.
-export function paymentStateBadge(state: PaymentState | undefined): { tone: StatusTone; label: string } | null {
-  if (state === 'unpaid') return { tone: 'neutral', label: 'sales.payment_state.unpaid' }
-  if (state === 'partial') return { tone: 'info', label: 'sales.payment_state.partial' }
-  if (state === 'paid') return { tone: 'success', label: 'sales.payment_state.paid' }
-  return null
 }

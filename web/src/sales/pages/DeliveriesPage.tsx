@@ -2,9 +2,11 @@ import { IconReceipt } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type DeliveryListItem, type DeliverySort } from '@/shared/api/sales'
-import { DocumentStatus, DocumentStatusFilter, type DocStatus } from '@/shared/document'
+import { DocumentStatusFilter, useStatusColumn, type DocStatus } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
-import type { Column } from '@/shared/ui/DataTable'
+import { docNumber, warehouse } from '@/shared/master'
+import { valueColumn } from '@/shared/value'
+import type { ListColumn } from '@/shared/ui/listView'
 import { FilterChip, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
 import { ListPage } from '@/shared/ui/page'
@@ -49,12 +51,13 @@ export function DeliveriesPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<DeliveryListItem>[] = [
-    { key: 'number', header: t('sales.doc.number'), role: 'title', kind: 'code', sortable: true, render: (d) => d.number },
+  const statusColumn = useStatusColumn<DeliveryListItem>(deliveryDocType)
+  const columns: ListColumn<DeliveryListItem>[] = [
+    valueColumn(docNumber.as('primary'), { key: 'number', header: t('sales.doc.number'), role: 'title', sortable: true, value: (d) => ({ id: d.id, code: d.number }) }),
     { key: 'date', header: t('sales.delivery.date'), role: 'meta', kind: 'date', sortable: true, render: (d) => formatDate(d.date) },
-    { key: 'order', header: t('sales.delivery.order'), role: 'meta', kind: 'code', render: (d) => d.order_number },
-    { key: 'warehouse', header: t('sales.delivery.warehouse'), role: 'meta', render: (d) => d.warehouse_name },
-    { key: 'status', header: t('sales.doc.status'), role: 'status', kind: 'status', render: (d) => <DocumentStatus docType={deliveryDocType} status={d.status} /> },
+    valueColumn(docNumber.as('reference'), { key: 'order', header: t('sales.delivery.order'), role: 'meta', value: (d) => ({ id: d.order_id, code: d.order_number }) }),
+    valueColumn(warehouse.as('reference'), { key: 'warehouse', header: t('sales.delivery.warehouse'), role: 'meta', value: (d) => ({ name: d.warehouse_name }) }),
+    statusColumn,
   ]
   const view = useListView('sales.deliveries', columns)
 

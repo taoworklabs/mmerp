@@ -201,13 +201,15 @@ export function SelectField(
     renderOption?: (o: Option) => ReactNode
     loading?: boolean
     nothingFound?: ReactNode
+    // How the saved value reads once the document is no longer edited, when that is not its option's label.
+    read?: ReactNode
   },
 ) {
   const { t } = useTranslation()
   const clearing = useClearing(props.clearable, props.label)
   const emptyText = useNothingFound(props.data)
   const { field, common, place, text } = useField(props)
-  if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{optionLabel(props.data, field.value)}</ReadValue>)
+  if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{(field.value && props.read) || optionLabel(props.data, field.value)}</ReadValue>)
   const shared = {
     ...common,
     data: props.data,
