@@ -157,7 +157,7 @@ function Authorisations({
   const reason = (p: PITAuthorisationPerson) => {
     const reasons: (PITAuthorisationPerson['reasons'][number] | 'arrival')[] = [...p.reasons]
     if (picked.has(p.employee_id) && !barred(p) && entry(p).arrived_month !== null) reasons.push('arrival')
-    if (reasons.length === 0 && !p.unsettled) return '–'
+    if (reasons.length === 0 && !p.unsettled) return ''
     return (
       <Stack gap="xs">
         {p.unsettled && (
@@ -209,7 +209,7 @@ function Authorisations({
       role: 'meta',
       render: (p) => {
         const value = entry(p).other_income
-        if (!editing(p)) return value ? t(`hrm.pit_authorisations.other_income.${value}`) : '–'
+        if (!editing(p)) return value ? t(`hrm.pit_authorisations.other_income.${value}`) : ''
         return (
           <RowSelect
             label={t('hrm.pit_authorisations.other_income_of', { name: p.full_name })}
@@ -227,7 +227,7 @@ function Authorisations({
       role: 'meta',
       render: (p) => {
         const month = entry(p).arrived_month
-        if (!editing(p)) return month ? t('hrm.pit_authorisations.arrived_month', { month }) : '–'
+        if (!editing(p)) return month ? t('hrm.pit_authorisations.arrived_month', { month }) : ''
         return (
           <RowSelect
             label={t('hrm.pit_authorisations.arrived_of', { name: p.full_name })}

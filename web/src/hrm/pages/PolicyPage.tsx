@@ -66,7 +66,7 @@ export function PolicyPage() {
               key: 'next',
               header: t('hrm.policy.next'),
               role: 'meta',
-              render: (r) => (r.next ? t('hrm.policy.next_value', { value: contentText(t, r.next.kind, r.next.content), date: formatDate(r.next.effective_from) }) : '–'),
+              render: (r) => (r.next ? t('hrm.policy.next_value', { value: contentText(t, r.next.kind, r.next.content), date: formatDate(r.next.effective_from) }) : ''),
             },
             valueColumn(policySource, { key: 'source', header: t('hrm.policy.source'), role: 'status', value: (r) => (r.current ? { state: r.current.source } : null) }),
           ]

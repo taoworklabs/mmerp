@@ -64,8 +64,8 @@ export function PolicyValuePage() {
   const columns: Column<PolicyValue>[] = [
     { key: 'from', header: t('hrm.policy.effective_from'), role: 'title', kind: 'date', render: (v) => formatDate(v.effective_from) },
     { key: 'value', header: t('hrm.policy.value'), role: 'meta', render: (v) => text(v.content) },
-    { key: 'bundle', header: t('hrm.policy.bundle_value'), role: 'meta', render: (v) => (v.source === 'bundle' ? '–' : text(v.bundle)) },
-    { key: 'basis', header: t('hrm.policy.basis'), role: 'meta', render: (v) => v.basis ?? '–' },
+    { key: 'bundle', header: t('hrm.policy.bundle_value'), role: 'meta', render: (v) => (v.source === 'bundle' ? '' : text(v.bundle)) },
+    { key: 'basis', header: t('hrm.policy.basis'), role: 'meta', render: (v) => v.basis ?? '' },
     valueColumn(policySource, { key: 'source', header: t('hrm.policy.source'), role: 'status', value: (v) => ({ state: v.source }) }),
   ]
   return (
@@ -208,15 +208,15 @@ function History({ valueKey, kind }: { valueKey: string; kind: PolicyKind }) {
     queryKey: hrmKeys.policy.history(valueKey),
     queryFn: async () => (await unwrap(api.GET('/hrm/policy/values/{key}/history', { params: { path: { key: valueKey } } }))).items,
   })
-  const who = (name: string | null, at: string | null) => (at ? t('hrm.policy.by_at', { name: name ?? t('hrm.policy.unknown_person'), at: formatDateTime(at, me.timezone) }) : '–')
+  const who = (name: string | null, at: string | null) => (at ? t('hrm.policy.by_at', { name: name ?? t('hrm.policy.unknown_person'), at: formatDateTime(at, me.timezone) }) : '')
   const columns: Column<PolicyChange>[] = [
     { key: 'from', header: t('hrm.policy.effective_from'), role: 'title', kind: 'date', render: (c) => formatDate(c.effective_from) },
     { key: 'kind', header: t('hrm.policy.kind'), role: 'meta', render: (c) => t(`hrm.policy.kind.${c.kind ?? 'none'}`) },
     { key: 'value', header: t('hrm.policy.value'), role: 'meta', render: (c) => (c.content ? contentText(t, kind, c.content) : t('hrm.policy.return_value')) },
-    { key: 'document', header: t('hrm.policy.basis'), role: 'meta', render: (c) => c.document ?? '–' },
+    { key: 'document', header: t('hrm.policy.basis'), role: 'meta', render: (c) => c.document ?? '' },
     { key: 'by', header: t('hrm.policy.proposed_by'), role: 'meta', render: (c) => who(c.created_by, c.created_at) },
     { key: 'decided', header: t('hrm.policy.decided_by'), role: 'meta', render: (c) => who(c.decided_by, c.decided_at) },
-    { key: 'note', header: t('hrm.policy.reason'), role: 'meta', render: (c) => c.decision_note ?? c.note ?? '–' },
+    { key: 'note', header: t('hrm.policy.reason'), role: 'meta', render: (c) => c.decision_note ?? c.note ?? '' },
     valueColumn(policyChangeState, { key: 'status', header: t('hrm.policy.status'), role: 'status', value: (c) => ({ state: c.status }) }),
   ]
   return (

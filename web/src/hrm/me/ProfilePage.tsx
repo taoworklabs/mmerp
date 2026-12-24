@@ -1,5 +1,6 @@
 import { FieldList, Stack } from '@mmerp/ui'
 import { useQuery } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap } from '@/shared/api/hrm'
 import { formatDate } from '@/shared/i18n'
@@ -7,6 +8,7 @@ import { orgUnit } from '@/shared/master'
 import { Page } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { Section } from '@/shared/ui/Section'
+import { Unavailable } from '@/shared/ui/value'
 import { code, email, phone } from '@/shared/value'
 import { hrmKeys } from '../keys'
 import { employee } from '../values'
@@ -19,8 +21,8 @@ export function ProfilePage() {
     <Page title={t('hrm.me.profile.title')} description={t('hrm.me.profile.description')} centered>
       <QueryView query={q}>
         {(p) => {
-          const dash = '–'
-          const date = (d: string | null) => (d ? formatDate(d) : dash)
+          const dash = <Unavailable why="absent" />
+          const date = (d: string | null): ReactNode => (d ? formatDate(d) : dash)
           return (
             <Stack gap="lg">
               <Section title={t('hrm.me.profile.general')}>
@@ -52,7 +54,7 @@ export function ProfilePage() {
                     rows={[
                       [t('hrm.contract.field.contract_type'), p.contract.type_name],
                       [t('hrm.contract.field.start_date'), formatDate(p.contract.start_date)],
-                      [t('hrm.contract.field.end_date'), date(p.contract.end_date)],
+                      [t('hrm.contract.field.end_date'), p.contract.end_date ? formatDate(p.contract.end_date) : t('hrm.contract.no_end')],
                     ]}
                   />
                 </Section>

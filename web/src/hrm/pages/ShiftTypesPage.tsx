@@ -39,7 +39,7 @@ export function ShiftTypesPage() {
       key: 'break',
       header: t('hrm.shift_type.break'),
       role: 'meta',
-      render: (x) => (x.break_start ? t('hrm.shift_type.break_value', { start: x.break_start, minutes: x.break_minutes }) : '–'),
+      render: (x) => (x.break_start ? t('hrm.shift_type.break_value', { start: x.break_start, minutes: x.break_minutes }) : ''),
     },
     { key: 'grace', header: t('hrm.shift_type.grace'), role: 'meta', render: (x) => t('hrm.shift_type.grace_value', { late: x.late_grace_minutes, early: x.early_grace_minutes }) },
     valueColumn(shiftTypeState, { key: 'active', header: t('hrm.shift_type.active'), role: 'status', value: (x) => x.active }),

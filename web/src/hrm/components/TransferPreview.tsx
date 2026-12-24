@@ -4,6 +4,7 @@ import type { Transfer } from '@/shared/api/hrm'
 import { DocumentPreview } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
 import { orgUnit } from '@/shared/master'
+import { Unavailable } from '@/shared/ui/value'
 import { useTransfer } from '../hooks/useTransfer'
 import { transferDocType } from '../keys'
 import { employee, employeeOf } from '../values'
@@ -35,7 +36,7 @@ export default function TransferPreview({ id }: { id: number }) {
         [t('hrm.transfer.employee'), employee.as('reference').render(employeeOf(x), 'detail')],
         [t('hrm.transfer.date'), formatDate(x.effective_date)],
         [t('hrm.transfer.org_unit'), change(x, 'org_unit_name', unit)],
-        [t('hrm.transfer.job_title'), change(x, 'job_title_name', (p) => p.job_title_name ?? '–')],
+        [t('hrm.transfer.job_title'), change(x, 'job_title_name', (p) => p.job_title_name ?? <Unavailable why="absent" />)],
         [t('hrm.transfer.manager'), change(x, 'manager_code', manager)],
         !!x.reason && [t('hrm.transfer.reason'), x.reason],
       ]}

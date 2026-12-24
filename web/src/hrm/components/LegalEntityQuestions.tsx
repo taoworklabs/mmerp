@@ -72,7 +72,7 @@ function QuestionSection({ question: q, edit }: { question: LegalEntityQuestion;
       role: 'meta',
       render: (e) => {
         const a = e.answers[0]
-        if (!a) return e.known ? '–' : <Text size="sm">{t('hrm.question.unknown')}</Text>
+        if (!a) return e.known ? '' : <Text size="sm">{t('hrm.question.unknown')}</Text>
         return (
           <Stack gap="xs">
             <span>{text.option(a.option)}</span>
@@ -91,13 +91,13 @@ function QuestionSection({ question: q, edit }: { question: LegalEntityQuestion;
         )
       },
     },
-    { key: 'from', header: t('hrm.question.from'), role: 'meta', render: (e) => (e.answers[0] ? month(e.answers[0].from) : '–') },
-    { key: 'basis', header: t('hrm.question.answer_basis'), role: 'meta', render: (e) => e.answers[0]?.basis ?? '–' },
+    { key: 'from', header: t('hrm.question.from'), role: 'meta', render: (e) => (e.answers[0] ? month(e.answers[0].from) : '') },
+    { key: 'basis', header: t('hrm.question.answer_basis'), role: 'meta', render: (e) => e.answers[0]?.basis ?? '' },
     {
       key: 'by',
       header: t('hrm.question.confirmed_by'),
       role: 'meta',
-      render: (e) => (e.answers[0] ? t('hrm.question.by_at', { name: e.answers[0].confirmed_by, at: formatDateTime(e.answers[0].confirmed_at, me.timezone) }) : '–'),
+      render: (e) => (e.answers[0] ? t('hrm.question.by_at', { name: e.answers[0].confirmed_by, at: formatDateTime(e.answers[0].confirmed_at, me.timezone) }) : ''),
     },
   ]
   // Someone else may have answered since: what is listed is read again either way.
