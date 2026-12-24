@@ -1,4 +1,4 @@
-import { Group } from '@mmerp/ui'
+import { Group, Text } from '@mmerp/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -9,7 +9,6 @@ import { type Column } from '@/shared/ui/DataTable'
 import { Form, FormActions, SelectField } from '@/shared/ui/form'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { valueColumn } from '@/shared/value'
 import { kindLabel } from '../balance'
 import { accountOptions, asList, useAccounts } from '../hooks/useAccounting'
@@ -37,7 +36,7 @@ export function RulesPage() {
       render: (r) => (
         <Group gap="xs" wrap={false}>
           {kindLabel(t, r.kind)}
-          {r.by_partner && <StatusBadge tone="info">{t('accounting.rule.by_partner')}</StatusBadge>}
+          {r.by_partner && <Text render={<span />} size="sm" tone="dimmed" weight={400}>· {t('accounting.rule.by_partner')}</Text>}
         </Group>
       ),
     },

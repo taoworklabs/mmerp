@@ -67,7 +67,7 @@ All of them live in the `@mmerp/ui` tokens. Area code uses only token names or `
 | `info` | Blue, same as `primary` | Neutral information |
 | `discovery` | Purple `#964AC0` | Marks something new or in beta; nothing else |
 
-Each colour is a ten-step scale in the `@mmerp/ui` tokens. Alerts and selected items use its palest step behind and its step 7 for text; badges use step 1 behind (neutral: step 2) and step 8 for text, so statuses stand out in a column of rows. The kit's components apply it.
+Each colour is a ten-step scale in the `@mmerp/ui` tokens. Alerts and selected items use its palest step behind and its step 7 for text; badges use step 0 behind (neutral: step 1), an edge at step 2 (neutral: step 4) and step 8 for text, so statuses stand out in a column of rows. The kit's components apply it.
 
 Body text must have a contrast ratio of at least 4.5:1 against its background. Colour is never the only signal: a status always comes with text, an error always comes with text and an icon.
 

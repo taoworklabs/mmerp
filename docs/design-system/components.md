@@ -96,6 +96,14 @@ A document's list takes its status column from `useStatusColumn(docType)` (`shar
 
 A `StatusBadge` of an area's own is left for a mark that is no state (the default warehouse, what is left in stock).
 
+What a badge is for, after Atlassian's [lozenge](https://atlassian.design/components/lozenge/usage):
+
+- Only what changes what someone does or how they read the record: a state, a permission, something short or due. What merely sorts a record (an account tracked by partner, a type) is quiet text after the name ("· Theo đối tác"), never a badge.
+- The tone is the meaning: `neutral` a draft, a default, something no longer used; `info` under way; `success` done, approved, in use; `warning` waits for someone or is about to be due; `danger` failed, refused, blocked or cancelled; `discovery` something new.
+- One to three words, in sentence case. A longer one is cut with "…" where there is no room, and what is cut cannot be read, so shorten the words first.
+- An icon only for a warning or a meaning everyone knows; the words say it all without the colour or the icon.
+- It does nothing when pressed. Where it opens something (the approval's steps), a chevron beside it says so.
+
 A document list filters by status with `DocumentStatusFilter` (`shared/document`). Any other status label outside the badge comes from `useStatusLabel()` (`shared/document`): `label(docType, status)`, with the same `docType` the area passes to `DocumentStatus` (its record type, e.g. `docTypeOf(kind)` in sales).
 
 ```tsx
