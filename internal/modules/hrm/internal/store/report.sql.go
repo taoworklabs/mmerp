@@ -117,13 +117,16 @@ WITH RECURSIVE pays AS (
     SELECT DISTINCT v.root FROM every v JOIN hrm.pit_authorisations a ON a.employee_id = v.id
     WHERE a.year = $2::int AND a.legal_entity_id <> $1::bigint
 ), profile AS (
-    SELECT v.root, e.id, e.hire_date <= $3::date AND (e.termination_date IS NULL OR e.termination_date >= $3::date) AS employed
+    -- A last day still to come is told only to who may view terminations at the unit; to anyone
+    -- else the person stays.
+    SELECT v.root, e.id, e.hire_date <= $3::date AND (e.termination_date IS NULL OR e.termination_date >= $3::date
+      OR e.termination_date >= $4::date AND NOT coalesce($5::bool OR e.org_unit_id = ANY($6::bigint[]), false)) AS employed
     FROM every v JOIN hrm.employees e ON e.id = v.id
 ), contract AS (
     SELECT p.root, d.legal_entity_id = $1::bigint AS here,
       p.employed AND (c.end_date IS NULL OR c.end_date >= $3::date) AS current,
       c.start_date <= make_date($2::int, 12, 31) AND (c.end_date IS NULL OR c.end_date >= make_date($2::int, 1, 1)) AS in_year,
-      c.end_date IS NULL OR c.end_date + 1 >= c.start_date + make_interval(months => $4::int) AS long
+      c.end_date IS NULL OR c.end_date + 1 >= c.start_date + make_interval(months => $7::int) AS long
     FROM profile p JOIN hrm.contracts c ON c.employee_id = p.id AND c.parent_id IS NULL AND c.start_date <= $3::date
       JOIN record.documents d ON d.id = c.id AND d.status = 'posted'
 ), fact AS (
@@ -149,6 +152,9 @@ type PITPeopleParams struct {
 	LegalEntityID  int64
 	Year           int32
 	FinalisedOn    pgtype.Date
+	Today          pgtype.Date
+	AllUnits       bool
+	Units          []int64
 	ContractMonths int32
 }
 
@@ -183,6 +189,9 @@ func (q *Queries) PITPeople(ctx context.Context, arg PITPeopleParams) ([]PITPeop
 		arg.LegalEntityID,
 		arg.Year,
 		arg.FinalisedOn,
+		arg.Today,
+		arg.AllUnits,
+		arg.Units,
 		arg.ContractMonths,
 	)
 	if err != nil {
