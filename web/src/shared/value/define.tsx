@@ -1,5 +1,5 @@
 import type { ColumnKind } from '@mmerp/ui'
-import { CodeValue, ContactValue, EntityValue, StateValue, whenPresent, type EntityData, type EntityLink, type EntityRole, type Identity, type Render, type StateData, type StateLook } from '@/shared/ui/value'
+import { CodeValue, ContactValue, EntityValue, MoneyValue, ProgressValue, StateValue, whenPresent, type EntityData, type EntityLink, type EntityRole, type Identity, type MoneyData, type Render, type Stage, type StateData, type StateLook } from '@/shared/ui/value'
 
 // ValueDef is what a kind of value is, said once; pages pass it values and never choose a look.
 export type ValueDef<V> = {
@@ -18,7 +18,7 @@ export type EntityDef = {
 export function defineEntity({ identity, nature, link }: { identity: Identity; nature?: 'person'; link?: EntityLink }): EntityDef {
   return {
     as: (role) => ({
-      kind: nature === 'person' ? 'person' : 'text',
+      kind: nature === 'person' ? 'person' : identity === 'code-only' ? 'code' : 'text',
       render: (value, place) => whenPresent(value, (v) => <EntityValue value={v} place={place} role={role} identity={identity} nature={nature} link={link} />),
     }),
   }
@@ -41,6 +41,18 @@ export function defineState<S extends string = never>(looks: Looks<NoInfer<S>>):
         return look ? <StateValue look={look} value={v} place={place} /> : null
       }),
   }
+}
+
+// defineProgress declares something that comes in stages. what is the i18n key of its name;
+// notApplicable the one said of a record that has none of it (an order of services has nothing to deliver).
+export function defineProgress({ what, notApplicable }: { what: string; notApplicable?: string }): ValueDef<Stage> {
+  return { kind: 'status', render: (value, place) => <ProgressValue value={value} place={place} what={what} notApplicable={notApplicable} /> }
+}
+
+// defineMoney declares an amount. unit 'column': the heading names the currency, so a cell leaves it
+// out; 'row': it differs by record.
+export function defineMoney({ unit }: { unit: 'column' | 'row' }): ValueDef<MoneyData> {
+  return { kind: 'number', render: (value, place) => whenPresent(value, (v) => <MoneyValue value={v} bare={unit === 'column' && place === 'cell'} />) }
 }
 
 export const phone: ValueDef<string> = { kind: 'code', render: (value, place) => whenPresent(value, (v) => <ContactValue kind="phone" value={v} place={place} />) }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DeliveryOptions } from '@/shared/api/sales'
-import { addQuantities, deliveryStateBadge, isShort, linesFromOptions, withOwnLines } from './deliveryLines'
+import { addQuantities, isShort, linesFromOptions, withOwnLines } from './deliveryLines'
 
 type Line = DeliveryOptions['lines'][number]
 const line = (l: Partial<Line>): Line => ({
@@ -77,15 +77,5 @@ describe('isShort', () => {
   it('is never short on a quantity that is not a number yet', () => {
     expect(isShort('1', '')).toBe(false)
     expect(isShort('1', '1e21')).toBe(false)
-  })
-})
-
-describe('deliveryStateBadge', () => {
-  it('shows only a partial or full delivery', () => {
-    expect(deliveryStateBadge('partial')).toEqual({ tone: 'info', label: 'sales.order.delivery_state.partial' })
-    expect(deliveryStateBadge('full')).toEqual({ tone: 'success', label: 'sales.order.delivery_state.full' })
-    expect(deliveryStateBadge('none')).toBeNull()
-    expect(deliveryStateBadge('not_applicable')).toBeNull()
-    expect(deliveryStateBadge(undefined)).toBeNull()
   })
 })

@@ -44,6 +44,9 @@ export async function as(browser: Browser, login: string, url: string, viewport?
 // status reads the badge in the page header: the activity below still lists earlier statuses.
 export const status = (page: Page, text: string) => expect(page.getByRole('main').locator('[data-page-header]').getByText(text, { exact: true })).toBeVisible()
 
+// progress waits for an order's page to say how far something has come: progress(page, 'Giao hàng: Đủ').
+export const progress = (page: Page, text: string) => expect(page.getByRole('group', { name: 'Tiến độ đơn hàng' })).toContainText(text.replace(': ', ':'))
+
 // openApproval shows the approval's steps, behind the status badge of a document's page; the "…" menu
 // beside it is a popup too, and shows first while the approval loads.
 export const openApproval = (page: Page) => page.getByRole('main').locator('[data-page-header] button[aria-haspopup="dialog"]').first().hover()

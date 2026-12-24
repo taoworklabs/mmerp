@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { InvoiceOptions } from '@/shared/api/sales'
-import { invoiceLinesFromOptions, invoiceStateBadge, paymentStateBadge, withOwnInvoiceLines } from './invoiceLines'
+import { invoiceLinesFromOptions, paymentStateBadge, withOwnInvoiceLines } from './invoiceLines'
 
 type Line = InvoiceOptions['lines'][number]
 const line = (l: Partial<Line>): Line => ({
@@ -35,11 +35,6 @@ describe('withOwnInvoiceLines', () => {
 })
 
 describe('badges', () => {
-  it('shows invoice progress only once something is billed', () => {
-    expect(invoiceStateBadge('none')).toBeNull()
-    expect(invoiceStateBadge('partial')?.tone).toBe('info')
-    expect(invoiceStateBadge('full')?.tone).toBe('success')
-  })
   it('shows payment progress', () => {
     expect(paymentStateBadge('unpaid')?.tone).toBe('neutral')
     expect(paymentStateBadge('partial')?.tone).toBe('info')

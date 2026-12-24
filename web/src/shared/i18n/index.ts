@@ -126,6 +126,14 @@ export function formatMoney(n: number): string {
   return new Intl.NumberFormat(intlLocale(i18n.language), { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(n)
 }
 
+// formatAmount shows an amount given in its currency's smallest unit, without the currency: 1.250,50
+// for 125050 US cents, 1.250 for 1250 đồng.
+export function formatAmount(minor: number, currency: string): string {
+  const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 0
+  // || 0: Intl writes a negative zero as "-0".
+  return new Intl.NumberFormat(intlLocale(i18n.language), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(minor / 10 ** digits || 0)
+}
+
 // formatMonth names a month (YYYY-MM) in the user's language, for headers and sentences:
 // tháng 03, 2026 in vi, 03/2026 in en. Where months line up (tables, chips) use formatMonthShort.
 export function formatMonth(ym: string | null | undefined): string {

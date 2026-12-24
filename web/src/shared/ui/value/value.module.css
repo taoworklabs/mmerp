@@ -90,3 +90,27 @@ td:not([data-fit]) .entity[data-place='cell'] .cut,
     opacity: 1;
   }
 }
+
+.progress,
+.stage {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mmerp-space-xxs);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* The column's heading says it. */
+td .progress[data-place='cell'] .what {
+  display: none;
+}
+
+/* A phone's card has no room for a line that only says there is nothing. */
+[role='listitem'] .progress[data-absent] {
+  display: none;
+}
+
+.figure {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

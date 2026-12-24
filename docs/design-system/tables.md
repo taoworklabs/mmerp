@@ -82,18 +82,18 @@ Every column has a `kind`, what it holds (`text`, the default, is left out); `Da
 | `code` | Document numbers, employee or customer codes, logins, tax codes, phones | `dimmed`, tabular figures | One line |
 | `date` | Dates, periods, months (`formatDate`, `formatMonthShort`: 08/2026), date and time | `dimmed`, tabular figures | One line |
 | `number` | Quantities, money, rates | Right-aligned, tabular figures; money in minor units through `formatNumber`, the unit in the header ("Đơn giá (đ)") | One line |
-| `status` | `DocumentStatus`, `StatusBadge`, a `defineState` column | The badge, or a dot and text | One line |
+| `status` | `DocumentStatus`, `StatusBadge`, a `defineState` or `defineProgress` column | The badge, a dot and text, or a ring and text | One line |
 
 Spare room goes to every column in proportion to its content, so the gaps between columns stay even.
 
 | Column | Rule |
 | --- | --- |
 | Identifier | First, `role: 'title'`, sticky on horizontal scroll (its edge rule shows only then), never wraps, links the row (`href`); weight 500 in the main text colour whatever its kind (`code` for a number, `person` for a name), linked or not. Spare room is shared by every column in proportion to its content, so the gaps stay even |
-| Status | Last before the menu, `role: 'status'`, `kind: 'status'`: the document status (`DocumentStatus`), with any module progress badge beside it in the same cell (`<Group gap="xs" wrap="nowrap">`, see `sales/pages/DocsPage.tsx`) |
+| Status | Last before the menu, `role: 'status'`, `kind: 'status'`: the document status (`DocumentStatus`), or its `defineDocumentState` definition with `documentStateOf`, which says "Chờ bạn duyệt" to who has it in their approvals inbox. Module progress (delivery, payment) has columns of its own (`defineProgress`), as in `sales/components/docColumns.tsx`; lists not yet moved keep a progress badge beside the status |
 | Results (net pay, total) | Last of the figures, `strong: true` |
 
-- A zero in a `number` column and an empty cell show "–" in `dimmed` (a total row leaves an empty cell blank), so the eye stops on cells that hold something; render `''`, never a dash of your own. A width the user dragged wins over the kind's.
-- A column of people, records, states or contacts comes from its definition: `valueColumn(employee.as('primary'), { …, value: (row) => … })` (`components.md`).
+- A zero in a `number` column and an empty cell show "–" in `dimmed` (a total row leaves an empty cell blank), so the eye stops on cells that hold something; render `''`, never a dash of your own. A `defineMoney` column shows zero as a dimmed "0": it is a value, and only a missing one is "–". A width the user dragged wins over the kind's.
+- A column of people, records, states, progress, money or contacts comes from its definition: `valueColumn(employee.as('primary'), { …, value: (row) => … })` (`components.md`).
 - A phone or an email is written out, to be read, selected and copied; its copy button shows on hover or focus. Ending a selection does not open the row.
 - A department is its name; when another in sight has the same one, its parent follows (`sharedNames`).
 - `optional: true` leaves a column out until the user turns it on under "Cột": for what is useful but would make the list scroll sideways at 1280px.

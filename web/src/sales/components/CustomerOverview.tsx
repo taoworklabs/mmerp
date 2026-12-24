@@ -202,7 +202,7 @@ function CustomerDocs({ customer, kind }: { customer: number; kind: Kind }) {
   const { t } = useTranslation()
   const [paging, setPaging] = useState({ page: 1, pageSize: 20 })
   const list = useCustomerDocs(kind, customer, paging)
-  const columns = useDocColumns(kind, { customer: false })
+  const columns = useDocColumns(kind, { ofCustomer: true })
   const path = pathOf(kind)
   return (
     <TabTable

@@ -45,3 +45,9 @@ export type StateData<S extends string> = {
 }
 
 export type Render<V> = (value: Maybe<V>, place: Place) => ReactNode
+
+// How far something has come, as the server works it out; never told from figures here.
+export type Stage = 'none' | 'partial' | 'full'
+
+// An amount in the currency's smallest unit, as the API sends it.
+export type MoneyData = { minor: number; currency: string }

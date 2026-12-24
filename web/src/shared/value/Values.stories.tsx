@@ -1,52 +1,11 @@
-import { Anchor, Panel, Stack } from '@mmerp/ui'
+import { Anchor, FieldList, Group, Panel, Stack, Text, Title } from '@mmerp/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { IconCalendarEvent } from '@tabler/icons-react'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { expect, userEvent, within } from 'storybook/test'
-import { DataTable } from '@/shared/ui/DataTable'
-import type { EntityRole, Identity, Place, StateData } from '@/shared/ui/value'
-import { defineEntity, defineState, email, phone } from './index'
-
-const places: { place: Place; header: string }[] = [
-  { place: 'cell', header: 'Ô trong bảng' },
-  { place: 'detail', header: 'Trang chi tiết' },
-  { place: 'inline', header: 'Dòng phụ' },
-]
-
-type Row = { key: string; what: string; show: (place: Place) => ReactNode }
-
-// Matrix sets values against the places they show in.
-function Matrix({ title, hint, rows }: { title: string; hint: string; rows: Row[] }) {
-  return (
-    <Panel title={title} description={hint}>
-      <DataTable
-        label={title}
-        rows={rows}
-        rowKey={(r) => r.key}
-        columns={[
-          { key: 'what', header: 'Giá trị', role: 'title', render: (r) => r.what },
-          ...places.map(({ place, header }) => ({ key: place, header, role: 'meta' as const, render: (r: Row) => r.show(place) })),
-        ]}
-      />
-    </Panel>
-  )
-}
-
-const link = ({ children }: { children: ReactNode }) => <Anchor render={<a href="#record" />}>{children}</Anchor>
-const person = defineEntity({ identity: 'name-first', nature: 'person', link })
-const roles: { role: EntityRole; what: string }[] = [
-  { role: 'primary', what: 'Đối tượng chính' },
-  { role: 'reference', what: 'Được nhắc tới' },
-  { role: 'metadata', what: 'Thông tin phụ' },
-]
-const identities: { identity: Identity; what: string; name: string; code: string }[] = [
-  { identity: 'name-first', what: 'Tên trước (khách hàng, kho)', name: 'Siêu thị Hòa Bình', code: 'KH0012' },
-  { identity: 'code-first', what: 'Mã trước (mặt hàng, tài khoản)', name: 'Gạo ST25 túi 5kg', code: 'SP0107' },
-  { identity: 'name-only', what: 'Chỉ tên (phòng ban)', name: 'Phòng Kinh doanh', code: '' },
-  { identity: 'code-only', what: 'Chỉ mã (chứng từ)', name: '', code: 'DH-0146' },
-]
-const long = 'Công ty Trách nhiệm hữu hạn Một thành viên Thương mại và Dịch vụ Minh Phát'
-const reference = (identity: Identity) => defineEntity({ identity, link }).as('reference')
+import { DataTable, type Column } from '@/shared/ui/DataTable'
+import type { EntityData, Maybe, MoneyData, Stage, StateData } from '@/shared/ui/value'
+import { defineEntity, defineMoney, defineProgress, defineState, email, phone, valueColumn } from './index'
 
 const meta = {
   title: 'App/Values',
@@ -55,8 +14,8 @@ const meta = {
     docs: {
       description: {
         component: [
-          'How a value looks, by what it is and where it shows.',
-          '**Use when** a table or a record names a person, a customer, a unit or a state: take its definition (`<area>/values.ts`, `shared/master`) through `valueColumn`.',
+          'How each kind of value looks where it is met: a few rows of a list, a few fields of a record, the line under a title. Whole screens are under App/Pages.',
+          '**Use when** a table or a record names a person, a customer, a state, an amount: take its definition (`<area>/values.ts`, `shared/master`) through `valueColumn`.',
           "**Don't** pick an avatar, an icon, a colour or a badge in a page; change the definition.",
         ].join('\n\n'),
       },
@@ -67,69 +26,253 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Entities: Story = {
-  name: 'Đối tượng: vai trò và định danh',
+// The three places a value is met in, each a piece of a page.
+function InList<T extends { id: number }>({ title = 'Trong danh sách', hint, rows, columns }: { title?: string; hint?: string; rows: T[]; columns: Column<T>[] }) {
+  return (
+    <Panel title={title} description={hint}>
+      <DataTable label={title} rows={rows} rowKey={(r) => r.id} columns={columns} />
+    </Panel>
+  )
+}
+
+const OnRecord = ({ hint, rows }: { hint?: string; rows: [string, ReactNode][] }) => (
+  <Panel title="Trên trang chi tiết" description={hint}>
+    <FieldList rows={rows} />
+  </Panel>
+)
+
+const UnderTitle = ({ title, hint, parts }: { title: string; hint?: string; parts: ReactNode[] }) => (
+  <Panel title="Dòng dưới tiêu đề" description={hint}>
+    <Stack gap="xxs">
+      <Title order={3}>{title}</Title>
+      <Text tone="dimmed" render={<div />}>
+        <Group gap="xs">
+          {parts.map((part, i) => (
+            <Fragment key={i}>
+              {i > 0 && <span aria-hidden>·</span>}
+              {part}
+            </Fragment>
+          ))}
+        </Group>
+      </Text>
+    </Stack>
+  </Panel>
+)
+
+const link = ({ children }: { children: ReactNode }) => <Anchor render={<a href="#record" />}>{children}</Anchor>
+const person = defineEntity({ identity: 'name-first', nature: 'person', link })
+const customer = defineEntity({ identity: 'name-first', link })
+const item = defineEntity({ identity: 'code-first', link })
+const unit = defineEntity({ identity: 'name-only' })
+const doc = defineEntity({ identity: 'code-only', link })
+
+type Contract = { id: number; number: string; who: EntityData; unit: Maybe<EntityData>; by: EntityData }
+const contracts: Contract[] = [
+  { id: 1, number: 'HD-0148', who: { id: 1, name: 'Lê Thu Hà', code: 'NV0001' }, unit: { name: 'Phòng Kinh doanh', qualifier: 'CN Hà Nội' }, by: { id: 9, name: 'Trần Thị Mỹ Duyên', code: 'NV0010' } },
+  { id: 2, number: 'HD-0147', who: { id: 2, name: 'Nguyễn Minh Anh', code: 'NV0019' }, unit: { name: 'Phòng Kinh doanh', qualifier: 'CN Đà Nẵng' }, by: { id: 9, name: 'Trần Thị Mỹ Duyên', code: 'NV0010' } },
+  { id: 3, number: 'HD-0146', who: { id: 3, name: 'Võ Nam', code: null }, unit: { name: 'Phòng Kế toán' }, by: { id: 8, name: 'Lý Hải Yến', code: 'NV0037' } },
+  { id: 4, number: 'HD-2026-DANANG-CHINHANH-000145', who: { id: 4, name: 'Công Tằng Tôn Nữ Hoàng Thị Phương Thảo Nguyên Khánh', code: 'NV0040' }, unit: null, by: { id: 8, name: 'Lý Hải Yến', code: 'NV0037' } },
+]
+
+export const People: Story = {
+  name: 'Người và đơn vị',
   render: () => (
     <Stack gap="lg">
-      <Matrix title="Một nhân viên, ba vai trò" hint="Vai trò quyết định avatar, link và độ nổi." rows={roles.map(({ role, what }) => ({ key: role, what, show: (p) => person.as(role).render({ id: 1, name: 'Lê Thu Hà', code: 'NV0001' }, p) }))} />
-      <Matrix title="Bốn kiểu định danh" hint="Khai báo theo loại đối tượng, không theo trang." rows={identities.map(({ identity, what, name, code }) => ({ key: identity, what, show: (p) => reference(identity).render({ id: 1, name, code }, p) }))} />
-      <Matrix
-        title="Dữ liệu khó"
-        hint="Thiếu mã thì chỉ có tên. Tên dài nhường chỗ cho mã. Mã dài cắt ở giữa. Tên trùng có thêm đơn vị cha."
-        rows={[
-          { key: 'no-code', what: 'Thiếu mã', show: (p) => person.as('reference').render({ id: 1, name: 'Lê Thu Hà', code: null }, p) },
-          { key: 'no-name', what: 'Thiếu tên', show: (p) => person.as('reference').render({ id: 1, name: null, code: 'NV0001' }, p) },
-          { key: 'long-name', what: 'Tên dài', show: (p) => reference('name-first').render({ id: 1, name: long, code: 'KH0003' }, p) },
-          { key: 'long-code', what: 'Mã dài', show: (p) => reference('code-only').render({ id: 1, code: 'HD-2026-DANANG-CHINHANH-000148' }, p) },
-          { key: 'same-name', what: 'Phòng trùng tên', show: (p) => reference('name-only').render({ id: 1, name: 'Phòng Kinh doanh', qualifier: 'CN Đà Nẵng' }, p) },
-          { key: 'absent', what: 'Chưa có', show: (p) => reference('name-only').render(null, p) },
-          { key: 'na', what: 'Không áp dụng', show: (p) => reference('name-only').render({ missing: 'notApplicable' }, p) },
-          { key: 'restricted', what: 'Không có quyền', show: (p) => reference('name-only').render({ missing: 'restricted' }, p) },
+      <InList
+        hint="Người có avatar và mã. Phòng ban chỉ có tên, trùng tên thì thêm đơn vị cha. Người tạo là thông tin phụ nên chỉ là chữ xám."
+        rows={contracts}
+        columns={[
+          valueColumn(doc.as('primary'), { key: 'number', header: 'Số hợp đồng', role: 'title', value: (c: Contract) => ({ id: c.id, code: c.number }) }),
+          valueColumn(person.as('reference'), { key: 'who', header: 'Nhân viên', role: 'meta', value: (c: Contract) => c.who }),
+          valueColumn(unit.as('reference'), { key: 'unit', header: 'Phòng ban', role: 'meta', value: (c: Contract) => c.unit }),
+          valueColumn(person.as('metadata'), { key: 'by', header: 'Người tạo', role: 'meta', value: (c: Contract) => c.by }),
         ]}
       />
+      <OnRecord
+        hint="Tên bấm được để mở hồ sơ, không bao giờ bị cắt."
+        rows={[
+          ['Nhân viên', person.as('reference').render(contracts[3]!.who, 'detail')],
+          ['Phòng ban', unit.as('reference').render(contracts[0]!.unit, 'detail')],
+          ['Người tạo', person.as('metadata').render(contracts[0]!.by, 'detail')],
+        ]}
+      />
+      <UnderTitle title="HD-0148" hint="Chỉ có tên, không avatar, không mã." parts={[person.as('reference').render(contracts[0]!.who, 'inline'), unit.as('reference').render(contracts[0]!.unit, 'inline')]} />
     </Stack>
   ),
 }
 
-type Doc = 'draft' | 'pending' | 'posted' | 'cancelled'
+type Move = { id: number; item: EntityData; customer: EntityData; doc: string }
+const moves: Move[] = [
+  { id: 1, item: { id: 1, code: 'SP0107', name: 'Gạo ST25 túi 5kg' }, customer: { id: 12, code: 'KH0012', name: 'Siêu thị Hòa Bình' }, doc: 'GH-0061' },
+  { id: 2, item: { id: 2, code: 'SP0231', name: 'Hạt điều rang muối' }, customer: { id: 3, code: 'KH0003', name: 'Công ty TNHH MTV Thương mại và Dịch vụ Minh Phát' }, doc: 'GH-0060' },
+]
+
+export const Records: Story = {
+  name: 'Mặt hàng, khách hàng, chứng từ',
+  render: () => (
+    <Stack gap="lg">
+      <InList
+        hint="Mặt hàng nhận ra bằng mã nên mã đứng trước. Khách hàng nhận ra bằng tên nên tên đứng trước. Chứng từ chỉ có số."
+        rows={moves}
+        columns={[
+          valueColumn(item.as('primary'), { key: 'item', header: 'Mặt hàng', role: 'title', value: (m: Move) => m.item }),
+          valueColumn(customer.as('reference'), { key: 'customer', header: 'Khách hàng', role: 'meta', value: (m: Move) => m.customer }),
+          valueColumn(doc.as('reference'), { key: 'doc', header: 'Phiếu giao', role: 'meta', value: (m: Move) => ({ id: m.id, code: m.doc }) }),
+        ]}
+      />
+      <OnRecord
+        rows={[
+          ['Mặt hàng', item.as('reference').render(moves[0]!.item, 'detail')],
+          ['Khách hàng', customer.as('reference').render(moves[1]!.customer, 'detail')],
+          ['Phiếu giao', doc.as('reference').render({ id: 1, code: 'GH-0061' }, 'detail')],
+        ]}
+      />
+      <UnderTitle title="DH-0146" parts={[customer.as('reference').render(moves[0]!.customer, 'inline'), doc.as('reference').render({ id: 1, code: 'GH-0061' }, 'inline')]} />
+    </Stack>
+  ),
+}
+
+type Status = 'draft' | 'pending' | 'posted' | 'cancelled'
 // The app's keys, so the stories read as it will.
-const state = defineState<Doc>({
+const state = defineState<Status>({
   draft: { label: 'shared.document.status.draft', tone: 'neutral' },
-  pending: { label: 'shared.document.status.pending_approval', tone: 'warning', waits: true, mine: 'Chờ bạn duyệt' },
+  pending: { label: 'shared.document.status.pending_approval', tone: 'warning', waits: true, mine: 'shared.document.status.awaiting_me' },
   posted: { label: 'shared.document.status.posted', tone: 'success' },
   cancelled: { label: 'shared.document.status.cancelled', tone: 'danger' },
 })
 const late = { severity: 'critical', text: 'Quá hạn 3 ngày' } as const
 const soon = { severity: 'warning', text: 'Còn 5 ngày', icon: IconCalendarEvent } as const
-const states: (StateData<Doc> & { what: string })[] = [
-  { what: 'Nháp', state: 'draft' },
-  { what: 'Đã ghi sổ', state: 'posted' },
-  { what: 'Đã hủy: không ai phải làm gì', state: 'cancelled' },
-  { what: 'Chờ người khác duyệt', state: 'pending', action: 'others' },
-  { what: 'Chờ duyệt, chưa rõ ai', state: 'pending' },
-  { what: 'Chờ tôi duyệt', state: 'pending', action: 'me' },
-  { what: 'Chờ tôi duyệt và quá hạn', state: 'pending', action: 'me', notice: late },
-  { what: 'Chờ tôi duyệt và sắp hết hạn', state: 'pending', action: 'me', notice: soon },
-  { what: 'Đã ghi sổ và quá hạn', state: 'posted', notice: late },
+type Order = { id: number; number: string; why: string; state: StateData<Status> }
+const asOrders = (rows: [string, StateData<Status>][]): Order[] => rows.map(([why, s], i) => ({ id: i + 1, number: `DH-${String(146 - i).padStart(4, '0')}`, why, state: s }))
+const stateColumns: Column<Order>[] = [
+  { key: 'number', header: 'Số chứng từ', role: 'title', kind: 'code', render: (o) => o.number },
+  { key: 'why', header: 'Tình huống', role: 'meta', render: (o) => o.why },
+  valueColumn(state, { key: 'state', header: 'Trạng thái', role: 'status', value: (o) => o.state }),
 ]
 
 export const States: Story = {
-  name: 'Trạng thái: việc phải làm và cảnh báo',
-  render: () => <Matrix title="Trạng thái" hint="Chấm khi không ai phải làm gì. Việc của tôi và cảnh báo nghiêm trọng cùng hiện, không cái nào che cái nào." rows={states.map(({ what, ...value }) => ({ key: what, what, show: (p) => state.render(value, p) }))} />,
+  name: 'Trạng thái',
+  render: () => (
+    <Stack gap="lg">
+      <InList
+        title="Trong danh sách: không ai phải làm gì"
+        hint="Chấm và chữ."
+        rows={asOrders([
+          ['Đang soạn', { state: 'draft' }],
+          ['Đã xong', { state: 'posted' }],
+          ['Đã hủy', { state: 'cancelled' }],
+          ['Chờ người khác duyệt', { state: 'pending', action: 'others' }],
+        ])}
+        columns={stateColumns}
+      />
+      <InList
+        title="Trong danh sách: cần chú ý"
+        hint="Badge. Cảnh báo có thêm icon."
+        rows={asOrders([
+          ['Chờ tôi duyệt', { state: 'pending', action: 'me' }],
+          ['Chờ duyệt, chưa rõ ai', { state: 'pending' }],
+          ['Sắp đến hạn', { state: 'posted', notice: soon }],
+          ['Quá hạn', { state: 'posted', notice: late }],
+          ['Chờ tôi duyệt và quá hạn', { state: 'pending', action: 'me', notice: late }],
+        ])}
+        columns={stateColumns}
+      />
+      <Panel title="Cạnh tiêu đề trang chi tiết" description="Luôn là badge, vì cả trang chỉ có một.">
+        <Stack gap="md">
+          <Group gap="xs">
+            <Title order={3}>DH-0145</Title>
+            {state.render({ state: 'posted' }, 'detail')}
+          </Group>
+          <Group gap="xs">
+            <Title order={3}>DH-0144</Title>
+            {state.render({ state: 'pending', action: 'me', notice: late }, 'detail')}
+          </Group>
+        </Stack>
+      </Panel>
+    </Stack>
+  ),
 }
 
-export const Contacts: Story = {
-  name: 'Liên hệ',
+const delivery = defineProgress({ what: 'sales.order.delivery_state.title', notApplicable: 'sales.order.delivery_state.not_needed' })
+const payment = defineProgress({ what: 'sales.payment_state.title' })
+type Sale = { id: number; number: string; delivery: Maybe<Stage>; payment: Maybe<Stage> }
+const sold: Sale[] = [
+  { id: 1, number: 'DH-0146', delivery: 'none', payment: 'none' },
+  { id: 2, number: 'DH-0145', delivery: 'partial', payment: 'none' },
+  { id: 3, number: 'DH-0144', delivery: 'full', payment: 'partial' },
+  { id: 4, number: 'DH-0143 (chỉ có dịch vụ)', delivery: { missing: 'notApplicable' }, payment: 'full' },
+  { id: 5, number: 'DH-0142 (đơn nháp)', delivery: null, payment: null },
+]
+
+export const Progress: Story = {
+  name: 'Tiến độ',
   render: () => (
-    <Matrix
-      title="Điện thoại và email"
-      hint="Đọc và chép được; nút sao chép hiện khi rê chuột hoặc focus."
-      rows={[
-        { key: 'phone', what: 'Điện thoại', show: (p) => phone.render('0905 123 456', p) },
-        { key: 'email', what: 'Email', show: (p) => email.render('ha.le@demo.vn', p) },
-        { key: 'none', what: 'Chưa có', show: (p) => phone.render(null, p) },
-      ]}
-    />
+    <Stack gap="lg">
+      <InList
+        hint="Tiêu đề cột đã nói là tiến độ của việc gì, nên ô chỉ có vòng và một từ."
+        rows={sold}
+        columns={[
+          { key: 'number', header: 'Số chứng từ', role: 'title', kind: 'code', render: (s) => s.number },
+          valueColumn(delivery, { key: 'delivery', header: 'Giao hàng', role: 'meta', value: (s: Sale) => s.delivery }),
+          valueColumn(payment, { key: 'payment', header: 'Thanh toán', role: 'meta', value: (s: Sale) => s.payment }),
+        ]}
+      />
+      <OnRecord rows={[['Giao hàng', delivery.render('partial', 'detail')], ['Thanh toán', payment.render('full', 'detail')]]} />
+      <UnderTitle title="DH-0145" hint="Không có tiêu đề cột nên tên của tiến độ đứng trước." parts={[delivery.render('partial', 'inline'), payment.render('none', 'inline')]} />
+    </Stack>
+  ),
+}
+
+const vnd = defineMoney({ unit: 'column' })
+const mixed = defineMoney({ unit: 'row' })
+const dong = (minor: number): MoneyData => ({ minor, currency: 'VND' })
+type Bill = { id: number; number: string; total: MoneyData; foreign: MoneyData }
+const bills: Bill[] = [
+  { id: 1, number: 'HB-0061', total: dong(1_284_600_000), foreign: dong(48_600_000) },
+  { id: 2, number: 'HB-0060', total: dong(48_600_000), foreign: { minor: 125_050, currency: 'USD' } },
+  { id: 3, number: 'HB-0059 (hàng tặng)', total: dong(0), foreign: dong(0) },
+  { id: 4, number: 'HB-0058 (trả lại)', total: dong(-1_500_000), foreign: { minor: -9_900, currency: 'USD' } },
+]
+
+export const Money: Story = {
+  name: 'Số tiền',
+  render: () => (
+    <Stack gap="lg">
+      <InList
+        hint="Cả cột một loại tiền thì đơn vị nằm ở tiêu đề. Mỗi dòng một loại tiền thì đơn vị đi theo số. Số 0 là giá trị thật nên không thành gạch."
+        rows={bills}
+        columns={[
+          { key: 'number', header: 'Số hóa đơn', role: 'title', kind: 'code', render: (b) => b.number },
+          valueColumn(vnd, { key: 'total', header: 'Tổng (đ)', role: 'meta', value: (b: Bill) => b.total }),
+          valueColumn(mixed, { key: 'foreign', header: 'Theo loại tiền', role: 'meta', value: (b: Bill) => b.foreign }),
+        ]}
+      />
+      <OnRecord rows={[['Đã thu', vnd.render(dong(513_840_000), 'detail')], ['Còn phải thu', vnd.render(dong(0), 'detail')]]} />
+    </Stack>
+  ),
+}
+
+type Contact = { id: number; name: string; phone: string | null; email: string | null }
+const contacts: Contact[] = [
+  { id: 1, name: 'Lê Thu Hà', phone: '0905 123 456', email: 'ha.le@demo.vn' },
+  { id: 2, name: 'Võ Nam', phone: '0912 345 678', email: null },
+]
+
+export const Contacts: Story = {
+  name: 'Điện thoại và email',
+  render: () => (
+    <Stack gap="lg">
+      <InList
+        hint="Đọc và bôi đen được. Nút sao chép hiện khi rê chuột hoặc focus."
+        rows={contacts}
+        columns={[
+          valueColumn(person.as('primary'), { key: 'name', header: 'Nhân viên', role: 'title', value: (c: Contact) => ({ id: c.id, name: c.name }) }),
+          valueColumn(phone, { key: 'phone', header: 'Điện thoại', role: 'meta', value: (c: Contact) => c.phone }),
+          valueColumn(email, { key: 'email', header: 'Email', role: 'meta', value: (c: Contact) => c.email }),
+        ]}
+      />
+      <OnRecord hint="Bấm vào để gọi hoặc gửi thư." rows={[['Điện thoại', phone.render('0905 123 456', 'detail')], ['Email', email.render('ha.le@demo.vn', 'detail')]]} />
+    </Stack>
   ),
   play: async ({ canvasElement }) => {
     const [copy] = within(canvasElement).getAllByRole('button', { name: 'Sao chép 0905 123 456' })
@@ -137,5 +280,31 @@ export const Contacts: Story = {
     await expect(getComputedStyle(copy!.parentElement!).opacity).toBe('1')
     await userEvent.tab()
     await expect(copy).not.toHaveFocus()
+    ;(document.activeElement as HTMLElement | null)?.blur()
   },
+}
+
+type Staff = { id: number; name: string; manager: Maybe<EntityData> }
+const staff: Staff[] = [
+  { id: 1, name: 'Lê Thu Hà', manager: { id: 2, name: 'Nguyễn Hoàng Long', code: 'NV0007' } },
+  { id: 2, name: 'Võ Nam (chưa nhập)', manager: null },
+  { id: 3, name: 'Đặng Quang Huy (đứng đầu công ty)', manager: { missing: 'notApplicable' } },
+  { id: 4, name: 'Phan Ngọc Lan (người xem không có quyền)', manager: { missing: 'restricted' } },
+]
+
+export const Missing: Story = {
+  name: 'Khi không có giá trị',
+  render: () => (
+    <Stack gap="lg">
+      <InList
+        hint="Chưa ai nhập là gạch. Không áp dụng và không có quyền thì nói rõ bằng chữ."
+        rows={staff}
+        columns={[
+          { key: 'name', header: 'Nhân viên', role: 'title', render: (r) => r.name },
+          valueColumn(person.as('reference'), { key: 'manager', header: 'Quản lý trực tiếp', role: 'meta', value: (r: Staff) => r.manager }),
+        ]}
+      />
+      <OnRecord rows={[['Chưa nhập', phone.render(null, 'detail')], ['Không áp dụng', phone.render({ missing: 'notApplicable' }, 'detail')], ['Không có quyền', phone.render({ missing: 'restricted' }, 'detail')]]} />
+    </Stack>
+  ),
 }

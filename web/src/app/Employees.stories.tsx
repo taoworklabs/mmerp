@@ -31,6 +31,9 @@ function EmployeeList() {
   )
 }
 
+// The first story of a run loads the whole app, longer than a query waits by default.
+const loading = { timeout: 10_000 }
+
 const meta = {
   title: 'App/Pages/Employees',
   component: EmployeeList,
@@ -52,7 +55,7 @@ export const Default: Story = {
   name: 'Danh sách nhân viên',
   play: async ({ canvasElement }) => {
     const page = within(canvasElement)
-    await expect(await page.findByText('42 dòng')).toBeVisible()
+    await expect(await page.findByText('42 dòng', {}, loading)).toBeVisible()
     await expect(page.queryByRole('navigation', { name: 'Phân trang' })).not.toBeInTheDocument()
     await expect(page.getAllByText('· CN Hà Nội').length).toBeGreaterThan(0)
     await expect(page.getByText('Làm đến 15/01/2027')).toBeVisible()
@@ -66,7 +69,7 @@ export const MoreFilters: Story = {
     const page = within(canvasElement)
     const body = within(document.body)
     const more = () => page.getByRole('button', { name: 'Bộ lọc' })
-    await page.findByText('42 dòng')
+    await page.findByText('42 dòng', {}, loading)
     await expect(page.queryByRole('combobox', { name: 'Chức danh' })).not.toBeInTheDocument()
     await userEvent.click(more())
     await userEvent.click(await body.findByRole('menuitem', { name: 'Chức danh' }))
