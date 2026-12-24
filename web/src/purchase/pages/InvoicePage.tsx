@@ -5,12 +5,11 @@ import { Link, useParams } from 'react-router'
 import { DocumentScreen, DocumentStatus } from '@/shared/document'
 import { formatMoney, formatNumber } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
 import { InvoiceForm } from '../components/InvoiceForm'
 import { useInvoice } from '../hooks/usePurchase'
-import { paymentStateBadge } from '../invoiceLines'
 import { invoiceDocType, paymentDocType } from '../keys'
+import { paidStage, payment } from '../values'
 
 const list = '/purchase/invoices'
 
@@ -22,7 +21,6 @@ export function InvoicePage() {
   const state = loaded(useInvoice(id), { to: list, label: t('purchase.invoices.back') })
   if (!state.ok) return state.fallback
   const d = state.data
-  const payment = d.status === 'posted' ? paymentStateBadge(d.payment_state) : null
   return (
     <DocumentScreen
       docType={invoiceDocType}
@@ -40,13 +38,13 @@ export function InvoicePage() {
                 <Anchor render={<Link to={`/purchase/payments/${r.id}`} />} size="sm">
                   {t('purchase.invoice.payment_link', { number: r.number, amount: formatNumber(r.amount) })}
                 </Anchor>
-                <DocumentStatus docType={paymentDocType} status={r.status} />
+                <DocumentStatus docType={paymentDocType} status={r.status} brief />
               </Group>
             ))}
           </Group>
         ),
       ]}
-      badges={payment && <StatusBadge tone={payment.tone}>{t(payment.label)}</StatusBadge>}
+      badges={d.status === 'posted' && payment.render(paidStage(d), 'inline')}
       facts={
         d.status === 'posted'
           ? [

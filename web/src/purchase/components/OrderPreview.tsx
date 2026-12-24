@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { DocumentPreview } from '@/shared/document'
-import { formatDate, formatNumber } from '@/shared/i18n'
+import { formatDate } from '@/shared/i18n'
+import { partner } from '@/shared/master'
+import { amount, dong } from '@/shared/value'
 import { useOrder } from '../hooks/usePurchase'
 import { orderDocType } from '../keys'
 
@@ -13,12 +15,12 @@ export default function OrderPreview({ id }: { id: number }) {
       docType={orderDocType}
       query={useOrder(id)}
       rows={(d) => [
-        [t('purchase.preview.supplier'), `${d.supplier.code} · ${d.supplier.name}`],
+        [t('purchase.preview.supplier'), partner.as('reference').render(d.supplier, 'detail')],
         [t('purchase.preview.date'), formatDate(d.date)],
         [t('purchase.preview.org_unit'), d.org_unit_name],
         [t('purchase.preview.lines'), String(d.lines.length)],
-        [t('purchase.preview.discount_total'), formatNumber(d.discount_total)],
-        [t('purchase.preview.total'), formatNumber(d.total)],
+        [t('purchase.preview.discount_total'), amount.render(dong(d.discount_total), 'detail')],
+        [t('purchase.preview.total'), amount.render(dong(d.total), 'detail')],
       ]}
     />
   )

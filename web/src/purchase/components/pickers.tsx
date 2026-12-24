@@ -1,6 +1,7 @@
 import { api, unwrap, type SupplierListItem, type LineItem } from '@/shared/api/purchase'
 import { useTranslation } from 'react-i18next'
 import { formatNumber } from '@/shared/i18n'
+import { partner } from '@/shared/master'
 import { RemoteSelectField, type RemoteRow } from '@/shared/ui/form'
 import { purchaseKeys } from '../keys'
 
@@ -26,6 +27,7 @@ export function SupplierField({
       readOnly={readOnly}
       required
       onPicked={onPicked}
+      read={current && partner.as('reference').render(current, 'detail')}
       queryKey={purchaseKeys.suppliers.picker}
       search={async (q) => (await unwrap(api.GET('/purchase/suppliers', { params: { query: { q: q || undefined, active: 'true', page_size: 20 } } }))).items}
     />

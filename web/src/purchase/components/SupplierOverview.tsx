@@ -191,7 +191,7 @@ function SupplierOrders({ supplier }: { supplier: number }) {
   const { t } = useTranslation()
   const [paging, setPaging] = useState({ page: 1, pageSize: 20 })
   const list = useSupplierOrders(supplier, paging)
-  const columns = useOrderColumns({ supplier: false })
+  const columns = useOrderColumns({ ofSupplier: true })
   return (
     <TabTable
       query={list}
@@ -214,7 +214,7 @@ export function RecentOrders({ supplier }: { supplier: number }) {
         key: d.id,
         href: `/purchase/orders/${d.id}`,
         title: d.number,
-        badge: <DocumentStatus docType={orderDocType} status={d.status} />,
+        badge: <DocumentStatus docType={orderDocType} status={d.status} brief />,
         meta: formatDate(d.date),
         value: formatMoney(d.total),
       })}

@@ -4,15 +4,17 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type SupplierListItem, type SupplierSort } from '@/shared/api/purchase'
-import { type Column } from '@/shared/ui/DataTable'
+import type { ListColumn } from '@/shared/ui/listView'
+import { orgUnit, partner } from '@/shared/master'
+import { code, phone, valueColumn } from '@/shared/value'
 import { FilterChip, SearchInput } from '@/shared/ui/form'
 import { ListPage } from '@/shared/ui/page'
 import { useListView } from '@/shared/ui/ListView'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
-import { SupplierStatus } from '../components/SupplierStatus'
 import { useSupplierActions } from '../hooks/usePurchase'
 import { purchaseKeys } from '../keys'
+import { supplierState } from '../values'
 
 // Every sort the API offers; `satisfies` fails tsc if the API drops one.
 const sorts = ['code', '-code', 'name', '-name'] as const satisfies readonly SupplierSort[]
@@ -43,13 +45,13 @@ export function SuppliersPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<SupplierListItem>[] = [
-    { key: 'name', header: t('purchase.supplier.name'), role: 'title', sortable: true, render: (c) => c.name },
-    { key: 'code', header: t('purchase.supplier.code'), role: 'meta', kind: 'code', sortable: true, render: (c) => c.code },
-    { key: 'tax_code', header: t('purchase.supplier.tax_code'), role: 'hidden', kind: 'code', render: (c) => c.tax_code ?? '' },
-    { key: 'phone', header: t('purchase.supplier.phone'), role: 'hidden', kind: 'code', render: (c) => c.phone ?? '' },
-    { key: 'org_unit', header: t('purchase.supplier.org_unit'), role: 'meta', render: (c) => c.org_unit_name },
-    { key: 'active', header: t('purchase.supplier.status'), role: 'status', kind: 'status', render: (c) => <SupplierStatus active={c.active} /> },
+  const columns: ListColumn<SupplierListItem>[] = [
+    valueColumn(partner.as('primary'), { key: 'name', header: t('purchase.supplier.name'), role: 'title', sortable: true, value: (c) => ({ id: c.id, name: c.name }) }),
+    valueColumn(code, { key: 'code', header: t('purchase.supplier.code'), role: 'meta', sortable: true, value: (c) => c.code }),
+    valueColumn(code, { key: 'tax_code', header: t('purchase.supplier.tax_code'), role: 'hidden', value: (c) => c.tax_code }),
+    valueColumn(phone, { key: 'phone', header: t('purchase.supplier.phone'), role: 'hidden', value: (c) => c.phone }),
+    valueColumn(orgUnit.as('reference'), { key: 'org_unit', header: t('purchase.supplier.org_unit'), role: 'meta', value: (c) => ({ name: c.org_unit_name }) }),
+    valueColumn(supplierState, { key: 'active', header: t('purchase.supplier.status'), role: 'status', value: (c) => c.active }),
   ]
   const view = useListView('purchase.suppliers', columns)
 

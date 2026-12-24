@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type PartnerRole } from '@/shared/api/core'
 import { useCan } from '@/shared/auth/me'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
+import { defineActive } from '@/shared/value'
 import { masterKeys } from './keys'
 
 // Where each role's page is and how it reads; a link is only a URL, so no area is imported.
@@ -14,6 +14,8 @@ const roleKinds: Record<string, { path: string; label: string; icon: TablerIcon 
   'sales.customer': { path: '/sales/customers', label: 'shared.partner.role.customer', icon: IconBuildingStore },
   'purchase.supplier': { path: '/purchase/suppliers', label: 'shared.partner.role.supplier', icon: IconTruckDelivery },
 }
+
+const roleState = defineActive({ on: 'shared.partner.role.active', off: 'shared.partner.role.inactive' })
 
 // usePartnerRoles: the customers and suppliers made over the partner that the user may see.
 export function usePartnerRoles(partner: number) {
@@ -31,7 +33,7 @@ function RoleLink({ role }: { role: PartnerRole }) {
     <RecordLink
       leading={<kind.icon {...icon.text} aria-hidden />}
       title={<Anchor render={<Link to={`${kind.path}/${role.id}`} />}>{role.code}</Anchor>}
-      badge={<StatusBadge tone={role.active ? 'success' : 'neutral'}>{t(role.active ? 'shared.partner.role.active' : 'shared.partner.role.inactive')}</StatusBadge>}
+      badge={roleState.render(role.active, 'inline')}
       meta={`${t(kind.label)} · ${role.org_unit_name}`}
     />
   )

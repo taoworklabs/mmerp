@@ -39,7 +39,7 @@ export function OrderPage() {
                 <Anchor render={<Link to={`/purchase/goods-receipts/${r.id}`} />} size="sm">
                   {t('purchase.order.goods_receipt_link', { number: r.number })}
                 </Anchor>
-                <DocumentStatus docType={goodsReceiptDocType} status={r.status} />
+                <DocumentStatus docType={goodsReceiptDocType} status={r.status} brief />
               </Group>
             ))}
             <Anchor render={<Link to={`/purchase/goods-receipts?order_id=${d.id}`} />} size="sm">
@@ -54,7 +54,7 @@ export function OrderPage() {
                 <Anchor render={<Link to={`/purchase/invoices/${r.id}`} />} size="sm">
                   {t('purchase.order.invoice_link', { number: r.number })}
                 </Anchor>
-                <DocumentStatus docType={invoiceDocType} status={r.status} />
+                <DocumentStatus docType={invoiceDocType} status={r.status} brief />
               </Group>
             ))}
             <Anchor render={<Link to={`/purchase/invoices?order_id=${d.id}`} />} size="sm">
