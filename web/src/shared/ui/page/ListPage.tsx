@@ -37,7 +37,7 @@ export function ListPage<T>({
   onClearFilters,
   children,
   ...header
-}: Omit<PageHeaderProps, 'actions'> & {
+}: Omit<PageHeaderProps, 'actions' | 'leading'> & {
   action?: ReactNode
   // Ways to view the same list (tree, table): a Tabs element holding only its list, set on the header's rule.
   tabs?: ReactNode

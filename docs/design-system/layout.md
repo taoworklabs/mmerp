@@ -34,7 +34,7 @@ One-line description: what the list holds, or the record's key facts
 ```
 
 - Exactly one primary button per page, the last button. Up to three buttons in total; the rest go into `MoreActions place="page"`, at the far right (`actions.md`).
-- `RecordPage` and `DocumentPage` may add an avatar or icon (`leading`) left of the title, a `ListPage` its `ListIcon`; the status badge sits beside the title (`status`), the key facts under it as the description, joined by "·". A `RecordPage` and a `ListPage` with view `tabs` (the org tree: tree, table) set their tabs on the header's rule (`Page` `tabs`: the rule is the tab line, never a second one).
+- `RecordPage` and `DocumentPage` may add an avatar or icon (`leading`) left of the title; the title of a `ListPage` stands alone, its icon is in the menu; the status badge sits beside the title (`status`), the key facts under it as the description, joined by "·". A `RecordPage` and a `ListPage` with view `tabs` (the org tree: tree, table) set their tabs on the header's rule (`Page` `tabs`: the rule is the tab line, never a second one).
 - On one record's or document's page the breadcrumb ends with the page's own title (weight 500, not a link). A `DocumentPage` (built on `DetailPage`, which passes `withBack` to `Page`) also has a round back button (←) leading the title: back in history to the list as the user left it, or to the last crumb when opened directly. A `RecordPage` has one too. Areas pass only the crumbs above.
 - Below 768px the actions wrap under the title at full width.
 

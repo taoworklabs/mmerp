@@ -1,5 +1,5 @@
 import { Button } from '@mmerp/ui'
-import { IconCircleDot, IconId, IconFileExport, IconFileImport, IconPlus, IconUsers, IconUserStar } from '@tabler/icons-react'
+import { IconCircleDot, IconId, IconFileExport, IconFileImport, IconPlus, IconUserStar } from '@tabler/icons-react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +8,6 @@ import { api, unwrap, type EmployeeListItem, type EmployeeSort } from '@/shared/
 import { formatDate } from '@/shared/i18n'
 import { ExportButton, exportInBackground, ImportDialog } from '@/shared/jobs'
 import { orgUnit, sharedNames } from '@/shared/master'
-import { ListIcon } from '@/shared/ui/ListIcon'
 import { MenuAction } from '@/shared/ui/MenuAction'
 import { MoreActions } from '@/shared/ui/MoreActions'
 import { FilterChip, OrgUnitFilter, SearchInput, useOrgUnits } from '@/shared/ui/form'
@@ -90,7 +89,6 @@ export function EmployeesPage() {
   return (
     <ListPage
       title={t('hrm.employees.title')}
-      leading={<ListIcon icon={IconUsers} />}
       description={t('hrm.employees.description')}
       action={
         <>
