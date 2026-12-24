@@ -1336,6 +1336,18 @@ Mỗi dòng một PR.
 | N9 | Vùng lương theo đơn vị | [B.5](#b5-jurisdiction) |
 | T1 | Chuyển phép, trợ cấp, báo cáo, lý do nghỉ việc vào `vn` | Chỉ di chuyển file; làm lúc nào cũng được |
 
+##### Ghi chú cho N2: năm trách nhiệm tách nhau
+
+| Phần | Trách nhiệm |
+| --- | --- |
+| **Question** | Thu thập thông tin mà dữ liệu không cho biết |
+| **Fact** | Lưu dữ kiện: ai xác nhận, căn cứ, từ kỳ nào |
+| **Classification** | Xác định diện áp dụng từ dữ kiện |
+| **Eligibility** | Xác định nghĩa vụ của từng quỹ |
+| **Calculation** | Tính số tiền |
+
+`Question` hiện nay làm thêm một việc tạm: `unserved_from` và `months` của lựa chọn nói khi nào mức thường không đúng, vì chưa có phân loại nào tính được mức riêng. N2 đưa việc đó vào phân loại của pháp nhân, rồi phải xem lại và bỏ các thuộc tính này. `Question` không được thành một rule engine thứ hai: không thêm điều kiện, phép so sánh hay mức tiền vào đó.
+
 #### Đợt 3. Tự cấu hình
 
 C1 mô phỏng và so sánh · C2 sửa `Element`: điều kiện, ưu tiên, quỹ mới; chính sách công ty và ngoại lệ · C3 cài bundle từ file, `examples`, duyệt, so sánh ba chiều · C4 nhắc trước ngày hiệu lực, cảnh báo quá `covers_until` · C5 luật hồi tố và đề xuất chênh lệch.

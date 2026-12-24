@@ -1674,7 +1674,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm an answer for one or several legal entities
-         * @description Several at once take a usual answer only. An answer is never edited: a new one holds from its period on, never from a closed one. Needs hrm.policy.edit tenant-wide. Errors: invalid_request, legal_entity_history_unknown.
+         * @description Several at once take a usual answer only, and never replace one that stands. An answer is never edited: a new one holds from its period on, never from a closed one. Needs hrm.policy.edit tenant-wide. Errors: invalid_request, legal_entity_answered when one was given since it was read, legal_entity_history_unknown.
          */
         post: operations["answer-legal-entity-question"];
         delete?: never;
@@ -3899,6 +3899,15 @@ export interface components {
              */
             net: number;
         };
+        AnsweredLegalEntity: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int64
+             * @description last, as read; null when it had no answer. Another one since refuses the request
+             */
+            replaces: number | null;
+        };
         ApproveInputBody: {
             /**
              * Format: uri
@@ -5882,9 +5891,13 @@ export interface components {
             confirmed_by: string;
             /** Format: date */
             date: string | null;
+            /** @enum {string} */
+            date_kind?: "formed" | "until";
             /** Format: date */
             from: string;
             option: string;
+            /** @description The policy has come to ask otherwise: it has to be given again */
+            outdated: boolean;
             /**
              * Format: date
              * @description Payrolls are not sent from this day; null when all may be
@@ -5913,7 +5926,7 @@ export interface components {
             /** @description The first pay period it holds for; left out: each one's first period still open */
             from_month?: string | null;
             key: string;
-            legal_entity_ids: number[];
+            legal_entities: components["schemas"]["AnsweredLegalEntity"][];
             option: string;
         };
         LegalEntityAnswers: {
@@ -5923,6 +5936,11 @@ export interface components {
             id: number;
             /** @description Its closed payrolls show it was there early enough for the usual answer */
             known: boolean;
+            /**
+             * Format: int64
+             * @description The answer given last, to send back as the one a new answer replaces
+             */
+            last: number | null;
             name: string;
             /**
              * Format: date
@@ -6905,10 +6923,10 @@ export interface components {
             /** @description The answer; null while unconfirmed */
             option: string | null;
             /**
-             * @description unserved: the answer calls for a value the policy does not hold yet
+             * @description outdated: answered, and the policy has come to ask otherwise; unserved: the answer calls for a value the policy does not hold yet
              * @enum {string}
              */
-            status: "unconfirmed" | "unserved";
+            status: "unconfirmed" | "outdated" | "unserved";
         };
         Option: {
             label: string;

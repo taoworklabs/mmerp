@@ -53,6 +53,24 @@ func TestQuestion(t *testing.T) {
 			t.Errorf("%s with %q: allowed %v", c.option, c.date, got)
 		}
 	}
+	usual := pay.Option{ID: "early", Date: pay.Formed, To: "2026-03-31", Usual: true}
+	for _, c := range []struct {
+		name string
+		o    pay.Option
+		day  string
+		want bool
+	}{
+		{"there on the last day", usual, "2026-03-31", true},
+		{"there later only", usual, "2026-04-01", false},
+		{"not the usual one", pay.Option{Date: pay.Formed, To: "2026-03-31"}, "2026-01-01", false},
+		// Being there on a day does not show it was not formed before another.
+		{"with a first day", pay.Option{Date: pay.Formed, From: "2026-01-01", To: "2026-03-31", Usual: true}, "2026-02-01", false},
+		{"a date of another kind", pay.Option{Date: pay.Until, Usual: true}, "2026-02-01", false},
+	} {
+		if got := c.o.Proven(c.day); got != c.want {
+			t.Errorf("%s: proven %v", c.name, got)
+		}
+	}
 	if q.Option("other") != nil {
 		t.Error("an option it does not have")
 	}
@@ -66,6 +84,7 @@ func TestQuestion(t *testing.T) {
 		{"months without a day", `"date": "formed", `, ``, "only a day of forming"},
 		{"bounds that fall", `"to": "2027-12-31"`, `"to": "2025-12-31"`, "fall"},
 		{"usual and not served", `"usual": true`, `"usual": true, "unserved_from": "2026-07-01"`, "usual answer"},
+		{"revision below zero", `"id": "assigned"`, `"id": "assigned", "revision": -1`, "revision -1"},
 		{"unknown field", `"months": 12`, `"months": 12, "days": 3`, "days"},
 	} {
 		if !strings.Contains(good, c.old) {

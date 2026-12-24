@@ -157,6 +157,8 @@
   "hrm.error.policy_reason_required": "Nhập lý do.",
   "hrm.error.policy_updates_waiting": "Còn {{count}} thay đổi quy định ảnh hưởng đến kỳ lương này chưa được xử lý. Duyệt, từ chối hoặc hoãn trước khi gửi.",
   "hrm.error.legal_entity_unconfirmed": "Pháp nhân này chưa xác nhận trường hợp áp dụng của mức đóng từ kỳ này. Người có quyền sửa quy định xác nhận ở trang Quy định & mức đóng rồi gửi lại.",
+  "hrm.error.legal_entity_outdated": "Quy định mới hỏi khác đi nên xác nhận cũ của pháp nhân này không còn dùng được. Duyệt bộ quy định mới nếu đang chờ, xác nhận lại ở trang Quy định & mức đóng rồi gửi.",
+  "hrm.error.legal_entity_answered": "Đã có người xác nhận cho: {{names}}. Chưa ghi gì cả. Đóng form để tải danh sách mới, xem lại rồi xác nhận từng pháp nhân nếu cần đổi.",
   "hrm.error.legal_entity_unserved": "Pháp nhân này thuộc trường hợp có mức đóng riêng mà mmerp chưa tính được, nên chưa gửi được bảng lương của kỳ này.",
   "hrm.error.legal_entity_history_unknown": "Chưa có kỳ lương đã chốt nào cho thấy ngày thành lập của: {{names}}. Xác nhận riêng từng pháp nhân và nhập ngày thành lập.",
   "hrm.error.policy_update_conflicts": "Còn {{count}} giá trị riêng khác với bộ quy định mới. Xử lý từng giá trị trước khi duyệt.",

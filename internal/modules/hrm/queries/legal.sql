@@ -68,7 +68,7 @@ WHERE u.kind = 'company' GROUP BY u.id, u.name ORDER BY lower(u.name), u.id;
 
 -- name: LegalEntityFacts :many
 -- Answers to a question, the one that holds first: the latest to start, then the latest given.
-SELECT f.legal_entity_id, f.value, f.from_date, f.basis, f.confirmed_at, u.name AS confirmed_by
+SELECT f.id, f.legal_entity_id, f.value, f.from_date, f.basis, f.confirmed_at, u.name AS confirmed_by
 FROM hrm.legal_entity_facts f JOIN iam.users u ON u.id = f.confirmed_by
 WHERE f.key = @key ORDER BY f.legal_entity_id, f.from_date DESC, f.id DESC;
 

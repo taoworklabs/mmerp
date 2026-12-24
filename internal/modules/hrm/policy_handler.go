@@ -80,7 +80,7 @@ func registerPolicyHandlers(api huma.API, s *Service) {
 		})
 	huma.Register(api, huma.Operation{OperationID: "answer-legal-entity-question", Method: http.MethodPost, Path: "/hrm/policy/legal-entities/answers", DefaultStatus: http.StatusNoContent,
 		Summary:     "Confirm an answer for one or several legal entities",
-		Description: "Several at once take a usual answer only. An answer is never edited: a new one holds from its period on, never from a closed one. Needs hrm.policy.edit tenant-wide. Errors: invalid_request, legal_entity_history_unknown."},
+		Description: "Several at once take a usual answer only, and never replace one that stands. An answer is never edited: a new one holds from its period on, never from a closed one. Needs hrm.policy.edit tenant-wide. Errors: invalid_request, legal_entity_answered when one was given since it was read, legal_entity_history_unknown."},
 		func(ctx context.Context, in *struct{ Body LegalEntityAnswerInput }) (*struct{}, error) {
 			return nil, s.AnswerLegalEntities(ctx, in.Body)
 		})

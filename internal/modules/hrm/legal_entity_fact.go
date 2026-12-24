@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -23,16 +24,15 @@ var (
 	ErrLegalEntityUnconfirmed = &platform.Error{Status: http.StatusConflict, Code: "legal_entity_unconfirmed"}
 	// Its answer calls for a value the policy does not hold; params: key, option.
 	ErrLegalEntityUnserved = &platform.Error{Status: http.StatusConflict, Code: "legal_entity_unserved"}
+	// It was answered, and the policy has come to ask otherwise; params: key, option.
+	ErrLegalEntityOutdated = &platform.Error{Status: http.StatusConflict, Code: "legal_entity_outdated"}
+	// Answered by someone else since it was read, or already, when several are answered at once;
+	// params: names.
+	ErrLegalEntityAnswered = &platform.Error{Status: http.StatusConflict, Code: "legal_entity_answered"}
 	// Nothing shows the legal entities were there early enough for the answer: each needs its own
 	// date; params: names.
 	ErrLegalEntityHistory = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "legal_entity_history_unknown"}
 )
-
-// factValue is an answer as stored.
-type factValue struct {
-	Option string `json:"option"`
-	Date   string `json:"date,omitempty"`
-}
 
 // openQuestions are those the policy in force asks about a payroll's legal entity in its period
 // and that no answer settles: not answered, or answered with what the policy has no value for.
@@ -56,16 +56,17 @@ func (s *Service) openQuestions(ctx context.Context, p store.GetPayrollRow) ([]O
 		if err != nil {
 			return nil, err
 		}
-		var v factValue
-		if err := json.Unmarshal(raw, &v); err != nil {
+		var a pay.Answer
+		if err := json.Unmarshal(raw, &a); err != nil {
 			return nil, err
 		}
-		o := q.Option(v.Option)
-		if o != nil && o.Serves(v.Date, at) {
+		o := q.Standing(a)
+		if o != nil && o.Serves(a.Date, at) {
 			continue
 		}
-		if o != nil { // an option a later bundle no longer has asks again
-			open.Status, open.Option = "unserved", &v.Option
+		open.Status, open.Option = "unserved", &a.Option
+		if o == nil {
+			open.Status = "outdated"
 		}
 		out = append(out, open)
 	}
@@ -81,6 +82,9 @@ func (s *Service) requireAnswers(ctx context.Context, p store.GetPayrollRow) err
 	e, params := ErrLegalEntityUnconfirmed, map[string]any{"key": open[0].Key}
 	if open[0].Option != nil {
 		e, params["option"] = ErrLegalEntityUnserved, *open[0].Option
+	}
+	if open[0].Status == "outdated" {
+		e = ErrLegalEntityOutdated
 	}
 	return &platform.Error{Status: e.Status, Code: e.Code, Params: params}
 }
@@ -101,9 +105,9 @@ func openFrom(q pay.Question, lastClosed pgtype.Date) string {
 	return max(q.From, lastClosed.Time.AddDate(0, 0, 1).Format(time.DateOnly))
 }
 
-// known tells that a legal entity's closed payrolls already show the date of an option.
+// known tells that a legal entity's closed payrolls show an option right without its date.
 func known(o pay.Option, firstClosed pgtype.Date) bool {
-	return o.Usual && firstClosed.Valid && o.Date == pay.Formed && o.Allows(firstClosed.Time.Format(time.DateOnly))
+	return firstClosed.Valid && o.Proven(firstClosed.Time.Format(time.DateOnly))
 }
 
 // LegalEntityQuestions lists what the policy asks about each legal entity where the actor may
@@ -155,6 +159,7 @@ func (s *Service) LegalEntityQuestions(ctx context.Context) (LegalEntityQuestion
 					return out, err
 				}
 				e.Answers = append(e.Answers, a)
+				e.Last = new(max(f.ID, deref(e.Last)))
 			}
 			view.LegalEntities = append(view.LegalEntities, e)
 		}
@@ -167,14 +172,17 @@ func (s *Service) LegalEntityQuestions(ctx context.Context) (LegalEntityQuestion
 	return out, err
 }
 
+// answerView shows an answer as it was given, whatever q has come to ask.
 func answerView(q pay.Question, f store.LegalEntityFactsRow) (LegalEntityAnswer, error) {
-	var v factValue
+	var v pay.Answer
 	if err := json.Unmarshal(f.Value, &v); err != nil {
 		return LegalEntityAnswer{}, err
 	}
-	a := LegalEntityAnswer{Option: v.Option, Date: platform.Optional(v.Date), From: *platform.DatePtr(f.FromDate), Basis: f.Basis,
+	a := LegalEntityAnswer{Option: v.Option, DateKind: string(v.Kind), Date: platform.Optional(v.Date), From: *platform.DatePtr(f.FromDate), Basis: f.Basis,
 		ConfirmedBy: f.ConfirmedBy, ConfirmedAt: *platform.Instant(f.ConfirmedAt)}
-	if o := q.Option(v.Option); o != nil && o.UnservedFrom != "" {
+	o := q.Standing(v)
+	a.Outdated = o == nil
+	if o != nil && o.UnservedFrom != "" {
 		from, to := max(o.UnservedFrom, a.From), o.Lasts(v.Date)
 		if to == "" || from <= to {
 			a.UnservedFrom, a.UnservedTo = &from, platform.Optional(to)
@@ -183,9 +191,9 @@ func answerView(q pay.Question, f store.LegalEntityFactsRow) (LegalEntityAnswer,
 	return a, nil
 }
 
-// AnswerLegalEntities records one answer for each legal entity. Several at once take a usual
-// answer only, and only where their closed payrolls show it can be right; any other is given
-// with its own date.
+// AnswerLegalEntities records one answer for each legal entity, in place of the one the caller
+// read: anything given since refuses the whole. Several at once take a usual answer only, where
+// their closed payrolls show it can be right, and never replace an answer that stands.
 func (s *Service) AnswerLegalEntities(ctx context.Context, in LegalEntityAnswerInput) error {
 	if err := s.d.IAM.RequireTenantWide(ctx, "hrm", PermPolicyEdit); err != nil {
 		return err
@@ -193,10 +201,20 @@ func (s *Service) AnswerLegalEntities(ctx context.Context, in LegalEntityAnswerI
 	invalid := func(field string) error {
 		return &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Params: map[string]any{"fields": []string{field}}}
 	}
+	naming := func(e *platform.Error, names []string) error {
+		return &platform.Error{Status: e.Status, Code: e.Code, Params: map[string]any{"names": strings.Join(names, ", ")}}
+	}
 	if in.Basis = strings.TrimSpace(in.Basis); in.Basis == "" {
 		return invalid("basis")
 	}
-	ids := slices.Compact(slices.Sorted(slices.Values(in.LegalEntityIDs)))
+	read := map[int64]int64{} // the answer replaced, 0 for none
+	for _, e := range in.LegalEntities {
+		if _, twice := read[e.ID]; twice {
+			return invalid("legal_entities")
+		}
+		read[e.ID] = deref(e.Replaces)
+	}
+	several := len(read) > 1
 	return platform.InTx(ctx, func(ctx context.Context) error {
 		r, err := s.readPolicy(ctx)
 		if err != nil {
@@ -208,48 +226,68 @@ func (s *Service) AnswerLegalEntities(ctx context.Context, in LegalEntityAnswerI
 		}
 		q := r.questions()[i]
 		o := q.Option(in.Option)
-		if o == nil || len(ids) > 1 && !o.Usual {
+		if o == nil || several && !o.Usual {
 			return invalid("option")
 		}
-		if in.Date != nil && (len(ids) > 1 || !o.Allows(*in.Date)) || in.Date == nil && o.Date != "" && !o.Usual {
+		if in.Date != nil && (several || !o.Allows(*in.Date)) || in.Date == nil && o.Date != "" && !o.Usual {
 			return invalid("date")
 		}
-		// No payroll of theirs closes until this commits.
-		for _, id := range ids {
+		// One answer at a time for each legal entity, and none of their payrolls closes meanwhile.
+		for _, id := range slices.Sorted(maps.Keys(read)) {
 			if err := s.checkLegalEntity(ctx, id); err != nil {
 				return err
 			}
-			if err := sharePayrollLock(ctx, id); err != nil {
+			if err := store.EnsurePayrollLock.Run(ctx, id); err != nil {
 				return err
 			}
+			if err := store.LockPayrollLock.Run(ctx, id); err != nil {
+				return err
+			}
+		}
+		facts, err := store.LegalEntityFacts.Run(ctx, in.Key)
+		if err != nil {
+			return err
+		}
+		last, stands := map[int64]int64{}, map[int64]bool{}
+		for _, f := range facts {
+			var a pay.Answer
+			if err := json.Unmarshal(f.Value, &a); err != nil {
+				return err
+			}
+			last[f.LegalEntityID] = max(last[f.LegalEntityID], f.ID)
+			stands[f.LegalEntityID] = stands[f.LegalEntityID] || q.Standing(a) != nil
 		}
 		entities, err := store.PolicyEntities.Run(ctx)
 		if err != nil {
 			return err
 		}
-		entities = slices.DeleteFunc(entities, func(e store.PolicyEntitiesRow) bool { return !slices.Contains(ids, e.ID) })
-		if in.Date == nil && o.Date != "" {
-			var unknown []string
-			for _, e := range entities {
-				if !known(*o, e.FirstClosed) {
-					unknown = append(unknown, e.Name)
-				}
+		entities = slices.DeleteFunc(entities, func(e store.PolicyEntitiesRow) bool { _, asked := read[e.ID]; return !asked })
+		var answered, unknown []string
+		for _, e := range entities {
+			if last[e.ID] != read[e.ID] || several && stands[e.ID] {
+				answered = append(answered, e.Name)
 			}
-			if unknown != nil {
-				return &platform.Error{Status: ErrLegalEntityHistory.Status, Code: ErrLegalEntityHistory.Code, Params: map[string]any{"names": strings.Join(unknown, ", ")}}
+			if in.Date == nil && o.Date != "" && !known(*o, e.FirstClosed) {
+				unknown = append(unknown, e.Name)
 			}
 		}
-		date := ""
-		if in.Date != nil {
-			date = *in.Date
+		if answered != nil {
+			return naming(ErrLegalEntityAnswered, answered)
 		}
-		value, err := json.Marshal(factValue{Option: o.ID, Date: date})
-		if err != nil {
-			return err
+		if unknown != nil {
+			return naming(ErrLegalEntityHistory, unknown)
 		}
 		actor, _ := platform.ActorFrom(ctx)
 		given := map[int64]string{}
 		for _, e := range entities {
+			a := pay.Answer{Option: o.ID, Revision: o.Revision, Kind: o.Date, Date: deref(in.Date)}
+			if in.Date == nil && o.Date != "" {
+				a.ThereBy = e.FirstClosed.Time.Format(time.DateOnly)
+			}
+			value, err := json.Marshal(a)
+			if err != nil {
+				return err
+			}
 			from := openFrom(q, e.LastClosed)
 			if in.FromMonth != nil {
 				if *in.FromMonth+"-01" < from {
@@ -263,14 +301,22 @@ func (s *Service) AnswerLegalEntities(ctx context.Context, in LegalEntityAnswerI
 			}
 			given[e.ID] = from
 		}
-		return s.d.Audit.Record(ctx, "hrm.legal_entity_fact_confirmed", map[string]any{"key": in.Key, "option": o.ID, "date": date, "from": given})
+		return s.d.Audit.Record(ctx, "hrm.legal_entity_fact_confirmed", map[string]any{"key": in.Key, "option": o.ID, "date": deref(in.Date), "from": given})
 	})
+}
+
+// deref is what p points at, or the zero value.
+func deref[T any](p *T) T {
+	if p == nil {
+		return *new(T)
+	}
+	return *p
 }
 
 // OpenQuestion is one about a payroll's legal entity that keeps it from being sent.
 type OpenQuestion struct {
 	Key    string  `json:"key"`
-	Status string  `json:"status" enum:"unconfirmed,unserved" doc:"unserved: the answer calls for a value the policy does not hold yet"`
+	Status string  `json:"status" enum:"unconfirmed,outdated,unserved" doc:"outdated: answered, and the policy has come to ask otherwise; unserved: the answer calls for a value the policy does not hold yet"`
 	Option *string `json:"option" doc:"The answer; null while unconfirmed"`
 }
 
@@ -304,12 +350,15 @@ type LegalEntityAnswers struct {
 	Name     string              `json:"name"`
 	Known    bool                `json:"known" doc:"Its closed payrolls show it was there early enough for the usual answer"`
 	OpenFrom string              `json:"open_from" format:"date" doc:"The first day a new answer may hold from"`
+	Last     *int64              `json:"last" doc:"The answer given last, to send back as the one a new answer replaces"`
 	Answers  []LegalEntityAnswer `json:"answers" nullable:"false" doc:"The one that holds last first"`
 }
 
 type LegalEntityAnswer struct {
 	Option       string  `json:"option"`
+	DateKind     string  `json:"date_kind,omitempty" enum:"formed,until"`
 	Date         *string `json:"date" format:"date"`
+	Outdated     bool    `json:"outdated" doc:"The policy has come to ask otherwise: it has to be given again"`
 	From         string  `json:"from" format:"date"`
 	Basis        string  `json:"basis"`
 	ConfirmedBy  string  `json:"confirmed_by"`
@@ -319,10 +368,16 @@ type LegalEntityAnswer struct {
 }
 
 type LegalEntityAnswerInput struct {
-	Key            string  `json:"key" maxLength:"100"`
-	LegalEntityIDs []int64 `json:"legal_entity_ids" nullable:"false" minItems:"1" maxItems:"1000"`
-	Option         string  `json:"option" maxLength:"100"`
-	Date           *string `json:"date,omitempty" nullable:"true" format:"date" doc:"Left out only on the usual answer, for legal entities known to have been there"`
-	FromMonth      *string `json:"from_month,omitempty" nullable:"true" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$" doc:"The first pay period it holds for; left out: each one's first period still open"`
-	Basis          string  `json:"basis" maxLength:"500" doc:"The document or fact it rests on"`
+	Key           string                `json:"key" maxLength:"100"`
+	LegalEntities []AnsweredLegalEntity `json:"legal_entities" nullable:"false" minItems:"1" maxItems:"1000"`
+	Option        string                `json:"option" maxLength:"100"`
+	Date          *string               `json:"date,omitempty" nullable:"true" format:"date" doc:"Left out only on the usual answer, for legal entities known to have been there"`
+	FromMonth     *string               `json:"from_month,omitempty" nullable:"true" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$" doc:"The first pay period it holds for; left out: each one's first period still open"`
+	Basis         string                `json:"basis" maxLength:"500" doc:"The document or fact it rests on"`
+}
+
+// AnsweredLegalEntity is one to answer for, with what was read of it.
+type AnsweredLegalEntity struct {
+	ID       int64  `json:"id"`
+	Replaces *int64 `json:"replaces" doc:"last, as read; null when it had no answer. Another one since refuses the request"`
 }

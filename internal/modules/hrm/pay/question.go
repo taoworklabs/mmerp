@@ -18,8 +18,11 @@ type Question struct {
 
 // Option is an answer, with the date that goes with it, if any.
 type Option struct {
-	ID   string     `json:"id"`
-	Date AnswerDate `json:"date,omitempty"`
+	ID string `json:"id"`
+	// Revision goes up when the option comes to mean something else under the same ID: answers
+	// given to an earlier one no longer stand.
+	Revision int        `json:"revision,omitempty"`
+	Date     AnswerDate `json:"date,omitempty"`
 	// The first and last day the employer may have been formed on; empty for no bound.
 	From string `json:"from,omitempty"`
 	To   string `json:"to,omitempty"`
@@ -38,6 +41,36 @@ const (
 	Formed AnswerDate = "formed" // the day the employer was formed or converted
 	Until  AnswerDate = "until"  // the last day the answer holds
 )
+
+// Answer is what someone chose, as they were asked it: a later bundle may ask otherwise.
+type Answer struct {
+	Option   string     `json:"option"`
+	Revision int        `json:"revision,omitempty"`
+	Kind     AnswerDate `json:"kind,omitempty"` // what Date is
+	Date     string     `json:"date,omitempty"`
+	// ThereBy is a day the employer is known to have been there, in place of the day it was formed.
+	ThereBy string `json:"there_by,omitempty"`
+}
+
+// Standing returns the option an answer still gives to q, nil when it has to be given again: the
+// option is gone, means something else, or takes another date than the one kept. What follows
+// from the option, how long it lasts and from when it is not served, is q's to say.
+func (q Question) Standing(a Answer) *Option {
+	o := q.Option(a.Option)
+	if o == nil || o.Revision != a.Revision || o.Date != a.Kind {
+		return nil
+	}
+	if a.ThereBy != "" && !o.Proven(a.ThereBy) || a.ThereBy == "" && !o.Allows(a.Date) {
+		return nil
+	}
+	return o
+}
+
+// Proven tells whether an employer there on day needs no date to give the option: the day it was
+// formed cannot be later, so only a last day is met by it.
+func (o Option) Proven(day string) bool {
+	return o.Usual && o.Date == Formed && o.From == "" && isDate(day) && (o.To == "" || day <= o.To)
+}
 
 // Option returns the option of an ID, nil without one.
 func (q Question) Option(id string) *Option {
@@ -103,6 +136,9 @@ func (q Question) check(params map[string]ParamKind, p *problems) {
 		}
 		if o.Date != Formed && (o.From != "" || o.To != "" || o.Months != 0) {
 			p.add(q.ID, "option %s: only a day of forming has bounds and months", o.ID)
+		}
+		if o.Revision < 0 {
+			p.add(q.ID, "option %s: revision %d", o.ID, o.Revision)
 		}
 		if o.Months < 0 || o.From != "" && o.To != "" && o.From > o.To {
 			p.add(q.ID, "option %s: its bounds or months fall", o.ID)

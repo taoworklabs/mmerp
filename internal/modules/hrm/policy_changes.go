@@ -594,6 +594,19 @@ func effect(p *pay.Policy) (string, error) {
 	return pay.Digest(r)
 }
 
+// asked is what a bundle asks about a legal entity in a period, whatever it cites. It decides
+// whether a payroll may be sent, so a bundle that asks otherwise moves the payroll too.
+func asked(b pay.Bundle, at pay.Period) []pay.Question {
+	var out []pay.Question
+	for _, q := range b.Questions {
+		if q.From <= at.End {
+			q.Basis = ""
+			out = append(out, q)
+		}
+	}
+	return out
+}
+
 // waitingUpdates are the statutory changes no one has decided or deferred that would change
 // what this payroll is computed with. One that would leave the period without a clear rule
 // counts too.
@@ -653,7 +666,7 @@ func (s *Service) waitingUpdates(ctx context.Context, p store.GetPayrollRow) ([]
 		return out, nil
 	}
 	moved, err := moves(b.rules.over(*b.rules.update, b.rules.updateDigest))
-	if moved {
+	if moved || !reflect.DeepEqual(asked(b.rules.bundle, b.period()), asked(*b.rules.update, b.period())) {
 		out = append(out, WaitingUpdate{Revision: &b.rules.update.Revision})
 	}
 	return out, err

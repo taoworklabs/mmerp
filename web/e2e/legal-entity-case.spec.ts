@@ -3,10 +3,11 @@ import { created, createUser, employee, ok, runId, signedInApi } from './api'
 import { as } from './helpers'
 
 // One run: Old was paying people before Decree 424/2026 took effect, New was not. Both have a
-// draft payroll of February 2027, the first month the decree sets the rate of.
+// draft payroll of February 2027, the first month the decree sets the rate of. Someone confirms
+// the third while its form is open.
 const run = runId()
 const login = `lec_${run}`
-const names = { old: `Công ty cũ ${run}`, fresh: `Công ty mới ${run}` }
+const names = { old: `Công ty cũ ${run}`, fresh: `Công ty mới ${run}`, stale: `Công ty song song ${run}` }
 let api: APIRequestContext
 let old: number
 let fresh: number
@@ -51,7 +52,30 @@ test.beforeAll(async ({ baseURL }) => {
     ['2027-01', 31],
     ['2027-02', 28],
   ])
+  await company(names.stale, `LES${run}`, [['2027-01', 31]])
   fresh = await company(names.fresh, `LEN${run}`, [['2027-02', 28]])
+})
+
+test('a list opened before someone else confirmed records nothing', async ({ browser }) => {
+  const page = await as(browser, login, '/hrm/policy')
+  const table = page.getByRole('table', { name: /^Trường hợp áp dụng Nghị định 424/ })
+  const row = table.getByRole('row').filter({ hasText: names.stale })
+  await row.getByRole('checkbox').click()
+  await page.getByRole('button', { name: 'Xác nhận 1 pháp nhân thường' }).click()
+  const q = await (await api.get('/api/hrm/policy/legal-entities')).json()
+  const entity = q.questions[0].legal_entities.find((e: { name: string }) => e.name === names.stale)
+  await ok(
+    api.post('/api/hrm/policy/legal-entities/answers', {
+      data: { key: 'oa_case', legal_entities: [{ id: entity.id, replaces: null }], option: 'reduced_decision', date: '2028-06-30', from_month: '2027-02', basis: 'Quyết định 12' },
+    }),
+  )
+  const form = page.getByRole('dialog')
+  await form.getByRole('textbox', { name: /^Căn cứ/ }).fill('Danh sách cũ')
+  await form.getByRole('button', { name: 'Xác nhận' }).click()
+  await expect(form.getByText(`Đã có người xác nhận cho: ${names.stale}`)).toBeVisible()
+  await form.getByRole('button', { name: 'Hủy' }).click()
+  await expect(row).toContainText('Đang có quyết định đóng 0,3%')
+  await expect(row).toContainText('Quyết định 12')
 })
 
 test('a payroll waits for the case of its legal entity to be confirmed', async ({ browser }) => {

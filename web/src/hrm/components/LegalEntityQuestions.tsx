@@ -54,11 +54,11 @@ function QuestionSection({ question: q, edit }: { question: LegalEntityQuestion;
   const { t } = useTranslation()
   const me = useMe()
   const text = useAnswerText(q)
+  const changed = usePolicyChanged()
   const [picked, setPicked] = useState(new Set<string | number>())
   const [answering, setAnswering] = useState<{ entities: LegalEntityAnswers[]; many: boolean } | null>(null)
-  // Only those whose date is known already, and not answered.
-  const disabled = new Set<string | number>(q.legal_entities.filter((e) => !e.known || e.answers.length > 0).map((e) => e.id))
-  const dated = (id: string) => q.options.find((o) => o.id === id)?.date
+  // Only those whose date is known already, and with no answer that stands.
+  const disabled = new Set<string | number>(q.legal_entities.filter((e) => !e.known || e.answers.some((a) => !a.outdated)).map((e) => e.id))
   const columns: Column<LegalEntityAnswers>[] = [
     { key: 'name', header: t('hrm.question.legal_entity'), role: 'title', render: (e) => e.name },
     {
@@ -69,6 +69,8 @@ function QuestionSection({ question: q, edit }: { question: LegalEntityQuestion;
       render: (e) =>
         e.answers.length === 0 ? (
           <StatusBadge tone="warning">{t('hrm.question.unconfirmed')}</StatusBadge>
+        ) : e.answers[0]!.outdated ? (
+          <StatusBadge tone="warning">{t('hrm.question.outdated')}</StatusBadge>
         ) : e.answers[0]!.unserved_from ? (
           <StatusBadge tone="danger">{t('hrm.question.held')}</StatusBadge>
         ) : (
@@ -84,15 +86,15 @@ function QuestionSection({ question: q, edit }: { question: LegalEntityQuestion;
       render: (e) => {
         const a = e.answers[0]
         if (!a) return e.known ? '–' : <Text size="sm">{t('hrm.question.unknown')}</Text>
-        const kind = dated(a.option)
         return (
           <Stack gap="xs">
             <span>{text.option(a.option)}</span>
-            {a.date && kind && (
+            {a.date && a.date_kind && (
               <Text size="sm" tone="dimmed">
-                {t(`hrm.question.${kind}`)}: {formatDate(a.date)}
+                {t(`hrm.question.${a.date_kind}`)}: {formatDate(a.date)}
               </Text>
             )}
+            {a.outdated && <Text size="sm">{t('hrm.question.outdated_hint')}</Text>}
             {a.unserved_from && (
               <Text size="sm" tone="danger">
                 {text.unserved(a)}
@@ -111,6 +113,11 @@ function QuestionSection({ question: q, edit }: { question: LegalEntityQuestion;
       render: (e) => (e.answers[0] ? t('hrm.question.by_at', { name: e.answers[0].confirmed_by, at: formatDateTime(e.answers[0].confirmed_at, me.timezone) }) : '–'),
     },
   ]
+  // Someone else may have answered since: what is listed is read again either way.
+  const close = () => {
+    setAnswering(null)
+    void changed()
+  }
   const chosen = q.legal_entities.filter((e) => picked.has(e.id))
   return (
     <Section
@@ -126,7 +133,7 @@ function QuestionSection({ question: q, edit }: { question: LegalEntityQuestion;
         onRowClick={edit ? (e) => setAnswering({ entities: [e], many: false }) : undefined}
         selection={edit && q.legal_entities.some((e) => !disabled.has(e.id)) ? { selected: picked, onChange: setPicked, disabled } : undefined}
       />
-      {answering && <AnswerModal question={q} legalEntities={answering.entities} many={answering.many} onClose={() => setAnswering(null)} />}
+      {answering && <AnswerModal question={q} legalEntities={answering.entities} many={answering.many} onClose={close} />}
     </Section>
   )
 }
@@ -151,7 +158,7 @@ function AnswerModal({ question: q, legalEntities, many, onClose }: { question: 
       api.POST('/hrm/policy/legal-entities/answers', {
         body: {
           key: q.key,
-          legal_entity_ids: legalEntities.map((e) => e.id),
+          legal_entities: legalEntities.map((e) => ({ id: e.id, replaces: e.last })),
           option: v.option!,
           date: asksDate ? v.date : null,
           from_month: many ? null : v.from_month,

@@ -128,12 +128,13 @@ func (q *Queries) LegalEntityFactOn(ctx context.Context, arg LegalEntityFactOnPa
 }
 
 const legalEntityFacts = `-- name: LegalEntityFacts :many
-SELECT f.legal_entity_id, f.value, f.from_date, f.basis, f.confirmed_at, u.name AS confirmed_by
+SELECT f.id, f.legal_entity_id, f.value, f.from_date, f.basis, f.confirmed_at, u.name AS confirmed_by
 FROM hrm.legal_entity_facts f JOIN iam.users u ON u.id = f.confirmed_by
 WHERE f.key = $1 ORDER BY f.legal_entity_id, f.from_date DESC, f.id DESC
 `
 
 type LegalEntityFactsRow struct {
+	ID            int64
 	LegalEntityID int64
 	Value         []byte
 	FromDate      pgtype.Date
@@ -153,6 +154,7 @@ func (q *Queries) LegalEntityFacts(ctx context.Context, key string) ([]LegalEnti
 	for rows.Next() {
 		var i LegalEntityFactsRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.LegalEntityID,
 			&i.Value,
 			&i.FromDate,
