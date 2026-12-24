@@ -4,10 +4,12 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Order, type OrderFields, type LineInput } from '@/shared/api/purchase'
 import { LinePrice, LinesPreview, LineUnit, PreviewNet, PreviewTotals, useDocumentMutation, usePickItem, type CatalogueItem } from '@/shared/document'
-import { formatDecimal, formatNumber } from '@/shared/i18n'
+import { formatNumber } from '@/shared/i18n'
 import { CellAside, DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, LinesTotals, MoneyField, OrgUnitField, SelectField, TextField, type ErrorFields, type LineColumn } from '@/shared/ui/form'
-import { useVatRates } from '@/shared/master'
+import { item, useVatRates } from '@/shared/master'
+import { amount, dong, figure, quantity } from '@/shared/value'
 import { orderDocType, purchaseKeys } from '../keys'
+import { receiving } from '../values'
 import { SupplierField, ItemField } from './pickers'
 
 type LineValues = {
@@ -120,6 +122,8 @@ export function DocForm({ doc, onCreated }: Props) {
     await onCreated?.(id)
   }
 
+  // Per line, only an order part way says more than the progress in its header.
+  const partWay = ro && doc?.status === 'posted' && (doc.receipt_state === 'partial' || doc.invoice_state === 'partial')
   // The item cell fills description, price, VAT and unit from the catalogue; each but the unit
   // stays editable. Read-only lines show the stored amounts: the discount and the net instead of
   // the percentage. While editing, the net is the server's preview.
@@ -127,6 +131,8 @@ export function DocForm({ doc, onCreated }: Props) {
     {
       key: 'item',
       header: t('purchase.line.item_col'),
+      names: true,
+      value: (l) => item.as('reference').render({ code: l.item_code, name: l.description }, 'cell'),
       required: true,
       width: 220,
       field: 'item_id',
@@ -147,7 +153,6 @@ export function DocForm({ doc, onCreated }: Props) {
       header: t('purchase.line.description_col'),
       required: true,
       field: 'description',
-      value: (l) => l.description,
       cell: (i, bare) => <TextField name={`lines.${i}.description`} label={t('purchase.line.description', { n: i + 1 })} bare={bare} required maxLength={500} />,
     },
     {
@@ -157,11 +162,17 @@ export function DocForm({ doc, onCreated }: Props) {
       required: true,
       width: 128,
       field: 'quantity',
-      value: (l) => `${formatDecimal(l.quantity, 3)} ${l.unit}`,
+      value: (l) => quantity.render({ value: l.quantity, unit: l.unit }, 'cell'),
       cell: (i, bare) => (
         <DecimalField name={`lines.${i}.quantity`} label={t('purchase.line.quantity', { n: i + 1 })} bare={bare} required scale={3} min={0} unit={<LineUnit index={i} />} />
       ),
     },
+    ...(partWay
+      ? [
+          { key: 'received', header: t('purchase.line.received_col'), numeric: true, value: (l: Line) => received(l) },
+          { key: 'invoiced', header: t('purchase.line.invoiced_col'), numeric: true, value: (l: Line) => figure.render({ value: l.invoiced ?? '0' }, 'cell') },
+        ]
+      : []),
     {
       key: 'unit_price',
       header: t('purchase.line.unit_price_col'),
@@ -169,7 +180,7 @@ export function DocForm({ doc, onCreated }: Props) {
       required: true,
       width: 128,
       field: 'unit_price',
-      value: (l) => formatNumber(l.unit_price),
+      value: (l) => amount.render(dong(l.unit_price), 'cell'),
       cell: (i, bare) => (
         <CellAside aside={<LinePrice index={i} />}>
           <MoneyField name={`lines.${i}.unit_price`} label={t('purchase.line.unit_price', { n: i + 1 })} bare={bare} required />
@@ -182,7 +193,7 @@ export function DocForm({ doc, onCreated }: Props) {
       numeric: true,
       width: 88,
       field: 'discount_percent',
-      value: (l) => (l.discount ? formatNumber(l.discount) : ''),
+      value: doc?.lines.some((l) => l.discount) ? (l) => amount.render(dong(l.discount), 'cell') : undefined,
       cell: (i, bare) => <DecimalField name={`lines.${i}.discount_percent`} label={t('purchase.line.discount', { n: i + 1 })} bare={bare} scale={2} min={0} />,
     },
     {
@@ -199,12 +210,9 @@ export function DocForm({ doc, onCreated }: Props) {
       header: t('purchase.line.net_col'),
       numeric: true,
       width: 128,
-      value: (l) => formatNumber(l.amount - l.discount),
+      value: (l) => amount.render(dong(l.amount - l.discount), 'cell'),
       cell: (i, bare) => <PreviewNet index={i} label={bare ? undefined : t('purchase.line.net_col')} />,
     },
-    // Only stock lines carry what was received.
-    ...(ro && doc?.status === 'posted' ? [{ key: 'received', header: t('purchase.line.received_col'), numeric: true, value: (l: Line) => l.received && formatDecimal(l.received, 3) }] : []),
-    ...(ro && doc?.status === 'posted' ? [{ key: 'invoiced', header: t('purchase.line.invoiced_col'), numeric: true, value: (l: Line) => l.invoiced && formatDecimal(l.invoiced, 3) }] : []),
   ]
 
   return (
@@ -282,6 +290,9 @@ export function DocForm({ doc, onCreated }: Props) {
     </Form>
   )
 }
+
+// Only stock lines carry what was received.
+const received = (l: Line) => (l.received === undefined ? receiving.render({ missing: 'notApplicable' }, 'cell') : figure.render({ value: l.received }, 'cell'))
 
 // Totals are the stored amounts of an order no longer edited.
 function Totals({ doc }: { doc: Order }) {

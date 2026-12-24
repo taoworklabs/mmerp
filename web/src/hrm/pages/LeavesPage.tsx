@@ -4,20 +4,22 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type LeaveListItem, type LeaveSort } from '@/shared/api/hrm'
-import { DocumentStatus, DocumentStatusFilter, type DocStatus } from '@/shared/document'
-import { formatDate, formatDecimal } from '@/shared/i18n'
-import { PersonName } from '@/shared/ui/avatar'
-import { type Column } from '@/shared/ui/DataTable'
+import { DocumentStatusFilter, useStatusColumn, type DocStatus } from '@/shared/document'
+import { formatDate } from '@/shared/i18n'
+import { docNumber } from '@/shared/master'
 import { MonthFilter, OrgUnitFilter, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
+import type { ListColumn } from '@/shared/ui/listView'
 import { ListPage } from '@/shared/ui/page'
 import { SidePanel, usePeek } from '@/shared/ui/SidePanel'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { figure, valueColumn } from '@/shared/value'
 import LeavePreview from '../components/LeavePreview'
 import { useLeaveActions } from '../hooks/useLeave'
 import { hrmKeys, leaveDocType } from '../keys'
 import { monthBounds } from '../month'
+import { employee, employeeOf } from '../values'
 
 const sorts = ['-start_date', 'start_date', '-number', 'number'] as const satisfies readonly LeaveSort[]
 const defaults = { filters: { q: '', status: '', org_unit: '', month: '' }, sort: '-start_date', sorts: [...sorts], pageSize: 50 }
@@ -57,13 +59,14 @@ export function LeavesPage({ team = false }: { team?: boolean }) {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<LeaveListItem>[] = [
-    { key: 'number', header: t('hrm.leave.number'), role: 'title', kind: 'code', sortable: true, render: (l) => l.number },
-    { key: 'employee', header: t('hrm.leave.employee'), role: 'meta', kind: 'person', render: (l) => <PersonName name={l.employee_name} /> },
+  const statusColumn = useStatusColumn<LeaveListItem>(leaveDocType)
+  const columns: ListColumn<LeaveListItem>[] = [
+    valueColumn(docNumber.as('primary'), { key: 'number', header: t('hrm.leave.number'), role: 'title', sortable: true, value: (l) => ({ id: l.id, code: l.number }) }),
+    valueColumn(employee.as('reference'), { key: 'employee', header: t('hrm.leave.employee'), role: 'meta', value: employeeOf }),
     { key: 'type', header: t('hrm.leave.type'), role: 'hidden', render: (l) => l.leave_type_name },
     { key: 'start_date', header: t('hrm.leave.period'), role: 'meta', kind: 'date', sortable: true, render: (l) => `${formatDate(l.start_date)} – ${formatDate(l.end_date)}` },
-    { key: 'days', header: t('hrm.leave.days'), role: 'hidden', kind: 'number', render: (l) => formatDecimal(l.days) },
-    { key: 'status', header: t('hrm.leave.status'), role: 'status', kind: 'status', render: (l) => <DocumentStatus docType={leaveDocType} status={l.status} /> },
+    valueColumn(figure, { key: 'days', header: t('hrm.leave.days'), role: 'hidden', value: (l) => ({ value: l.days }) }),
+    statusColumn,
   ]
   const view = useListView(team ? 'hrm.me.team.leaves' : 'hrm.leaves', columns)
   const href = (id: number) => (team ? `/me/requests/leave/${id}` : `/hrm/leaves/${id}`)

@@ -1,5 +1,4 @@
-import type { DeliveryLineInput, DeliveryOptions, Doc } from '@/shared/api/sales'
-import type { StatusTone } from '@/shared/ui/StatusBadge'
+import type { DeliveryLineInput, DeliveryOptions } from '@/shared/api/sales'
 
 // Quantities are decimal strings with up to 3 decimals; these count them in thousandths so no
 // float ever touches them.
@@ -17,14 +16,6 @@ export const addQuantities = (a: string, b: string) => fromMilli(milli(a) + mill
 const decimal = /^-?\d+(\.\d+)?$/
 export const isShort = (available: string | undefined, quantity: string) =>
   available !== undefined && decimal.test(quantity.trim()) && milli(available) < milli(quantity)
-
-// deliveryStateBadge: an order's delivery progress worth a badge; nothing yet or nothing to
-// deliver shows none.
-export function deliveryStateBadge(state: Doc['delivery_state']): { tone: StatusTone; label: string } | null {
-  if (state === 'partial') return { tone: 'info', label: 'sales.order.delivery_state.partial' }
-  if (state === 'full') return { tone: 'success', label: 'sales.order.delivery_state.full' }
-  return null
-}
 
 // linesFromOptions suggests a delivery's lines from what is left on the order: a quantity line
 // takes all that remains, a lot line one line per suggested lot with the shortfall left without a

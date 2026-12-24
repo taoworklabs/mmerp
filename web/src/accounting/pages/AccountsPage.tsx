@@ -12,13 +12,13 @@ import { MenuAction } from '@/shared/ui/MenuAction'
 import { notifySuccess, notifyUndo } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { ContentSkeleton, EmptyState, ErrorState } from '@/shared/ui/states'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
 import { TreeList, type TreeNode } from '@/shared/ui/TreeList'
 import { ApplyTemplateModal } from '../components/ApplyTemplateModal'
 import { accountOptions, useAccounts } from '../hooks/useAccounting'
 import { hasLinesBelow, parentCandidates } from '../tree'
 import { accountingKeys } from '../keys'
+import { account, accountState } from '../values'
 
 const types = ['asset', 'liability', 'equity', 'revenue', 'expense'] as const satisfies readonly Account['type'][]
 
@@ -81,17 +81,15 @@ export function AccountsPage() {
         nodes={accountTree(accounts.data)}
         render={(a) => (
           <Group gap="xs" wrap={false}>
-            <Text size="sm" weight={500}>
-              {a.code}
+            <Text size="sm" truncate render={<div />}>
+              {account.as('primary').render(a, 'cell')}
             </Text>
-            <Text size="sm" truncate>
-              {a.name}
-            </Text>
-            {a.by_partner && <StatusBadge tone="info">{t('accounting.account.tracked')}</StatusBadge>}
-            {!a.active && <StatusBadge tone="neutral">{t('accounting.account.retired')}</StatusBadge>}
+            {a.by_partner && <Text render={<span />} size="sm" tone="dimmed" weight={400}>· {t('accounting.account.tracked')}</Text>}
+            {!a.active && accountState.render(false, 'cell')}
           </Group>
         )}
-        meta={(a) => t(`accounting.account.type_${a.type}`)}
+        // Set off by a dot: the account's name before it is as quiet.
+        meta={(a) => `· ${t(`accounting.account.type_${a.type}`)}`}
         menu={
           writable
             ? (a) => (

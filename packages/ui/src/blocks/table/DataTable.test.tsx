@@ -1,6 +1,7 @@
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { describe, expect, it } from 'vitest'
+import { Text } from '../../primitives/typography/Text.tsx'
 import { Page } from '../page/Page.tsx'
 import { DataTable, type Column, type DataTableLabels } from './DataTable.tsx'
 import '../../styles/index.css'
@@ -172,5 +173,32 @@ describe('DataTable', () => {
     const banded = columns.map((c) => (c.key === 'full_name' ? c : { ...c, band: 'Hồ sơ' }))
     const { container } = await render(<DataTable columns={banded} rows={rows} rowKey={(e) => e.id} label="Nhân viên" labels={labels} />)
     for (const cell of container.querySelectorAll('[data-sticky]')) expect(getComputedStyle(cell).boxShadow).not.toBe('none')
+  })
+
+  it('steps a muted row back, the text its cells colour themselves included', async () => {
+    await page.viewport(1300, 900)
+    const two = [...rows, { id: 2, full_name: 'Trần Văn B', code: 'NV002', status: 'Đã nghỉ việc' }]
+    const named = columns.map((c) => (c.key === 'full_name' ? { ...c, render: (e: Employee) => <Text render={<span />}>{e.full_name}</Text> } : c))
+    const { container } = await render(<DataTable columns={named} rows={two} rowKey={(e) => e.id} muted={(e) => e.id === 2} label="Nhân viên" labels={labels} />)
+    await expect.poll(() => container.querySelectorAll('tbody tr').length).toBe(2)
+    const [here, left] = [...container.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].slice(0, 2).map((td) => getComputedStyle(td.querySelector('span') ?? td).color))
+    expect(left![0]).not.toBe(here![0])
+    // The name and the code, otherwise in two colours, share the muted one.
+    expect(here![0]).not.toBe(here![1])
+    expect(left![0]).toBe(left![1])
+  })
+
+  it('opens a row on a click, but not on the click that ends selecting its text', async () => {
+    await page.viewport(1300, 900)
+    let opened = 0
+    const { container } = await render(<DataTable columns={columns} rows={rows} rowKey={(e) => e.id} onRowClick={() => opened++} label="Nhân viên" labels={labels} />)
+    await expect.poll(() => container.querySelector('tbody tr')).not.toBeNull()
+    const code = container.querySelectorAll('tbody td')[1] as HTMLElement
+    window.getSelection()!.selectAllChildren(code)
+    code.click()
+    expect(opened).toBe(0)
+    window.getSelection()!.removeAllRanges()
+    code.click()
+    expect(opened).toBe(1)
   })
 })

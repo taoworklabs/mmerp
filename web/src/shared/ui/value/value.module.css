@@ -1,0 +1,139 @@
+/* A name and what goes with it stay on one line; the name gives way first, the code never. */
+.entity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mmerp-space-xs);
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+/* A cell kept on one line grows with its content: one long name must not push the other columns out
+   of view. A column the user widened has no such limit. */
+td[data-fit] .entity[data-place='cell'] {
+  max-width: 14rem;
+}
+
+/* What the row is about is told apart by its name, so it has twice the room. */
+td[data-fit] .entity[data-place='cell'][data-role='primary'] {
+  max-width: 28rem;
+}
+
+.cut {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On a record's page nothing is cut, and where text is free to wrap a long name does. */
+.entity[data-place='detail'] .cut,
+.entity[data-place='inline'] .cut,
+:is(td:not([data-fit]), dd) .entity[data-place='cell'] .cut,
+.entity[data-place='detail'] .code {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/* Goes to the next line whole rather than breaking in its middle. */
+.qualifier {
+  display: inline-block;
+  color: var(--mmerp-color-dimmed);
+}
+
+.strong {
+  font-weight: var(--mmerp-font-weight-medium);
+}
+
+.quiet {
+  color: var(--mmerp-color-dimmed);
+}
+
+.code {
+  flex: none;
+  /* A code's hyphens are no place to break it. */
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.states {
+  display: inline-flex;
+  vertical-align: middle;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mmerp-space-xxs) var(--mmerp-space-xs);
+}
+
+.contact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mmerp-space-xxs);
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.missing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mmerp-space-xxs);
+  color: var(--mmerp-color-dimmed);
+}
+
+/* The button keeps its room, so nothing moves when it shows. */
+.copy {
+  opacity: 0;
+}
+
+.contact:hover .copy,
+.copy:focus-within,
+:is(tr, [role='listitem']):hover .copy {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .copy {
+    opacity: 1;
+  }
+}
+
+.progress,
+.stage {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mmerp-space-xxs);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* The column's heading says it, or a card's label. */
+:is(td, dd) .progress[data-place='cell'] .what {
+  display: none;
+}
+
+/* A phone's card has no room for a line that only says there is nothing. */
+[role='listitem'] :is(.progress[data-absent], .noCode) {
+  display: none;
+}
+
+.figure {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  display: inline-block;
+  min-width: 3.5em;
+  margin-inline-start: var(--mmerp-space-xxs);
+  color: var(--mmerp-color-dimmed);
+  text-align: start;
+}
+
+/* A code leads its name as running text where a cell wraps, so the name has the cell's whole width. */
+:is(td:not([data-fit]), dd) .entity[data-place='cell'][data-leads='code'] {
+  display: inline;
+}
+
+:is(td:not([data-fit]), dd) .entity[data-place='cell'][data-leads='code'] .code {
+  margin-inline-end: var(--mmerp-space-xs);
+}

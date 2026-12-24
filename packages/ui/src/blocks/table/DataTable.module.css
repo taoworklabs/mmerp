@@ -152,6 +152,19 @@
   color: var(--mmerp-color-text);
 }
 
+/* A row no longer in force steps back; its lozenges keep their own colour. The tokens reach a cell's
+   own text (a name beside an avatar), which does not inherit. */
+.muted {
+  --mmerp-color-text: var(--mmerp-color-placeholder);
+  --mmerp-color-dimmed: var(--mmerp-color-placeholder);
+}
+
+.root tbody .muted td,
+.muted .idLink,
+.card.muted {
+  color: var(--mmerp-color-placeholder);
+}
+
 /* The whole card is the link's hit area: the link stays static so its ::after stretches over
    .card, and the focus ring follows the hit area. */
 .cardLink {

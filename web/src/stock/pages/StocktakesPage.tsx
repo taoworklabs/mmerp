@@ -4,14 +4,16 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type StocktakeListItem, type StocktakeSort } from '@/shared/api/core'
-import { DocumentStatus, DocumentStatusFilter, type DocStatus } from '@/shared/document'
+import { DocumentStatusFilter, useStatusColumn, type DocStatus } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
-import type { Column } from '@/shared/ui/DataTable'
+import { docNumber, warehouse as warehouseDef } from '@/shared/master'
+import type { ListColumn } from '@/shared/ui/listView'
 import { FilterChip, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
 import { ListPage } from '@/shared/ui/page'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { valueColumn } from '@/shared/value'
 import { useStocktakeActions, useWarehouseOptions } from '../hooks/useStock'
 import { stockKeys, stocktakeDocType } from '../keys'
 
@@ -47,12 +49,13 @@ export function StocktakesPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<StocktakeListItem>[] = [
-    { key: 'number', header: t('stock.doc.number'), role: 'title', kind: 'code', sortable: true, render: (d) => d.number },
+  const statusColumn = useStatusColumn<StocktakeListItem>(stocktakeDocType)
+  const columns: ListColumn<StocktakeListItem>[] = [
+    valueColumn(docNumber.as('primary'), { key: 'number', header: t('stock.doc.number'), role: 'title', sortable: true, value: (d) => ({ id: d.id, code: d.number }) }),
     { key: 'date', header: t('stock.stocktake.date'), role: 'meta', kind: 'date', sortable: true, render: (d) => formatDate(d.date) },
-    { key: 'warehouse', header: t('stock.stocktake.warehouse'), role: 'meta', render: (d) => `${d.warehouse_code} · ${d.warehouse_name}` },
+    valueColumn(warehouseDef.as('reference'), { key: 'warehouse', header: t('stock.stocktake.warehouse'), role: 'meta', value: (d) => ({ id: d.warehouse_id, name: d.warehouse_name, code: d.warehouse_code }) }),
     { key: 'note', header: t('stock.stocktake.note'), role: 'meta', render: (d) => d.note },
-    { key: 'status', header: t('stock.doc.status'), role: 'status', kind: 'status', render: (d) => <DocumentStatus docType={stocktakeDocType} status={d.status} /> },
+    statusColumn,
   ]
   const view = useListView('stock.stocktakes', columns)
 

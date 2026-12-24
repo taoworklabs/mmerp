@@ -8,10 +8,10 @@ import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { Notice } from '@/shared/ui/Notice'
 import { Section } from '@/shared/ui/Section'
 import { ErrorState } from '@/shared/ui/states'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { useAction } from '@/shared/ui/useAction'
 import { usePolicyChanged } from '../hooks/usePolicy'
 import { contentText, kindOf, policyName } from '../policy'
+import { policyConflict } from '../values'
 import { DecisionModal } from './PolicyModals'
 import { PolicyImpact } from './PolicyImpact'
 
@@ -36,7 +36,7 @@ export function PolicyUpdateSection({ update, values, approve }: { update: Polic
         d.question ? t(`hrm.question.${d.key}`, { defaultValue: d.key }) : d.fact ? t(`hrm.fact.${d.key}`, { defaultValue: d.name ?? d.key }) : d.name ?? (values.some((v) => v.key === d.key) ? <Anchor render={<Link to={`/hrm/policy/${d.key}`} />}>{policyName(t, d.key)}</Anchor> : policyName(t, d.key)),
     },
     { key: 'from', header: t('hrm.policy.effective_from'), role: 'meta', kind: 'date', render: (d) => formatDate(d.effective_from) },
-    { key: 'old', header: t('hrm.policy.old_value'), role: 'meta', render: (d) => (d.name || d.question ? '–' : contentText(t, kind(d), d.old)) },
+    { key: 'old', header: t('hrm.policy.old_value'), role: 'meta', render: (d) => (d.name || d.question ? '' : contentText(t, kind(d), d.old)) },
     {
       key: 'new',
       header: t('hrm.policy.new_value'),
@@ -48,7 +48,7 @@ export function PolicyUpdateSection({ update, values, approve }: { update: Polic
       header: t('hrm.policy.status'),
       role: 'status',
       kind: 'status',
-      render: (d) => conflict(d) && <StatusBadge tone="warning">{t('hrm.policy.update_conflict')}</StatusBadge>,
+      render: (d) => conflict(d) && policyConflict.render({ state: 'conflict' }, 'cell'),
     },
   ]
   const put = () =>

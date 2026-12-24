@@ -6,13 +6,15 @@ import { Link } from 'react-router'
 import { api, unwrap, type LegalEntityMonth, type LegalEntityMonths } from '@/shared/api/hrm'
 import { useMe } from '@/shared/auth/me'
 import { formatDateTime, formatMonthShort } from '@/shared/i18n'
+import { orgUnit } from '@/shared/master'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { Form, FormActions, IntegerField, TextField } from '@/shared/ui/form'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { valueColumn } from '@/shared/value'
 import { usePolicyChanged } from '../hooks/usePolicy'
+import { entityMonthState } from '../values'
 
 type Row = LegalEntityMonth & { entity: number; name: string }
 
@@ -24,43 +26,28 @@ export function EntityMonths({ entities, edit }: { entities: LegalEntityMonths[]
   const [open, setOpen] = useState<Row | null>(null)
   const rows: Row[] = entities.flatMap((e) => e.months.map((m) => ({ ...m, entity: e.id, name: e.name })))
   const columns: Column<Row>[] = [
-    { key: 'name', header: t('hrm.question.legal_entity'), role: 'title', render: (m) => m.name },
+    valueColumn(orgUnit.as('reference'), { key: 'name', header: t('hrm.question.legal_entity'), role: 'title', value: (m) => ({ id: m.entity, name: m.name }) }),
     { key: 'month', header: t('hrm.entity_months.month'), role: 'meta', render: (m) => formatMonthShort(m.month) },
-    {
-      key: 'status',
-      header: t('hrm.policy.status'),
-      role: 'status',
-      kind: 'status',
-      render: (m) =>
-        m.changed ? (
-          <StatusBadge tone="danger">{t('hrm.entity_months.changed')}</StatusBadge>
-        ) : m.source === 'missing' ? (
-          <StatusBadge tone="warning">{t('hrm.entity_months.missing')}</StatusBadge>
-        ) : (
-          <Text size="sm" tone="dimmed">
-            {t(m.source === 'payroll' ? 'hrm.entity_months.counted' : 'hrm.entity_months.stated')}
-          </Text>
-        ),
-    },
+    valueColumn(entityMonthState, { key: 'status', header: t('hrm.policy.status'), role: 'status', value: (m: Row) => ({ state: m.changed ? ('changed' as const) : m.source }) }),
     {
       key: 'people',
       header: t('hrm.entity_months.people'),
       role: 'meta',
       render: (m) =>
-        m.most == null ? (m.source === 'payroll' ? t('hrm.entity_months.hidden') : '–') : m.least === m.most ? m.most : t('hrm.entity_months.between', { least: m.least, most: m.most }),
+        m.most == null ? (m.source === 'payroll' ? t('hrm.entity_months.hidden') : '') : m.least === m.most ? m.most : t('hrm.entity_months.between', { least: m.least, most: m.most }),
     },
     {
       key: 'source',
       header: t('hrm.entity_months.source'),
       role: 'meta',
       render: (m) =>
-        m.payroll_id ? <Anchor render={<Link to={`/hrm/payrolls/${m.payroll_id}`} />}>{t('hrm.entity_months.payroll', { number: m.payroll_number })}</Anchor> : (m.basis ?? '–'),
+        m.payroll_id ? <Anchor render={<Link to={`/hrm/payrolls/${m.payroll_id}`} />}>{t('hrm.entity_months.payroll', { number: m.payroll_number })}</Anchor> : (m.basis ?? ''),
     },
     {
       key: 'by',
       header: t('hrm.question.confirmed_by'),
       role: 'meta',
-      render: (m) => (m.confirmed_at ? t('hrm.question.by_at', { name: m.confirmed_by, at: formatDateTime(m.confirmed_at, me.timezone) }) : '–'),
+      render: (m) => (m.confirmed_at ? t('hrm.question.by_at', { name: m.confirmed_by, at: formatDateTime(m.confirmed_at, me.timezone) }) : ''),
     },
   ]
   return (

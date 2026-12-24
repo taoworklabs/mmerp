@@ -7,12 +7,14 @@ import { Link } from 'react-router'
 import { api, ApiError, unwrap, type PeriodLock } from '@/shared/api/core'
 import { useRecordLink } from '@/shared/area'
 import { formatDate } from '@/shared/i18n'
+import { docNumber, orgUnit } from '@/shared/master'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { DateField, Form, FormActions } from '@/shared/ui/form'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
+import { valueColumn } from '@/shared/value'
 import { coreKeys } from '../keys'
 
 // PeriodLocksPage: each legal entity's lock date. Documents dated on or before it are frozen.
@@ -21,7 +23,7 @@ export function PeriodLocksPage() {
   const [editing, setEditing] = useState<PeriodLock | null>(null)
   const locks = useQuery({ queryKey: coreKeys.periodLocks(), queryFn: async () => (await unwrap(api.GET('/period-locks'))) ?? [] })
   const columns: Column<PeriodLock>[] = [
-    { key: 'name', header: t('core.period.legal_entity'), role: 'title', render: (l) => l.legal_entity_name },
+    valueColumn(orgUnit.as('primary'), { key: 'name', header: t('core.period.legal_entity'), role: 'title', value: (l) => ({ id: l.legal_entity_id, name: l.legal_entity_name }) }),
     { key: 'locked_until', header: t('core.period.locked_until'), role: 'meta', kind: 'date', render: (l) => (l.locked_until ? formatDate(l.locked_until) : t('core.period.open')) },
   ]
   const body = (
@@ -94,7 +96,11 @@ function LockModal({ lock, onClose }: { lock: PeriodLock; onClose: () => void })
 
 function PendingItem({ doc }: { doc: Pending }) {
   const link = useRecordLink(doc.doc_type, doc.id)
-  const text = `${doc.number} · ${formatDate(doc.date)}`
+  const text = (
+    <>
+      {docNumber.as('reference').render({ id: doc.id, code: doc.number }, 'inline')} · {formatDate(doc.date)}
+    </>
+  )
   return (
     <List.Item>
       {link ? (

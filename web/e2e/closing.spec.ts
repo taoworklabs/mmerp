@@ -88,7 +88,7 @@ test('a closing entry moves May to retained earnings; the statements read it', a
   await page.getByRole('button', { name: 'Tạo nháp' }).click()
   await expect(page.getByRole('heading', { name: /^KC-/ })).toBeVisible()
   // The draft previews the entry: both accounts cleared through 911, the result to 4212.
-  await expect(page.getByText('911 · Xác định kết quả kinh doanh').first()).toBeVisible()
+  await expect(page.getByRole('row').filter({ hasText: /911\s*Xác định kết quả kinh doanh/ }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Ghi sổ' }).click()
   await expect(page.getByText('Đã ghi sổ').first()).toBeVisible()
 

@@ -6,12 +6,14 @@ import { api, unwrap, type Employee, type EmployeeInput, type EmployeePatch } fr
 import { useMe } from '@/shared/auth/me'
 import { arrange, defineFields, kinds, type Access, type FieldGroup } from '@/shared/detail'
 import { formatDate, today } from '@/shared/i18n'
+import { orgUnit } from '@/shared/master'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { MissingValue } from '@/shared/ui/MissingValue'
 import { icon } from '@/shared/ui/theme'
 import { useJobTitles } from '../hooks/useJobTitles'
 import { useShiftTypes } from '../hooks/useShifts'
 import { tenure } from '../tenure'
+import { employee } from '../values'
 import { EmployeeLink } from './EmployeeLink'
 import { employeeKind } from './employeeKinds'
 
@@ -186,7 +188,7 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
           label: t('hrm.employee.org_unit'),
           access: place,
           required: true,
-          display: () => e?.org_unit_name,
+          display: () => e && orgUnit.as('reference').render({ id: e.org_unit_id, name: e.org_unit_name }, 'detail'),
         }),
         // A retired title stays on offer only to who has it.
         f.field('job_title_id', kinds.selectId(jobTitles.filter((x) => x.active || x.id === e?.job_title_id).map((x) => ({ value: x.id, label: x.name }))), {
@@ -208,7 +210,7 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
           label: t('hrm.employee.manager'),
           access: place,
           display: () =>
-            manager && <RecordLink leading={<PersonAvatar name={manager.name} />} title={<EmployeeLink id={manager.id}>{manager.name}</EmployeeLink>} meta={manager.code} />,
+            manager && <RecordLink leading={<PersonAvatar name={manager.name} />} title={employee.as('reference').render({ id: manager.id, name: manager.name }, 'inline')} meta={manager.code} />,
         }),
         f.field('user_login', kinds.text({ maxLength: 200 }), {
           label: t('hrm.employee.user_login'),

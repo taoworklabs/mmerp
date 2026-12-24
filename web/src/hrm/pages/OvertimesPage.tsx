@@ -4,20 +4,22 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type OvertimeListItem, type OvertimeSort } from '@/shared/api/hrm'
-import { DocumentStatus, DocumentStatusFilter, type DocStatus } from '@/shared/document'
-import { formatDate, formatDecimal } from '@/shared/i18n'
-import { PersonName } from '@/shared/ui/avatar'
-import { type Column } from '@/shared/ui/DataTable'
+import { DocumentStatusFilter, useStatusColumn, type DocStatus } from '@/shared/document'
+import { formatDate } from '@/shared/i18n'
+import { docNumber } from '@/shared/master'
 import { MonthFilter, OrgUnitFilter, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
+import type { ListColumn } from '@/shared/ui/listView'
 import { ListPage } from '@/shared/ui/page'
 import { SidePanel, usePeek } from '@/shared/ui/SidePanel'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { figure, valueColumn } from '@/shared/value'
 import OvertimePreview from '../components/OvertimePreview'
 import { useOvertimeActions } from '../hooks/useOvertime'
 import { hrmKeys, overtimeDocType } from '../keys'
 import { monthBounds } from '../month'
+import { employee, employeeOf } from '../values'
 
 const sorts = ['-date', 'date', '-number', 'number'] as const satisfies readonly OvertimeSort[]
 const defaults = { filters: { q: '', status: '', org_unit: '', month: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
@@ -57,14 +59,15 @@ export function OvertimesPage({ team = false }: { team?: boolean }) {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<OvertimeListItem>[] = [
-    { key: 'number', header: t('hrm.overtime.number'), role: 'title', kind: 'code', sortable: true, render: (o) => o.number },
-    { key: 'employee', header: t('hrm.overtime.employee'), role: 'meta', kind: 'person', render: (o) => <PersonName name={o.employee_name} /> },
+  const statusColumn = useStatusColumn<OvertimeListItem>(overtimeDocType)
+  const columns: ListColumn<OvertimeListItem>[] = [
+    valueColumn(docNumber.as('primary'), { key: 'number', header: t('hrm.overtime.number'), role: 'title', sortable: true, value: (o) => ({ id: o.id, code: o.number }) }),
+    valueColumn(employee.as('reference'), { key: 'employee', header: t('hrm.overtime.employee'), role: 'meta', value: employeeOf }),
     { key: 'date', header: t('hrm.overtime.date'), role: 'meta', kind: 'date', sortable: true, render: (o) => formatDate(o.date) },
     { key: 'day_kind', header: t('hrm.overtime.day_kind'), role: 'hidden', render: (o) => t(`hrm.overtime.day_kind.${o.day_kind}`) },
-    { key: 'day_hours', header: t('hrm.overtime.day_hours'), role: 'hidden', kind: 'number', render: (o) => formatDecimal(o.day_hours) },
-    { key: 'night_hours', header: t('hrm.overtime.night_hours'), role: 'hidden', kind: 'number', render: (o) => formatDecimal(o.night_hours) },
-    { key: 'status', header: t('hrm.overtime.status'), role: 'status', kind: 'status', render: (o) => <DocumentStatus docType={overtimeDocType} status={o.status} /> },
+    valueColumn(figure, { key: 'day_hours', header: t('hrm.overtime.day_hours'), role: 'hidden', value: (o) => ({ value: o.day_hours }) }),
+    valueColumn(figure, { key: 'night_hours', header: t('hrm.overtime.night_hours'), role: 'hidden', value: (o) => ({ value: o.night_hours }) }),
+    statusColumn,
   ]
   const view = useListView(team ? 'hrm.me.team.overtimes' : 'hrm.overtimes', columns)
   const href = (id: number) => (team ? `/me/requests/overtime/${id}` : `/hrm/overtimes/${id}`)

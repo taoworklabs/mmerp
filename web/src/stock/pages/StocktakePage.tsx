@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
+import { warehouse } from '@/shared/master'
 import { loaded } from '@/shared/ui/loaded'
 import { StocktakeForm } from '../components/StocktakeForm'
 import { useStocktake } from '../hooks/useStock'
@@ -20,7 +21,7 @@ export function StocktakePage() {
       docType={stocktakeDocType}
       doc={d}
       list={{ label: t('stock.stocktakes.title'), to: list }}
-      subtitle={[`${d.warehouse_code} · ${d.warehouse_name}`]}
+      subtitle={[warehouse.as('reference').render({ code: d.warehouse_code, name: d.warehouse_name }, 'inline')]}
       attachments
       printLabel={t('stock.stocktake.print')}
     >

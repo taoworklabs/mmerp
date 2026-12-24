@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap } from '@/shared/api/hrm'
-import { formatMonth, formatNumber } from '@/shared/i18n'
+import { formatMonth } from '@/shared/i18n'
+import { orgUnit } from '@/shared/master'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { Page } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
+import { amount, dong, valueColumn } from '@/shared/value'
 import { hrmKeys } from '../keys'
 
 type Row = { payroll_id: number; employee_id: number; employer_name: string; period_start: string; net: number }
@@ -21,8 +23,8 @@ export function PayslipsPage() {
   const list = useQuery({ queryKey: hrmKeys.me.payslips(), queryFn: async () => (await unwrap(api.GET('/hrm/me/payslips'))) ?? [] })
   const columns = (rows: Row[]): Column<Row>[] => [
     { key: 'month', header: t('hrm.me.payslips.month'), role: 'title', render: (r) => formatMonth(r.period_start.slice(0, 7)) },
-    ...(new Set(rows.map((r) => r.employer_name)).size > 1 ? [{ key: 'employer', header: t('hrm.me.payslips.employer'), role: 'meta', render: (r: Row) => r.employer_name } as const] : []),
-    { key: 'net', header: t('hrm.me.payslips.net'), role: 'meta', kind: 'number', render: (r) => formatNumber(r.net) },
+    ...(new Set(rows.map((r) => r.employer_name)).size > 1 ? [valueColumn(orgUnit.as('reference'), { key: 'employer', header: t('hrm.me.payslips.employer'), role: 'meta', value: (r: Row) => ({ name: r.employer_name }) })] : []),
+    valueColumn(amount, { key: 'net', header: t('hrm.me.payslips.net'), role: 'meta', value: (r) => dong(r.net) }),
   ]
   return (
     <Page title={t('hrm.me.payslips.title')} description={t('hrm.me.payslips.description')}>

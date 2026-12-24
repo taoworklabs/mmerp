@@ -28,7 +28,7 @@ export interface FilterChipProps extends Omit<React.ComponentPropsWithRef<'div'>
   renderOption?: (item: SelectItem) => React.ReactNode
 }
 
-// FilterChip is one filter of a FilterBar: "Label" and a chevron while unset, "Label: value" tinted
+// FilterChip is one filter of a FilterBar: a quiet "Label" and a chevron while unset, "Label: value" tinted
 // with its own clear button once set, so what the list is filtered by stays visible.
 export function FilterChip({
   label,
@@ -51,7 +51,8 @@ export function FilterChip({
   const [value, onChange] = useControllable(valueProp, defaultValue, onChangeProp)
   const chosen = data.find((item) => item.value === value)?.label ?? null
   const active = chosen !== null && clearable
-  const variant = active ? 'light' : 'default'
+  const quiet = !active && clearable
+  const variant = active ? 'light' : quiet ? 'subtle' : 'default'
   const text = chosen !== null ? valueText(label, chosen) : label
   return (
     <Button.Group className={cx(styles.chip, className)} {...props}>
@@ -61,6 +62,8 @@ export function FilterChip({
           <Button
             aria-label={text}
             variant={variant}
+            tone={quiet ? 'neutral' : undefined}
+            data-quiet={quiet ? '' : undefined}
             leftSection={icon}
             rightSection={!active && <ChevronDownIcon />}
             title={chosen !== null ? text : undefined}

@@ -30,6 +30,7 @@ export { Skeleton, type SkeletonProps } from './primitives/feedback/Skeleton.tsx
 export { Alert, type AlertProps } from './primitives/feedback/Alert.tsx'
 export { toast, Toaster, type ToastOptions, type ToasterProps } from './primitives/feedback/Toast.tsx'
 export { Indicator, type IndicatorProps } from './primitives/feedback/Indicator.tsx'
+export { Lozenge, type LozengeProps } from './primitives/feedback/Lozenge.tsx'
 export { ThemeIcon, type ThemeIconProps } from './primitives/data-display/ThemeIcon.tsx'
 export { Avatar, type AvatarProps } from './primitives/data-display/Avatar.tsx'
 export { CellErrors, Field, type FieldProps } from './primitives/input/Field.tsx'

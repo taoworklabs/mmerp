@@ -1,5 +1,4 @@
-import type { Order, ReceiptLineInput, ReceiptOptions } from '@/shared/api/purchase'
-import type { StatusTone } from '@/shared/ui/StatusBadge'
+import type { ReceiptLineInput, ReceiptOptions } from '@/shared/api/purchase'
 
 // Quantities are decimal strings with up to 3 decimals; these count them in thousandths so no
 // float ever touches them.
@@ -11,14 +10,6 @@ const fromMilli = (n: bigint) => `${n / 1000n}.${String(n % 1000n).padStart(3, '
 
 // addQuantities adds two non-negative quantities.
 export const addQuantities = (a: string, b: string) => fromMilli(milli(a) + milli(b))
-
-// goodsReceiptStateBadge: an order's receiving progress worth a badge; nothing yet or nothing to
-// receive shows none.
-export function goodsReceiptStateBadge(state: Order['receipt_state']): { tone: StatusTone; label: string } | null {
-  if (state === 'partial') return { tone: 'info', label: 'purchase.order.receipt_state.partial' }
-  if (state === 'full') return { tone: 'success', label: 'purchase.order.receipt_state.full' }
-  return null
-}
 
 // ponytail: one line per serial, capped so a mistyped order quantity never floods the form
 const maxSerialLines = 200

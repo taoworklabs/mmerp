@@ -14,7 +14,7 @@
   border-inline-start: 1px solid var(--mmerp-color-border);
 }
 
-/* The status badge as a button: the chevron says it opens. */
+/* The status lozenge as a button: the chevron says it opens. */
 .status {
   display: inline-flex;
   align-items: center;

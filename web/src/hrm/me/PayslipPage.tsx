@@ -1,17 +1,21 @@
 import { FieldList, Stack, Text } from '@mmerp/ui'
 import { IconPrinter } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router'
 import { api, unwrap, type PayColumn } from '@/shared/api/hrm'
-import { formatDate, formatDecimal, formatMoney, formatMonth, formatMonthShort } from '@/shared/i18n'
+import { formatDate, formatDecimal, formatMonth, formatMonthShort } from '@/shared/i18n'
 import { ExportButton } from '@/shared/jobs'
 import { loaded } from '@/shared/ui/loaded'
 import { Page } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
+import { amount, dong, figure } from '@/shared/value'
 import { coverageText } from '../coverageText'
 import { hrmKeys } from '../keys'
 import { itemAmount, itemName, shown } from '../payItems'
+
+const money = (n: number) => amount.render(dong(n), 'detail')
 
 // PayslipPage shows one payslip with the sections of the printed one, and its PDF.
 export function PayslipPage() {
@@ -29,7 +33,7 @@ export function PayslipPage() {
     classes.flatMap((k) =>
       shown(s.columns, a)
         .filter((c) => c.class === k)
-        .map((c) => [itemName(t, 'hrm.print.payslip', c), formatMoney(itemAmount(a, c))] as [string, string]),
+        .map((c) => [itemName(t, 'hrm.print.payslip', c), money(itemAmount(a, c))] as [string, ReactNode]),
     )
   return (
     <Page
@@ -46,15 +50,15 @@ export function PayslipPage() {
             rows={[
               [p('pay_date'), formatDate(s.pay_date)],
               [p('paid_days'), t('hrm.print.payslip.days_of', { paid: formatDecimal(s.paid_days), standard: s.standard_days })],
-              [p('overtime_hours'), formatDecimal(s.overtime_hours)],
+              [p('overtime_hours'), figure.render({ value: s.overtime_hours }, 'detail')],
             ]}
           />
         </Section>
         <Section title={p('income')}>
-          <FieldList rows={[...of('earning'), [p('gross'), formatMoney(a.gross)]]} />
+          <FieldList rows={[...of('earning'), [p('gross'), money(a.gross)]]} />
         </Section>
         <Section title={p('deductions')}>
-          <FieldList rows={[...of('contribution', 'tax'), [p('total_deductions'), formatMoney(a.gross - a.net)]]} />
+          <FieldList rows={[...of('contribution', 'tax'), [p('total_deductions'), money(a.gross - a.net)]]} />
         </Section>
         <Section title={p('tax')}>
           <FieldList rows={of('contribution_base', 'tax_base')} />
@@ -68,11 +72,11 @@ export function PayslipPage() {
         )}
         {s.adjustments.length > 0 && (
           <Section title={p('adjustments')}>
-            <FieldList rows={s.adjustments.map((x) => [formatMonth(x.source_period), `${formatMoney(x.amount)} · ${x.reason}`])} />
+            <FieldList rows={s.adjustments.map((x) => [formatMonth(x.source_period), <>{money(x.amount)} · {x.reason}</>])} />
           </Section>
         )}
         <Section title={p('net')}>
-          <FieldList rows={[[p('net'), formatMoney(a.net)]]} />
+          <FieldList rows={[[p('net'), money(a.net)]]} />
         </Section>
       </Stack>
     </Page>

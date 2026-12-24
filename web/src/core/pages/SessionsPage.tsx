@@ -1,4 +1,4 @@
-import { Button } from '@mmerp/ui'
+import { Button, Group } from '@mmerp/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,9 +10,9 @@ import { useConfirm } from '@/shared/ui/confirm'
 import { Notice } from '@/shared/ui/Notice'
 import { notifySuccess } from '@/shared/ui/notify'
 import { ListPage } from '@/shared/ui/page'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { deviceLabel } from '../deviceLabel'
 import { coreKeys } from '../keys'
+import { sessionState } from '../values'
 
 const key = coreKeys.sessions()
 
@@ -53,10 +53,10 @@ export default function SessionsPage() {
       header: t('core.sessions.device'),
       role: 'title',
       render: (s) => (
-        <>
+        <Group gap="sm" wrap={false}>
           {deviceLabel(s.user_agent) || t('core.sessions.unknown')}
-          {s.current && <StatusBadge tone="info">{t('core.sessions.this_device')}</StatusBadge>}
-        </>
+          {s.current && sessionState.render({ state: 'current' }, 'cell')}
+        </Group>
       ),
     },
     { key: 'created_at', header: t('core.sessions.created_at'), role: 'meta', render: (s) => formatDateTime(s.created_at, me.timezone) },

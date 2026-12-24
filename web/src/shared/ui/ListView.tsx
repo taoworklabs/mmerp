@@ -6,9 +6,8 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { api, unwrap, type ListSettings } from '@/shared/api/core'
-import type { Column } from './DataTable'
 import { Form, FormActions, TextField } from './form'
-import { listViewKeys, shownColumns, viewQuery, withColumn } from './listView'
+import { isHidden, listViewKeys, shownColumns, viewQuery, withColumn, type ListColumn } from './listView'
 import { FormModal } from './page'
 import { icon } from './theme'
 
@@ -16,7 +15,7 @@ const empty: ListSettings = { views: [], columns: [] }
 
 // useListView gives a list the user's own settings for it (saved views, column choices) and the
 // two menus that change them. listKey names the list for good, e.g. "sales.customers".
-export function useListView<T>(listKey: string, columns: Column<T>[]) {
+export function useListView<T>(listKey: string, columns: ListColumn<T>[]) {
   const qc = useQueryClient()
   const key = listViewKeys.one(listKey)
   const settings = useQuery({ queryKey: key, queryFn: () => unwrap(api.GET('/me/lists/{key}', { params: { path: { key: listKey } } })) })
@@ -57,7 +56,7 @@ function ViewsMenu({ settings, onChange }: { settings: ListSettings; onChange: (
       <Menu.Root>
         <Menu.Trigger
           render={
-            <Button variant="default" leftSection={<IconLayoutList {...icon.button} />}>
+            <Button variant="subtle" tone="neutral" leftSection={<IconLayoutList {...icon.button} />}>
               {active?.name ?? t('shared.views.label')}
             </Button>
           }
@@ -105,14 +104,13 @@ function SaveView({ onSave, onCancel }: { onSave: (name: string) => Promise<unkn
 }
 
 // ColumnsMenu shows or hides the columns after the first, and puts back the designed layout.
-function ColumnsMenu<T>({ columns, settings, onChange }: { columns: Column<T>[]; settings: ListSettings; onChange: (next: ListSettings) => void }) {
+function ColumnsMenu<T>({ columns, settings, onChange }: { columns: ListColumn<T>[]; settings: ListSettings; onChange: (next: ListSettings) => void }) {
   const { t } = useTranslation()
-  const hidden = new Set(settings.columns.filter((c) => c.hidden).map((c) => c.key))
   return (
     <Popover.Root>
       <Popover.Trigger
         render={
-          <Button variant="default" leftSection={<IconColumns3 {...icon.button} />}>
+          <Button variant="subtle" tone="neutral" leftSection={<IconColumns3 {...icon.button} />}>
             {t('shared.views.columns')}
           </Button>
         }
@@ -123,7 +121,7 @@ function ColumnsMenu<T>({ columns, settings, onChange }: { columns: Column<T>[];
             {t('shared.views.columns_hint')}
           </Text>
           {columns.slice(1).map((c) => (
-            <Checkbox key={c.key} label={c.header} checked={!hidden.has(c.key)} onChange={(checked) => onChange(withColumn(settings, c.key, { hidden: !checked }))} />
+            <Checkbox key={c.key} label={c.header} checked={!isHidden(c, settings)} onChange={(checked) => onChange(withColumn(settings, c.key, { hidden: !checked }))} />
           ))}
           <Group>
             <Button variant="subtle" onClick={() => onChange({ ...settings, columns: [] })}>

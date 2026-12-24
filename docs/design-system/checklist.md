@@ -15,7 +15,7 @@ Run every item against the change before calling it done. An item that does not 
 - [ ] Built from an existing `shared/ui` template and components; anything new and generic is in `shared/ui` with a story and a row in `components.md`.
 - [ ] One primary button per view; others by `components.md` (default, subtle, light); the way out beside the primary is `subtle` grey; `tone="danger"` only for a step that loses data.
 - [ ] Buttons keep the default size (30px) everywhere, with `icon.button`; no `size` on a button. Controls in one strip share one height.
-- [ ] Status through `DocumentStatus` (documents) or `StatusBadge` (everything else).
+- [ ] Status through `DocumentState` (documents), a `defineState` or `StatusLozenge` (everything else).
 - [ ] Comments and history through `ActivityFeed` (`activity` on `DocumentPage`; on a `RecordPage` the "Hoạt động" tab, and `recent` in the overview's digest), never a history or discussion panel of their own.
 - [ ] Selection shown by the primary tint and primary text only.
 - [ ] Shadows only on overlays; cards are `Paper withBorder`.
@@ -29,7 +29,7 @@ Run every item against the change before calling it done. An item that does not 
 - [ ] A record's own lists are full-width `RecordPage` tabs (first tab the overview, the tab on the URL; the tab body in `TabContent`; full `DataTable`s, not cards); its overview's context column is unframed sections (relations, digests, files, activity), and a document's context column is the same, growing with the page from 340px to 560px and unframed.
 - [ ] On a record's page: the subtitle holds code and identifiers only (phone and email as `contact`); `KeyFacts` are figures that lead to action, derived or from other records, never the record's own editable values nor a count a tab label already shows; relations go in `aside`; a value is shown in one place only.
 - [ ] A master record's status changes from `more` through `useStatusChange`, never as a field: confirmed with its consequence when it holds back other documents, with Undo when it does not.
-- [ ] On a document page, Approve / Reject are in the header (`ApprovalDecision`) and the steps open from the status badge (`ApprovalStatus`), not a section of the page; "Rút lại" confirms.
+- [ ] On a document page, Approve / Reject are in the header (`ApprovalDecision`) and the steps open from the status lozenge (`ApprovalStatus`), not a section of the page; "Rút lại" confirms.
 - [ ] People link to their profile (`EmployeeLink`); a phone is `tel:`, an email `mailto:`.
 - [ ] Every document keeps its context column, a wide table (lines, grid) scrolling sideways in the main column, except a sheet (`tabs` on `DocumentScreen`: a payroll); the approval rule editor takes the whole width; form pages rely on the 1200px cap and record and document pages take the whole width, none setting its own.
 - [ ] Breadcrumb points to the record's own list.

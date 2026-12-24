@@ -15,8 +15,8 @@ import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, TabContent } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { employeeDocType, hrmKeys } from '../keys'
+import { factState } from '../values'
 
 // A fact every country shares is named by the app; the policy names its own.
 const factName = (t: TFunction, f: EmployeeFact) => f.name ?? t(`hrm.fact.${f.key}`, { defaultValue: f.key })
@@ -70,8 +70,8 @@ function Facts({ employee }: { employee: Employee }) {
       role: 'meta',
       render: (f) => {
         const s = f.statements[0]
-        if (s && s.outdated) return <StatusBadge tone="warning">{t('hrm.fact.outdated')}</StatusBadge>
-        if (s && s.expired) return <StatusBadge tone="warning">{t('hrm.fact.expired')}</StatusBadge>
+        if (s && s.outdated) return factState.render({ state: 'outdated' }, 'cell')
+        if (s && s.expired) return factState.render({ state: 'expired' }, 'cell')
         if (s) return valueText(t, f, s.value)
         return (
           <Text size="sm" tone="dimmed">

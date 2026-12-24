@@ -5,7 +5,8 @@ import { DetailView, type Fact, type Facts } from '@/shared/detail'
 import type { Crumb, DocumentSection, RecordTab } from '@/shared/ui/page'
 import { ApprovalDecision, ApprovalStatus, useApprovalFact } from './ApprovalPanel'
 import { DocumentActions } from './DocumentActions'
-import { DocumentStatus, type DocStatus } from './DocumentStatus'
+import type { DocStatus } from './DocumentStatus'
+import { DocumentState } from './statusColumn'
 import type { SendErrorState } from './useCreateAndSend'
 
 type Doc = { id: number; version: number; number: string; status: DocStatus; allowed_actions: string[] }
@@ -17,6 +18,8 @@ type Props = {
   list: Crumb
   // The line under the title, joined by "·"; falsy parts are left out.
   subtitle: ReactNode[]
+  // The status, for a type whose documents go on after being posted (a quotation ordered).
+  state?: ReactNode
   // Shown after the status (progress, a linked document).
   badges?: ReactNode
   // Figures read from other documents (received so far), after whom the approval waits on.
@@ -44,9 +47,9 @@ type Props = {
 
 // DocumentScreen is a document's DetailView with its lifecycle: number and status in the header,
 // approval decision and lifecycle buttons from allowed_actions, whom an open approval waits on as
-// the first key fact, its steps behind the status badge, then the page's sections, attachments and
+// the first key fact, its steps behind the status lozenge, then the page's sections, attachments and
 // activity in the side column. Without the edit action its forms only read.
-export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts = [], aside, subject, attachments, short, extraActions, actions, printLabel, printKind, tabs, notice, children }: Props) {
+export function DocumentScreen({ docType, doc: d, list, subtitle, state, badges, facts = [], aside, subject, attachments, short, extraActions, actions, printLabel, printKind, tabs, notice, children }: Props) {
   const location = useLocation()
   const navigate = useNavigate()
   const sendError = (location.state as SendErrorState)?.sendError
@@ -56,7 +59,7 @@ export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts 
     if (sendError) void navigate({ search: location.search, hash: location.hash }, { replace: true, state: null })
   }, [sendError, navigate, location.search, location.hash])
   const waiting = useApprovalFact(docType, d.id)
-  // A sheet keeps whom it waits on behind its status badge.
+  // A sheet keeps whom it waits on behind its status lozenge.
   const shown = [...(waiting && !tabs ? [waiting] : []), ...facts].slice(0, 4) as Facts
   return (
     <DetailView
@@ -66,7 +69,7 @@ export function DocumentScreen({ docType, doc: d, list, subtitle, badges, facts 
       status={
         <Group gap="xs" wrap={false}>
           <ApprovalStatus docType={docType} id={d.id} subject={subject} status={d.status}>
-            <DocumentStatus docType={docType} status={d.status} />
+            {state ?? <DocumentState docType={docType} doc={d} place="detail" />}
           </ApprovalStatus>
           {badges}
         </Group>

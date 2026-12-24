@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from './test'
 import { created, createUser, ok, password, runId, signedInApi } from './api'
-import { as, signedIn, status } from './helpers'
+import { as, progress, signedIn, status } from './helpers'
 
 // One run, in order: a company of its own with sales teams A and B, a goods item and a service,
 // and a confirmed order of team A: 10 goods at 100 000 đ and 10 %, 2 hours of service at
@@ -126,7 +126,9 @@ test('the order is invoiced in two parts; a third invoice beyond what is left is
   inv.push({ id: Number(page.url().split('/').pop()), number: (await heading.textContent())!.trim() })
 
   await page.goto(`/sales/orders/${order}`)
-  await expect(page.getByText('Xuất hoá đơn một phần').first()).toBeVisible()
+  await progress(page, 'Xuất hoá đơn: Một phần')
+  // Part way, each line says how much of it was invoiced.
+  await expect(page.getByRole('columnheader', { name: 'Đã xuất HĐ' })).toBeVisible()
 
   const second = await created(
     staff.post('/api/sales/invoices', {
@@ -141,7 +143,7 @@ test('the order is invoiced in two parts; a third invoice beyond what is left is
   expect(await code(third)).toBe('sales_invoice_over_ordered')
 
   await page.reload()
-  await expect(page.getByText('Đã xuất hoá đơn đủ').first()).toBeVisible()
+  await progress(page, 'Xuất hoá đơn: Đủ')
   // The order list filters by invoicing.
   await page.goto(`/sales/orders?invoice_state=full&q=${encodeURIComponent(customerName)}`)
   await expect(page.getByRole('link', { name: /^DH-\d{4}-/ })).toHaveCount(1)
@@ -175,15 +177,14 @@ test('one receipt settles the first invoice and part of the second; payment show
   await status(page, 'Đã ghi sổ')
 
   await page.goto(`/sales/invoices/${inv[0]!.id}`)
-  await expect(page.getByText('Đã thu đủ').first()).toBeVisible()
+  await expect(page.locator('[data-page-header]')).toContainText('Thanh toán:Đủ')
   await page.goto(`/sales/invoices/${inv[1]!.id}`)
-  await expect(page.getByText('Thu một phần').first()).toBeVisible()
+  await expect(page.locator('[data-page-header]')).toContainText('Thanh toán:Một phần')
   await page.goto(`/sales/orders/${order}`)
-  await expect(page.getByText('Thu một phần').first()).toBeVisible()
-  // The order shows what was received of it and what is still to come, and each line what was invoiced.
-  await expect(page.locator('dt:text-is("Đã thu") + dd')).toHaveText(/^1\.180\.000\s₫$/)
-  await expect(page.locator('dt:text-is("Còn phải thu") + dd')).toHaveText(/^1\.000\.000\s₫$/)
-  await expect(page.getByRole('columnheader', { name: 'Đã xuất hoá đơn' })).toBeVisible()
+  await progress(page, 'Thanh toán: Một phần')
+  // The order shows what was received of it and what is still to come.
+  await expect(page.locator('dt:text-is("Đã thu") + dd')).toHaveText(/^1\.180\.000\sđ$/)
+  await expect(page.locator('dt:text-is("Còn phải thu") + dd')).toHaveText(/^1\.000\.000\sđ$/)
 
   const number = ((await (await staff.get(`/api/sales/receipts/${receipt}`)).json()) as { number: string }).number
   await expect.poll(() => net('112', number), { timeout: 60_000 }).toBe(1_180_000)

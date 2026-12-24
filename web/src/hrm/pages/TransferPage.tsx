@@ -2,10 +2,10 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
 import { loaded } from '@/shared/ui/loaded'
-import { EmployeeLink } from '../components/EmployeeLink'
 import { TransferForm } from '../components/TransferForm'
 import { useTransfer } from '../hooks/useTransfer'
 import { transferDocType } from '../keys'
+import { employee } from '../values'
 
 export function TransferPage() {
   const { t } = useTranslation()
@@ -19,9 +19,7 @@ export function TransferPage() {
       doc={x}
       list={{ label: t('hrm.transfers.title'), to: '/hrm/transfers' }}
       subtitle={[
-        <EmployeeLink key="employee" id={x.employee_id}>
-          {x.employee_name}
-        </EmployeeLink>,
+        employee.as('reference').render({ id: x.employee_id, name: x.employee_name }, 'inline'),
       ]}
       subject={x.employee_name}
       attachments

@@ -125,7 +125,7 @@ test('a payroll posted before its rules exist waits for mapping, then reaches th
   }
   await signedIn(page, `/accounting/pending?legal_entity_id=${c}`)
   await expect(page.getByText(payroll.number)).toBeVisible()
-  await expect(page.getByText('Chờ quy tắc định khoản')).toBeVisible()
+  await expect(page.getByText('Thiếu định khoản')).toBeVisible()
   await page.getByRole('button', { name: 'Ghi sổ chứng từ chờ' }).click()
 
   // The entry is balanced, dated with the payroll, on the salary expense account, booked to the company.

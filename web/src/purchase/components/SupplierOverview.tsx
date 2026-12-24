@@ -5,7 +5,7 @@ import { api as coreApi, type PartnerPatch } from '@/shared/api/core'
 import { api, unwrap, type NewSupplier, type Supplier, type SupplierPatch } from '@/shared/api/purchase'
 import { useInvalidateRecord } from '@/shared/area'
 import { defineFields, kinds, RecentRecords, useRecordForm, useStatusChange, type Access, type FieldGroup } from '@/shared/detail'
-import { DocumentStatus } from '@/shared/document'
+import { DocumentState } from '@/shared/document'
 import { formatDate, formatMoney } from '@/shared/i18n'
 import { canEditPartner, PartnerLink, partnerOf, useIdentityFields, useNewPartnerRole } from '@/shared/master'
 import { TabTable, type RecordTab } from '@/shared/ui/page'
@@ -191,7 +191,7 @@ function SupplierOrders({ supplier }: { supplier: number }) {
   const { t } = useTranslation()
   const [paging, setPaging] = useState({ page: 1, pageSize: 20 })
   const list = useSupplierOrders(supplier, paging)
-  const columns = useOrderColumns({ supplier: false })
+  const columns = useOrderColumns({ ofSupplier: true })
   return (
     <TabTable
       query={list}
@@ -214,7 +214,7 @@ export function RecentOrders({ supplier }: { supplier: number }) {
         key: d.id,
         href: `/purchase/orders/${d.id}`,
         title: d.number,
-        badge: <DocumentStatus docType={orderDocType} status={d.status} />,
+        badge: <DocumentState docType={orderDocType} doc={d} />,
         meta: formatDate(d.date),
         value: formatMoney(d.total),
       })}

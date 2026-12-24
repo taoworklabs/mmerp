@@ -16,6 +16,7 @@ import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
 import { icon } from '@/shared/ui/theme'
 import { useAction } from '@/shared/ui/useAction'
+import { code, valueColumn } from '@/shared/value'
 import { employeeDocType, hrmKeys } from '../keys'
 
 const relationships = ['child', 'spouse', 'parent', 'other'] as const
@@ -58,7 +59,7 @@ function Dependents({ employee }: { employee: Employee }) {
     { key: 'full_name', header: t('hrm.dependent.full_name'), role: 'title', render: (d) => d.full_name },
     { key: 'relationship', header: t('hrm.dependent.relationship'), role: 'meta', render: (d) => t(`hrm.dependent.relationship.${d.relationship}`) },
     { key: 'date_of_birth', header: t('hrm.dependent.date_of_birth'), role: 'meta', kind: 'date', render: (d) => formatDate(d.date_of_birth) },
-    { key: 'id_number', header: t('hrm.dependent.id_number'), role: 'hidden', kind: 'code', render: (d) => d.id_number ?? '' },
+    valueColumn(code, { key: 'id_number', header: t('hrm.dependent.id_number'), role: 'hidden', value: (d) => d.id_number }),
     { key: 'deduction', header: t('hrm.dependent.deduction'), role: 'meta', kind: 'date', render: months },
   ]
 

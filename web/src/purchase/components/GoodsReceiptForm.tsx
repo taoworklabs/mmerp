@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiError, unwrap, type GoodsReceipt, type ReceiptLineInput, type ReceiptOptions } from '@/shared/api/purchase'
 import { useMe } from '@/shared/auth/me'
 import { useDocumentMutation } from '@/shared/document'
+import { item, warehouse } from '@/shared/master'
+import { code, quantity } from '@/shared/value'
 import { errorText, formatDate, formatDecimal, today } from '@/shared/i18n'
 import { DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, SelectField, TextField, type ErrorFields, type LineColumn, type Option } from '@/shared/ui/form'
 import { Notice } from '@/shared/ui/Notice'
@@ -145,7 +147,8 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
       key: 'order_line',
       header: t('purchase.goods_receipt.line.order_line_col'),
       required: true,
-      value: (l) => `${l.item_code} · ${l.description}`,
+      names: true,
+      value: (l) => item.as('reference').render({ code: l.item_code, name: l.description }, 'cell'),
       cell: (i, bare) => (
         <SelectField
           name={`lines.${i}.order_position`}
@@ -171,10 +174,10 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
       cell: (i, bare) => {
         const l = orderLines.get(lines[i]?.order_position ?? '')
         if (!l) return null
-        const quantity = `${formatDecimal(l.remaining, 3)} ${l.unit}`
+        const left = `${formatDecimal(l.remaining, 3)} ${l.unit}`
         return (
           <Text size="sm" tone="dimmed">
-            {bare ? quantity : t('purchase.goods_receipt.line.remaining_hint', { quantity })}
+            {bare ? left : t('purchase.goods_receipt.line.remaining_hint', { quantity: left })}
           </Text>
         )
       },
@@ -183,7 +186,7 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
       key: 'lot',
       header: t('purchase.goods_receipt.line.lot_col'),
       width: 176,
-      value: (l) => l.lot?.code ?? '',
+      value: doc?.lines.some((l) => l.lot) ? (l) => code.render(l.lot?.code ?? null, 'cell') : undefined,
       cell: (i, bare) =>
         trackingOf(i) === 'lot' && (
           <TextField name={`lines.${i}.lot_code`} label={t('purchase.goods_receipt.line.lot', { n: i + 1 })} bare={bare} required maxLength={100} />
@@ -193,7 +196,7 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
       key: 'expiry',
       header: t('purchase.goods_receipt.line.expiry_col'),
       width: 152,
-      value: (l) => (l.lot?.expiry ? formatDate(l.lot.expiry) : ''),
+      value: doc?.lines.some((l) => l.lot?.expiry) ? (l) => formatDate(l.lot?.expiry) : undefined,
       cell: (i, bare) =>
         trackingOf(i) === 'lot' && <DateField name={`lines.${i}.lot_expiry`} label={t('purchase.goods_receipt.line.expiry', { n: i + 1 })} bare={bare} clearable />,
     },
@@ -201,7 +204,7 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
       key: 'serial',
       header: t('purchase.goods_receipt.line.serial_col'),
       width: 176,
-      value: (l) => l.serial ?? '',
+      value: doc?.lines.some((l) => l.serial) ? (l) => code.render(l.serial ?? null, 'cell') : undefined,
       cell: (i, bare) =>
         trackingOf(i) === 'serial' && (
           <TextField name={`lines.${i}.serial`} label={t('purchase.goods_receipt.line.serial', { n: i + 1 })} bare={bare} required maxLength={100} />
@@ -213,7 +216,7 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
       numeric: true,
       required: true,
       width: 112,
-      value: (l) => `${formatDecimal(l.quantity, 3)} ${l.unit}`,
+      value: (l) => quantity.render({ value: l.quantity, unit: l.unit }, 'cell'),
       cell: (i, bare) => <DecimalField name={`lines.${i}.quantity`} label={t('purchase.line.quantity', { n: i + 1 })} bare={bare} required scale={3} />,
     },
   ]
@@ -227,7 +230,7 @@ function Fields({ order, doc, onCreated, ro, options }: Props & { ro: boolean; o
       )}
       <FormSection title={t('purchase.goods_receipt.section.general')} description={t('purchase.goods_receipt.section.general_hint')} icon={IconPackageImport}>
         <DateField name="date" label={t('purchase.goods_receipt.date')} required readOnly={ro} />
-        <SelectField name="warehouse_id" label={t('purchase.goods_receipt.warehouse')} required readOnly={ro} data={warehouses} />
+        <SelectField name="warehouse_id" label={t('purchase.goods_receipt.warehouse')} required readOnly={ro} read={doc && warehouse.as('reference').render({ code: doc.warehouse_code, name: doc.warehouse_name }, 'detail')} data={warehouses} />
         <TextField name="note" label={t('purchase.goods_receipt.note')} multiline maxLength={2000} readOnly={ro} />
       </FormSection>
       <FormSection

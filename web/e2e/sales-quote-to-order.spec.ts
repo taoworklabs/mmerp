@@ -105,7 +105,7 @@ test('customer and item, a quotation approved by the manager, printed, then orde
     .getByRole('button', { name: /BG-\d{4}-/ })
     .first()
     .click()
-  await expect(manager.getByText(`KH${run} · Công ty Ánh Dương ${run}`)).toBeVisible()
+  await expect(manager.getByText(`Công ty Ánh Dương ${run}`, { exact: true })).toBeVisible()
   await manager.getByRole('button', { name: 'Duyệt', exact: true }).click()
 
   await staff.reload()

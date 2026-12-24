@@ -23,6 +23,9 @@ export type LineColumn<L extends object = Record<string, unknown>> = {
   width?: number
   cell?: (index: number, bare: boolean, line: Record<string, unknown>) => ReactNode
   value?: (line: L, index: number) => ReactNode
+  // Read-only: this first column says what the line is, so it keeps 160px and stays in view when
+  // the table scrolls sideways.
+  names?: boolean
   // The line's field the cell edits ("quantity"): a grid shows that field's error at the cell.
   field?: string
 }
@@ -75,13 +78,7 @@ function EditLines<L extends object>(props: EditProps<L>) {
   const table = useRef<HTMLTableElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const [scrolled, setScrolled] = useState(false)
-  // Whether the table has scrolled sideways, so the column kept in view shows its edge.
-  const watchScroll = useCallback((el: HTMLDivElement | null) => {
-    if (!el) return
-    const update = () => setScrolled(el.scrollLeft > 0)
-    el.addEventListener('scroll', update, { passive: true })
-    return () => el.removeEventListener('scroll', update)
-  }, [])
+  const watchScroll = useWatchScroll(setScrolled)
   // A new line is focused by the grid itself, at its first cell.
   const append = () => {
     lines.append(newLine(), { shouldFocus: !grid })
@@ -195,6 +192,19 @@ function EditLines<L extends object>(props: EditProps<L>) {
   )
 }
 
+// useWatchScroll tells whether the table has scrolled sideways, so the column kept in view shows its edge.
+function useWatchScroll(set: (scrolled: boolean) => void) {
+  return useCallback(
+    (el: HTMLDivElement | null) => {
+      if (!el) return
+      const update = () => set(el.scrollLeft > 0)
+      el.addEventListener('scroll', update, { passive: true })
+      return () => el.removeEventListener('scroll', update)
+    },
+    [set],
+  )
+}
+
 const lineErrors = (errors: FieldErrors, name: string, index: number) => get(errors, `${name}.${index}`) as Record<string, { message?: string }> | undefined
 
 // LineNumber is the line's number, with an icon when one of its fields has an error: a mark
@@ -258,19 +268,22 @@ function GridCell({ name, field, children }: { name: string; field?: string; chi
 function ReadOnlyLines<L extends object>({ label, columns: all, lines, lineLabel, footer }: ReadOnlyProps<L>) {
   const wide = useMediaQuery(`(min-width: ${breakpoint.md})`, true)
   const columns = all.filter((c) => c.value)
+  const named = columns[0]?.names
+  const [scrolled, setScrolled] = useState(false)
+  const watchScroll = useWatchScroll(setScrolled)
   return (
     <Stack gap="sm">
       {wide ? (
         <Paper withBorder className={classes.frame}>
-          <ScrollArea>
-            <Table aria-label={label} className={classes.table} data-readonly>
-              <Head columns={columns} readOnly />
+          <ScrollArea viewportRef={named ? watchScroll : undefined}>
+            <Table aria-label={label} className={classes.table} data-readonly scrolled={named && scrolled}>
+              <Head columns={columns} readOnly sticky={named} />
               <Table.Tbody>
                 {lines.map((line, i) => (
                   <Table.Tr key={i}>
                     <Table.Td className={classes.n}>{i + 1}</Table.Td>
-                    {columns.map((c) => (
-                      <Table.Td key={c.key} look={c.numeric ? 'numeric' : undefined}>
+                    {columns.map((c, j) => (
+                      <Table.Td key={c.key} look={c.numeric ? 'numeric' : undefined} sticky={named && j === 0}>
                         {c.value?.(line, i)}
                       </Table.Td>
                     ))}
@@ -309,7 +322,7 @@ function Head<L extends object>({ columns, readOnly, sticky }: { columns: LineCo
         {columns.map((c, j) => (
           <Table.Th
             key={c.key}
-            style={readOnly ? undefined : c.width ? { width: c.width, minWidth: c.width } : { minWidth: 200 }}
+            style={readOnly ? (c.names ? { minWidth: 160 } : undefined) : c.width ? { width: c.width, minWidth: c.width } : { minWidth: 200 }}
             look={c.numeric ? 'numeric' : undefined}
             sticky={sticky && j === 0}
           >

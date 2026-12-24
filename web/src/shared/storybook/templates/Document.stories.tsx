@@ -56,7 +56,7 @@ const meta = {
     docs: {
       description: {
         component: [
-          "A document's page: header, sections, the approval's steps behind the status badge, a side column for attachments and activity. It is DocumentScreen, a DetailView with variant \"document\".",
+          "A document's page: header, sections, the approval's steps behind the status lozenge, a side column for attachments and activity. It is DocumentScreen, a DetailView with variant \"document\".",
           '**Use when** viewing and editing one document, from draft to posted or cancelled, with its approval.',
           '**Avoid** when the record has no lifecycle: use DetailView as a record page; never split off a separate edit page.',
           '**Built from** DetailView, FieldGroups, LinesTable, DocumentStatus, ApprovalPanel, useAttachmentSection, ActivityFeed.',
@@ -69,7 +69,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-// The status badge opens the sample document's approval steps; the side column lists its files.
+// The status lozenge opens the sample document's approval steps; the side column lists its files.
 export const PendingApproval: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement)

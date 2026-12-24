@@ -1,15 +1,16 @@
 import { Text } from '@mmerp/ui'
 import { IconFileSpreadsheet } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type StatementLine } from '@/shared/api/accounting'
-import { formatNumber } from '@/shared/i18n'
 import { ExportButton } from '@/shared/jobs/ExportButton'
 import { type Column } from '@/shared/ui/DataTable'
 import { DateFilter, LegalEntityFilter } from '@/shared/ui/form'
 import { Notice } from '@/shared/ui/Notice'
 import { ListPage } from '@/shared/ui/page'
 import { EmptyState } from '@/shared/ui/states'
+import { amount, code, dong, valueColumn } from '@/shared/value'
 import { asList, useReportParams } from '../hooks/useAccounting'
 import { accountingKeys, type StatementFormName } from '../keys'
 
@@ -31,7 +32,7 @@ export function StatementPage({ form }: { form: StatementFormName }) {
     placeholderData: keepPreviousData,
   })
   const k = `accounting.statement.${form}`
-  const strong = (l: StatementLine, v: string) =>
+  const strong = (l: StatementLine, v: ReactNode) =>
     l.bold ? (
       <Text size="sm" weight={600}>
         {v}
@@ -39,11 +40,13 @@ export function StatementPage({ form }: { form: StatementFormName }) {
     ) : (
       v
     )
+  // A row without a formula is computed by nothing, so it has no figure rather than a zero.
+  const figureOf = (l: StatementLine, minor: number) => strong(l, amount.render(l.formula ? dong(minor) : null, 'cell'))
   const columns: Column<StatementLine>[] = [
     { key: 'label', header: t('accounting.statement.label'), role: 'title', render: (l) => strong(l, l.label) },
-    { key: 'code', header: t('accounting.statement.code'), role: 'meta', kind: 'code', render: (l) => l.code },
-    { key: 'current', header: t(`${k}.current`), role: 'meta', kind: 'number', render: (l) => strong(l, formatNumber(l.current)) },
-    { key: 'previous', header: t(`${k}.previous`), role: 'meta', kind: 'number', render: (l) => strong(l, formatNumber(l.previous)) },
+    valueColumn(code, { key: 'code', header: t('accounting.statement.code'), role: 'meta', value: (l) => l.code }),
+    { key: 'current', header: t(`${k}.current`), role: 'meta', kind: 'number', render: (l) => figureOf(l, l.current) },
+    { key: 'previous', header: t(`${k}.previous`), role: 'meta', kind: 'number', render: (l) => figureOf(l, l.previous) },
   ]
   const params = sheet ? { legal_entity_id: le, date: p.to } : { legal_entity_id: le, from: p.from, to: p.to }
 

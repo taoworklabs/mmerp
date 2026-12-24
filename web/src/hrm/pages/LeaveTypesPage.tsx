@@ -6,17 +6,17 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useProductOn } from '@/shared/auth/me'
 import { api, unwrap, type LeaveType, type LeaveTypeInput } from '@/shared/api/hrm'
-import { formatDecimal } from '@/shared/i18n'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { CheckboxField, DecimalField, Form, FormActions, TextField } from '@/shared/ui/form'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
+import { figure, valueColumn } from '@/shared/value'
 import { useLeaveTypes } from '../hooks/useLeave'
 import { hrmKeys } from '../keys'
+import { leaveTypeState } from '../values'
 
 // LeaveTypesPage: the kinds of leave the customer uses; only deducting kinds touch the balance.
 export function LeaveTypesPage() {
@@ -29,20 +29,8 @@ export function LeaveTypesPage() {
     { key: 'name', header: t('hrm.leave_type.name'), role: 'title', render: (x) => x.name },
     { key: 'deducts', header: t('hrm.leave_type.deducts_balance'), role: 'meta', render: (x) => t(x.deducts_balance ? 'hrm.leave_type.deducts' : 'hrm.leave_type.not_deducts') },
     { key: 'paid', header: t('hrm.leave_type.paid'), role: 'meta', render: (x) => t(x.paid ? 'hrm.leave_type.paid_yes' : 'hrm.leave_type.paid_no') },
-    {
-      key: 'max_days',
-      header: t('hrm.leave_type.max_days'),
-      role: 'meta',
-      kind: 'number',
-      render: (x) => (x.max_days ? t('hrm.leave_type.max_days_value', { days: formatDecimal(x.max_days) }) : '–'),
-    },
-    {
-      key: 'active',
-      header: t('hrm.leave_type.active'),
-      role: 'status',
-      kind: 'status',
-      render: (x) => <StatusBadge tone={x.active ? 'success' : 'neutral'}>{t(x.active ? 'hrm.leave_type.in_use' : 'hrm.leave_type.retired')}</StatusBadge>,
-    },
+    valueColumn(figure, { key: 'max_days', header: t('hrm.leave_type.max_days_col'), role: 'meta', value: (x) => (x.max_days ? { value: x.max_days } : null) }),
+    valueColumn(leaveTypeState, { key: 'active', header: t('hrm.leave_type.active'), role: 'status', value: (x) => x.active }),
   ]
   const body = (
     <QueryView query={types} empty={<EmptyState title={t('hrm.leave_type.empty')} description={t('hrm.leave_type.empty_description')} />}>

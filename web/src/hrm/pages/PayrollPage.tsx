@@ -1,4 +1,4 @@
-import { Anchor, Button, Loader, Stack, Text } from '@mmerp/ui'
+import { Anchor, Button, Loader, Stack } from '@mmerp/ui'
 import { IconCalculator, IconCalendarEvent, IconPrinter } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -24,6 +24,7 @@ import type { Facts } from '@/shared/detail'
 import { usePayroll } from '../hooks/usePayroll'
 import { payrollDocType } from '../keys'
 import { policyName } from '../policy'
+import { employee, employeeOf } from '../values'
 
 // Payslips print through the export of their template.
 const payslipTemplate = 'printing.hrm.payslip'
@@ -99,7 +100,7 @@ export function PayrollPage() {
       {payslipOf && (
         <FormModal open title={t('hrm.payroll.print_payslip')} onOpenChange={() => setPayslipOf(null)}>
           <Stack gap="md">
-            <Text>{`${payslipOf.employee_code} · ${payslipOf.employee_name}`}</Text>
+            {employee.as('reference').render(employeeOf(payslipOf), 'detail')}
             <ModalFooter>
               <ExportButton kind={payslipTemplate} params={{ id: p.id, parts: [payslipOf.employee_id] }} label={t('hrm.payroll.print_payslip')} icon={IconPrinter} />
             </ModalFooter>

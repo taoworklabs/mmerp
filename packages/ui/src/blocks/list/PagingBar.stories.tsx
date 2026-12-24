@@ -79,6 +79,20 @@ export const Narrow: Story = {
   },
 }
 
+// One page needs no way to another: the total and the page size stay where they were.
+export const OnePage: Story = {
+  args: { total: 42, page: 1, pageSize: 50 },
+  render: (args) => <Controlled {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    expect(canvas.queryByRole('navigation')).toBeNull()
+    const bar = canvasElement.firstElementChild as HTMLElement
+    // The box around the trigger, which sits in from its edge.
+    const select = canvas.getByRole('combobox', { name: 'Số dòng mỗi trang' }).closest('[data-mmerp-control]')!
+    expect(Math.abs(select.getBoundingClientRect().right - bar.getBoundingClientRect().right)).toBeLessThanOrEqual(1)
+  },
+}
+
 // No rows, no paging: the bar renders nothing and leaves the space to the table's empty state.
 export const Empty: Story = {
   tags: ['!dev', '!autodocs'],

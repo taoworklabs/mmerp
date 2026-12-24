@@ -7,7 +7,6 @@ import { api, ApiError, unwrap, type Leave } from '@/shared/api/hrm'
 import { DocumentScreen, previewRows } from '@/shared/document'
 import { formatDecimal } from '@/shared/i18n'
 import { ColleaguesAway } from '../components/ColleaguesAway'
-import { EmployeeLink } from '../components/EmployeeLink'
 import { LeaveForm } from '../components/LeaveForm'
 import { loaded } from '@/shared/ui/loaded'
 import { Section } from '@/shared/ui/Section'
@@ -15,6 +14,7 @@ import { useLeave, useLeaveTypes, useOverlappingLeaves } from '../hooks/useLeave
 import { hrmKeys, leaveDocType } from '../keys'
 import { leaveRows } from '../leaveRows'
 import { useRequestPaths } from '../requestPaths'
+import { employee as person } from '../values'
 
 export function LeavePage() {
   const { t } = useTranslation()
@@ -46,9 +46,7 @@ export function LeavePage() {
       doc={l}
       list={{ label: t('hrm.leaves.title'), to: paths.list }}
       subtitle={[
-        <EmployeeLink key="employee" id={l.employee_id}>
-          {l.employee_name}
-        </EmployeeLink>,
+        person.as('reference').render({ id: l.employee_id, name: l.employee_name }, 'inline'),
         employee.data?.org_unit_name,
       ]}
       subject={l.employee_name}

@@ -7,9 +7,9 @@ import { PersonAvatar } from '@/shared/ui/avatar'
 import { loaded } from '@/shared/ui/loaded'
 import { ErrorState } from '@/shared/ui/states'
 import { RecentOrders, useCustomerOverview, useCustomerStatus, useCustomerTabs } from '../components/CustomerOverview'
-import { CustomerStatus } from '../components/CustomerStatus'
 import { useCustomer } from '../hooks/useSales'
 import { customerDocType } from '../keys'
+import { customerState } from '../values'
 
 export function CustomerPage() {
   const { t } = useTranslation()
@@ -33,7 +33,7 @@ function CustomerView({ customer: c }: { customer: Customer }) {
         title={p.name}
         breadcrumbs={[{ label: t('sales.customers.title'), to: '/sales/customers' }]}
         leading={<PersonAvatar name={p.name} size="lg" />}
-        status={<CustomerStatus active={c.active} />}
+        status={customerState.render(c.active, 'detail')}
         subtitle={[c.code, c.org_unit_name].join(' · ')}
         contact={{ phone: p.phone, email: p.email }}
         warning={status.error && <ErrorState message={status.error} />}

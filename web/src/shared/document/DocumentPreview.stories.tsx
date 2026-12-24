@@ -5,8 +5,8 @@ import { DocumentPreview } from './DocumentPreview'
 import type { DocStatus } from './DocumentStatus'
 
 // A leave request as an inbox or side panel previews it; the note is left out when empty.
-type Leave = { status: DocStatus; employee: string; period: string; note: string }
-const leave = { isPending: false, isError: false, data: { status: 'pending_approval', employee: 'NV001 · Nguyễn Văn An', period: '12/10/2026 – 16/10/2026', note: '' } } as UseQueryResult<Leave>
+type Leave = { id: number; status: DocStatus; employee: string; period: string; note: string }
+const leave = { isPending: false, isError: false, data: { id: 1, status: 'pending_approval', employee: 'NV001 · Nguyễn Văn An', period: '12/10/2026 – 16/10/2026', note: '' } } as UseQueryResult<Leave>
 
 function LeavePreview() {
   return <DocumentPreview docType={sample.type} query={leave} rows={(d) => [['Nhân viên', d.employee], ['Thời gian nghỉ', d.period], d.note && ['Ghi chú', d.note]]} />

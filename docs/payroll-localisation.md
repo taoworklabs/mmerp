@@ -102,7 +102,7 @@ Loại: **1** khái niệm chung · **2** luật theo jurisdiction · **3** chí
 | **UI** | | | |
 | `web/src/hrm/pages/LegalParamsPage.tsx:35`, `:136` | Danh sách khóa chép lại ở frontend; biểu thuế nhập bằng **JSON** | 2, 5 | Editor theo kiểu tham số |
 | `web/src/hrm/components/PayrollTable.tsx:14`, `web/src/hrm/me/PayslipPage.tsx:51` | Cột và tổng theo quỹ | 5 | Nhóm theo `class` |
-| `web/src/shared/i18n/index.ts:119` | `currency: 'VND'` | 5 | Cùng tiền tệ |
+| `web/src/shared/i18n/currency.ts` | `homeCurrency = 'VND'` | 5 | Cùng tiền tệ |
 | **Báo cáo, in, hạch toán** | | | |
 | `report.go:27`, `report_layouts.go`, `report_d02lt.go`, `report_pit.go` | D02-LT, 05/KK, 05/QTT | 2 | Gói |
 | `print.go`, `payroll.go:667` | Dòng phiếu lương, cột export | 2 trong 1 | Sinh từ `items` |
@@ -1235,7 +1235,7 @@ Mọi dòng diễn đạt được bằng `Element`. Luật đổi hưu trí lê
 | Việc | Go | Migration | Vì sao chưa có |
 | --- | --- | --- | --- |
 | Kỳ lương khác tháng | Có | Có | `MonthPeriod` trong bảng công, bảng lương, điều chỉnh; API nhận `YYYY-MM`; hợp đồng chỉ có lương tháng |
-| Số lẻ tiền tệ | Có | Có | `platform.Round` coi đồng là đơn vị nhỏ nhất; frontend ghi cứng `VND` |
+| Số lẻ tiền tệ | Có | Có | `platform.Round` coi đồng là đơn vị nhỏ nhất; frontend khai `VND` ở `shared/i18n/currency.ts` |
 | Chọn quốc gia, gói chung | Có | Không | Mới có `vn` |
 | Năm tài chính, `basis = annual` | Có | Không | |
 | Lý do nghỉ việc chung | Có | Không | Danh mục hiện là Điều 34 |

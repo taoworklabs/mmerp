@@ -7,6 +7,7 @@ import { DataTable, type DataTableProps } from '../DataTable'
 import { ContentSkeleton, EmptyState, ErrorState } from '../states'
 import classes from './ListPage.module.css'
 import { listState, type ListQuery } from './listState'
+import { MoreFilters, type MoreFilter } from './MoreFilters'
 import { PageHeader, type PageHeaderProps } from './Page'
 
 export type Paging = { page: number; pageSize: number; total: number; onPage: (page: number) => void; onPageSize: (size: number) => void }
@@ -29,6 +30,7 @@ export function ListPage<T>({
   action,
   tabs,
   filters,
+  moreFilters,
   tools,
   bulk,
   list,
@@ -40,6 +42,8 @@ export function ListPage<T>({
   // Ways to view the same list (tree, table): a Tabs element holding only its list, set on the header's rule.
   tabs?: ReactNode
   filters?: ReactNode
+  // Filters asked for less often, behind "+ Bộ lọc" at the bar's end, which then also clears them all.
+  moreFilters?: MoreFilter[]
   // Given while any filter is set: a "Clear filters" button ends the bar.
   onClearFilters?: () => void
   tools?: ReactNode
@@ -62,8 +66,9 @@ export function ListPage<T>({
             filters={
               <>
                 {filters}
-                {onClearFilters && (
-                  <Button variant="default" onClick={onClearFilters}>
+                {moreFilters && <MoreFilters filters={moreFilters} onClear={onClearFilters} />}
+                {!moreFilters && onClearFilters && (
+                  <Button variant="subtle" tone="neutral" data-quiet="" onClick={onClearFilters}>
                     {t('shared.list.clear_filters')}
                   </Button>
                 )}

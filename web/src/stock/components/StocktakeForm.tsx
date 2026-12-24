@@ -6,6 +6,8 @@ import { useForm, type Path } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError, unwrap, type StockItem, type Stocktake, type StocktakeLine } from '@/shared/api/core'
 import { useDocumentMutation } from '@/shared/document'
+import { item, warehouse as warehouseDef } from '@/shared/master'
+import { code, figure, quantity } from '@/shared/value'
 import { errorText, formatDate, formatDecimal } from '@/shared/i18n'
 import { useConfirm } from '@/shared/ui/confirm'
 import { DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, SelectField, TextField, type ErrorFields, type LineColumn } from '@/shared/ui/form'
@@ -194,6 +196,8 @@ export function StocktakeForm({ doc, onCreated }: Props) {
     await onCreated?.(id)
   }
 
+  // The unit stands beside the counted quantity.
+  const read = (v: string | null | undefined) => figure.render(v ? { value: v } : null, 'cell')
   const qty = (v: string | undefined) => (v === undefined ? '' : formatDecimal(v, 3))
   // Lot and serial cells show only for items tracked that way.
   const lineColumns: LineColumn<Line>[] = [
@@ -201,7 +205,8 @@ export function StocktakeForm({ doc, onCreated }: Props) {
       key: 'item',
       header: t('stock.line.item_col'),
       required: true,
-      value: (l) => `${l.item_code} · ${l.item_name}`,
+      names: true,
+      value: (l) => item.as('reference').render({ code: l.item_code, name: l.item_name }, 'cell'),
       cell: (i, bare, line) => {
         const saved = doc?.lines.find((l) => String(l.item_id) === line.item_id)
         const current = saved ? { id: saved.item_id, code: saved.item_code, name: saved.item_name } : lines[i]?.item
@@ -226,7 +231,7 @@ export function StocktakeForm({ doc, onCreated }: Props) {
       key: 'lot',
       header: t('stock.on_hand.lot'),
       width: 128,
-      value: (l) => l.lot?.code ?? '',
+      value: doc?.lines.some((l) => l.lot) ? (l) => code.render(l.lot?.code ?? null, 'cell') : undefined,
       cell: (i, bare) =>
         lines[i]?.tracking === 'lot' && <TextField name={`lines.${i}.lot_code`} label={t('stock.adjustment.line.lot', { n: i + 1 })} bare={bare} required maxLength={100} />,
     },
@@ -234,14 +239,14 @@ export function StocktakeForm({ doc, onCreated }: Props) {
       key: 'expiry',
       header: t('stock.on_hand.expiry'),
       width: 144,
-      value: (l) => (l.lot?.expiry ? formatDate(l.lot.expiry) : ''),
+      value: doc?.lines.some((l) => l.lot?.expiry) ? (l) => formatDate(l.lot?.expiry) : undefined,
       cell: (i, bare) => lines[i]?.tracking === 'lot' && <DateField name={`lines.${i}.expiry`} label={t('stock.adjustment.line.expiry', { n: i + 1 })} bare={bare} clearable />,
     },
     {
       key: 'serial',
       header: t('stock.on_hand.serial'),
       width: 144,
-      value: (l) => l.serial ?? '',
+      value: doc?.lines.some((l) => l.serial) ? (l) => code.render(l.serial ?? null, 'cell') : undefined,
       cell: (i, bare) =>
         lines[i]?.tracking === 'serial' && <TextField name={`lines.${i}.serial`} label={t('stock.adjustment.line.serial', { n: i + 1 })} bare={bare} required maxLength={100} />,
     },
@@ -250,7 +255,7 @@ export function StocktakeForm({ doc, onCreated }: Props) {
       header: t(posted ? 'stock.stocktake.book' : 'stock.stocktake.on_hand'),
       numeric: true,
       width: 112,
-      value: (l) => qty(l.book ?? l.on_hand),
+      value: (l) => read(l.book ?? l.on_hand),
       cell: (i) => qty(lines[i]?.on_hand),
     },
     {
@@ -259,7 +264,7 @@ export function StocktakeForm({ doc, onCreated }: Props) {
       numeric: true,
       required: true,
       width: 112,
-      value: (l) => `${formatDecimal(l.counted, 3)} ${l.unit}`,
+      value: (l) => quantity.render({ value: l.counted, unit: l.unit }, 'cell'),
       cell: (i, bare) => <DecimalField name={`lines.${i}.counted`} label={t('stock.stocktake.counted_n', { n: i + 1 })} bare={bare} required scale={3} />,
     },
     {
@@ -267,7 +272,7 @@ export function StocktakeForm({ doc, onCreated }: Props) {
       header: t('stock.stocktake.difference'),
       numeric: true,
       width: 112,
-      value: (l) => qty(l.difference ?? draftDifference(l.on_hand, l.counted) ?? undefined),
+      value: (l) => read(l.difference ?? draftDifference(l.on_hand, l.counted)),
       cell: (i) => qty(draftDifference(lines[i]?.on_hand, lines[i]?.counted ?? '') ?? undefined),
     },
   ]
@@ -276,7 +281,7 @@ export function StocktakeForm({ doc, onCreated }: Props) {
     <Form form={form} onSubmit={save} errorFields={errorFields}>
       <FormSection title={t('stock.stocktake.section.general')} description={t('stock.stocktake.section.general_hint')} icon={IconClipboardCheck}>
         <DateField name="date" label={t('stock.stocktake.date')} required readOnly={ro} />
-        <SelectField name="warehouse_id" label={t('stock.stocktake.warehouse')} required readOnly={ro} data={warehouses} />
+        <SelectField name="warehouse_id" label={t('stock.stocktake.warehouse')} required readOnly={ro} read={doc && warehouseDef.as('reference').render({ code: doc.warehouse_code, name: doc.warehouse_name }, 'detail')} data={warehouses} />
         <TextField name="note" label={t('stock.stocktake.note')} maxLength={500} wide readOnly={ro} />
       </FormSection>
       <FormSection

@@ -4,14 +4,16 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type PaymentListItem, type PaymentSort } from '@/shared/api/purchase'
-import { DocumentStatus, DocumentStatusFilter, type DocStatus } from '@/shared/document'
-import { formatDate, formatNumber } from '@/shared/i18n'
-import type { Column } from '@/shared/ui/DataTable'
+import { DocumentStatusFilter, useStatusColumn, type DocStatus } from '@/shared/document'
+import { formatDate } from '@/shared/i18n'
+import { docNumber, partner } from '@/shared/master'
+import type { ListColumn } from '@/shared/ui/listView'
 import { FilterChip, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
 import { ListPage } from '@/shared/ui/page'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { amount, dong, valueColumn } from '@/shared/value'
 import { useSupplierFilter } from '../components/supplierFilter'
 import { usePaymentActions } from '../hooks/usePurchase'
 import { paymentDocType, purchaseKeys } from '../keys'
@@ -50,13 +52,14 @@ export function PaymentsPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<PaymentListItem>[] = [
-    { key: 'number', header: t('purchase.doc.number'), role: 'title', kind: 'code', sortable: true, render: (d) => d.number },
+  const statusColumn = useStatusColumn<PaymentListItem>(paymentDocType)
+  const columns: ListColumn<PaymentListItem>[] = [
+    valueColumn(docNumber.as('primary'), { key: 'number', header: t('purchase.doc.number'), role: 'title', sortable: true, value: (d) => ({ id: d.id, code: d.number }) }),
     { key: 'date', header: t('purchase.payment.date'), role: 'meta', kind: 'date', sortable: true, render: (d) => formatDate(d.date) },
-    { key: 'supplier', header: t('purchase.doc.supplier'), role: 'meta', render: (d) => d.supplier_name },
+    valueColumn(partner.as('reference'), { key: 'supplier', header: t('purchase.doc.supplier'), role: 'meta', value: (d) => ({ id: d.supplier_id, name: d.supplier_name }) }),
     { key: 'method', header: t('purchase.payment.method'), role: 'meta', render: (d) => t(`purchase.payment.method_${d.method}`) },
-    { key: 'amount', header: t('purchase.payment.amount_vnd'), role: 'meta', kind: 'number', sortable: true, render: (d) => formatNumber(d.amount) },
-    { key: 'status', header: t('purchase.doc.status'), role: 'status', kind: 'status', render: (d) => <DocumentStatus docType={paymentDocType} status={d.status} /> },
+    valueColumn(amount, { key: 'amount', header: t('purchase.payment.amount_vnd'), role: 'meta', sortable: true, value: (d) => dong(d.amount) }),
+    statusColumn,
   ]
   const view = useListView('purchase.payments', columns)
 

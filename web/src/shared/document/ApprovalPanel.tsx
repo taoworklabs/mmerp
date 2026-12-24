@@ -1,8 +1,8 @@
-import { Badge, Button, Group, Popover, Stack, Text, Timeline, type BadgeProps } from '@mmerp/ui'
+import { Lozenge, Button, Group, Popover, Stack, Text, Timeline, type LozengeProps } from '@mmerp/ui'
 import { IconArrowBackUp, IconCheck, IconChevronDown, IconUserShare, IconX, type Icon as TablerIcon } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import { useState, type ReactElement, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError, unwrap, type ApprovalInstance, type ApprovalPlan, type ApprovalStep } from '@/shared/api/core'
@@ -19,6 +19,7 @@ import { ContentSkeleton, ErrorState } from '@/shared/ui/states'
 import { icon } from '@/shared/ui/theme'
 import classes from './ApprovalPanel.module.css'
 import type { DocStatus } from './DocumentStatus'
+import { useAwaitingMe, waitsBeside } from './documentState'
 import { documentKeys } from './keys'
 
 // actionLabel names an approval action: post and cancel are core's, the rest the type's product's.
@@ -66,16 +67,18 @@ export function ApprovalPanel({ docType, id, onDone, sticky, subject, decideElse
   return <Instance docType={docType} id={id} inst={inst} onDone={onDone} sticky={sticky} subject={subject} decideElsewhere={decideElsewhere} />
 }
 
-// ApprovalStatus is a document's status badge, opening the approval's steps on hover or click; the
-// badge alone before the first submission. Beside it, what the status does not say: a draft was sent
+// ApprovalStatus is a document's status lozenge, opening the approval's steps on hover or click; the
+// lozenge alone before the first submission. Beside it, what the status does not say: a draft was sent
 // back, or a document in effect waits for approval of another action (to cancel it).
-export function ApprovalStatus({ docType, id, subject, status, children }: { docType: string; id: number; subject?: string; status: DocStatus; children: ReactElement }) {
+export function ApprovalStatus({ docType, id, subject, status, children }: { docType: string; id: number; subject?: string; status: DocStatus; children: ReactNode }) {
   const { t } = useTranslation()
   const inst = useApproval(docType, id).data?.instance
+  const awaiting = useAwaitingMe(docType)
   const [asked, setOpen] = useState<boolean | null>(null)
   // Pressed inside, it stays: the pointer leaving for a dialog it opened must not close both.
   const [pinned, setPinned] = useState(false)
   if (!inst) return children
+  const beside = waitsBeside({ id, status }, inst, awaiting)
   // With several steps to vote on, the header has no buttons: they are in here, so it starts open.
   const open = asked ?? votingSteps(inst).length > 1
   return (
@@ -89,8 +92,8 @@ export function ApprovalStatus({ docType, id, subject, status, children }: { doc
     >
       <Popover.Trigger openOnHover delay={150} closeDelay={200} className={classes.status}>
         {children}
-        {inst.status === 'open' && status !== 'pending_approval' && <Badge tone="warning">{t('shared.document.status.pending_approval')}</Badge>}
-        {status === 'draft' && inst.status === 'rejected' && <Badge tone="danger">{t('shared.approval.step_status.rejected')}</Badge>}
+        {beside && <Lozenge tone="warning">{t(beside)}</Lozenge>}
+        {status === 'draft' && inst.status === 'rejected' && <Lozenge tone="danger">{t('shared.approval.step_status.rejected')}</Lozenge>}
         <IconChevronDown {...icon.text} aria-hidden />
       </Popover.Trigger>
       <Popover.Popup align="start" width={340} className={classes.popup} aria-label={t('shared.approval.steps')} onClickCapture={() => setPinned(true)}>
@@ -138,7 +141,7 @@ export function useApprovalFact(docType: string, id: number): Fact | null {
     value: (
       <Group gap="xs" wrap={false} render={<span />}>
         {who}
-        {open.some((s) => s.overdue) && <Badge tone="danger">{t('shared.approval.overdue')}</Badge>}
+        {open.some((s) => s.overdue) && <Lozenge tone="danger">{t('shared.approval.overdue')}</Lozenge>}
       </Group>
     ),
   }
@@ -364,7 +367,7 @@ function requestTitle(t: TFunction, docType: string, action: string) {
 }
 
 // stepLook: approved is a green check, rejected a red cross, an open step amber, the rest grey.
-const stepLook: Record<ApprovalStep['status'], { tone: BadgeProps['tone']; icon?: TablerIcon }> = {
+const stepLook: Record<ApprovalStep['status'], { tone: LozengeProps['tone']; icon?: TablerIcon }> = {
   approved: { tone: 'success', icon: IconCheck },
   rejected: { tone: 'danger', icon: IconX },
   open: { tone: 'warning' },
@@ -401,8 +404,8 @@ function StepBody({ step, onReassign, busy, decision }: { step: ApprovalStep; on
         <Text size="sm" weight={600}>
           {t('shared.approval.step', { n: step.position })}
         </Text>
-        <Badge tone={stepLook[step.status].tone}>{t(`shared.approval.step_status.${step.status}`)}</Badge>
-        {step.overdue && <Badge tone="danger">{t('shared.approval.overdue')}</Badge>}
+        <Lozenge tone={stepLook[step.status].tone}>{t(`shared.approval.step_status.${step.status}`)}</Lozenge>
+        {step.overdue && <Lozenge tone="danger">{t('shared.approval.overdue')}</Lozenge>}
       </Group>
       {step.due_at && step.status === 'open' && (
         <Text size="xs" tone="dimmed">

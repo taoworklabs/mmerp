@@ -1,5 +1,5 @@
 import { Button } from '@mmerp/ui'
-import { IconCircleDot, IconId, IconFileExport, IconFileImport, IconPlus } from '@tabler/icons-react'
+import { IconCircleDot, IconId, IconFileExport, IconFileImport, IconPlus, IconUserStar } from '@tabler/icons-react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -7,25 +7,29 @@ import { Link } from 'react-router'
 import { api, unwrap, type EmployeeListItem, type EmployeeSort } from '@/shared/api/hrm'
 import { formatDate } from '@/shared/i18n'
 import { ExportButton, exportInBackground, ImportDialog } from '@/shared/jobs'
-import { PersonName } from '@/shared/ui/avatar'
-import { type Column } from '@/shared/ui/DataTable'
+import { orgUnit, sharedNames } from '@/shared/master'
 import { MenuAction } from '@/shared/ui/MenuAction'
 import { MoreActions } from '@/shared/ui/MoreActions'
-import { FilterChip, OrgUnitFilter, SearchInput } from '@/shared/ui/form'
+import { FilterChip, OrgUnitFilter, SearchInput, useOrgUnits } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
+import type { ListColumn } from '@/shared/ui/listView'
 import { ListPage } from '@/shared/ui/page'
 import { icon } from '@/shared/ui/theme'
 import { idFilter, useListParams } from '@/shared/url/listParams'
+import { code, email, phone, valueColumn } from '@/shared/value'
 import { ManagerFilter } from '../components/EmployeeField'
-import { EmployeeStatus } from '../components/EmployeeStatus'
 import { useEmployeeActions } from '../hooks/useEmployeeActions'
 import { useJobTitles } from '../hooks/useJobTitles'
 import { hrmKeys } from '../keys'
+import { employee, employeeState, employeeStateOf } from '../values'
 
 // Every sort the API offers; `satisfies` fails tsc if the API drops one.
 const sorts = ['code', '-code', 'full_name', '-full_name', 'hire_date', '-hire_date'] as const satisfies readonly EmployeeSort[]
 // Who works here now is the everyday list; clearing the status shows those who left too.
 const defaults = { filters: { q: '', status: 'active', org_unit_id: '', job_title_id: '', manager_id: '' }, sort: 'code', sorts: [...sorts], pageSize: 50 }
+
+// The units whose employees the user may see.
+const unitScope = { product: 'hrm', permission: 'hrm.employee.view' }
 
 export function EmployeesPage() {
   const { t } = useTranslation()
@@ -61,13 +65,24 @@ export function EmployeesPage() {
 
   const exportParams = { org_unit_id: idFilter(org_unit_id), job_title_id: idFilter(job_title_id), manager_id: idFilter(manager_id), status: status || undefined, q: q || undefined }
 
-  const columns: Column<EmployeeListItem>[] = [
-    { key: 'full_name', header: t('hrm.employee.full_name'), role: 'title', kind: 'person', sortable: true, render: (e) => <PersonName name={e.full_name} /> },
-    { key: 'code', header: t('hrm.employee.code'), role: 'meta', kind: 'code', sortable: true, render: (e) => e.code },
-    { key: 'org_unit', header: t('hrm.employee.org_unit'), role: 'meta', render: (e) => e.org_unit_name },
-    { key: 'job_title', header: t('hrm.employee.job_title'), role: 'meta', render: (e) => e.job_title_name ?? '–' },
-    { key: 'hire_date', header: t('hrm.employee.hire_date'), role: 'hidden', kind: 'date', sortable: true, render: (e) => formatDate(e.hire_date) },
-    { key: 'status', header: t('hrm.employee.status'), role: 'status', kind: 'status', render: (e) => <EmployeeStatus status={e.status} /> },
+  // The units the filter above has read; no request of its own.
+  const parents = sharedNames(useOrgUnits(unitScope).data ?? [])
+
+  const columns: ListColumn<EmployeeListItem>[] = [
+    valueColumn(employee.as('primary'), { key: 'full_name', header: t('hrm.employee.full_name'), role: 'title', sortable: true, value: (e) => ({ id: e.id, name: e.full_name }) }),
+    valueColumn(code, { key: 'code', header: t('hrm.employee.code'), role: 'meta', sortable: true, value: (e) => e.code }),
+    valueColumn(orgUnit.as('reference'), {
+      key: 'org_unit',
+      header: t('hrm.employee.org_unit'),
+      role: 'meta',
+      value: (e) => ({ id: e.org_unit_id, name: e.org_unit_name, qualifier: parents.get(e.org_unit_id) }),
+    }),
+    { key: 'job_title', header: t('hrm.employee.job_title'), role: 'meta', render: (e) => e.job_title_name },
+    // Off by default with the email: at 1280px they would squeeze the unit and the job title.
+    { key: 'hire_date', header: t('hrm.employee.hire_date'), role: 'hidden', kind: 'date', sortable: true, render: (e) => formatDate(e.hire_date), optional: true },
+    valueColumn(phone, { key: 'phone', header: t('hrm.employee.phone'), role: 'hidden', value: (e) => e.phone }),
+    { ...valueColumn(email, { key: 'email', header: t('hrm.employee.email'), role: 'hidden', value: (e: EmployeeListItem) => e.email }), optional: true },
+    valueColumn(employeeState, { key: 'status', header: t('hrm.employee.status'), role: 'status', value: (e) => employeeStateOf(t, e) }),
   ]
 
   const view = useListView('hrm.employees', columns)
@@ -118,20 +133,29 @@ export function EmployeesPage() {
           />
           <OrgUnitFilter
             label={t('hrm.employee.org_unit')}
-            product="hrm"
-            permission="hrm.employee.view"
+            {...unitScope}
             {...filterBar.bind('org_unit_id')}
           />
-          <FilterChip
-            label={t('hrm.employee.job_title')}
-            icon={IconId}
-            searchable
-            data={jobTitles.map((x) => ({ value: String(x.id), label: x.name }))}
-            {...filterBar.bind('job_title_id')}
-          />
-          <ManagerFilter {...filterBar.bind('manager_id')} />
         </>
       }
+      moreFilters={[
+        {
+          key: 'job_title_id',
+          label: t('hrm.employee.job_title'),
+          icon: IconId,
+          set: job_title_id !== '',
+          chip: (
+            <FilterChip
+              label={t('hrm.employee.job_title')}
+              icon={IconId}
+              searchable
+              data={jobTitles.map((x) => ({ value: String(x.id), label: x.name }))}
+              {...filterBar.bind('job_title_id')}
+            />
+          ),
+        },
+        { key: 'manager_id', label: t('hrm.employee.manager'), icon: IconUserStar, set: manager_id !== '', chip: <ManagerFilter {...filterBar.bind('manager_id')} /> },
+      ]}
       onClearFilters={filterBar.active ? filterBar.clear : undefined}
       tools={view.tools}
       list={{
@@ -142,6 +166,8 @@ export function EmployeesPage() {
           onResize: view.onResize,
           rowKey: (e) => e.id,
           href: (e) => `/hrm/employees/${e.id}`,
+          // Who left steps back only among who is here; a list of leavers is about them.
+          muted: status === '' ? (e) => e.status === 'terminated' : undefined,
           sort: params.sort,
           onSort: (sort) => set({ sort }),
         },
@@ -171,4 +197,3 @@ export function EmployeesPage() {
     </ListPage>
   )
 }
-

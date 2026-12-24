@@ -1,8 +1,12 @@
 import i18n, { type TFunction } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import { ApiError } from '@/shared/api/error'
+import { currencyVariables } from './currency'
+import { intlLocale } from './locale'
 import en from './locales/en.json'
 import vi from './locales/vi.json'
+
+export { formatAmount, formatMoney, homeCurrency, moneyParts } from './currency'
 
 export const locales = ['vi', 'en'] as const
 export type Locale = (typeof locales)[number]
@@ -28,7 +32,7 @@ export async function initI18n(locale = pickLocale(localStorage.getItem(storageK
     fallbackLng: 'vi',
     keySeparator: false,
     nsSeparator: false,
-    interpolation: { escapeValue: false },
+    interpolation: { escapeValue: false, defaultVariables: currencyVariables },
     resources: { vi: { translation: vi }, en: { translation: en } },
   })
   return locale
@@ -80,11 +84,9 @@ export function codeText(t: TFunction, code: string, params: Record<string, unkn
   return t(keys, { ...shown, defaultValue: t('shared.error.unexpected_error') })
 }
 
-const intlLocale = (locale: string) => (locale === 'en' ? 'en-GB' : 'vi-VN')
-
 // formatFileSize shows a file's size the way people read it: 840 KB, 2,4 MB.
 export function formatFileSize(bytes: number): string {
-  const n = (v: number, digits: number) => new Intl.NumberFormat(intlLocale(i18n.language), { maximumFractionDigits: digits }).format(v)
+  const n = (v: number, digits: number) => new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: digits }).format(v)
   if (bytes < 1 << 20) return `${n(Math.max(1, Math.round(bytes / 1024)), 0)} KB`
   return `${n(bytes / (1 << 20), 1)} MB`
 }
@@ -92,7 +94,7 @@ export function formatFileSize(bytes: number): string {
 // formatDate shows a business date (YYYY-MM-DD) in the user's language: 31/03/2026.
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return ''
-  return new Intl.DateTimeFormat(intlLocale(i18n.language), { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' }).format(
+  return new Intl.DateTimeFormat(intlLocale(), { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' }).format(
     new Date(`${iso}T00:00:00Z`),
   )
 }
@@ -100,12 +102,12 @@ export function formatDate(iso: string | null | undefined): string {
 // formatWeekday names a business date's day of the week in a few letters: T2 in vi, Mon in en.
 export function formatWeekday(iso: string): string {
   const weekday = i18n.language === 'en' ? 'short' : 'narrow'
-  return new Intl.DateTimeFormat(intlLocale(i18n.language), { timeZone: 'UTC', weekday }).format(new Date(`${iso}T00:00:00Z`))
+  return new Intl.DateTimeFormat(intlLocale(), { timeZone: 'UTC', weekday }).format(new Date(`${iso}T00:00:00Z`))
 }
 
 // calendarLocale names weekdays (Sunday first) and months for a date picker; weeks start on Monday.
 export function calendarLocale() {
-  const intl = intlLocale(i18n.language)
+  const intl = intlLocale()
   const weekday = new Intl.DateTimeFormat(intl, { timeZone: 'UTC', weekday: i18n.language === 'en' ? 'short' : 'narrow' })
   const month = new Intl.DateTimeFormat(intl, { timeZone: 'UTC', month: 'short' })
   return {
@@ -118,19 +120,14 @@ export function calendarLocale() {
 
 // formatNumber groups digits the way the user's language does: 1.234.567 in vi.
 export function formatNumber(n: number): string {
-  return new Intl.NumberFormat(intlLocale(i18n.language)).format(n)
-}
-
-// formatMoney shows an amount in đồng on its own: 1.234.567 ₫ in vi, ₫1,234,567 in en.
-export function formatMoney(n: number): string {
-  return new Intl.NumberFormat(intlLocale(i18n.language), { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(n)
+  return new Intl.NumberFormat(intlLocale()).format(n)
 }
 
 // formatMonth names a month (YYYY-MM) in the user's language, for headers and sentences:
 // tháng 03, 2026 in vi, 03/2026 in en. Where months line up (tables, chips) use formatMonthShort.
 export function formatMonth(ym: string | null | undefined): string {
   if (!ym) return ''
-  return new Intl.DateTimeFormat(intlLocale(i18n.language), { timeZone: 'UTC', month: '2-digit', year: 'numeric' }).format(new Date(`${ym}-01T00:00:00Z`))
+  return new Intl.DateTimeFormat(intlLocale(), { timeZone: 'UTC', month: '2-digit', year: 'numeric' }).format(new Date(`${ym}-01T00:00:00Z`))
 }
 
 // formatMonthShort shows a month as 08/2026 in every language, so months line up in tables and
@@ -165,7 +162,7 @@ export function instantAt(date: string, time: string, timeZone: string): string 
 // formatDateTime shows an instant in the tenant time zone: 31/03/2026 14:05.
 export function formatDateTime(iso: string | null | undefined, timeZone: string): string {
   if (!iso) return ''
-  const parts = new Intl.DateTimeFormat(intlLocale(i18n.language), {
+  const parts = new Intl.DateTimeFormat(intlLocale(), {
     timeZone,
     day: '2-digit',
     month: '2-digit',
@@ -182,16 +179,19 @@ export function formatDateTime(iso: string | null | undefined, timeZone: string)
 // from a day on, the date in the tenant time zone.
 export function formatAgo(iso: string, timeZone: string, now = new Date()): string {
   const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60000)
-  const rtf = new Intl.RelativeTimeFormat(intlLocale(i18n.language), { numeric: 'auto' })
+  const rtf = new Intl.RelativeTimeFormat(intlLocale(), { numeric: 'auto' })
   if (minutes < 60) return rtf.format(-Math.max(1, minutes), 'minute')
   if (minutes < 24 * 60) return rtf.format(-Math.floor(minutes / 60), 'hour')
   return formatDateTime(iso, timeZone).slice(0, 10)
 }
 
 // formatDecimal shows a decimal string from the API (e.g. "2.5") the way the user's language writes numbers: 2,5.
+// The string goes to Intl as it is: a float would lose the last digits of a long one.
 export function formatDecimal(s: string | null | undefined, maxDigits = 2): string {
   if (s === null || s === undefined || s === '') return ''
-  return new Intl.NumberFormat(intlLocale(i18n.language), { maximumFractionDigits: maxDigits }).format(Number(s))
+  // 'negative' writes no sign on a zero; the types know neither it nor a string yet.
+  const options = { maximumFractionDigits: maxDigits, signDisplay: 'negative' } as unknown as Intl.NumberFormatOptions
+  return new Intl.NumberFormat(intlLocale(), options).format(s as unknown as number)
 }
 
 // currentYear is this year in the tenant time zone, not the browser's.

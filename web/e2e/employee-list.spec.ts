@@ -54,3 +54,23 @@ test('filters, sort and page live on the URL and Back restores each step', async
   await expect(page).toHaveURL(/\/hrm\/employees$/)
   await expect(page.getByLabel('Tìm kiếm')).toHaveValue('')
 })
+
+test('one page shows no page buttons, and a filter from the menu is set, kept on the URL and cleared', async ({ page }) => {
+  await signInAs(page, hrA, `/hrm/employees?q=A${run}-0`)
+  await expect(page.getByText('10 dòng')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Phân trang' })).toHaveCount(0)
+
+  const manager = page.getByRole('combobox', { name: 'Quản lý trực tiếp' })
+  await expect(manager).toHaveCount(0)
+  await page.getByRole('button', { name: 'Bộ lọc', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Quản lý trực tiếp' }).click()
+  await manager.click()
+  await page.getByRole('option').first().click()
+  await expect(page).toHaveURL(/manager_id=\d+/)
+  // Set, its chip is there from the start.
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Xóa lọc Quản lý trực tiếp' })).toBeVisible()
+  await page.getByRole('button', { name: 'Bộ lọc', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Xóa bộ lọc' }).click()
+  await expect(page).toHaveURL(/\/hrm\/employees$/)
+})

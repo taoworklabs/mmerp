@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { DocumentPreview } from '@/shared/document'
-import { formatDate, formatNumber } from '@/shared/i18n'
+import { formatDate } from '@/shared/i18n'
+import { partner } from '@/shared/master'
+import { amount, dong } from '@/shared/value'
 import { usePayment } from '../hooks/usePurchase'
 import { paymentDocType } from '../keys'
 
@@ -13,10 +15,10 @@ export default function PaymentPreview({ id }: { id: number }) {
       docType={paymentDocType}
       query={usePayment(id)}
       rows={(d) => [
-        [t('purchase.preview.supplier'), d.supplier_name],
+        [t('purchase.preview.supplier'), partner.as('reference').render({ code: d.supplier_code, name: d.supplier_name }, 'detail')],
         [t('purchase.preview.date'), formatDate(d.date)],
         [t('purchase.preview.invoices'), d.allocations.map((a) => a.invoice_number).join(', ')],
-        [t('purchase.preview.amount'), formatNumber(d.amount)],
+        [t('purchase.preview.amount'), amount.render(dong(d.amount), 'detail')],
       ]}
     />
   )

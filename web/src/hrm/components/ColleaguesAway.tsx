@@ -2,11 +2,11 @@ import { Group, Skeleton, Stack, Text } from '@mmerp/ui'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { Employee, LeaveListItem } from '@/shared/api/hrm'
-import { DocumentStatus } from '@/shared/document'
+import { DocumentState } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
 import { LoadFailed } from '@/shared/ui/states'
 import { leaveDocType } from '../keys'
-import { EmployeeLink } from './EmployeeLink'
+import { employee as person, employeeOf } from '../values'
 
 type Props = {
   // Whose department it is about.
@@ -26,11 +26,11 @@ export function ColleaguesAway({ employee, overlapping }: Props) {
     <Stack gap="xs">
       {overlapping.data.map((x) => (
         <Group key={x.id} gap="xs">
-          <EmployeeLink id={x.employee_id}>{x.employee_name}</EmployeeLink>
+          {person.as('reference').render({ id: x.employee_id, ...employeeOf(x) }, 'detail')}
           <Text size="sm" tone="dimmed">
             {`${formatDate(x.start_date)} – ${formatDate(x.end_date)}`}
           </Text>
-          <DocumentStatus docType={leaveDocType} status={x.status} />
+          <DocumentState docType={leaveDocType} doc={x} />
         </Group>
       ))}
     </Stack>

@@ -2,10 +2,10 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
 import { ContractForm } from '../components/ContractForm'
-import { EmployeeLink } from '../components/EmployeeLink'
 import { loaded } from '@/shared/ui/loaded'
 import { useContract } from '../hooks/useContract'
 import { contractDocType } from '../keys'
+import { employee } from '../values'
 
 export function ContractPage() {
   const { t } = useTranslation()
@@ -21,9 +21,7 @@ export function ContractPage() {
       doc={c}
       list={{ label: t('hrm.contracts.title'), to: '/hrm/contracts' }}
       subtitle={[
-        <EmployeeLink key="employee" id={c.employee_id}>
-          {c.employee_name}
-        </EmployeeLink>,
+        employee.as('reference').render({ id: c.employee_id, name: c.employee_name }, 'inline'),
         c.parent_number ? t('hrm.contract.appendix_of', { number: c.parent_number }) : c.contract_type_name,
       ]}
       subject={c.employee_name}

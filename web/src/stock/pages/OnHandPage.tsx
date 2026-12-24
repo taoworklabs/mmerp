@@ -4,12 +4,14 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type OnHandRow } from '@/shared/api/core'
 import { useMe } from '@/shared/auth/me'
-import { formatDate, formatDecimal, today as todayIn } from '@/shared/i18n'
-import { type Column } from '@/shared/ui/DataTable'
+import { formatDate, today as todayIn } from '@/shared/i18n'
+import { item, warehouse as warehouseDef } from '@/shared/master'
+import type { ListColumn } from '@/shared/ui/listView'
 import { DateFilter, FilterChip, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
 import { ListPage } from '@/shared/ui/page'
 import { useListParams } from '@/shared/url/listParams'
+import { code, figure, valueColumn } from '@/shared/value'
 import { useWarehouseOptions } from '../hooks/useStock'
 import { stockKeys } from '../keys'
 import { isExpired, stockCardPath } from '../stock'
@@ -45,12 +47,12 @@ export function OnHandPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<OnHandRow>[] = [
-    { key: 'item_code', header: t('stock.on_hand.item_code'), role: 'title', kind: 'code', render: (r) => r.item_code },
-    { key: 'item_name', header: t('stock.on_hand.item_name'), role: 'meta', render: (r) => r.item_name },
-    { key: 'warehouse', header: t('stock.on_hand.warehouse'), role: 'meta', kind: 'code', render: (r) => r.warehouse_code },
+  const columns: ListColumn<OnHandRow>[] = [
+    valueColumn(item.as('primary'), { key: 'item_code', header: t('stock.on_hand.item_code'), role: 'title', value: (r) => ({ id: r.item_id, code: r.item_code }) }),
+    valueColumn(item.as('reference'), { key: 'item_name', header: t('stock.on_hand.item_name'), role: 'meta', value: (r) => ({ id: r.item_id, name: r.item_name }) }),
+    valueColumn(warehouseDef.as('reference'), { key: 'warehouse', header: t('stock.on_hand.warehouse'), role: 'meta', value: (r) => ({ id: r.warehouse_id, code: r.warehouse_code }) }),
     { key: 'unit', header: t('stock.on_hand.unit'), role: 'meta', render: (r) => r.unit },
-    { key: 'lot', header: t('stock.on_hand.lot'), role: 'meta', kind: 'code', render: (r) => r.lot_code ?? '' },
+    valueColumn(code, { key: 'lot', header: t('stock.on_hand.lot'), role: 'meta', value: (r) => r.lot_code ?? null }),
     {
       key: 'expiry',
       header: t('stock.on_hand.expiry'),
@@ -68,8 +70,9 @@ export function OnHandPage() {
           formatDate(r.expiry)
         ),
     },
-    { key: 'serial', header: t('stock.on_hand.serial'), role: 'meta', kind: 'code', render: (r) => r.serial_code ?? '' },
-    { key: 'quantity', header: t('stock.on_hand.quantity'), role: 'meta', kind: 'number', strong: true, render: (r) => formatDecimal(r.quantity, 3) },
+    valueColumn(code, { key: 'serial', header: t('stock.on_hand.serial'), role: 'meta', value: (r) => r.serial_code ?? null }),
+    // The unit has a column of its own.
+    valueColumn(figure, { key: 'quantity', header: t('stock.on_hand.quantity'), role: 'meta', strong: true, value: (r) => ({ value: r.quantity }) }),
   ]
   const view = useListView('stock.on_hand', columns)
   return (

@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
-import { formatNumber } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
+import { amount, dong } from '@/shared/value'
 import { PaymentForm } from '../components/PaymentForm'
 import { usePayment } from '../hooks/usePurchase'
 import { paymentDocType } from '../keys'
@@ -21,7 +21,7 @@ export function PaymentPage() {
       docType={paymentDocType}
       doc={d}
       list={{ label: t('purchase.payments.title'), to: list }}
-      subtitle={[d.supplier_name, `${formatNumber(d.amount)} đ`]}
+      subtitle={[d.supplier_name, amount.render(dong(d.amount), 'inline')]}
       attachments
       printLabel={t('purchase.payment.print')}
     >
