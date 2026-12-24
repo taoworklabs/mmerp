@@ -89,7 +89,6 @@
   "core.print.default": "Default",
   "core.print.version_n": "Version {{n}}",
   "core.print.saved": "Last saved",
-  "core.print.saved_by": "{{at}} · {{name}}",
   "core.print.edit": "Edit wording",
   "core.print.edit_title": "Edit wording: {{name}}",
   "core.print.hint": "Only the placeholders listed under each block can be used. Saving creates a new version; documents already printed do not change.",

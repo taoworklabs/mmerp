@@ -10,6 +10,7 @@ import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
+import { code } from '@/shared/value'
 import { coreKeys } from '../keys'
 
 // CodeSeriesPage: the prefix of each catalogue's issued codes. Changing it keeps the count.
@@ -19,7 +20,7 @@ export function CodeSeriesPage() {
   const series = useQuery({ queryKey: coreKeys.codeSeries(), queryFn: async () => (await unwrap(api.GET('/code-series'))) ?? [] })
   const columns: Column<CodeSeries>[] = [
     { key: 'name', header: t('core.code_series.name'), role: 'title', render: (s) => t(`${s.code}.code_series`) },
-    { key: 'prefix', header: t('core.code_series.prefix'), role: 'meta', kind: 'code', render: (s) => s.prefix || t('core.code_series.no_prefix') },
+    { key: 'prefix', header: t('core.code_series.prefix'), role: 'meta', kind: 'code', render: (s) => (s.prefix ? code.render(s.prefix, 'cell') : t('core.code_series.no_prefix')) },
   ]
   const body = (
     <QueryView query={series} empty={<EmptyState title={t('core.code_series.empty')} />}>
@@ -61,7 +62,7 @@ function PrefixModal({ series, onClose }: { series: CodeSeries; onClose: () => v
     return (
       <FormModal open title={title} onOpenChange={onClose}>
         <Text size="sm">{t('core.code_series.read_only')}</Text>
-        <FieldList rows={[[t('core.code_series.prefix'), series.prefix || t('core.code_series.no_prefix')]]} />
+        <FieldList rows={[[t('core.code_series.prefix'), series.prefix ? code.render(series.prefix, 'detail') : t('core.code_series.no_prefix')]]} />
       </FormModal>
     )
   return (

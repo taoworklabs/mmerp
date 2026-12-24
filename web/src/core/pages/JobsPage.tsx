@@ -13,14 +13,13 @@ import { FilterChip } from '@/shared/ui/form'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
-import { StatusBadge, type StatusTone } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
+import { figure, valueColumn } from '@/shared/value'
+import { jobState } from '../values'
 
 // A print runs as an export whose target is printing.<template>; the template is named
 // after its record type (or its own name, like hrm.payslip).
 const printed = (j: Job) => (j.target?.startsWith('printing.') ? j.target.slice('printing.'.length) : null)
-
-const tone: Record<Job['state'], StatusTone> = { queued: 'neutral', running: 'info', retrying: 'warning', completed: 'success', failed: 'danger' }
 
 // The user's own background jobs (imports, exports) of the last 7 days, newest first; an
 // administrator may list the system jobs instead, and only failing ones.
@@ -79,8 +78,8 @@ export default function JobsPage() {
     { key: 'kind', header: t('core.jobs.kind'), role: 'title', render: (j) => (printed(j) ? t('core.jobs.kind.print') : t(`core.jobs.kind.${j.kind}`, { defaultValue: j.kind })) },
     { key: 'target', header: t('core.jobs.target'), role: 'meta', render: targetName },
     { key: 'created_at', header: t('core.jobs.created_at'), role: 'meta', kind: 'date', render: (j) => formatDateTime(j.created_at, me.timezone) },
-    { key: 'state', header: t('core.jobs.state'), role: 'status', kind: 'status', render: (j) => <StatusBadge tone={tone[j.state]}>{t(`core.jobs.state.${j.state}`)}</StatusBadge> },
-    ...(system ? [{ key: 'attempts', header: t('core.jobs.attempts'), role: 'meta' as const, kind: 'number' as const, render: (j: Job) => formatNumber(j.attempts) }] : []),
+    valueColumn(jobState, { key: 'state', header: t('core.jobs.state'), role: 'status', value: (j) => ({ state: j.state }) }),
+    ...(system ? [valueColumn(figure, { key: 'attempts', header: t('core.jobs.attempts'), role: 'meta', value: (j: Job) => ({ value: String(j.attempts) }) })] : []),
     { key: 'result', header: t('core.jobs.result'), role: 'meta', render: result },
   ]
 

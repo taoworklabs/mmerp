@@ -89,7 +89,6 @@
   "core.print.default": "Mặc định",
   "core.print.version_n": "Phiên bản {{n}}",
   "core.print.saved": "Lưu lần cuối",
-  "core.print.saved_by": "{{at}} · {{name}}",
   "core.print.edit": "Sửa lời văn",
   "core.print.edit_title": "Sửa lời văn: {{name}}",
   "core.print.hint": "Chỉ dùng được các chỗ điền ghi dưới mỗi đoạn. Lưu sẽ tạo phiên bản mới; chứng từ đã in không đổi.",
