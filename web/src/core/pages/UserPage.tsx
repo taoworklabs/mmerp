@@ -52,7 +52,6 @@ function UserView({ user: u }: { user: User }) {
     await reload()
   }
   const groups = useUserGroups(u)
-  const state = userStateOf(u)
   // Locking signs the user out everywhere, so it asks first; unlocking offers Undo.
   const status = useStatusChange({
     active: !u.locked,
@@ -75,7 +74,7 @@ function UserView({ user: u }: { user: User }) {
         title={u.name}
         subtitle={u.login}
         leading={<PersonAvatar name={u.name} size="lg" />}
-        status={state && userState.render(state, 'detail')}
+        status={userState.render(userStateOf(u), 'detail')}
         breadcrumbs={[{ label: t('core.user.title'), to: '/admin/users' }]}
         warning={status.error && <ErrorState message={status.error} />}
         actions={

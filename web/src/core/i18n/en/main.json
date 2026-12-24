@@ -110,6 +110,7 @@
   "core.mail.section.sender": "Outgoing mail",
   "core.mail.section.sender_hint": "The sender shown on mail and the address its links open.",
   "core.user.roles_count": "Roles ({{count}})",
+  "core.user.active": "Active",
   "core.user.root": "Root account",
   "core.user.locked": "Locked",
   "core.user.status": "Status",

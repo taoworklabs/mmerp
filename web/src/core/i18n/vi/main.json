@@ -110,6 +110,7 @@
   "core.mail.section.sender": "Thư gửi đi",
   "core.mail.section.sender_hint": "Người gửi hiện trên thư và địa chỉ mà liên kết trong thư mở tới.",
   "core.user.roles_count": "Vai trò ({{count}})",
+  "core.user.active": "Đang hoạt động",
   "core.user.root": "Tài khoản gốc",
   "core.user.locked": "Đã khoá",
   "core.user.status": "Trạng thái",

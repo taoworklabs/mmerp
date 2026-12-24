@@ -8,15 +8,16 @@ export const user = defineEntity({ identity: 'name-only' })
 // In the list of users each leads with their avatar, on one line; their login has its own column.
 export const listedUser = defineEntity({ identity: 'name-first', nature: 'person' })
 
-type UserState = 'root' | 'locked'
+type UserState = 'active' | 'root' | 'locked'
 export const userState = defineState<UserState>({
+  active: { label: 'core.user.active', tone: 'success' },
   root: { label: 'core.user.root', tone: 'info' },
   locked: { label: 'core.user.locked', tone: 'danger' },
 })
-// userStateOf is what sets an account apart; most have nothing to say.
-export function userStateOf(u: Pick<User, 'root' | 'locked'>): StateData<UserState> | null {
+// userStateOf is whether an account can sign in, the root account by its own name: it is never locked.
+export function userStateOf(u: Pick<User, 'root' | 'locked'>): StateData<UserState> {
   if (u.locked) return { state: 'locked' }
-  return u.root ? { state: 'root' } : null
+  return { state: u.root ? 'root' : 'active' }
 }
 
 // The strings below are in meta: their pages live at the root, outside the admin screens.
