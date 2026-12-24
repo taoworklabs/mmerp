@@ -14,14 +14,14 @@ import { Page } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { Section } from '@/shared/ui/Section'
 import { EmptyState, ErrorState, NotFoundPage } from '@/shared/ui/states'
-import { StatusBadge, type StatusTone } from '@/shared/ui/StatusBadge'
 import { useAction } from '@/shared/ui/useAction'
+import { valueColumn } from '@/shared/value'
 import { DecisionModal, ProposeModal, type Decision } from '../components/PolicyModals'
 import { PolicyImpact } from '../components/PolicyImpact'
-import { PolicySource } from '../components/PolicySource'
 import { usePolicy, usePolicyChanged } from '../hooks/usePolicy'
 import { hrmKeys } from '../keys'
 import { contentText, policyName, policyRows, type PolicyKind } from '../policy'
+import { policyChangeState, policySource } from '../values'
 
 // PolicyValuePage: one statutory value: the changes waiting for a decision, its versions, and
 // what was decided before.
@@ -66,7 +66,7 @@ export function PolicyValuePage() {
     { key: 'value', header: t('hrm.policy.value'), role: 'meta', render: (v) => text(v.content) },
     { key: 'bundle', header: t('hrm.policy.bundle_value'), role: 'meta', render: (v) => (v.source === 'bundle' ? '–' : text(v.bundle)) },
     { key: 'basis', header: t('hrm.policy.basis'), role: 'meta', render: (v) => v.basis ?? '–' },
-    { key: 'source', header: t('hrm.policy.source'), role: 'status', kind: 'status', render: (v) => <PolicySource source={v.source} /> },
+    valueColumn(policySource, { key: 'source', header: t('hrm.policy.source'), role: 'status', value: (v) => ({ state: v.source }) }),
   ]
   return (
     <Page
@@ -201,8 +201,6 @@ function WaitingChange({ change: c, kind }: { change: PolicyChange; kind: Policy
   )
 }
 
-const tones: Record<PolicyChange['status'], StatusTone> = { pending: 'warning', approved: 'success', replaced: 'neutral', rejected: 'danger' }
-
 function History({ valueKey, kind }: { valueKey: string; kind: PolicyKind }) {
   const { t } = useTranslation()
   const me = useMe()
@@ -219,7 +217,7 @@ function History({ valueKey, kind }: { valueKey: string; kind: PolicyKind }) {
     { key: 'by', header: t('hrm.policy.proposed_by'), role: 'meta', render: (c) => who(c.created_by, c.created_at) },
     { key: 'decided', header: t('hrm.policy.decided_by'), role: 'meta', render: (c) => who(c.decided_by, c.decided_at) },
     { key: 'note', header: t('hrm.policy.reason'), role: 'meta', render: (c) => c.decision_note ?? c.note ?? '–' },
-    { key: 'status', header: t('hrm.policy.status'), role: 'status', kind: 'status', render: (c) => <StatusBadge tone={tones[c.status]}>{t(`hrm.policy.status.${c.status}`)}</StatusBadge> },
+    valueColumn(policyChangeState, { key: 'status', header: t('hrm.policy.status'), role: 'status', value: (c) => ({ state: c.status }) }),
   ]
   return (
     <Section title={t('hrm.policy.history')}>

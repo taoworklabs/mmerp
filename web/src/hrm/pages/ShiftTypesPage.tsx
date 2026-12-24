@@ -12,10 +12,11 @@ import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
+import { valueColumn } from '@/shared/value'
 import { useShiftTypes } from '../hooks/useShifts'
 import { hrmKeys } from '../keys'
+import { shiftTypeState } from '../values'
 
 const clock = /^([01][0-9]|2[0-3]):[0-5][0-9]$/
 
@@ -41,13 +42,7 @@ export function ShiftTypesPage() {
       render: (x) => (x.break_start ? t('hrm.shift_type.break_value', { start: x.break_start, minutes: x.break_minutes }) : '–'),
     },
     { key: 'grace', header: t('hrm.shift_type.grace'), role: 'meta', render: (x) => t('hrm.shift_type.grace_value', { late: x.late_grace_minutes, early: x.early_grace_minutes }) },
-    {
-      key: 'active',
-      header: t('hrm.shift_type.active'),
-      role: 'status',
-      kind: 'status',
-      render: (x) => <StatusBadge tone={x.active ? 'success' : 'neutral'}>{t(x.active ? 'hrm.shift_type.in_use' : 'hrm.shift_type.retired')}</StatusBadge>,
-    },
+    valueColumn(shiftTypeState, { key: 'active', header: t('hrm.shift_type.active'), role: 'status', value: (x) => x.active }),
   ]
   return (
     <ListPage

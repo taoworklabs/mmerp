@@ -8,10 +8,10 @@ import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { Notice } from '@/shared/ui/Notice'
 import { Section } from '@/shared/ui/Section'
 import { ErrorState } from '@/shared/ui/states'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { useAction } from '@/shared/ui/useAction'
 import { usePolicyChanged } from '../hooks/usePolicy'
 import { contentText, kindOf, policyName } from '../policy'
+import { policyConflict } from '../values'
 import { DecisionModal } from './PolicyModals'
 import { PolicyImpact } from './PolicyImpact'
 
@@ -48,7 +48,7 @@ export function PolicyUpdateSection({ update, values, approve }: { update: Polic
       header: t('hrm.policy.status'),
       role: 'status',
       kind: 'status',
-      render: (d) => conflict(d) && <StatusBadge tone="warning">{t('hrm.policy.update_conflict')}</StatusBadge>,
+      render: (d) => conflict(d) && policyConflict.render({ state: 'conflict' }, 'cell'),
     },
   ]
   const put = () =>

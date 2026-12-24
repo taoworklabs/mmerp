@@ -4,10 +4,10 @@ import { DocumentScreen } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { Notice } from '@/shared/ui/Notice'
-import { EmployeeLink } from '../components/EmployeeLink'
 import { TerminationForm } from '../components/TerminationForm'
 import { useTermination } from '../hooks/useTermination'
 import { terminationDocType } from '../keys'
+import { employee } from '../values'
 
 export function TerminationPage() {
   const { t } = useTranslation()
@@ -23,9 +23,7 @@ export function TerminationPage() {
       doc={x}
       list={{ label: t('hrm.terminations.title'), to: '/hrm/terminations' }}
       subtitle={[
-        <EmployeeLink key="employee" id={x.employee_id}>
-          {x.employee_name}
-        </EmployeeLink>,
+        employee.as('reference').render({ id: x.employee_id, name: x.employee_name }, 'inline'),
       ]}
       subject={x.employee_name}
       attachments

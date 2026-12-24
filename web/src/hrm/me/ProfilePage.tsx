@@ -3,10 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap } from '@/shared/api/hrm'
 import { formatDate } from '@/shared/i18n'
+import { orgUnit } from '@/shared/master'
 import { Page } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { Section } from '@/shared/ui/Section'
+import { code, email, phone } from '@/shared/value'
 import { hrmKeys } from '../keys'
+import { employee } from '../values'
 
 // ProfilePage: the user's own record, read only; changes go through HR.
 export function ProfilePage() {
@@ -23,12 +26,12 @@ export function ProfilePage() {
               <Section title={t('hrm.me.profile.general')}>
                 <FieldList
                   rows={[
-                    [t('hrm.employee.code'), p.code],
+                    [t('hrm.employee.code'), code.render(p.code, 'detail')],
                     [t('hrm.employee.full_name'), p.full_name],
                     [t('hrm.employee.date_of_birth'), date(p.date_of_birth)],
                     [t('hrm.employee.gender'), p.gender ? t(`hrm.employee.gender.${p.gender}`) : dash],
-                    [t('hrm.employee.phone'), p.phone ?? dash],
-                    [t('hrm.employee.email'), p.email ?? dash],
+                    [t('hrm.employee.phone'), phone.render(p.phone, 'detail')],
+                    [t('hrm.employee.email'), email.render(p.email, 'detail')],
                     [t('hrm.employee.address'), p.address ?? dash, 'wide'],
                   ]}
                 />
@@ -36,8 +39,8 @@ export function ProfilePage() {
               <Section title={t('hrm.me.profile.work')}>
                 <FieldList
                   rows={[
-                    [t('hrm.employee.org_unit'), p.org_unit_name],
-                    [t('hrm.employee.manager'), p.manager_name ?? dash],
+                    [t('hrm.employee.org_unit'), orgUnit.as('reference').render({ name: p.org_unit_name }, 'detail')],
+                    [t('hrm.employee.manager'), employee.as('reference').render(p.manager_name ? { name: p.manager_name } : null, 'detail')],
                     [t('hrm.employee.hire_date'), formatDate(p.hire_date)],
                     [t('hrm.employee.termination_date'), date(p.termination_date)],
                   ]}

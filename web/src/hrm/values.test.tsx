@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, test, vi } from 'vitest'
 import { hrmKeys } from './keys'
-import { employee, employeeState, employeeStateOf } from './values'
+import { answerStateOf, employee, employeeOf, employeeState, employeeStateOf, policyChangeState } from './values'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
 
@@ -43,6 +43,11 @@ describe('an employee named on a page', () => {
   test('without an id is a name, never a broken link', () => {
     expect(at('/hrm/leaves/1', reference.render({ name: 'Lê Thu Hà' }, 'detail'))).not.toContain('href')
   })
+  test('on a document has a code but no link: its approver may not open the profile', () => {
+    const html = at('/hrm/leaves/1', reference.render(employeeOf({ employee_code: 'NV0001', employee_name: 'Lê Thu Hà' }), 'detail'))
+    expect(html).toContain('NV0001')
+    expect(html).not.toContain('href')
+  })
 })
 
 describe('who is about to leave', () => {
@@ -56,6 +61,28 @@ describe('who is about to leave', () => {
     expect(html).toContain('hrm.employee.status.active')
     expect(html).toContain('hrm.employee.status.leaving')
   })
+})
+
+describe('where a legal entity stands on a question', () => {
+  type Answer = Parameters<typeof answerStateOf>[0]['answers'][number]
+  const stands = (...answers: Pick<Answer, 'outdated' | 'unserved_from'>[]) => answerStateOf({ answers: answers as Answer[] }).state
+  test('is unconfirmed until someone answers', () => {
+    expect(stands()).toBe('unconfirmed')
+  })
+  test('follows the latest answer', () => {
+    expect(stands({ outdated: false, unserved_from: null }, { outdated: true, unserved_from: null })).toBe('confirmed')
+    expect(stands({ outdated: false, unserved_from: '2027-02' })).toBe('held')
+  })
+  test('an answer that no longer counts comes before the payrolls it holds back', () => {
+    expect(stands({ outdated: true, unserved_from: '2027-02' })).toBe('outdated')
+  })
+})
+
+test('a proposed change says so to who may approve it, and only to them', () => {
+  const pending = (action: 'me' | 'others') => at('/hrm/policy', policyChangeState.render({ state: 'pending', action }, 'cell'))
+  expect(pending('me')).toContain('shared.document.status.awaiting_me')
+  expect(pending('others')).toContain('hrm.policy.undecided')
+  expect(pending('others')).not.toContain('awaiting_me')
 })
 
 test('a value that is not there says why', () => {

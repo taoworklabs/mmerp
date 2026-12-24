@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { DocumentPreview } from '@/shared/document'
-import { formatDecimal, formatMonth, formatNumber } from '@/shared/i18n'
+import { formatMonth } from '@/shared/i18n'
+import { orgUnit } from '@/shared/master'
+import { figure } from '@/shared/value'
 import { useTimesheet } from '../hooks/useTimesheet'
 import { timesheetDocType } from '../keys'
 
@@ -16,10 +18,10 @@ export default function TimesheetPreview({ id }: { id: number }) {
         // Half days, so the sum stays exact.
         const halves = ts.lines.reduce((sum, l) => sum + (l.days === '1' ? 2 : 1), 0)
         return [
-          [t('hrm.timesheet.org_unit'), ts.org_unit_name],
+          [t('hrm.timesheet.org_unit'), orgUnit.as('reference').render({ name: ts.org_unit_name }, 'detail')],
           [t('hrm.timesheet.month'), formatMonth(ts.period_start.slice(0, 7))],
-          [t('hrm.timesheet.employees'), formatNumber(ts.employees.length)],
-          [t('hrm.timesheet.days_worked'), formatDecimal(String(halves / 2))],
+          [t('hrm.timesheet.employees'), figure.render({ value: String(ts.employees.length) }, 'detail')],
+          [t('hrm.timesheet.days_worked'), figure.render({ value: String(halves / 2) }, 'detail')],
         ]
       }}
     />

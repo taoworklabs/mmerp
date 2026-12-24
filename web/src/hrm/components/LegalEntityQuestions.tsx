@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { api, unwrap, type LegalEntityAnswer, type LegalEntityAnswers, type LegalEntityQuestion } from '@/shared/api/hrm'
 import { useMe } from '@/shared/auth/me'
 import { formatDate, formatDateTime, formatMonthShort } from '@/shared/i18n'
+import { orgUnit } from '@/shared/master'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { DateField, Form, FormActions, MonthField, SelectField, TextField } from '@/shared/ui/form'
 import { Notice } from '@/shared/ui/Notice'
@@ -13,9 +14,10 @@ import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { Section } from '@/shared/ui/Section'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { valueColumn } from '@/shared/value'
 import { usePolicyChanged } from '../hooks/usePolicy'
 import { hrmKeys } from '../keys'
+import { answerState, answerStateOf } from '../values'
 import { EntityMonths } from './EntityMonths'
 
 const month = (day: string) => formatMonthShort(day.slice(0, 7))
@@ -62,25 +64,8 @@ function QuestionSection({ question: q, edit }: { question: LegalEntityQuestion;
   // Only those whose date is known already, and with no answer that stands.
   const disabled = new Set<string | number>(q.legal_entities.filter((e) => !e.known || e.answers.some((a) => !a.outdated)).map((e) => e.id))
   const columns: Column<LegalEntityAnswers>[] = [
-    { key: 'name', header: t('hrm.question.legal_entity'), role: 'title', render: (e) => e.name },
-    {
-      key: 'status',
-      header: t('hrm.policy.status'),
-      role: 'status',
-      kind: 'status',
-      render: (e) =>
-        e.answers.length === 0 ? (
-          <StatusBadge tone="warning">{t('hrm.question.unconfirmed')}</StatusBadge>
-        ) : e.answers[0]!.outdated ? (
-          <StatusBadge tone="warning">{t('hrm.question.outdated')}</StatusBadge>
-        ) : e.answers[0]!.unserved_from ? (
-          <StatusBadge tone="danger">{t('hrm.question.held')}</StatusBadge>
-        ) : (
-          <Text size="sm" tone="dimmed">
-            {t('hrm.question.confirmed')}
-          </Text>
-        ),
-    },
+    valueColumn(orgUnit.as('reference'), { key: 'name', header: t('hrm.question.legal_entity'), role: 'title', value: (e) => ({ id: e.id, name: e.name }) }),
+    valueColumn(answerState, { key: 'status', header: t('hrm.policy.status'), role: 'status', value: answerStateOf }),
     {
       key: 'answer',
       header: t('hrm.question.answer'),

@@ -1,20 +1,31 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type TransferListItem, type TransferSort } from '@/shared/api/hrm'
-import { DocumentStatus, DocumentStatusFilter, type DocStatus } from '@/shared/document'
+import { DocumentStatusFilter, useStatusColumn, type DocStatus } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
-import { type Column } from '@/shared/ui/DataTable'
+import { docNumber, orgUnit } from '@/shared/master'
 import { OrgUnitFilter, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
+import type { ListColumn } from '@/shared/ui/listView'
 import { ListPage } from '@/shared/ui/page'
 import { SidePanel, usePeek } from '@/shared/ui/SidePanel'
 import { useListParams } from '@/shared/url/listParams'
+import { valueColumn } from '@/shared/value'
 import TransferPreview from '../components/TransferPreview'
 import { hrmKeys, transferDocType } from '../keys'
+import { employee, employeeOf } from '../values'
 
 // Every sort the API offers; `satisfies` fails tsc if the API drops one.
 const sorts = ['-date', 'date', '-number', 'number'] as const satisfies readonly TransferSort[]
 const defaults = { filters: { q: '', status: '', org_unit_id: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
+
+// place is where someone works and as what, in one cell so both sides of the move fit the list.
+const place = (unit: string, jobTitle: string | null) => (
+  <>
+    {orgUnit.as('reference').render({ name: unit }, 'cell')}
+    {jobTitle && ` · ${jobTitle}`}
+  </>
+)
 
 // TransfersPage: every transfer in the user's scope. New ones start from the employee.
 export function TransfersPage() {
@@ -44,13 +55,14 @@ export function TransfersPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<TransferListItem>[] = [
-    { key: 'number', header: t('hrm.transfer.number'), role: 'title', kind: 'code', sortable: true, render: (x) => x.number },
-    { key: 'employee', header: t('hrm.transfer.employee'), role: 'meta', render: (x) => `${x.employee_code} · ${x.employee_name}` },
-    { key: 'from', header: t('hrm.transfer.from'), role: 'meta', render: (x) => [x.previous_org_unit_name, x.previous_job_title_name].filter(Boolean).join(' · ') },
-    { key: 'to', header: t('hrm.transfer.to'), role: 'meta', render: (x) => [x.org_unit_name, x.job_title_name].filter(Boolean).join(' · ') },
+  const statusColumn = useStatusColumn<TransferListItem>(transferDocType)
+  const columns: ListColumn<TransferListItem>[] = [
+    valueColumn(docNumber.as('primary'), { key: 'number', header: t('hrm.transfer.number'), role: 'title', sortable: true, value: (x) => ({ id: x.id, code: x.number }) }),
+    valueColumn(employee.as('reference'), { key: 'employee', header: t('hrm.transfer.employee'), role: 'meta', value: employeeOf }),
+    { key: 'from', header: t('hrm.transfer.from'), role: 'meta', render: (x) => place(x.previous_org_unit_name, x.previous_job_title_name) },
+    { key: 'to', header: t('hrm.transfer.to'), role: 'meta', render: (x) => place(x.org_unit_name, x.job_title_name) },
     { key: 'date', header: t('hrm.transfer.date'), role: 'meta', kind: 'date', sortable: true, render: (x) => formatDate(x.effective_date) },
-    { key: 'status', header: t('hrm.transfer.status'), role: 'status', kind: 'status', render: (x) => <DocumentStatus docType={transferDocType} status={x.status} /> },
+    statusColumn,
   ]
   const view = useListView('hrm.transfers', columns)
   const open = list.data?.items.find((x) => String(x.id) === peek.id)

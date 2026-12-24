@@ -8,16 +8,17 @@ import { api, unwrap, type ContractListItem } from '@/shared/api/hrm'
 import { can, useMe } from '@/shared/auth/me'
 import { documentKeys } from '@/shared/document'
 import { formatDate, formatMonthShort, formatNumber, today } from '@/shared/i18n'
-import { PersonAvatar, PersonName } from '@/shared/ui/avatar'
+import { PersonAvatar } from '@/shared/ui/avatar'
 import { CountList, CountRow } from '@/shared/ui/CountList'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { DashboardPage, SeeAll } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
 import { LoadFailed } from '@/shared/ui/states'
-import { EmployeeLink } from '../components/EmployeeLink'
+import { valueColumn } from '@/shared/value'
 import { hrmKeys } from '../keys'
 import { daysBetween } from '../me/days'
 import { toDecide } from '../policy'
+import { employee, employeeOf } from '../values'
 
 // How many contracts, and people away, show before "see all".
 const shown = 5
@@ -142,7 +143,7 @@ function ExpiringContracts() {
     queryFn: () => unwrap(api.GET('/hrm/contracts', { params: { query: { expiring: true, sort: 'end_date', page_size: 20 } } })),
   })
   const columns: Column<ContractListItem>[] = [
-    { key: 'employee', header: t('hrm.contract.employee'), role: 'title', kind: 'person', render: (c) => <PersonName name={c.employee_name} /> },
+    valueColumn(employee.as('reference'), { key: 'employee', header: t('hrm.contract.employee'), role: 'title', value: employeeOf }),
     { key: 'kind', header: t('hrm.contract.kind'), role: 'meta', render: (c) => c.contract_type_name },
     { key: 'end_date', header: t('hrm.contract.end_date'), role: 'meta', kind: 'date', render: (c) => formatDate(c.end_date) },
     {
@@ -238,7 +239,7 @@ function AwayToday() {
             <div key={l.id} role="listitem">
               <RecordLink
                 leading={<PersonAvatar name={l.employee_name} />}
-                title={<EmployeeLink id={l.employee_id}>{l.employee_name}</EmployeeLink>}
+                title={employee.as('reference').render({ id: l.employee_id, name: l.employee_name }, 'inline')}
                 meta={l.leave_type_name}
                 value={l.end_date === day ? undefined : t('hrm.overview.away_until', { date: formatDate(l.end_date) })}
               />

@@ -9,6 +9,7 @@ import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { FilterChip, LegalEntityFilter, MonthFilter, YearFilter, useLegalEntities } from '@/shared/ui/form'
 import { ListPage } from '@/shared/ui/page'
 import { EmptyState } from '@/shared/ui/states'
+import { code, valueColumn } from '@/shared/value'
 import { shiftMonth } from '../me/days'
 
 // The first periods mmerp has the forms for: the 2026 versions.
@@ -64,7 +65,7 @@ export function ReportsPage() {
   const periodText = (p: Period) =>
     p === 'month' ? formatMonthShort(month) : p === 'quarter' ? t('hrm.reports.quarter', { n: quarter.slice(6), year: quarter.slice(0, 4) }) : String(year)
   const columns: Column<Report>[] = [
-    { key: 'form', header: t('hrm.reports.form'), role: 'title', kind: 'code', render: (r) => r.form },
+    valueColumn(code, { key: 'form', header: t('hrm.reports.form'), role: 'title', value: (r) => r.form }),
     { key: 'name', header: t('hrm.reports.name'), role: 'meta', render: (r) => t(`hrm.reports.${r.kind.slice('hrm.report.'.length)}`) },
     { key: 'period', header: t('hrm.reports.period'), role: 'meta', render: (r) => periodText(r.period) },
     {

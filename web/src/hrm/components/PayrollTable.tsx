@@ -3,9 +3,10 @@ import { IconPrinter } from '@tabler/icons-react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { PayColumn, Payroll, PayrollLine, PayrollTotal } from '@/shared/api/hrm'
-import { formatDecimal, formatNumber } from '@/shared/i18n'
+import { formatDecimal } from '@/shared/i18n'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { MenuAction } from '@/shared/ui/MenuAction'
+import { amount, dong, figure } from '@/shared/value'
 import { coverageText } from '../coverageText'
 import { itemAmount, itemName, shown, sumAmounts, type Amounts } from '../payItems'
 
@@ -42,17 +43,6 @@ function moneyOf(t: TFunction, columns: PayColumn[], totalsOnly: boolean): Money
   ]
 }
 
-// A zero shows as a quiet dash, so the eye stops on the figures that are there.
-function amount(n: number) {
-  return n === 0 ? (
-    <Text render={<span />} tone="dimmed">
-      –
-    </Text>
-  ) : (
-    formatNumber(n)
-  )
-}
-
 // Below 1024px the table becomes a list of cards, with only the main figures.
 function moneyColumns<T extends Amounts>(money: Money[]): Column<T>[] {
   return money.map((m) => ({
@@ -62,7 +52,7 @@ function moneyColumns<T extends Amounts>(money: Money[]): Column<T>[] {
     kind: 'number',
     band: m.band,
     strong: m.strong,
-    render: (r: T) => amount(m.value(r)),
+    render: (r: T) => amount.render(dong(m.value(r)), 'cell'),
   }))
 }
 
@@ -79,7 +69,7 @@ export function PayrollTable({ payroll, onPrint }: { payroll: Payroll; onPrint?:
     type Row = PayrollTotal & { key: string }
     const columns: Column<Row>[] = [
       { key: 'org_unit', header: t('hrm.payroll.org_unit'), role: 'title', render: (r) => r.org_unit_name },
-      { key: 'employees', header: t('hrm.payroll.employees'), role: 'meta', kind: 'number', render: (r) => formatNumber(r.employees) },
+      { key: 'employees', header: t('hrm.payroll.employees'), role: 'meta', kind: 'number', render: (r) => figure.render({ value: String(r.employees) }, 'cell') },
       ...moneyColumns<Row>(moneyOf(t, payroll.columns, true)),
     ]
     const rows = payroll.totals.map((x) => ({ ...x, key: String(x.org_unit_id) }))
@@ -133,7 +123,8 @@ export function PayrollTable({ payroll, onPrint }: { payroll: Payroll; onPrint?:
       role: 'hidden',
       kind: 'number',
       band: t('hrm.payroll.band.attendance'),
-      render: (l) => (l.overtime_hours && l.overtime_hours !== '0' ? formatDecimal(l.overtime_hours) : ''),
+      // A total row has none.
+      render: (l) => l.overtime_hours && figure.render({ value: l.overtime_hours }, 'cell'),
     },
     ...moneyColumns<PayrollLine>(moneyOf(t, shown(payroll.columns, grand), false)),
     // Why a contribution is zero or only a trial; only where someone has one.

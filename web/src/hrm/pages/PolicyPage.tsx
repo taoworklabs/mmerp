@@ -7,12 +7,12 @@ import { ListPage } from '@/shared/ui/page'
 import { Notice } from '@/shared/ui/Notice'
 import { QueryView } from '@/shared/ui/QueryView'
 import { Section } from '@/shared/ui/Section'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { valueColumn } from '@/shared/value'
 import { LegalEntityQuestions } from '../components/LegalEntityQuestions'
-import { PolicySource } from '../components/PolicySource'
 import { PolicyUpdateSection } from '../components/PolicyUpdateSection'
 import { usePolicy } from '../hooks/usePolicy'
 import { contentText, deferred, kindOf, policyName, policyRows, type PolicyRow } from '../policy'
+import { employee, policyChangeState, policySource } from '../values'
 
 // PolicyPage: the statutory values payrolls use today and what waits for a decision; each value
 // has a page with its versions, where changes are proposed and decided.
@@ -37,7 +37,7 @@ export function PolicyPage() {
               role: 'meta',
               render: (c) => (c.content ? contentText(t, kindOf(p.values, c.key), c.content) : t('hrm.policy.return_value')),
             },
-            { key: 'by', header: t('hrm.policy.proposed_by'), role: 'meta', render: (c) => c.created_by ?? t('hrm.policy.unknown_person') },
+            { key: 'by', header: t('hrm.policy.proposed_by'), role: 'meta', render: (c) => employee.as('metadata').render({ name: c.created_by ?? t('hrm.policy.unknown_person') }, 'cell') },
             {
               key: 'status',
               header: t('hrm.policy.status'),
@@ -45,9 +45,11 @@ export function PolicyPage() {
               kind: 'status',
               render: (c) =>
                 deferred(c, day) ? (
-                  <StatusBadge tone="neutral">{t('hrm.policy.deferred', { date: formatDate(c.deferred_until) })}</StatusBadge>
+                  <>
+                    {policyChangeState.render({ state: 'deferred' }, 'cell')} {formatDate(c.deferred_until)}
+                  </>
                 ) : (
-                  <StatusBadge tone="warning">{t('hrm.policy.undecided')}</StatusBadge>
+                  policyChangeState.render({ state: 'pending', action: c.allowed_actions.includes('approve') ? 'me' : 'others' }, 'cell')
                 ),
             },
           ]
@@ -66,7 +68,7 @@ export function PolicyPage() {
               role: 'meta',
               render: (r) => (r.next ? t('hrm.policy.next_value', { value: contentText(t, r.next.kind, r.next.content), date: formatDate(r.next.effective_from) }) : '–'),
             },
-            { key: 'source', header: t('hrm.policy.source'), role: 'status', kind: 'status', render: (r) => r.current && <PolicySource source={r.current.source} /> },
+            valueColumn(policySource, { key: 'source', header: t('hrm.policy.source'), role: 'status', value: (r) => (r.current ? { state: r.current.source } : null) }),
           ]
           return (
             <>

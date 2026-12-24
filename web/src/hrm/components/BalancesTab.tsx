@@ -14,6 +14,7 @@ import { FormModal, TabContent } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
 import { icon } from '@/shared/ui/theme'
+import { figure, valueColumn } from '@/shared/value'
 import { useLeaveBalances } from '../hooks/useEmployeeRecords'
 import { hrmKeys } from '../keys'
 
@@ -25,13 +26,13 @@ export function BalancesTab({ employee }: { employee: Employee }) {
   const canAdjust = employee.allowed_actions.includes('adjust_leave_balance')
   const columns: Column<LeaveBalance>[] = [
     { key: 'year', header: t('hrm.balance.year'), role: 'title', kind: 'date', render: (b) => String(b.year) },
-    { key: 'days', header: t('hrm.balance.days'), role: 'meta', kind: 'number', render: (b) => formatDecimal(b.days) },
+    valueColumn(figure, { key: 'days', header: t('hrm.balance.days'), role: 'meta', value: (b) => ({ value: b.days }) }),
     {
       key: 'carried',
       header: t('hrm.balance.carried'),
       role: 'meta',
       kind: 'number',
-      render: (b) => (b.carried_until && b.carried !== '0' ? t('hrm.balance.carried_until', { days: formatDecimal(b.carried), date: formatDate(b.carried_until) }) : ''),
+      render: (b) => (b.carried_until && b.carried !== '0' ? t('hrm.balance.carried_until', { days: formatDecimal(b.carried), date: formatDate(b.carried_until) }) : figure.render({ value: b.carried }, 'cell')),
     },
   ]
   return (

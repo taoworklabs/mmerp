@@ -5,6 +5,7 @@ import { api, unwrap } from '@/shared/api/hrm'
 import { RemoteFilter, RemoteSelect, RemoteSelectField } from '@/shared/ui/form'
 import { idFilter, type FilterBar } from '@/shared/url/listParams'
 import { hrmKeys } from '../keys'
+import { employee } from '../values'
 
 type Who = {
   // Also offer employees who have left, e.g. to recover an overpayment.
@@ -43,7 +44,18 @@ export function EmployeeField({
   required?: boolean
   bare?: boolean
 }) {
-  return <RemoteSelectField name={name} label={label} current={current} readOnly={readOnly} required={required} bare={bare} {...employeeSearch(who)} />
+  return (
+    <RemoteSelectField
+      name={name}
+      label={label}
+      current={current}
+      readOnly={readOnly}
+      required={required}
+      bare={bare}
+      read={current && employee.as('reference').render(current, 'detail')}
+      {...employeeSearch(who)}
+    />
+  )
 }
 
 // EmployeeSelect picks an employee outside a form (a field's editor on the employee's page).
