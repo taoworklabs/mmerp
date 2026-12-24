@@ -518,15 +518,16 @@ func TestDependents(t *testing.T) {
 	sens := f.ctxFor("sens", "hr@A", "sensitive_viewer@A")
 	id := must(t)(f.hrm.CreateEmployee(hr, employee("A1", f.a)))
 
-	d := hrm.DependentInput{FullName: "Con", Relationship: "child", DeductionFrom: str("2026-01")}
+	// The space keeps the name from turning up by chance in the ciphertext, which is base64.
+	d := hrm.DependentInput{FullName: "Nguyễn Con", Relationship: "child", DeductionFrom: str("2026-01")}
 	if _, err := f.hrm.SaveDependent(hr, id, 0, d); !errors.Is(err, platform.ErrForbidden) {
 		t.Fatalf("hr without sensitive: %v", err)
 	}
 	did := must(t)(f.hrm.SaveDependent(sens, id, 0, d))
-	d.FullName = "Con út"
+	d.FullName = "Nguyễn Con út"
 	must(t)(f.hrm.SaveDependent(sens, id, did, d))
 	ds, err := f.hrm.Dependents(sens, id)
-	if err != nil || len(ds) != 1 || ds[0].FullName != "Con út" || ds[0].ID != did {
+	if err != nil || len(ds) != 1 || ds[0].FullName != "Nguyễn Con út" || ds[0].ID != did {
 		t.Fatalf("dependents = %+v %v", ds, err)
 	}
 	if _, err := f.hrm.Dependents(hr, id); !errors.Is(err, platform.ErrForbidden) {
@@ -540,7 +541,7 @@ func TestDependents(t *testing.T) {
 	}
 	var stored string
 	_ = f.system.QueryRow(t.Context(), `SELECT string_agg(data::text, ' ') FROM audit.log WHERE doc_type = 'hrm.employee'`).Scan(&stored)
-	if strings.Contains(stored, "Con") {
+	if strings.Contains(stored, "Nguyễn Con") {
 		t.Fatalf("dependent in clear in audit: %s", stored)
 	}
 }
