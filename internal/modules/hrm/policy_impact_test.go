@@ -174,6 +174,12 @@ func TestPolicyImpactKeepsPayPrivate(t *testing.T) {
 	if got := f.impact(boss, f.c); got != "2026-04 1/3 net hidden cost hidden" {
 		t.Errorf("one person: %s", got)
 	}
+	f.hrm.Ship(next(t, func(b *pay.Bundle) { // of the other two
+		b.Elements[2].Who = slices.Insert(slices.Clone(b.Elements[2].Who), 0, pay.Rule{ID: "little", When: []pay.Condition{{Amount: "vn.insured", Op: "<", Value: "10000000"}}, Coverage: pay.NotCovered})
+	}))
+	if got := f.impact(boss, f.c); got != "2026-04 2/3 net hidden cost hidden" {
+		t.Errorf("two people: %s", got)
+	}
 	// All three join the unemployment fund on other terms, and only E's money moves: three names
 	// do not hide one amount.
 	f.hrm.Ship(next(t, func(b *pay.Bundle) {
