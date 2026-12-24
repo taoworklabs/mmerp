@@ -275,7 +275,7 @@ func TestQuestionOfABundleNotInForce(t *testing.T) {
 	now := next(t, func(b *pay.Bundle) { b.Revision = "2027-01" })
 	old := next(t, func(b *pay.Bundle) {
 		b.Revision, b.Questions = "2026-old", nil
-		b.Params = slices.DeleteFunc(b.Params, func(p pay.Param) bool { return p.ID == "vn.si_employer" && p.From != "2026-01-01" })
+		b.Params = slices.DeleteFunc(b.Params, func(p pay.Param) bool { return p.ID == "vn.oa_employer" && p.From != "2026-01-01" })
 	})
 	f.hrm.Ship(old)
 	id := f.draft(f.c, f.a, "2027-02")
@@ -462,9 +462,9 @@ func TestCaseUnderAnOwnValue(t *testing.T) {
 	f := newFactFixture(t)
 	f.hrm.Ship(next(t, func(b *pay.Bundle) {
 		b.Revision, b.Questions = "2026-old", nil
-		b.Params = slices.DeleteFunc(b.Params, func(p pay.Param) bool { return p.ID == "vn.si_employer" && p.From != "2026-01-01" })
+		b.Params = slices.DeleteFunc(b.Params, func(p pay.Param) bool { return p.ID == "vn.oa_employer" && p.From != "2026-01-01" })
 	}))
-	f.change("si_employer", "2026-01-01", "0.173")
+	f.change("oa_employer", "2026-01-01", "0.003")
 	f.hrm.Ship(next(t, func(*pay.Bundle) {}))
 	u := f.policy(f.pay).Update
 	approveIt := func() error {
@@ -474,13 +474,13 @@ func TestCaseUnderAnOwnValue(t *testing.T) {
 		t.Fatalf("conflicts %+v", u.Conflicts)
 	}
 	wantErr(t, approveIt(), "policy_update_conflicts")
-	f.change("si_employer", "2027-02-01", "0.173")
-	f.change("si_employer", "2028-01-01", "0.175")
+	f.change("oa_employer", "2027-02-01", "0.003")
+	f.change("oa_employer", "2028-01-01", "0.005")
 	f.check(approveIt())
-	f.change("si_employer", "2027-02-01", "0.17")
+	f.change("oa_employer", "2027-02-01", "0.004")
 	id := f.draft(f.c, f.a, "2027-02")
-	if got := f.lines(id)[0].EmployerSocial; got != 3_400_000 {
-		t.Errorf("own 17%%: %d", got)
+	if got := f.lines(id)[0].EmployerSocial; got != 3_480_000 {
+		t.Errorf("own 0.4%%: %d", got)
 	}
 	wantErr(t, f.send(id), "legal_entity_unconfirmed")
 	f.check(f.answer("small_converted", str("2027-02-10"), f.c))

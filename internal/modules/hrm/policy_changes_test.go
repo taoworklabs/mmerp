@@ -369,9 +369,13 @@ func TestPolicyUpdateOfWords(t *testing.T) {
 // moves no payroll.
 func TestPolicyUpdateOfFacts(t *testing.T) {
 	f := payrollAprilFixture(t)
-	f.hrm.Ship(next(t, func(b *pay.Bundle) { b.Revision, b.Facts = "2026-old", nil }))
+	asks, err := vn.Seeded()
+	f.check(err)
+	old := asks
+	old.Revision, old.Facts = "2026-old", nil
+	f.hrm.Ship(old)
 	id := f.payroll("2026-04")
-	f.hrm.Ship(next(t, func(*pay.Bundle) {}))
+	f.hrm.Ship(asks)
 	u := f.policy(f.pay).Update
 	if u == nil || len(u.Changes) != 4 || deref(u.Changes[1].Name) != "Quốc tịch" || !u.Changes[0].Fact || !u.Changes[3].Fact {
 		t.Fatalf("update %+v", u)
@@ -383,17 +387,25 @@ func TestPolicyUpdateOfFacts(t *testing.T) {
 // it changes; the payroll keeps those rules. Until it is approved nothing moves.
 func TestPolicyUpdateOfRules(t *testing.T) {
 	f := payrollAprilFixture(t)
+	old, err := vn.Seeded() // asks nothing of a contract
+	f.check(err)
+	f.hrm.Ship(old)
 	id := f.payroll("2026-04")
 	name := func(vi string) map[string]string { return map[string]string{"vi": vi, "en": vi} }
 	ship := func(trial, unsettled string) {
-		f.hrm.Ship(next(t, func(b *pay.Bundle) {
-			b.Facts = append(slices.Clone(b.Facts), pay.Fact{ID: "relationship", Trial: trial})
-			b.Classifications = []pay.Classification{{ID: "vn.contract_class", Names: name("Diện hợp đồng"), Owner: pay.OfEmployment, From: "2026-01-01",
-				Values: []pay.Choice{{ID: "service", Names: name("Dịch vụ")}, {ID: "ordinary", Names: name("Thường")}},
-				Rules:  []pay.ClassRule{{ID: "service", When: []pay.Condition{{Fact: "relationship", In: []string{"service"}}}, Is: "service"}}, Otherwise: "ordinary"}}
-			who := slices.Clone(b.Elements[0].Who)
-			b.Elements[0].Who = slices.Insert(who, 0, pay.Rule{ID: "contract", When: []pay.Condition{{Class: "vn.contract_class", In: []string{"service"}}}, Coverage: pay.NotCovered, Unsettled: unsettled})
-		}))
+		b := old
+		b.Revision, b.Elements = "2027-01", slices.Clone(old.Elements)
+		var open map[string]string
+		if unsettled != "" {
+			open = name(unsettled)
+		}
+		b.Facts = append(slices.Clone(b.Facts), pay.Fact{ID: "relationship", Trial: trial})
+		b.Classifications = []pay.Classification{{ID: "vn.contract_class", Names: name("Diện hợp đồng"), Owner: pay.OfEmployment, From: "2026-01-01",
+			Values: []pay.Choice{{ID: "service", Names: name("Dịch vụ")}, {ID: "ordinary", Names: name("Thường")}},
+			Rules:  []pay.ClassRule{{ID: "service", When: []pay.Condition{{Fact: "relationship", In: []string{"service"}}}, Is: "service"}}, Otherwise: "ordinary"}}
+		who := slices.Clone(b.Elements[0].Who)
+		b.Elements[0].Who = slices.Insert(who, 0, pay.Rule{ID: "contract", When: []pay.Condition{{Class: "vn.contract_class", In: []string{"service"}}}, Coverage: pay.NotCovered, Unsettled: open})
+		f.hrm.Ship(b)
 	}
 	insured := f.lines(id)[0].SocialInsurance
 	ship("employment", "")

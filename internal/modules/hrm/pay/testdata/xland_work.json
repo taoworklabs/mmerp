@@ -96,7 +96,7 @@
       "base": {"include": ["xx.wages"]},
       "who": [
         {"id": "worker", "when": [{"class": "xx.worker", "in": ["outside", "temporary", "marginal"]}], "coverage": "not_covered"},
-        {"id": "elsewhere", "when": [{"fact": "insured_elsewhere", "op": "=", "value": "1"}], "coverage": "covered_elsewhere"},
+        {"id": "elsewhere", "when": [{"fact": "insured_elsewhere", "op": "=", "value": "1"}], "coverage": "covered_elsewhere", "by": {"id": "xx.other_firm", "names": {"en": "the other firm"}}},
         {"id": "absent", "when": [{"fact": "unpaid_days", "op": ">=", "value": "14"}], "coverage": "suspended"},
         {"id": "covered", "coverage": "covered", "method": "rate_share", "args": {"employee": "$xx.pension_rate", "employer": "$xx.pension_rate"}}
       ]
@@ -120,7 +120,7 @@
       "from": "2026-01-01",
       "base": {"include": ["xx.wages"]},
       "who": [
-        {"id": "temporary", "when": [{"class": "xx.worker", "in": ["temporary"]}], "coverage": "not_covered", "unsettled": "whether the health act follows the pension act here"},
+        {"id": "temporary", "when": [{"class": "xx.worker", "in": ["temporary"]}], "coverage": "not_covered", "unsettled": {"en": "whether the health act follows the pension act here"}},
         {"id": "covered", "coverage": "covered", "method": "rate_share", "args": {"employee": "$xx.health_rate"}}
       ]
     },

@@ -39,6 +39,7 @@ type allowance struct {
 
 type rule struct {
 	coverage Coverage
+	by       string
 	calc     Calc // nil unless covered
 }
 
@@ -327,6 +328,9 @@ func (p *Policy) compile(e Element, ext Extension, contributions map[string]bool
 	}
 	for _, r := range e.Who {
 		c := rule{coverage: r.Coverage}
+		if r.By != nil {
+			c.by = r.By.ID
+		}
 		when, err := p.tests(r.When)
 		if err != nil {
 			return out, err
@@ -345,7 +349,7 @@ func (p *Policy) compile(e Element, ext Extension, contributions map[string]bool
 				return out, fmt.Errorf("rule %s: %w", r.ID, err)
 			}
 		}
-		out.rows, out.rules = append(out.rows, row{id: r.ID, when: when, unsettled: r.Unsettled}), append(out.rules, c)
+		out.rows, out.rules = append(out.rows, row{id: r.ID, when: when, unsettled: r.Unsettled != nil}), append(out.rules, c)
 	}
 	return out, nil
 }

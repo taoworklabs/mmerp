@@ -124,14 +124,20 @@ type Limit struct {
 type Operand string
 
 type Rule struct {
-	ID       string      `json:"id"`
-	When     []Condition `json:"when,omitempty"`
-	Coverage Coverage    `json:"coverage"`
+	ID string `json:"id"`
+	// Names say why the rule applies, by language; one that asks a classification may leave it to
+	// the name of its value.
+	Names    map[string]string `json:"names,omitempty"`
+	When     []Condition       `json:"when,omitempty"`
+	Coverage Coverage          `json:"coverage"`
+	// By is who covers in the employer's place, only when covered elsewhere.
+	By *Choice `json:"by,omitempty"`
 	// Method and its arguments, only when covered.
 	Method string          `json:"method,omitempty"`
 	Args   json.RawMessage `json:"args,omitempty"`
-	// Unsettled is what the law leaves open about the rule: its amounts do not count until it is.
-	Unsettled string `json:"unsettled,omitempty"`
+	// Unsettled is what the law leaves open about the rule, by language: its amounts are a trial and
+	// do not count until it is settled.
+	Unsettled map[string]string `json:"unsettled,omitempty"`
 }
 
 // Condition asks one thing of the case: a fact, a classification or an amount, by its tag. A

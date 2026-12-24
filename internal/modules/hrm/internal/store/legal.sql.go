@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const anyPostedPayroll = `-- name: AnyPostedPayroll :one
+SELECT EXISTS (SELECT 1 FROM hrm.payroll_periods WHERE posted_payroll_id IS NOT NULL)
+`
+
+func (q *Queries) AnyPostedPayroll(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, anyPostedPayroll)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const decidePolicyChange = `-- name: DecidePolicyChange :exec
 UPDATE hrm.policy_changes SET status = $1, decided_by = $2, decided_at = now(), decision_note = $3
 WHERE id = $4 AND status = 'pending'

@@ -131,7 +131,8 @@ func TestPolicyImpactOfRules(t *testing.T) {
 	ship := func(when ...pay.Condition) {
 		f.hrm.Ship(next(t, func(b *pay.Bundle) {
 			b.Facts = append(slices.Clone(b.Facts), pay.Fact{ID: "vn.years", Names: map[string]string{"vi": "Số năm"}, Kind: pay.NumberFact, Owner: pay.OfPerson})
-			b.Elements[2].Who = slices.Insert(slices.Clone(b.Elements[2].Who), 0, pay.Rule{ID: "little", When: when, Coverage: pay.NotCovered})
+			ui := slices.IndexFunc(b.Elements, func(e pay.Element) bool { return e.ID == "vn.ui" })
+			b.Elements[ui].Who = slices.Insert(slices.Clone(b.Elements[ui].Who), 0, pay.Rule{ID: "little", When: when, Coverage: pay.NotCovered})
 		}))
 	}
 	ship(under)

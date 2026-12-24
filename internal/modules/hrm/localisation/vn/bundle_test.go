@@ -2,7 +2,9 @@ package vn_test
 
 import (
 	"errors"
+	"maps"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
@@ -25,7 +27,7 @@ func TestBundle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r, err := vn.Calc(p, "line", []vn.PayInput{person(60_000_000)})
+		r, err := vn.Calc(p, "line", []vn.PayInput{ordinary(person(60_000_000))})
 		if err != nil || r[0].Of(vn.SocialInsurance, pay.ContributionItem) != want {
 			t.Errorf("%s: social insurance %d, want %d (%v)", month, r[0].Of(vn.SocialInsurance, pay.ContributionItem), want, err)
 		}
@@ -40,7 +42,7 @@ func TestBundle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r, err := vn.Calc(p, "line", []vn.PayInput{person(30_000_000)})
+		r, err := vn.Calc(p, "line", []vn.PayInput{ordinary(person(30_000_000))})
 		if err != nil || r[0].Of(vn.PersonalDeduction, pay.TaxBaseItem) != want || r[0].Of(vn.SocialInsurance, pay.ContributionItem) != 2_400_000 {
 			t.Errorf("paid %s: %+v (%v)", paid, r, err)
 		}
@@ -52,17 +54,18 @@ func TestBundle(t *testing.T) {
 }
 
 // released is the fingerprint of each revision an installation may have in force, whose file is
-// kept in testdata/released. An installation knows its bundle by it and reads the bundle back with
+// kept in released. An installation knows its bundle by it and reads the bundle back with
 // whatever version of the app it runs: a field once released stays readable, and neither the
 // content of a revision nor how the engine writes it may change. New content is a new revision.
 var released = map[string]string{
 	"2026-12.3": "371741b7224e1f0661a1beeead1cb0804fd48f88fffa4c5c82f32236d264caa5",
 	"2026-12.4": "25ea77dd4fb70c700efec73f2a27f22c32edd1ee8b2870820bac798af32efe4e",
+	"2026-12.5": "cb72a0262a340e905e10be9f7e32401038204e531770a4843936f492b5364e22",
 }
 
 func TestReleasedBundles(t *testing.T) {
 	for revision, want := range released {
-		raw, err := os.ReadFile("testdata/released/" + revision + ".json")
+		raw, err := os.ReadFile("released/" + revision + ".json")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -84,8 +87,10 @@ func TestReleasedBundles(t *testing.T) {
 	}
 }
 
-// What the tables of rules say that someone should have meant. Which rule comes first where two
-// may hold is the law's: a new pair is added here once someone has read it.
+// What the tables of rules say that someone should have meant. Which rule comes first where two may
+// hold is the law's: an order is written here once someone has read it, "?" on a rule the law leaves
+// open. What takes someone out for good comes before what does for the month, and both before what is
+// open, so that nobody waits for an answer their case does not turn on.
 func TestBundleTables(t *testing.T) {
 	b, err := vn.Bundle()
 	if err != nil {
@@ -96,6 +101,35 @@ func TestBundleTables(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, n := range notes {
-		t.Errorf("%s (from %s, %s)", n, n.On, n.In)
+		if n.Kind != pay.Overlap {
+			t.Errorf("%s (from %s, %s)", n, n.On, n.In)
+		}
+	}
+	got := map[string]string{}
+	for _, e := range b.Elements {
+		for _, r := range e.Who {
+			mark := ""
+			if r.Unsettled != nil {
+				mark = "?"
+			}
+			got[e.ID] = strings.TrimSpace(got[e.ID] + " " + r.ID + mark)
+		}
+	}
+	for _, c := range b.Classifications {
+		for _, r := range c.Rules {
+			got[c.ID] = strings.TrimSpace(got[c.ID] + " " + r.ID)
+		}
+	}
+	want := map[string]string{
+		"vn.si":             "contract pension foreign_short foreign_exempt elsewhere absent allowance? changed? mixed? foreign_mixed? foreign_open? insured",
+		"vn.oa":             "contract pension foreign_short foreign_exempt absent allowance? changed? mixed? foreign_mixed? foreign_open? insured",
+		"vn.hi":             "contract pension foreign_short foreign_exempt elsewhere absent probation? changed? mixed? foreign_mixed? foreign_open? insured",
+		"vn.ui":             "contract foreign pension elsewhere absent allowance? changed? mixed? insured",
+		"vn.union":          "contract pension foreign_short foreign_exempt absent elsewhere? allowance? changed? mixed? foreign_mixed? foreign_open? insured",
+		"vn.pit":            "resident",
+		"vn.contract_class": "service short below_floor probation",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("rules in order\n%v, want\n%v", got, want)
 	}
 }

@@ -87,15 +87,17 @@ func TestEmployeeFacts(t *testing.T) {
 		wantErr(t, f.hrm.StateEmployeeFact(f.pay, f.emp, hrm.EmployeeFactInput{Key: key, Value: "1", FromMonth: "2026-06"}), "not_found")
 	}
 
-	// It changes no pay yet, and a closed payroll keeps its month.
+	// It moves the payrolls it counts for, and a closed one keeps its month.
+	f.check(f.state(f.emp, "vn.nationality", "vietnamese", all.OpenFrom))
 	before := f.payroll("2026-04")
-	pays := f.lines(before)[0].Net
-	f.check(f.state(f.emp, "insured_elsewhere", "1", all.OpenFrom))
-	if f.payrollDoc(before).SourcesChanged {
-		t.Error("a fact no rule asks for made the payroll stale")
+	f.check(f.state(f.emp, "vn.pension", "eligible", all.OpenFrom))
+	if !f.payrollDoc(before).SourcesChanged {
+		t.Error("a statement a fund turns on left the payroll as it was")
 	}
+	pays := f.lines(before)[0].Net
 	f.check(f.payrollJob(before))
-	if got := f.lines(before)[0].Net; got != pays {
+	// No unemployment insurance: 1% of 22,000,000 less, taxed at 5%.
+	if got := f.lines(before)[0].Net; got != pays+209_000 {
 		t.Errorf("net %d, was %d", got, pays)
 	}
 	f.check(f.send(before))
@@ -186,7 +188,7 @@ func TestEmployeeFactUnderANewBundle(t *testing.T) {
 		b.Facts = slices.Clone(b.Facts)
 		for i, x := range b.Facts {
 			if x.ID == "vn.pension" {
-				b.Facts[i].Revision = 1
+				b.Facts[i].Revision++
 			}
 		}
 		b.Facts = append(b.Facts, pay.Fact{ID: "vn.years", Names: map[string]string{"vi": "Số năm", "en": "Years"}, Kind: pay.NumberFact, Owner: pay.OfPerson})

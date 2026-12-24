@@ -69,8 +69,27 @@ func (s *Service) readPolicy(ctx context.Context) (policyRules, error) {
 		return r, err
 	}
 	r.bundle, r.digest = shipped, digest
+	if r.own, err = store.PolicyChanges.Run(ctx); err != nil {
+		return r, err
+	}
 	row, err := store.PolicyInForce.Run(ctx)
+	before := len(r.own) > 0
+	if errors.Is(err, pgx.ErrNoRows) && !before {
+		var failed error
+		if before, failed = store.AnyPostedPayroll.Run(ctx); failed != nil {
+			return r, failed
+		}
+	}
 	switch {
+	case errors.Is(err, pgx.ErrNoRows) && before:
+		// Payrolls or values from before there were bundles: they go on with the rules they had.
+		if r.bundle, err = vn.Seeded(); err != nil {
+			return r, err
+		}
+		if r.digest, err = pay.Digest(r.bundle); err != nil {
+			return r, err
+		}
+		r.update, r.updateDigest = &shipped, digest
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return r, err
@@ -80,9 +99,6 @@ func (s *Service) readPolicy(ctx context.Context) (policyRules, error) {
 			return r, err
 		}
 		r.digest = row.Digest
-	}
-	if r.own, err = store.PolicyChanges.Run(ctx); err != nil {
-		return r, err
 	}
 	r.merged, err = layered(r.bundle, r.own)
 	return r, err

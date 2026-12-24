@@ -505,9 +505,56 @@ func (q *Queries) PayrollAdjustments(ctx context.Context, payrollID int64) ([]Pa
 	return items, nil
 }
 
+const payrollContractKinds = `-- name: PayrollContractKinds :many
+SELECT c.id, t.category FROM hrm.contracts c JOIN record.documents d ON d.id = c.id JOIN hrm.contract_types t ON t.id = c.contract_type_id
+WHERE d.status = 'posted' AND d.legal_entity_id = $1 AND c.employee_id = ANY($2::bigint[]) AND c.parent_id IS NULL
+  AND c.start_date <= $3::date AND (c.end_date IS NULL OR c.end_date >= $4::date) AND t.category IS NOT NULL
+ORDER BY c.id
+`
+
+type PayrollContractKindsParams struct {
+	LegalEntityID int64
+	Ids           []int64
+	PeriodEnd     pgtype.Date
+	PeriodStart   pgtype.Date
+}
+
+type PayrollContractKindsRow struct {
+	ID       int64
+	Category pgtype.Text
+}
+
+// What the posted contracts in force over the period are by law, as far as it was stated: a contract
+// type may be told after the contract was posted.
+func (q *Queries) PayrollContractKinds(ctx context.Context, arg PayrollContractKindsParams) ([]PayrollContractKindsRow, error) {
+	rows, err := q.db.Query(ctx, payrollContractKinds,
+		arg.LegalEntityID,
+		arg.Ids,
+		arg.PeriodEnd,
+		arg.PeriodStart,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PayrollContractKindsRow
+	for rows.Next() {
+		var i PayrollContractKindsRow
+		if err := rows.Scan(&i.ID, &i.Category); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const payrollContracts = `-- name: PayrollContracts :many
-SELECT c.id, c.employee_id, c.parent_id, c.start_date, coalesce(p.end_date, c.end_date) AS end_date, c.terms
+SELECT c.id, c.employee_id, c.parent_id, c.start_date, coalesce(p.end_date, c.end_date) AS end_date, c.terms, c.part_time, t.category
 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id LEFT JOIN hrm.contracts p ON p.id = c.parent_id
+  JOIN hrm.contract_types t ON t.id = c.contract_type_id
 WHERE d.status = 'posted' AND d.legal_entity_id = $1 AND c.employee_id = ANY($2::bigint[]) AND c.start_date <= $3::date
   AND (coalesce(p.end_date, c.end_date) IS NULL OR coalesce(p.end_date, c.end_date) >= $4::date)
 ORDER BY c.employee_id, c.start_date, c.id
@@ -527,6 +574,8 @@ type PayrollContractsRow struct {
 	StartDate  pgtype.Date
 	EndDate    pgtype.Date
 	Terms      []byte
+	PartTime   pgtype.Bool
+	Category   pgtype.Text
 }
 
 // Posted contracts and appendices with the legal entity of the employees that may be in force
@@ -552,6 +601,8 @@ func (q *Queries) PayrollContracts(ctx context.Context, arg PayrollContractsPara
 			&i.StartDate,
 			&i.EndDate,
 			&i.Terms,
+			&i.PartTime,
+			&i.Category,
 		); err != nil {
 			return nil, err
 		}
@@ -681,6 +732,51 @@ func (q *Queries) PayrollEmployeesAmong(ctx context.Context, arg PayrollEmployee
 			return nil, err
 		}
 		items = append(items, employee_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const payrollFacts = `-- name: PayrollFacts :many
+SELECT DISTINCT ON (employee_id, key) id, employee_id, key, data FROM hrm.employee_facts
+WHERE employee_id = ANY($1::bigint[]) AND from_date <= $2::date
+ORDER BY employee_id, key, from_date DESC, id DESC
+`
+
+type PayrollFactsParams struct {
+	Ids    []int64
+	OnDate pgtype.Date
+}
+
+type PayrollFactsRow struct {
+	ID         int64
+	EmployeeID int64
+	Key        string
+	Data       []byte
+}
+
+// The statement in force on a day of each fact of each employee: the latest to start, then the
+// latest made.
+func (q *Queries) PayrollFacts(ctx context.Context, arg PayrollFactsParams) ([]PayrollFactsRow, error) {
+	rows, err := q.db.Query(ctx, payrollFacts, arg.Ids, arg.OnDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PayrollFactsRow
+	for rows.Next() {
+		var i PayrollFactsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EmployeeID,
+			&i.Key,
+			&i.Data,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

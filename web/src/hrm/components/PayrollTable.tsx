@@ -6,6 +6,7 @@ import type { PayColumn, Payroll, PayrollLine, PayrollTotal } from '@/shared/api
 import { formatDecimal, formatNumber } from '@/shared/i18n'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { MenuAction } from '@/shared/ui/MenuAction'
+import { coverageText } from '../coverageText'
 import { itemAmount, itemName, shown, sumAmounts, type Amounts } from '../payItems'
 
 // A money column: an item of the payroll, or one of its results.
@@ -106,6 +107,7 @@ export function PayrollTable({ payroll, onPrint }: { payroll: Payroll; onPrint?:
     paid_days: '',
     overtime_hours: '',
     warnings: [],
+    coverage: [],
   })
   const columns: Column<PayrollLine>[] = [
     {
@@ -134,6 +136,10 @@ export function PayrollTable({ payroll, onPrint }: { payroll: Payroll; onPrint?:
       render: (l) => (l.overtime_hours && l.overtime_hours !== '0' ? formatDecimal(l.overtime_hours) : ''),
     },
     ...moneyColumns<PayrollLine>(moneyOf(t, shown(payroll.columns, grand), false)),
+    // Why a contribution is zero or only a trial; only where someone has one.
+    ...(lines.some((l) => l.coverage.length > 0)
+      ? [{ key: 'coverage', header: t('hrm.payroll.coverage'), role: 'meta', render: (l) => l.coverage.map((c) => <div key={c.element}>{coverageText(t, c)}</div>) } satisfies Column<PayrollLine>]
+      : []),
   ]
   return (
     <DataTable

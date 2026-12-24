@@ -49,7 +49,8 @@ func Flat(a pay.Amounts) vn.AmountsV1 {
 		InsuranceBase:   of(vn.InsuredSalary, pay.ContributionBaseItem),
 		SocialInsurance: of(vn.SocialInsurance, pay.ContributionItem), HealthInsurance: of(vn.HealthInsurance, pay.ContributionItem),
 		UnemploymentIns: of(vn.UnemploymentInsurance, pay.ContributionItem), IncomeTax: of(vn.IncomeTax, pay.TaxItem),
-		EmployerSocial: of(vn.SocialInsurance, pay.EmployerItem), EmployerHealth: of(vn.HealthInsurance, pay.EmployerItem),
+		// One rate before 2026-12.5, two funds since.
+		EmployerSocial: of(vn.SocialInsurance, pay.EmployerItem) + of(vn.AccidentInsurance, pay.EmployerItem), EmployerHealth: of(vn.HealthInsurance, pay.EmployerItem),
 		EmployerUnemploy: of(vn.UnemploymentInsurance, pay.EmployerItem), EmployerUnion: of(vn.UnionFee, pay.EmployerItem),
 	}
 }

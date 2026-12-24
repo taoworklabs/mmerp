@@ -172,11 +172,27 @@ ORDER BY o.employee_id, o.date, o.id;
 -- name: PayrollContracts :many
 -- Posted contracts and appendices with the legal entity of the employees that may be in force
 -- from @prev_start to @period_end; an appendix runs to its original's end.
-SELECT c.id, c.employee_id, c.parent_id, c.start_date, coalesce(p.end_date, c.end_date) AS end_date, c.terms
+SELECT c.id, c.employee_id, c.parent_id, c.start_date, coalesce(p.end_date, c.end_date) AS end_date, c.terms, c.part_time, t.category
 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id LEFT JOIN hrm.contracts p ON p.id = c.parent_id
+  JOIN hrm.contract_types t ON t.id = c.contract_type_id
 WHERE d.status = 'posted' AND d.legal_entity_id = @legal_entity_id AND c.employee_id = ANY(@ids::bigint[]) AND c.start_date <= @period_end::date
   AND (coalesce(p.end_date, c.end_date) IS NULL OR coalesce(p.end_date, c.end_date) >= @prev_start::date)
 ORDER BY c.employee_id, c.start_date, c.id;
+
+-- name: PayrollContractKinds :many
+-- What the posted contracts in force over the period are by law, as far as it was stated: a contract
+-- type may be told after the contract was posted.
+SELECT c.id, t.category FROM hrm.contracts c JOIN record.documents d ON d.id = c.id JOIN hrm.contract_types t ON t.id = c.contract_type_id
+WHERE d.status = 'posted' AND d.legal_entity_id = @legal_entity_id AND c.employee_id = ANY(@ids::bigint[]) AND c.parent_id IS NULL
+  AND c.start_date <= @period_end::date AND (c.end_date IS NULL OR c.end_date >= @period_start::date) AND t.category IS NOT NULL
+ORDER BY c.id;
+
+-- name: PayrollFacts :many
+-- The statement in force on a day of each fact of each employee: the latest to start, then the
+-- latest made.
+SELECT DISTINCT ON (employee_id, key) id, employee_id, key, data FROM hrm.employee_facts
+WHERE employee_id = ANY(@ids::bigint[]) AND from_date <= @on_date::date
+ORDER BY employee_id, key, from_date DESC, id DESC;
 
 -- name: PayrollDependents :many
 SELECT employee_id, data FROM hrm.dependents WHERE employee_id = ANY(@ids::bigint[]) ORDER BY employee_id, id;

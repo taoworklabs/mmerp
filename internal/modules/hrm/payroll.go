@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -22,6 +23,13 @@ import (
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 	"github.com/taoworklabs/mmerp/internal/shared/posting"
+)
+
+var (
+	// Amounts rest on what nobody stated.
+	ErrAssumptionsUnconfirmed = &platform.Error{Status: http.StatusConflict, Code: "assumptions_unconfirmed"}
+	// Amounts rest on a rule the law leaves open.
+	ErrPolicyUnsettled = &platform.Error{Status: http.StatusConflict, Code: "policy_unsettled"}
 )
 
 const (
@@ -186,7 +194,7 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		if err != nil {
 			return err
 		}
-		res, err := vn.Calc(b.policy, b.Rounding, in)
+		res, why, err := vn.CalcWhy(b.policy, b.Rounding, in)
 		if err != nil {
 			return err
 		}
@@ -201,7 +209,7 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 			return err
 		}
 		for i, e := range b.Employees {
-			raw, err := json.Marshal(payrollLine{Format: lineFormat, Input: in[i], Result: res[i]})
+			raw, err := json.Marshal(payrollLine{Format: lineFormat, Input: in[i], Result: res[i], Why: decisions(why[i])})
 			if err != nil {
 				return err
 			}
@@ -272,10 +280,40 @@ func (s *Service) payrollBeforeSubmit(ctx context.Context, d record.Doc) error {
 	if err != nil {
 		return err
 	}
-	if len(waiting) == 0 {
-		return s.requireAnswers(ctx, p)
+	if len(waiting) > 0 {
+		return &platform.Error{Status: http.StatusConflict, Code: "policy_updates_waiting", Params: map[string]any{"count": len(waiting)}}
 	}
-	return &platform.Error{Status: http.StatusConflict, Code: "policy_updates_waiting", Params: map[string]any{"count": len(waiting)}}
+	if err := s.requireAnswers(ctx, p); err != nil {
+		return err
+	}
+	return requireSettled(ctx, p.ID)
+}
+
+// requireSettled refuses a payroll whose amounts rest on something nobody stated, or on a rule the
+// law leaves open: they were computed on trial, to be seen, not paid. How many people is for the
+// payroll itself to say, to whom it may.
+func requireSettled(ctx context.Context, id int64) error {
+	rows, err := store.PayrollLines.Run(ctx, id)
+	if err != nil {
+		return err
+	}
+	law := false
+	for _, r := range rows {
+		l, err := openLine(ctx, r.Data)
+		if err != nil {
+			return err
+		}
+		for _, key := range l.open() {
+			if !strings.Contains(key, "/") {
+				return ErrAssumptionsUnconfirmed
+			}
+			law = true
+		}
+	}
+	if law {
+		return ErrPolicyUnsettled
+	}
+	return nil
 }
 
 // payrollTransition closes the period when a payroll is posted and reopens it when the
@@ -328,6 +366,9 @@ func (s *Service) payrollTransition(ctx context.Context, d record.Doc, from reco
 	}
 	// An answer may have changed while it waited for approval.
 	if err := s.requireAnswers(ctx, p); err != nil {
+		return err
+	}
+	if err := requireSettled(ctx, d.ID); err != nil {
 		return err
 	}
 	lines, err := s.payrollLines(ctx, d.ID)
@@ -468,7 +509,7 @@ func postingLines(le int64, parent map[int64]int64, lines []PayrollLine) []posti
 // insurance as a whole.
 func fundKind(element string) posting.Kind {
 	switch element {
-	case vn.SocialInsurance:
+	case vn.SocialInsurance, vn.AccidentInsurance: // one account for both
 		return posting.SocialInsurancePayable
 	case vn.HealthInsurance:
 		return posting.HealthInsurancePayable
@@ -482,21 +523,28 @@ func fundKind(element string) posting.Kind {
 
 // payrollLines decrypts every employee's pay of a payroll, by employee code.
 func (s *Service) payrollLines(ctx context.Context, id int64) ([]PayrollLine, error) {
+	out, _, _, err := s.readLines(ctx, id)
+	return out, err
+}
+
+// readLines is payrollLines with the stored lines and what they hold.
+func (s *Service) readLines(ctx context.Context, id int64) ([]PayrollLine, []store.PayrollLinesRow, []payrollLine, error) {
 	rows, err := store.PayrollLines.Run(ctx, id)
-	out := make([]PayrollLine, len(rows))
+	out, read := make([]PayrollLine, len(rows)), make([]payrollLine, len(rows))
 	for i, r := range rows {
 		l, err := openLine(ctx, r.Data)
 		if err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
+		read[i] = l
 		out[i] = PayrollLine{EmployeeID: r.EmployeeID, EmployeeCode: r.Code, EmployeeName: r.FullName, OrgUnitID: r.OrgUnitID,
 			StandardDays: l.Input.StandardDays, PaidDays: l.Result.PaidDays.String(), OvertimeHours: l.Result.OvertimeHours.String(),
-			Warnings: l.Result.Warnings, Amounts: l.Result.Amounts}
+			Warnings: l.Result.Warnings, Coverage: []LineCoverage{}, Amounts: l.Result.Amounts}
 		if out[i].Warnings == nil {
 			out[i].Warnings = []string{}
 		}
 	}
-	return out, err
+	return out, rows, read, err
 }
 
 // openLine decrypts one stored payroll line.
@@ -690,7 +738,7 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		out = Payroll{ID: id, Number: d.Number, Status: string(d.Status), Version: d.Version, LegalEntityID: p.LegalEntityID,
 			LegalEntityName: p.LegalEntityName, PeriodStart: *platform.DatePtr(p.PeriodStart), PeriodEnd: *platform.DatePtr(p.PeriodEnd),
 			PayDate: *platform.DatePtr(p.PayDate), ComputedAt: platform.Instant(p.ComputedAt), PolicyUpdates: []WaitingUpdate{},
-			PaidSameMonth: []OtherPayroll{}, OpenQuestions: []OpenQuestion{}, AllowedActions: actions}
+			PaidSameMonth: []OtherPayroll{}, OpenQuestions: []OpenQuestion{}, OpenItems: []OpenItem{}, AllowedActions: actions}
 		if d.Status == record.Draft || d.Status == record.PendingApproval {
 			others, err := store.PaidSameMonth.Run(ctx, store.PaidSameMonthParams{LegalEntityID: p.LegalEntityID, PeriodStart: p.PeriodStart, PayDate: p.PayDate})
 			if err != nil {
@@ -715,9 +763,20 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 				}
 			}
 		}
-		lines, err := s.payrollLines(ctx, id)
+		lines, rows, read, err := s.readLines(ctx, id)
 		if err != nil {
 			return err
+		}
+		why, err := s.reasonsOf(ctx, p.Policy)
+		if err != nil {
+			return err
+		}
+		sensitive, err := s.allowed(ctx, PermSensitive, p.LegalEntityID)
+		if err != nil {
+			return err
+		}
+		if d.Status == record.Draft || d.Status == record.PendingApproval {
+			out.OpenItems = why.openItems(rows, read, salary, sensitive)
 		}
 		if out.Totals, err = payrollTotals(ctx, lines); err != nil {
 			return err
@@ -733,6 +792,9 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		out.Columns = payColumns(names, loc, amountsOf(out.Totals)...)
 		if !salary {
 			return nil
+		}
+		for i := range lines {
+			lines[i].Coverage, lines[i].Warnings = why.coverage(read[i], sensitive), why.warnings(read[i], lines[i].Warnings, sensitive)
 		}
 		if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_lines_viewed", audit.Ref(ref), nil); err != nil {
 			return err
@@ -823,7 +885,11 @@ func (s *Service) exportPayroll(ctx context.Context, params json.RawMessage) (da
 	tr := func(k string, params map[string]any) string {
 		return platform.Translate(loc, "hrm.export.payroll."+k, params)
 	}
-	lines, err := s.payrollLines(ctx, p.ID)
+	lines, _, read, err := s.readLines(ctx, p.ID)
+	if err != nil {
+		return dataio.Sheet{}, err
+	}
+	why, err := s.reasonsOf(ctx, p.Policy)
 	if err != nil {
 		return dataio.Sheet{}, err
 	}
@@ -837,16 +903,39 @@ func (s *Service) exportPayroll(ctx context.Context, params json.RawMessage) (da
 	}
 	titles, cells := exportColumns(payColumns(names, loc, amountsOf(totals)...), tr)
 	header := append([]string{tr("code", nil), tr("name", nil), tr("org_unit", nil), tr("standard_days", nil), tr("paid_days", nil), tr("overtime_hours", nil)}, titles...)
+	// A column of its own for contributions not simply paid, when anyone has one. A file goes from
+	// hand to hand: it never tells what an employee stated, whoever made it.
+	explained := slices.ContainsFunc(read, func(l payrollLine) bool { return len(why.coverage(l, false)) > 0 })
+	if explained {
+		header = append(header, tr("coverage", nil))
+	}
+	note := func(l payrollLine) string {
+		var out []string
+		for _, c := range why.coverage(l, false) {
+			s := c.Name + ": " + tr("coverage."+c.Coverage, nil)
+			if c.Open {
+				s = c.Name + ": " + tr("coverage.open", nil)
+			}
+			if c.Reason != nil {
+				s += " (" + *c.Reason + ")"
+			}
+			out = append(out, s)
+		}
+		return strings.Join(out, "; ")
+	}
 	var rows [][]any
 	var all pay.Amounts
 	for _, t := range totals {
-		for _, l := range lines {
+		for i, l := range lines {
 			if l.OrgUnitID != t.OrgUnitID {
 				continue
 			}
 			paid, _ := record.ParseNumber(l.PaidDays)
 			hours, _ := record.ParseNumber(l.OvertimeHours)
 			rows = append(rows, append([]any{l.EmployeeCode, l.EmployeeName, t.OrgUnitName, int64(l.StandardDays), paid, hours}, cells(l.Amounts)...))
+			if explained {
+				rows[len(rows)-1] = append(rows[len(rows)-1], note(read[i]))
+			}
 		}
 		rows = append(rows, append([]any{"", tr("org_unit_total", map[string]any{"name": t.OrgUnitName}), t.OrgUnitName, "", "", ""}, cells(t.Amounts)...))
 		all = all.Plus(t.Amounts)

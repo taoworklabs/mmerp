@@ -2,18 +2,18 @@
   "format": 1,
   "publisher": "mmerp",
   "country": "vn",
-  "revision": "2026-12.4",
+  "revision": "2026-12.5",
   "capabilities": {
     "payroll_calculation": {"support": "partial", "missing": "bonuses, payments outside the monthly payroll"},
     "taxation": {"support": "partial", "missing": "non-residents, contracts under 3 months, pay after leaving"},
-    "statutory_contributions": {"support": "partial", "missing": "several employers, contracts not insured, the floor of the insured salary, the occupational accident rates of Decree 424/2026 other than the ordinary ones (0% for small enterprises formed from cooperatives and household businesses, old 0.3% decisions after 2027)"},
+    "statutory_contributions": {"support": "partial", "missing": "the floor of the insured salary, months paid in by agreement and sick leave in the first month (Law 41/2024, Article 33.5 and 33.6), what the law leaves open (each such rule says it is unsettled), the occupational accident rates of Decree 424/2026 other than the ordinary ones (0% for small enterprises formed from cooperatives and household businesses, old 0.3% decisions after 2027)"},
     "annual_reconciliation": {"support": "partial", "missing": "income from two legal entities, charity, medical and education deductions"},
     "statutory_reporting": {"support": "partial", "missing": "withholding certificates"},
     "leave": {"support": "partial", "missing": "long unpaid leave does not reduce accrual"},
     "termination_benefits": {"support": "partial", "missing": "a termination entered after its month was paid"},
     "electronic_filing": {"support": "unsupported"}
   },
-  "tags": ["vn.insured", "vn.taxable"],
+  "tags": ["vn.insurable", "vn.taxable"],
   "params": [
     {"id": "vn.base_salary", "kind": "amount", "from": "2026-01-01", "value": "2340000", "basis": "Nghị định 73/2024/NĐ-CP"},
     {"id": "vn.base_salary", "kind": "amount", "from": "2026-07-01", "value": "2530000", "basis": "Nghị định 161/2026/NĐ-CP"},
@@ -24,9 +24,10 @@
     {"id": "vn.si_employee", "kind": "rate", "from": "2026-01-01", "value": "0.08", "basis": "Luật 41/2024/QH15"},
     {"id": "vn.hi_employee", "kind": "rate", "from": "2026-01-01", "value": "0.015"},
     {"id": "vn.ui_employee", "kind": "rate", "from": "2026-01-01", "value": "0.01", "basis": "Luật Việc làm 2025"},
-    {"id": "vn.si_employer", "kind": "rate", "from": "2026-01-01", "value": "0.175"},
-    {"id": "vn.si_employer", "kind": "rate", "from": "2027-02-01", "value": "0.173", "basis": "Nghị định 424/2026/NĐ-CP, Điều 3.1.a (TNLĐ-BNN 0,3%)"},
-    {"id": "vn.si_employer", "kind": "rate", "from": "2028-01-01", "value": "0.175", "basis": "Nghị định 424/2026/NĐ-CP, Điều 3.1.b (TNLĐ-BNN 0,5%)"},
+    {"id": "vn.si_employer", "kind": "rate", "from": "2026-01-01", "value": "0.17", "basis": "Luật 41/2024/QH15, Điều 34.1 (không gồm TNLĐ-BNN, tính riêng ở oa_employer)"},
+    {"id": "vn.oa_employer", "kind": "rate", "from": "2026-01-01", "value": "0.005", "basis": "Nghị định 58/2020/NĐ-CP, Điều 4"},
+    {"id": "vn.oa_employer", "kind": "rate", "from": "2027-02-01", "value": "0.003", "basis": "Nghị định 424/2026/NĐ-CP, Điều 3.1.a"},
+    {"id": "vn.oa_employer", "kind": "rate", "from": "2028-01-01", "value": "0.005", "basis": "Nghị định 424/2026/NĐ-CP, Điều 3.1.b"},
     {"id": "vn.hi_employer", "kind": "rate", "from": "2026-01-01", "value": "0.03"},
     {"id": "vn.ui_employer", "kind": "rate", "from": "2026-01-01", "value": "0.01", "basis": "Luật Việc làm 2025"},
     {"id": "vn.union_employer", "kind": "rate", "from": "2026-01-01", "value": "0.02", "basis": "Luật Công đoàn 2024, Điều 29"},
@@ -51,9 +52,13 @@
     {"id": "vn.ot_exempt_hours_month", "kind": "number", "from": "2026-01-01", "value": "40"},
     {"id": "vn.ot_exempt_hours_year", "kind": "number", "from": "2026-01-01", "value": "200"},
     {"id": "vn.ot_hours_per_day", "kind": "number", "from": "2026-01-01", "value": "8"},
-    {"id": "vn.insurance_skip_days", "kind": "number", "from": "2026-01-01", "value": "14"}
+    {"id": "vn.insurance_skip_days", "kind": "number", "from": "2026-01-01", "value": "14", "basis": "Luật 41/2024/QH15, Điều 33.5"},
+    {"id": "vn.si_min_months", "kind": "number", "from": "2026-01-01", "value": "1", "basis": "Luật 41/2024/QH15, Điều 2.1.a"},
+    {"id": "vn.si_foreign_min_months", "kind": "number", "from": "2026-01-01", "value": "12", "basis": "Luật 41/2024/QH15, Điều 2.2"}
   ],
   "facts": [
+    {"id": "relationship", "trial": "employment"},
+    {"id": "part_time", "trial": "0"},
     {"id": "insured_elsewhere", "unstated": "0"},
     {
       "id": "vn.nationality",
@@ -81,21 +86,23 @@
     },
     {
       "id": "vn.pension",
-      "names": {"vi": "Lương hưu, trợ cấp BHXH hằng tháng", "en": "Pension or monthly social insurance allowance"},
+      "names": {"vi": "Lương hưu, trợ cấp hằng tháng", "en": "Pension or monthly allowance"},
       "kind": "choice",
       "owner": "person",
       "options": [
         {"id": "none", "names": {"vi": "Không", "en": "None"}},
         {"id": "eligible", "names": {"vi": "Đủ điều kiện hưởng lương hưu, chưa hưởng", "en": "Entitled to a pension, not drawing it"}},
-        {"id": "receiving", "names": {"vi": "Đang hưởng", "en": "Drawing it"}}
+        {"id": "receiving", "names": {"vi": "Đang hưởng lương hưu, trợ cấp mất sức lao động, hoặc trợ cấp BHXH của cán bộ xã đã nghỉ", "en": "Drawing a pension, a loss-of-working-capacity allowance, or a retired commune cadre's allowance"}},
+        {"id": "other", "names": {"vi": "Đang hưởng trợ cấp hằng tháng khác, như tai nạn lao động", "en": "Drawing another monthly allowance, such as for a work accident"}}
       ],
-      "unstated": "none"
+      "unstated": "none",
+      "revision": 1
     }
   ],
   "questions": [
     {
       "id": "vn.oa_case",
-      "param": "vn.si_employer",
+      "param": "vn.oa_employer",
       "from": "2027-02-01",
       "basis": "Nghị định 424/2026/NĐ-CP, Điều 3.1 và 7.2",
       "options": [
@@ -106,16 +113,68 @@
       ]
     }
   ],
+  "classifications": [
+    {
+      "id": "vn.contract_class",
+      "names": {"vi": "Diện hợp đồng", "en": "Contract class"},
+      "owner": "employment",
+      "from": "2026-01-01",
+      "values": [
+        {"id": "service", "names": {"vi": "Hợp đồng dịch vụ", "en": "Contract for services"}},
+        {"id": "short", "names": {"vi": "Hợp đồng dưới 1 tháng", "en": "Contract under a month"}},
+        {"id": "below_floor", "names": {"vi": "Làm không trọn thời gian, lương dưới mức đóng thấp nhất", "en": "Part time, paid below the lowest insured salary"}},
+        {"id": "probation", "names": {"vi": "Hợp đồng thử việc ký riêng", "en": "Probation contract signed on its own"}},
+        {"id": "ordinary", "names": {"vi": "Hợp đồng lao động", "en": "Labour contract"}}
+      ],
+      "rules": [
+        {"id": "service", "when": [{"fact": "relationship", "in": ["service"]}], "is": "service"},
+        {"id": "short", "when": [{"fact": "contract_term", "in": ["fixed"]}, {"fact": "contract_months", "op": "<", "value": "$vn.si_min_months"}], "is": "short"},
+        {"id": "below_floor", "when": [{"amount": "vn.insurable", "op": "<", "value": "$vn.base_salary"}, {"fact": "part_time", "op": "=", "value": "1"}], "is": "below_floor"},
+        {"id": "probation", "when": [{"fact": "relationship", "in": ["probation"]}], "is": "probation"}
+      ],
+      "otherwise": "ordinary"
+    }
+  ],
   "elements": [
     {
       "id": "vn.si",
       "names": {"vi": "BHXH", "en": "Social insurance"},
       "class": "contribution",
       "from": "2026-01-01",
-      "base": {"include": ["vn.insured"], "cap": {"of": "$vn.base_salary", "times": "$vn.insurance_cap_multiplier"}},
+      "base": {"include": ["vn.insurable"], "cap": {"of": "$vn.base_salary", "times": "$vn.insurance_cap_multiplier"}},
       "who": [
-        {"id": "absent", "when": [{"fact": "unpaid_days", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "suspended"},
+        {"id": "contract", "when": [{"class": "vn.contract_class", "in": ["service", "short", "below_floor", "probation"]}], "coverage": "not_covered"},
+        {"id": "pension", "names": {"vi": "Đang hưởng lương hưu, trợ cấp hằng tháng", "en": "Drawing a pension or allowance"}, "when": [{"fact": "vn.pension", "in": ["receiving"]}], "coverage": "not_covered"},
+        {"id": "foreign_short", "names": {"vi": "Người nước ngoài, hợp đồng dưới 12 tháng", "en": "Foreigner on a contract under 12 months"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "contract_term", "in": ["fixed"]}, {"fact": "contract_months", "op": "<", "value": "$vn.si_foreign_min_months"}], "coverage": "not_covered"},
+        {"id": "foreign_exempt", "names": {"vi": "Người nước ngoài thuộc trường hợp không tham gia", "en": "Foreigner exempt from joining"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "unpaid_days", "op": "<", "value": "$vn.insurance_skip_days"}, {"fact": "vn.foreign_case", "in": ["transferred", "pension_age", "treaty"]}], "coverage": "not_covered"},
+        {"id": "elsewhere", "names": {"vi": "Đã đóng theo hợp đồng với công ty khác", "en": "Insured under a contract with another employer"}, "when": [{"fact": "insured_elsewhere", "op": "=", "value": "1"}], "coverage": "covered_elsewhere", "by": {"id": "vn.other_employer", "names": {"vi": "công ty khác", "en": "another employer"}}},
+        {"id": "absent", "names": {"vi": "Từ 14 ngày làm việc trở lên không làm việc, không hưởng lương", "en": "14 working days or more neither worked nor paid"}, "when": [{"fact": "unpaid_days", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "suspended"},
+        {"id": "allowance", "names": {"vi": "Đang hưởng trợ cấp hằng tháng khác lương hưu", "en": "Drawing a monthly allowance other than a pension"}, "when": [{"fact": "vn.pension", "in": ["other"]}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.si_employee", "employer": "$vn.si_employer"}, "unsettled": {"vi": "Luật loại người hưởng \"trợ cấp hằng tháng\" nhưng không nói có gồm trợ cấp tai nạn lao động hay không", "en": "The law leaves out who draws \"a monthly allowance\" without saying whether one for a work accident counts"}},
+        {"id": "changed", "names": {"vi": "Đổi loại hợp đồng trong tháng", "en": "Another kind of contract in the same month"}, "when": [{"fact": "days_outside", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.si_employee", "employer": "$vn.si_employer"}, "unsettled": {"vi": "Chưa rõ ngày làm theo loại hợp đồng khác, như thử việc, có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the other kind of contract, such as probation, count towards the 14 days that skip the month"}},
+        {"id": "mixed", "names": {"vi": "Có hợp đồng dưới 1 tháng trong cùng tháng", "en": "Also a contract under a month in the same month"}, "when": [{"fact": "days_off_longest", "op": ">=", "value": "$vn.insurance_skip_days"}, {"fact": "shortest_months", "op": "<", "value": "$vn.si_min_months"}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.si_employee", "employer": "$vn.si_employer"}, "unsettled": {"vi": "Chưa rõ tháng có hợp đồng thuộc diện và hợp đồng quá ngắn thì ngày làm theo hợp đồng ngắn có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the contract too short to be insured count towards the 14 days that skip the month"}},
+        {"id": "foreign_mixed", "names": {"vi": "Người nước ngoài, có hợp đồng dưới 12 tháng trong cùng tháng", "en": "Foreigner, also on a contract under 12 months in the same month"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "days_off_longest", "op": ">=", "value": "$vn.insurance_skip_days"}, {"fact": "shortest_months", "op": "<", "value": "$vn.si_foreign_min_months"}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.si_employee", "employer": "$vn.si_employer"}, "unsettled": {"vi": "Chưa rõ tháng có hợp đồng thuộc diện và hợp đồng quá ngắn thì ngày làm theo hợp đồng ngắn có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the contract too short to be insured count towards the 14 days that skip the month"}},
+        {"id": "foreign_open", "names": {"vi": "Người nước ngoài, hợp đồng không xác định thời hạn", "en": "Foreigner on a contract without an end date"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "contract_term", "in": ["indefinite"]}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.si_employee", "employer": "$vn.si_employer"}, "unsettled": {"vi": "Luật chỉ nói tới người nước ngoài có hợp đồng xác định thời hạn từ đủ 12 tháng", "en": "The law only speaks of foreigners on a fixed term of 12 months or more"}},
         {"id": "insured", "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.si_employee", "employer": "$vn.si_employer"}}
+      ]
+    },
+    {
+      "id": "vn.oa",
+      "names": {"vi": "TNLĐ-BNN", "en": "Occupational accident insurance"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "base": {"include": ["vn.insurable"], "cap": {"of": "$vn.base_salary", "times": "$vn.insurance_cap_multiplier"}},
+      "who": [
+        {"id": "contract", "when": [{"class": "vn.contract_class", "in": ["service", "short", "below_floor", "probation"]}], "coverage": "not_covered"},
+        {"id": "pension", "names": {"vi": "Đang hưởng lương hưu, trợ cấp hằng tháng", "en": "Drawing a pension or allowance"}, "when": [{"fact": "vn.pension", "in": ["receiving"]}], "coverage": "not_covered"},
+        {"id": "foreign_short", "names": {"vi": "Người nước ngoài, hợp đồng dưới 12 tháng", "en": "Foreigner on a contract under 12 months"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "contract_term", "in": ["fixed"]}, {"fact": "contract_months", "op": "<", "value": "$vn.si_foreign_min_months"}], "coverage": "not_covered"},
+        {"id": "foreign_exempt", "names": {"vi": "Người nước ngoài thuộc trường hợp không tham gia", "en": "Foreigner exempt from joining"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "unpaid_days", "op": "<", "value": "$vn.insurance_skip_days"}, {"fact": "vn.foreign_case", "in": ["transferred", "pension_age", "treaty"]}], "coverage": "not_covered"},
+        {"id": "absent", "names": {"vi": "Từ 14 ngày làm việc trở lên không làm việc, không hưởng lương", "en": "14 working days or more neither worked nor paid"}, "when": [{"fact": "unpaid_days", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "suspended"},
+        {"id": "allowance", "names": {"vi": "Đang hưởng trợ cấp hằng tháng khác lương hưu", "en": "Drawing a monthly allowance other than a pension"}, "when": [{"fact": "vn.pension", "in": ["other"]}], "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.oa_employer"}, "unsettled": {"vi": "Luật loại người hưởng \"trợ cấp hằng tháng\" nhưng không nói có gồm trợ cấp tai nạn lao động hay không", "en": "The law leaves out who draws \"a monthly allowance\" without saying whether one for a work accident counts"}},
+        {"id": "changed", "names": {"vi": "Đổi loại hợp đồng trong tháng", "en": "Another kind of contract in the same month"}, "when": [{"fact": "days_outside", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.oa_employer"}, "unsettled": {"vi": "Chưa rõ ngày làm theo loại hợp đồng khác, như thử việc, có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the other kind of contract, such as probation, count towards the 14 days that skip the month"}},
+        {"id": "mixed", "names": {"vi": "Có hợp đồng dưới 1 tháng trong cùng tháng", "en": "Also a contract under a month in the same month"}, "when": [{"fact": "days_off_longest", "op": ">=", "value": "$vn.insurance_skip_days"}, {"fact": "shortest_months", "op": "<", "value": "$vn.si_min_months"}], "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.oa_employer"}, "unsettled": {"vi": "Chưa rõ tháng có hợp đồng thuộc diện và hợp đồng quá ngắn thì ngày làm theo hợp đồng ngắn có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the contract too short to be insured count towards the 14 days that skip the month"}},
+        {"id": "foreign_mixed", "names": {"vi": "Người nước ngoài, có hợp đồng dưới 12 tháng trong cùng tháng", "en": "Foreigner, also on a contract under 12 months in the same month"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "days_off_longest", "op": ">=", "value": "$vn.insurance_skip_days"}, {"fact": "shortest_months", "op": "<", "value": "$vn.si_foreign_min_months"}], "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.oa_employer"}, "unsettled": {"vi": "Chưa rõ tháng có hợp đồng thuộc diện và hợp đồng quá ngắn thì ngày làm theo hợp đồng ngắn có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the contract too short to be insured count towards the 14 days that skip the month"}},
+        {"id": "foreign_open", "names": {"vi": "Người nước ngoài, hợp đồng không xác định thời hạn", "en": "Foreigner on a contract without an end date"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "contract_term", "in": ["indefinite"]}], "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.oa_employer"}, "unsettled": {"vi": "Luật chỉ nói tới người nước ngoài có hợp đồng xác định thời hạn từ đủ 12 tháng", "en": "The law only speaks of foreigners on a fixed term of 12 months or more"}},
+        {"id": "insured", "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.oa_employer"}}
       ]
     },
     {
@@ -123,9 +182,19 @@
       "names": {"vi": "BHYT", "en": "Health insurance"},
       "class": "contribution",
       "from": "2026-01-01",
-      "base": {"include": ["vn.insured"], "cap": {"of": "$vn.base_salary", "times": "$vn.insurance_cap_multiplier"}},
+      "base": {"include": ["vn.insurable"], "cap": {"of": "$vn.base_salary", "times": "$vn.insurance_cap_multiplier"}},
       "who": [
-        {"id": "absent", "when": [{"fact": "unpaid_days", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "suspended"},
+        {"id": "contract", "when": [{"class": "vn.contract_class", "in": ["service", "short", "below_floor"]}], "coverage": "not_covered"},
+        {"id": "pension", "names": {"vi": "Đang hưởng lương hưu, trợ cấp hằng tháng", "en": "Drawing a pension or allowance"}, "when": [{"fact": "vn.pension", "in": ["receiving"]}], "coverage": "covered_elsewhere", "by": {"id": "vn.social_insurance_agency", "names": {"vi": "cơ quan BHXH", "en": "the social insurance agency"}}},
+        {"id": "foreign_short", "names": {"vi": "Người nước ngoài, hợp đồng dưới 12 tháng", "en": "Foreigner on a contract under 12 months"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "contract_term", "in": ["fixed"]}, {"fact": "contract_months", "op": "<", "value": "$vn.si_foreign_min_months"}], "coverage": "not_covered"},
+        {"id": "foreign_exempt", "names": {"vi": "Người nước ngoài thuộc trường hợp không tham gia", "en": "Foreigner exempt from joining"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "unpaid_days", "op": "<", "value": "$vn.insurance_skip_days"}, {"fact": "vn.foreign_case", "in": ["transferred", "pension_age", "treaty"]}], "coverage": "not_covered"},
+        {"id": "elsewhere", "names": {"vi": "Đã đóng theo hợp đồng với công ty khác", "en": "Insured under a contract with another employer"}, "when": [{"fact": "insured_elsewhere", "op": "=", "value": "1"}], "coverage": "covered_elsewhere", "by": {"id": "vn.other_employer", "names": {"vi": "công ty khác", "en": "another employer"}}},
+        {"id": "absent", "names": {"vi": "Từ 14 ngày làm việc trở lên không làm việc, không hưởng lương", "en": "14 working days or more neither worked nor paid"}, "when": [{"fact": "unpaid_days", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "suspended"},
+        {"id": "probation", "names": {"vi": "Hợp đồng thử việc ký riêng", "en": "Probation contract signed on its own"}, "when": [{"class": "vn.contract_class", "in": ["probation"]}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.hi_employee", "employer": "$vn.hi_employer"}, "unsettled": {"vi": "Luật BHYT không nói hợp đồng thử việc ký riêng có thuộc diện hay không; quy định loại trừ của BHXH không áp dụng cho BHYT", "en": "The health insurance law does not say whether a separate probation contract is insured; the exception in social insurance is not one here"}},
+        {"id": "changed", "names": {"vi": "Đổi loại hợp đồng trong tháng", "en": "Another kind of contract in the same month"}, "when": [{"fact": "days_outside", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.hi_employee", "employer": "$vn.hi_employer"}, "unsettled": {"vi": "Chưa rõ ngày làm theo loại hợp đồng khác, như thử việc, có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the other kind of contract, such as probation, count towards the 14 days that skip the month"}},
+        {"id": "mixed", "names": {"vi": "Có hợp đồng dưới 1 tháng trong cùng tháng", "en": "Also a contract under a month in the same month"}, "when": [{"fact": "days_off_longest", "op": ">=", "value": "$vn.insurance_skip_days"}, {"fact": "shortest_months", "op": "<", "value": "$vn.si_min_months"}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.hi_employee", "employer": "$vn.hi_employer"}, "unsettled": {"vi": "Chưa rõ tháng có hợp đồng thuộc diện và hợp đồng quá ngắn thì ngày làm theo hợp đồng ngắn có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the contract too short to be insured count towards the 14 days that skip the month"}},
+        {"id": "foreign_mixed", "names": {"vi": "Người nước ngoài, có hợp đồng dưới 12 tháng trong cùng tháng", "en": "Foreigner, also on a contract under 12 months in the same month"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "days_off_longest", "op": ">=", "value": "$vn.insurance_skip_days"}, {"fact": "shortest_months", "op": "<", "value": "$vn.si_foreign_min_months"}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.hi_employee", "employer": "$vn.hi_employer"}, "unsettled": {"vi": "Chưa rõ tháng có hợp đồng thuộc diện và hợp đồng quá ngắn thì ngày làm theo hợp đồng ngắn có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the contract too short to be insured count towards the 14 days that skip the month"}},
+        {"id": "foreign_open", "names": {"vi": "Người nước ngoài, hợp đồng không xác định thời hạn", "en": "Foreigner on a contract without an end date"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "contract_term", "in": ["indefinite"]}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.hi_employee", "employer": "$vn.hi_employer"}, "unsettled": {"vi": "Luật chỉ nói tới người nước ngoài có hợp đồng xác định thời hạn từ đủ 12 tháng", "en": "The law only speaks of foreigners on a fixed term of 12 months or more"}},
         {"id": "insured", "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.hi_employee", "employer": "$vn.hi_employer"}}
       ]
     },
@@ -134,9 +203,16 @@
       "names": {"vi": "BHTN", "en": "Unemployment insurance"},
       "class": "contribution",
       "from": "2026-01-01",
-      "base": {"include": ["vn.insured"], "cap": {"of": "$vn.min_wage", "times": "$vn.insurance_cap_multiplier"}},
+      "base": {"include": ["vn.insurable"], "cap": {"of": "$vn.min_wage", "times": "$vn.insurance_cap_multiplier"}},
       "who": [
-        {"id": "absent", "when": [{"fact": "unpaid_days", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "suspended"},
+        {"id": "contract", "when": [{"class": "vn.contract_class", "in": ["service", "short", "below_floor", "probation"]}], "coverage": "not_covered"},
+        {"id": "foreign", "names": {"vi": "Người nước ngoài không tham gia BHTN", "en": "Foreigners do not join unemployment insurance"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}], "coverage": "not_covered"},
+        {"id": "pension", "names": {"vi": "Đủ điều kiện hoặc đang hưởng lương hưu, trợ cấp hằng tháng", "en": "Entitled to or drawing a pension or allowance"}, "when": [{"fact": "vn.pension", "in": ["eligible", "receiving"]}], "coverage": "not_covered"},
+        {"id": "elsewhere", "names": {"vi": "Đã đóng theo hợp đồng với công ty khác", "en": "Insured under a contract with another employer"}, "when": [{"fact": "insured_elsewhere", "op": "=", "value": "1"}], "coverage": "covered_elsewhere", "by": {"id": "vn.other_employer", "names": {"vi": "công ty khác", "en": "another employer"}}},
+        {"id": "absent", "names": {"vi": "Từ 14 ngày làm việc trở lên không làm việc, không hưởng lương", "en": "14 working days or more neither worked nor paid"}, "when": [{"fact": "unpaid_days", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "suspended"},
+        {"id": "allowance", "names": {"vi": "Đang hưởng trợ cấp hằng tháng khác lương hưu", "en": "Drawing a monthly allowance other than a pension"}, "when": [{"fact": "vn.pension", "in": ["other"]}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.ui_employee", "employer": "$vn.ui_employer"}, "unsettled": {"vi": "Luật loại người hưởng \"trợ cấp hằng tháng\" nhưng không nói có gồm trợ cấp tai nạn lao động hay không", "en": "The law leaves out who draws \"a monthly allowance\" without saying whether one for a work accident counts"}},
+        {"id": "changed", "names": {"vi": "Đổi loại hợp đồng trong tháng", "en": "Another kind of contract in the same month"}, "when": [{"fact": "days_outside", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.ui_employee", "employer": "$vn.ui_employer"}, "unsettled": {"vi": "Chưa rõ ngày làm theo loại hợp đồng khác, như thử việc, có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the other kind of contract, such as probation, count towards the 14 days that skip the month"}},
+        {"id": "mixed", "names": {"vi": "Có hợp đồng dưới 1 tháng trong cùng tháng", "en": "Also a contract under a month in the same month"}, "when": [{"fact": "days_off_longest", "op": ">=", "value": "$vn.insurance_skip_days"}, {"fact": "shortest_months", "op": "<", "value": "$vn.si_min_months"}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.ui_employee", "employer": "$vn.ui_employer"}, "unsettled": {"vi": "Chưa rõ tháng có hợp đồng thuộc diện và hợp đồng quá ngắn thì ngày làm theo hợp đồng ngắn có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the contract too short to be insured count towards the 14 days that skip the month"}},
         {"id": "insured", "coverage": "covered", "method": "rate_share", "args": {"employee": "$vn.ui_employee", "employer": "$vn.ui_employer"}}
       ]
     },
@@ -145,9 +221,19 @@
       "names": {"vi": "KPCĐ", "en": "Union fee"},
       "class": "contribution",
       "from": "2026-01-01",
-      "base": {"include": ["vn.insured"], "cap": {"of": "$vn.base_salary", "times": "$vn.insurance_cap_multiplier"}},
+      "base": {"include": ["vn.insurable"], "cap": {"of": "$vn.base_salary", "times": "$vn.insurance_cap_multiplier"}},
       "who": [
-        {"id": "absent", "when": [{"fact": "unpaid_days", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "suspended"},
+        {"id": "contract", "when": [{"class": "vn.contract_class", "in": ["service", "short", "below_floor", "probation"]}], "coverage": "not_covered"},
+        {"id": "pension", "names": {"vi": "Đang hưởng lương hưu, trợ cấp hằng tháng", "en": "Drawing a pension or allowance"}, "when": [{"fact": "vn.pension", "in": ["receiving"]}], "coverage": "not_covered"},
+        {"id": "foreign_short", "names": {"vi": "Người nước ngoài, hợp đồng dưới 12 tháng", "en": "Foreigner on a contract under 12 months"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "contract_term", "in": ["fixed"]}, {"fact": "contract_months", "op": "<", "value": "$vn.si_foreign_min_months"}], "coverage": "not_covered"},
+        {"id": "foreign_exempt", "names": {"vi": "Người nước ngoài thuộc trường hợp không tham gia", "en": "Foreigner exempt from joining"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "unpaid_days", "op": "<", "value": "$vn.insurance_skip_days"}, {"fact": "vn.foreign_case", "in": ["transferred", "pension_age", "treaty"]}], "coverage": "not_covered"},
+        {"id": "absent", "names": {"vi": "Từ 14 ngày làm việc trở lên không làm việc, không hưởng lương", "en": "14 working days or more neither worked nor paid"}, "when": [{"fact": "unpaid_days", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "suspended"},
+        {"id": "elsewhere", "names": {"vi": "Đã đóng BHXH theo hợp đồng với công ty khác", "en": "Insured under a contract with another employer"}, "when": [{"fact": "insured_elsewhere", "op": "=", "value": "1"}], "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.union_employer"}, "unsettled": {"vi": "Chưa rõ tiền lương của hợp đồng thứ hai có nằm trong quỹ lương tính KPCĐ hay không", "en": "Unclear whether pay under a second contract is part of the wages the union fee is worked out on"}},
+        {"id": "allowance", "names": {"vi": "Đang hưởng trợ cấp hằng tháng khác lương hưu", "en": "Drawing a monthly allowance other than a pension"}, "when": [{"fact": "vn.pension", "in": ["other"]}], "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.union_employer"}, "unsettled": {"vi": "Luật loại người hưởng \"trợ cấp hằng tháng\" nhưng không nói có gồm trợ cấp tai nạn lao động hay không", "en": "The law leaves out who draws \"a monthly allowance\" without saying whether one for a work accident counts"}},
+        {"id": "changed", "names": {"vi": "Đổi loại hợp đồng trong tháng", "en": "Another kind of contract in the same month"}, "when": [{"fact": "days_outside", "op": ">=", "value": "$vn.insurance_skip_days"}], "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.union_employer"}, "unsettled": {"vi": "Chưa rõ ngày làm theo loại hợp đồng khác, như thử việc, có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the other kind of contract, such as probation, count towards the 14 days that skip the month"}},
+        {"id": "mixed", "names": {"vi": "Có hợp đồng dưới 1 tháng trong cùng tháng", "en": "Also a contract under a month in the same month"}, "when": [{"fact": "days_off_longest", "op": ">=", "value": "$vn.insurance_skip_days"}, {"fact": "shortest_months", "op": "<", "value": "$vn.si_min_months"}], "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.union_employer"}, "unsettled": {"vi": "Chưa rõ tháng có hợp đồng thuộc diện và hợp đồng quá ngắn thì ngày làm theo hợp đồng ngắn có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the contract too short to be insured count towards the 14 days that skip the month"}},
+        {"id": "foreign_mixed", "names": {"vi": "Người nước ngoài, có hợp đồng dưới 12 tháng trong cùng tháng", "en": "Foreigner, also on a contract under 12 months in the same month"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "days_off_longest", "op": ">=", "value": "$vn.insurance_skip_days"}, {"fact": "shortest_months", "op": "<", "value": "$vn.si_foreign_min_months"}], "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.union_employer"}, "unsettled": {"vi": "Chưa rõ tháng có hợp đồng thuộc diện và hợp đồng quá ngắn thì ngày làm theo hợp đồng ngắn có tính vào 14 ngày không đóng hay không", "en": "Unclear whether days under the contract too short to be insured count towards the 14 days that skip the month"}},
+        {"id": "foreign_open", "names": {"vi": "Người nước ngoài, hợp đồng không xác định thời hạn", "en": "Foreigner on a contract without an end date"}, "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "contract_term", "in": ["indefinite"]}], "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.union_employer"}, "unsettled": {"vi": "Luật chỉ nói tới người nước ngoài có hợp đồng xác định thời hạn từ đủ 12 tháng", "en": "The law only speaks of foreigners on a fixed term of 12 months or more"}},
         {"id": "insured", "coverage": "covered", "method": "rate_share", "args": {"employer": "$vn.union_employer"}}
       ]
     },

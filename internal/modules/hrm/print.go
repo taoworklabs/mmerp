@@ -160,6 +160,10 @@ type payslipPrint struct {
 	// Names of the contributions and taxes by code and language: a frozen payslip prints in
 	// the language of its first print.
 	Names map[string]map[string]string `json:"names"`
+	// Contributions not paid here, so a zero says why.
+	Coverage []payslipCoverage `json:"coverage,omitempty"`
+	// Amounts that something not settled yet may still move.
+	Trial bool `json:"trial,omitempty"`
 }
 
 type payslipHeader struct {
@@ -201,7 +205,11 @@ func (s *Service) payslips(ctx context.Context, id int64) ([]printing.Part, erro
 	if err != nil {
 		return nil, err
 	}
-	lines, err := s.payrollLines(ctx, id)
+	lines, _, read, err := s.readLines(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	why, err := s.reasonsOf(ctx, p.Policy)
 	if err != nil {
 		return nil, err
 	}
@@ -221,13 +229,15 @@ func (s *Service) payslips(ctx context.Context, id int64) ([]printing.Part, erro
 	if err != nil {
 		return nil, err
 	}
+	// Said on every slip or on none: on one alone it could tell what its employee stated.
+	trial := slices.ContainsFunc(read, func(l payrollLine) bool { return len(l.open()) > 0 })
 	parts := make([]printing.Part, 0, len(lines))
 	for _, t := range totals {
-		for _, l := range lines {
+		for i, l := range lines {
 			if l.OrgUnitID != t.OrgUnitID {
 				continue
 			}
-			slip := payslipPrint{Names: names, Amounts: l.Amounts, payslipHeader: payslipHeader{Number: d.Number, PeriodStart: *platform.DatePtr(p.PeriodStart), PayDate: *platform.DatePtr(p.PayDate), Employer: employer,
+			slip := payslipPrint{Names: names, Coverage: why.forPayslip(read[i]), Trial: trial, Amounts: l.Amounts, payslipHeader: payslipHeader{Number: d.Number, PeriodStart: *platform.DatePtr(p.PeriodStart), PayDate: *platform.DatePtr(p.PayDate), Employer: employer,
 				EmployeeCode: l.EmployeeCode, EmployeeName: l.EmployeeName, OrgUnit: units[l.OrgUnitID], StandardDays: l.StandardDays,
 				PaidDays: l.PaidDays, OvertimeHours: l.OvertimeHours, Adjustments: []PayrollAdjustmentInput{}}}
 			for _, a := range adjustments {
@@ -343,6 +353,19 @@ func payslipLayout2(p *printing.Page, raw json.RawMessage) error {
 	p.Heading(t("tax"))
 	for _, r := range of(pay.ContributionBaseItem, pay.TaxBaseItem) {
 		p.Field(r[0], r[1])
+	}
+	if len(s.Coverage) > 0 {
+		p.Heading(t("coverage"))
+		for _, c := range s.Coverage {
+			v := t("coverage." + c.Coverage)
+			if c.Reason != nil {
+				v += " · " + nameIn(c.Reason, p.Locale())
+			}
+			p.Field(name(c.Element), v)
+		}
+	}
+	if s.Trial {
+		p.Text(t("trial"))
 	}
 	payslipFoot(p, s.payslipHeader, s.Amounts.Net, t)
 	return nil

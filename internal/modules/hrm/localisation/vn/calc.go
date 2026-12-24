@@ -2,6 +2,8 @@ package vn
 
 import (
 	"errors"
+	"maps"
+	"slices"
 
 	"github.com/shopspring/decimal"
 
@@ -54,6 +56,16 @@ type PayInput struct {
 	// An earlier profile of the same person is paid for the month too and takes the personal
 	// and dependent deductions; Dependents is then 0.
 	DeductedAtPrevious bool `json:"deducted_at_previous,omitempty"`
+	// What the contract is and what the employee stated, as far as the policy asked.
+	Stated *Stated `json:"stated,omitempty"`
+}
+
+// Stated are the facts of a case that come from no calculation.
+type Stated struct {
+	Facts   map[string]decimal.Decimal `json:"facts,omitempty"`
+	Choices map[string]string          `json:"choices,omitempty"`
+	// Stated under a question that has since come to ask something else.
+	Lapsed []string `json:"lapsed,omitempty"`
 }
 
 // PayResult is one employee's pay, with the overtime hours and the warnings it raised.
@@ -63,7 +75,9 @@ type PayResult struct {
 	OvertimeHours decimal.Decimal `json:"overtime_hours"`
 	// overtime_month_limit, overtime_year_limit: hours past the tax-free limits;
 	// work_on_leave_day: a day both worked and on approved leave; deducted_at_previous: the
-	// personal and dependent deductions of the month are on the person's earlier profile.
+	// personal and dependent deductions of the month are on the person's earlier profile;
+	// insurance_in_lieu: outside an insurance here, so what the employer would pay may be owed
+	// to them with their pay.
 	Warnings []string `json:"warnings"`
 }
 
@@ -74,7 +88,8 @@ var (
 	weekdayNightAfterDay = decimal.RequireFromString("2.1")
 )
 
-// Insured is the salary and the allowances: what insurance and the overtime rate go by.
+// Insured is the salary and the allowances: what the overtime rate goes by, and insurance did
+// under the bundles before 2026-12.5.
 func Insured(t pay.ContractTerms) decimal.Decimal {
 	n := t.Salary
 	for _, l := range t.Lines {
@@ -83,6 +98,18 @@ func Insured(t pay.ContractTerms) decimal.Decimal {
 		}
 	}
 	return decimal.NewFromInt(n)
+}
+
+// Insurable is what contributions are paid on: the salary, the allowances, and the supports said
+// to count when the contract was written.
+func Insurable(t pay.ContractTerms) decimal.Decimal {
+	n := Insured(t)
+	for _, l := range t.Lines {
+		if l.Kind != "allowance" && l.Insured != nil && *l.Insured {
+			n = n.Add(decimal.NewFromInt(l.Amount))
+		}
+	}
+	return n
 }
 
 // total is every amount of the terms; taxFree the supports exempt from tax.
@@ -185,9 +212,15 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 			personal = decimal.Zero
 		}
 		cases[i] = pay.Case{Jurisdiction: policy.Jurisdiction(),
-			Amounts: map[string]decimal.Decimal{"vn.insured": Insured(x.InsuredTerms), "vn.taxable": decimal.NewFromInt(gross - exempt[i])},
-			Facts: map[string]decimal.Decimal{"unpaid_days": x.UnpaidDays, "personal_allowances": personal,
-				"dependents": decimal.NewFromInt(int64(x.Dependents))}}
+			Amounts: map[string]decimal.Decimal{"vn.insured": Insured(x.InsuredTerms), "vn.insurable": Insurable(x.InsuredTerms),
+				"vn.taxable": decimal.NewFromInt(gross - exempt[i])},
+			Facts: map[string]decimal.Decimal{}}
+		if x.Stated != nil {
+			maps.Copy(cases[i].Facts, x.Stated.Facts)
+			cases[i].Choices, cases[i].Lapsed = x.Stated.Choices, x.Stated.Lapsed
+		}
+		maps.Copy(cases[i].Facts, map[string]decimal.Decimal{"unpaid_days": x.UnpaidDays, "personal_allowances": personal,
+			"dependents": decimal.NewFromInt(int64(x.Dependents))})
 	}
 	results, err := policy.Compute(mode, cases)
 	if err != nil {
@@ -203,9 +236,31 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 		}
 		items = append(append(items, employer...), pay.PayItem{Code: SeverancePay, Class: pay.EarningItem, Amount: sev[i]})
 		out[i].Amounts = pay.NewAmounts(items)
+		if inLieu(x, results[i]) {
+			out[i].Warnings = append(out[i].Warnings, InLieu)
+		}
 	}
 	return out, results, nil
 }
+
+// inLieu tells that an employee is outside one of the three insurances here, and not because
+// another employer pays it: the employer then owes them as much as it would pay in (Labour Code
+// 2019, Article 168.3), unless their pay already holds it. A contract for services is no employment.
+func inLieu(x PayInput, results []pay.Result) bool {
+	if x.Stated != nil && x.Stated.Choices["relationship"] == "service" {
+		return false
+	}
+	return slices.ContainsFunc(results, func(r pay.Result) bool {
+		return slices.Contains([]string{SocialInsurance, HealthInsurance, UnemploymentInsurance}, r.Element) &&
+			(r.Coverage == pay.NotCovered || r.Coverage == pay.CoveredElsewhere && r.By != otherEmployer)
+	})
+}
+
+// InLieu is the warning that pay may be owed in place of an insurance.
+const InLieu = "insurance_in_lieu"
+
+// otherEmployer is who covers someone insured under another contract.
+const otherEmployer = "vn.other_employer"
 
 // withheld is what the employee pays of an element, after what explains it.
 func withheld(r pay.Result) []pay.PayItem {
@@ -218,7 +273,7 @@ func withheld(r pay.Result) []pay.PayItem {
 			base.Amount = platform.Round(r.Amount)
 		}
 		return []pay.PayItem{base, own}
-	case r.Element == UnionFee:
+	case r.Element == UnionFee, r.Element == AccidentInsurance:
 		return nil // the employer's alone
 	case r.Element == IncomeTax:
 		return []pay.PayItem{{Code: PersonalDeduction, Class: pay.TaxBaseItem, Amount: r.Allowances[0]},

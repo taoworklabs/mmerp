@@ -14,6 +14,7 @@ import { FormModal } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
 import { icon } from '@/shared/ui/theme'
 import { AdjustmentsSection } from '../components/AdjustmentsSection'
+import { OpenItems } from '../components/OpenItems'
 import { PayDateModal } from '../components/PayDateModal'
 import { loaded } from '@/shared/ui/loaded'
 import { ModalFooter } from '@/shared/ui/ModalFooter'
@@ -216,6 +217,7 @@ function PayrollState({ payroll: p, computing, failed }: { payroll: Payroll; com
           {canPolicy && <Anchor render={<Link to="/hrm/policy" />}>{t('hrm.payroll.policy_updates_open')}</Anchor>}
         </Notice>
       ))}
+      <OpenItems items={p.open_items} />
       {p.paid_same_month.length > 0 && (
         <Notice tone="warning" title={t('hrm.payroll.paid_same_month', { month: formatMonth(p.pay_date.slice(0, 7)) })}>
           {t('hrm.payroll.paid_same_month_hint', { payrolls: p.paid_same_month.map((o) => `${o.number} (${formatMonth(o.period_start.slice(0, 7))})`).join(', ') })}

@@ -19,6 +19,13 @@ var Extension = pay.Extension{Provides: []pay.Capability{pay.AnnualReconciliatio
 // Bundle is the policy shipped with this version.
 var Bundle = sync.OnceValues(func() (pay.Bundle, error) { return pay.Parse(bundleFile, Extension) })
 
+//go:embed released/2026-12.4.json
+var seededFile []byte
+
+// Seeded is the bundle that says what the legal parameters did before there were bundles: values a
+// customer set then were set over these, one rate of the employer's for two funds among them.
+var Seeded = sync.OnceValues(func() (pay.Bundle, error) { return pay.Parse(seededFile, Extension) })
+
 // Region is the jurisdiction of a minimum wage region (1-4).
 func Region(region string) string { return "vn.r" + region }
 

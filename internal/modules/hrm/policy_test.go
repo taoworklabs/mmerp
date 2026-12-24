@@ -118,6 +118,9 @@ func TestBundleMatchesSeeds(t *testing.T) {
 	var key, value string
 	_, err := pgx.ForEachRow(rows, []any{&key, &value}, func() error { seeded[key] = value; return nil })
 	f.check(err)
+	b, err := vn.Seeded()
+	f.check(err)
+	f.hrm.Ship(b)
 	p, err := f.hrm.Policy(f.admin)
 	f.check(err)
 	p.Values = slices.DeleteFunc(p.Values, func(v hrm.PolicyValue) bool {
@@ -177,7 +180,7 @@ func TestPayrollKeepsItsPolicy(t *testing.T) {
 	id := f.payroll("2026-04")
 	s, raw := f.snapshot(id)
 	if s.Schema != 1 || s.EngineVersion != 1 || s.Bundle.Country != "vn" || s.Bundle.Publisher != "mmerp" || len(s.Bundle.Digest) != 64 || len(s.ResolvedDigest) != 64 ||
-		s.Resolved.Jurisdiction != "vn.r1" || len(s.Resolved.Elements) != 5 || s.Rounding != "line" {
+		s.Resolved.Jurisdiction != "vn.r1" || len(s.Resolved.Elements) != 6 || s.Rounding != "line" {
 		t.Errorf("snapshot %s", raw)
 	}
 	if len(s.Overrides) != 1 || s.Overrides[0].ID != "vn.si_employee" || s.Overrides[0].Origin != "user" || s.Overrides[0].By == nil ||
@@ -237,6 +240,9 @@ func TestPolicyChangesWithinPeriod(t *testing.T) {
 // what it always did.
 func TestPayrollOfTheOldFormat(t *testing.T) {
 	f := payrollAprilFixture(t)
+	before, err := vn.Seeded()
+	f.check(err)
+	f.hrm.Ship(before)
 	id := f.payroll("2026-04")
 	f.check(f.send(id))
 	want := f.lines(id)[0]
@@ -301,14 +307,14 @@ func columnNames(p hrm.Payroll) []string {
 	return out
 }
 
-// The export has the columns it always had, in the same order.
+// The export has the columns it always had, in the same order, and one for each fund.
 func TestPayrollExportColumns(t *testing.T) {
 	f := payrollAprilFixture(t)
 	head := f.exportedPayroll(f.payroll("2026-04"))[0]
 	want := []string{"Mã NV", "Họ tên", "Phòng ban", "Công chuẩn", "Công hưởng lương", "Giờ tăng ca",
 		"Lương theo công", "Tiền tăng ca", "Phép chưa nghỉ được trả", "Truy lĩnh (+) / truy thu (−)", "Tổng thu nhập", "Thu nhập miễn thuế", "Lương đóng BH",
 		"BHXH", "BHYT", "BHTN", "Giảm trừ bản thân", "Giảm trừ NPT", "Thu nhập tính thuế", "Thuế TNCN", "Thực lĩnh",
-		"DN: BHXH", "DN: BHYT", "DN: BHTN", "DN: KPCĐ", "Tổng chi phí lương", "Trợ cấp thôi việc/mất việc"}
+		"DN: BHXH", "DN: TNLĐ-BNN", "DN: BHYT", "DN: BHTN", "DN: KPCĐ", "Tổng chi phí lương", "Trợ cấp thôi việc/mất việc"}
 	if !slices.Equal(head, want) {
 		t.Errorf("columns\n%q, want\n%q", head, want)
 	}

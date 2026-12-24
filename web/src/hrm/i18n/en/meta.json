@@ -162,6 +162,8 @@
   "hrm.error.legal_entity_outdated": "The new policy asks otherwise, so this legal entity's confirmation no longer counts. Approve the new policy if it is waiting, confirm again on the statutory policy page, then send.",
   "hrm.error.legal_entity_answered": "Already confirmed by someone: {{names}}. Nothing was recorded. Close the form to load the new list, check it, and confirm one by one what should change.",
   "hrm.error.legal_entity_unserved": "This legal entity has a rate of its own that mmerp cannot compute yet, so this period's payroll cannot be sent.",
+  "hrm.error.assumptions_unconfirmed": "The payroll assumes something nobody has stated. State it and compute again before sending.",
+  "hrm.error.policy_unsettled": "The law is not clear on someone in this payroll, so the amounts are only a trial. It cannot be sent yet.",
   "hrm.error.legal_entity_history_unknown": "No posted payroll shows when these were formed: {{names}}. Confirm each on its own, with the day it was formed.",
   "hrm.error.policy_update_conflicts": "{{count}} of your own values differ from the new bundle. Settle each one before approving.",
   "hrm.error.legal_param_missing": "No legal parameter \"{{key}}\" is in force on {{date}}.",

@@ -41,6 +41,12 @@ func (r Resolved) asks(fact string) bool {
 	})
 }
 
+// Asks tells whether a rule in force turns on a fact.
+func (p *Policy) Asks(fact string) bool { return p.resolved.asks(fact) }
+
+// Fact returns a fact a rule in force turns on.
+func (p *Policy) Fact(id string) (Fact, bool) { return p.facts[id], p.Asks(id) }
+
 // Resolved returns what the policy was made of.
 func (p *Policy) Resolved() Resolved { return p.resolved }
 

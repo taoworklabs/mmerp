@@ -39,6 +39,9 @@ UPDATE hrm.policy_changes SET deferred_until = @deferred_until, defer_reason = @
 SELECT b.id, b.digest, b.content FROM hrm.policy_reviews r JOIN hrm.policy_bundles b ON b.id = r.bundle_id
 WHERE r.decision = 'approved' ORDER BY r.id DESC LIMIT 1;
 
+-- name: AnyPostedPayroll :one
+SELECT EXISTS (SELECT 1 FROM hrm.payroll_periods WHERE posted_payroll_id IS NOT NULL);
+
 -- name: PolicyDeferral :one
 -- The latest deferral of a bundle, by its digest.
 SELECT r.until, r.reason FROM hrm.policy_reviews r JOIN hrm.policy_bundles b ON b.id = r.bundle_id

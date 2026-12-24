@@ -540,6 +540,29 @@ func (r policyRules) compare(locale string) (changes, conflicts []PolicyDiff, er
 			conflicts = append(conflicts, d)
 		}
 	}
+	// A value set from a day in between replaced what the bundle had in force on that day.
+	inForce := func(b pay.Bundle, c store.PolicyChangesRow, from string) *pay.Param {
+		var out *pay.Param
+		for _, p := range versions(b, c.ObjectID, c.Jurisdiction) {
+			if p.From <= from {
+				out = &p
+			}
+		}
+		return out
+	}
+	for _, c := range r.own {
+		d := PolicyDiff{Key: vn.LegalKey(c.ObjectID, c.Jurisdiction), EffectiveFrom: *platform.DatePtr(c.EffectiveFrom)}
+		before, after, own := inForce(r.bundle, c, d.EffectiveFrom), inForce(*r.update, c, d.EffectiveFrom), r.valueAt(d.Key, d.EffectiveFrom)
+		if before == nil || own == nil || after != nil && (contentOf(*before).equal(contentOf(*after)) || contentOf(*own).equal(contentOf(*after))) ||
+			slices.ContainsFunc(conflicts, func(x PolicyDiff) bool { return x.Key == d.Key && x.EffectiveFrom == d.EffectiveFrom }) {
+			continue
+		}
+		d.Old = new(viewOf(contentOf(*before)))
+		if after != nil {
+			d.New = new(viewOf(contentOf(*after)))
+		}
+		conflicts = append(conflicts, d)
+	}
 	rules := func(id, from string, names map[string]string, old, new any) error {
 		a, err := pay.Digest(old)
 		if err != nil {
@@ -599,7 +622,10 @@ func picked[T any](all []T, same func(T) bool, matters func(T) T) *T {
 func rulesOnly(e pay.Element) pay.Element {
 	e.Names, e.Who = nil, slices.Clone(e.Who)
 	for i := range e.Who {
-		e.Who[i].Unsettled = openOnly(e.Who[i].Unsettled)
+		e.Who[i].Names, e.Who[i].Unsettled = nil, openOnly(e.Who[i].Unsettled)
+		if by := e.Who[i].By; by != nil {
+			e.Who[i].By = &pay.Choice{ID: by.ID}
+		}
 	}
 	return e
 }
@@ -627,11 +653,11 @@ func unnamed(all []pay.Choice) []pay.Choice {
 }
 
 // openOnly keeps that a rule is left open, not how the reason is worded.
-func openOnly(unsettled string) string {
-	if unsettled == "" {
-		return ""
+func openOnly(unsettled map[string]string) map[string]string {
+	if unsettled == nil {
+		return nil
 	}
-	return "open"
+	return map[string]string{"": "open"}
 }
 
 // effect is a fingerprint of what a policy computes, whatever its values are called, cite or

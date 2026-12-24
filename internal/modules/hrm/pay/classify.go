@@ -29,32 +29,33 @@ type ClassRule struct {
 	ID   string      `json:"id"` // never comes to mean something else
 	When []Condition `json:"when"`
 	Is   string      `json:"is"`
-	// Unsettled is what the law leaves open about the rule: its amounts do not count until it is.
-	Unsettled string `json:"unsettled,omitempty"`
+	// Unsettled is what the law leaves open about the rule, as of an element's.
+	Unsettled map[string]string `json:"unsettled,omitempty"`
 }
 
 // Trace is how a rule was picked, enough to say so to whoever asks about the amount.
 type Trace struct {
-	Rule string // empty: no rule held, the classification's otherwise
+	Rule string `json:"rule,omitempty"` // empty: no rule held, the classification's otherwise
 	// Others are the rules after it that hold too: what would apply were it not for this one.
-	Others []string
+	Others []string `json:"others,omitempty"`
 	// Asked is every fact, classification and amount read to get there, once each.
-	Asked     []Asked
-	Unsettled string
+	Asked []Asked `json:"asked,omitempty"`
+	// Unsettled: the law leaves the rule open.
+	Unsettled bool `json:"unsettled,omitempty"`
 }
 
 type Asked struct {
-	What   string // the ID of a fact or a classification, or a tag
-	Value  string
-	Source Source
-	Why    *Trace // of a classification
+	What   string `json:"what"` // the ID of a fact or a classification, or a tag
+	Value  string `json:"value"`
+	Source Source `json:"source"`
+	Why    *Trace `json:"why,omitempty"` // of a classification
 }
 
 // Open lists what has to be settled before the amounts count: facts computed on trial, by ID,
 // and rules the law leaves open, as object/rule.
 func (t Trace) Open(object string) []string {
 	var out []string
-	if t.Unsettled != "" {
+	if t.Unsettled {
 		out = append(out, object+"/"+t.Rule)
 	}
 	for _, a := range t.Asked {
@@ -90,7 +91,7 @@ type test struct {
 type row struct {
 	id        string
 	when      []test
-	unsettled string
+	unsettled bool
 }
 
 type class struct {
@@ -127,7 +128,7 @@ func (p *Policy) compileClass(c Classification) (class, error) {
 		if err != nil {
 			return out, fmt.Errorf("rule %s: %w", r.ID, err)
 		}
-		out.rows, out.is = append(out.rows, row{id: r.ID, when: when, unsettled: r.Unsettled}), append(out.is, r.Is)
+		out.rows, out.is = append(out.rows, row{id: r.ID, when: when, unsettled: r.Unsettled != nil}), append(out.is, r.Is)
 	}
 	return out, nil
 }
@@ -269,6 +270,9 @@ func (b Bundle) checkClassification(c Classification, facts map[string]Fact, p *
 		ids[r.ID] = true
 		if len(r.When) == 0 {
 			p.add(c.ID, "rule %s holds for everyone: that is otherwise", r.ID)
+		}
+		if r.Unsettled != nil && !named(r.Unsettled) {
+			p.add(c.ID, "rule %s says it is unsettled, not what is", r.ID)
 		}
 		if !value(r.Is) {
 			p.add(c.ID, "rule %s gives %q, none of its values", r.ID, r.Is)

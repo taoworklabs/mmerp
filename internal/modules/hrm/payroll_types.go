@@ -61,8 +61,11 @@ type PayrollLine struct {
 	StandardDays  int    `json:"standard_days"`
 	PaidDays      string `json:"paid_days"`
 	OvertimeHours string `json:"overtime_hours"`
-	// overtime_month_limit, overtime_year_limit, work_on_leave_day, deducted_at_previous.
+	// overtime_month_limit, overtime_year_limit, work_on_leave_day, deducted_at_previous,
+	// insurance_in_lieu.
 	Warnings []string `json:"warnings" nullable:"false"`
+	// Contributions not simply paid: not due, paid elsewhere, skipped this month, or only assumed.
+	Coverage []LineCoverage `json:"coverage" nullable:"false"`
 	pay.Amounts
 }
 
@@ -106,6 +109,8 @@ type Payroll struct {
 	// What someone must settle about the legal entity before it is sent; until then the amounts
 	// assume the ordinary value.
 	OpenQuestions []OpenQuestion `json:"open_questions" nullable:"false"`
+	// What the amounts only assume, until it is posted: it is not sent while there is any.
+	OpenItems []OpenItem `json:"open_items" nullable:"false"`
 	// Other periods paid in the same month, until this payroll is posted: each takes the
 	// month's personal and dependent deductions, so too little tax may be withheld.
 	PaidSameMonth []OtherPayroll `json:"paid_same_month" nullable:"false"`

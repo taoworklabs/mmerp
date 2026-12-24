@@ -41,6 +41,8 @@ type basisEmployee struct {
 	LeaveBalance string `json:"leave_balance"`
 	// Allowance inputs of a termination posted in the period.
 	Allowance *allowanceBasis `json:"allowance,omitempty"`
+	// The statements the policy asks for, by ID: one is never edited.
+	Stated []int64 `json:"stated,omitempty"`
 	// Omitted when false, like StartHalf below.
 	DeductedAtPrevious bool `json:"deducted_at_previous,omitempty"`
 }
@@ -79,11 +81,15 @@ type payrollBasis struct {
 	Worked    map[string]string `json:"worked"` // "<employee>:<date>" → days
 	Leaves    []basisLeave      `json:"leaves"`
 	Overtime  []basisOvertime   `json:"overtime"`
+	// What each contract is by law, when the policy asks: it is told of the contract type, not of
+	// the contract.
+	Kinds map[int64]string `json:"contract_kinds,omitempty"`
 
-	paid   string // the pay date
-	rules  policyRules
-	region string
-	policy *pay.Policy
+	statements map[int64][]store.PayrollFactsRow
+	paid       string // the pay date
+	rules      policyRules
+	region     string
+	policy     *pay.Policy
 }
 
 func (b payrollBasis) hash() ([]byte, error) {
@@ -151,6 +157,20 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 		return b, err
 	}
 
+	if asksContract(b.policy) {
+		kinds, err := store.PayrollContractKinds.Run(ctx, store.PayrollContractKindsParams{LegalEntityID: legalEntity, Ids: ids, PeriodStart: pgStart, PeriodEnd: pgEnd})
+		if err != nil {
+			return b, err
+		}
+		b.Kinds = map[int64]string{}
+		for _, k := range kinds {
+			b.Kinds[k.ID] = k.Category.String
+		}
+	}
+	if b.statements, err = statementsOn(ctx, b.policy, ids, ps); err != nil {
+		return b, err
+	}
+
 	deps, err := store.PayrollDependents.Run(ctx, ids)
 	if err != nil {
 		return b, err
@@ -171,6 +191,9 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 	for i := range b.Employees {
 		e := &b.Employees[i]
 		e.Dependents = digests[e.ID]
+		for _, f := range b.statements[e.ID] {
+			e.Stated = append(e.Stated, f.ID)
+		}
 		e.DeductedAtPrevious = slices.Contains(deducted, e.ID)
 		if e.Leave != nil && *e.Leave <= pe {
 			for _, bal := range balances {
@@ -262,21 +285,19 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		ids[i] = e.ID
 	}
 
-	rows, err := store.PayrollContracts.Run(ctx, store.PayrollContractsParams{LegalEntityID: b.LegalEntity, Ids: ids, PeriodEnd: platform.NullDate(&b.End), PrevStart: platform.NullDate(new(prevStart.Format(time.DateOnly)))})
+	contracts, err := contractsOf(ctx, b.LegalEntity, ids, prevStart, b.End)
 	if err != nil {
 		return nil, err
 	}
-	contracts := map[int64][]payContract{}
-	for _, r := range rows {
-		if err := s.d.Audit.RecordFor(ctx, "hrm.contract_terms_viewed", audit.Ref{Type: contractType, ID: r.ID}, nil); err != nil {
-			return nil, err
+	for _, id := range ids {
+		for i, c := range contracts[id] {
+			if err := s.d.Audit.RecordFor(ctx, "hrm.contract_terms_viewed", audit.Ref{Type: contractType, ID: c.ID}, nil); err != nil {
+				return nil, err
+			}
+			if contracts[id][i].Terms, err = openTerms(ctx, c.sealed); err != nil {
+				return nil, err
+			}
 		}
-		t, err := openTerms(ctx, r.Terms)
-		if err != nil {
-			return nil, err
-		}
-		contracts[r.EmployeeID] = append(contracts[r.EmployeeID], payContract{ID: r.ID, Original: !r.ParentID.Valid, Parent: r.ParentID.Int64,
-			Start: *platform.DatePtr(r.StartDate), End: platform.DatePtr(r.EndDate), Terms: t})
 	}
 
 	deps, err := store.PayrollDependents.Run(ctx, ids)
@@ -372,6 +393,14 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		} else if n := len(x.Segments); n > 0 {
 			x.InsuredTerms = x.Segments[n-1].Terms
 		}
+		if len(b.statements[e.ID]) > 0 {
+			if err := s.d.Audit.RecordFor(ctx, "hrm.employee_facts_viewed", audit.Ref{Type: employeeType, ID: e.ID}, nil); err != nil {
+				return nil, err
+			}
+		}
+		if err := state(ctx, b.policy, &x, cs, b.statements[e.ID]); err != nil {
+			return nil, err
+		}
 		for _, o := range b.Overtime {
 			if o.EmployeeID != e.ID {
 				continue
@@ -409,17 +438,27 @@ type payContract struct {
 	Start    string
 	End      *string
 	Terms    ContractTerms
+	// Of its type; null: not stated.
+	Category *string
+	PartTime *bool
+	sealed   []byte
+}
+
+// originalAt is the original contract in force at day.
+func originalAt(cs []payContract, day string) *payContract {
+	var out *payContract
+	for i, c := range cs {
+		if c.Original && c.Start <= day && (c.End == nil || day <= *c.End) {
+			out = &cs[i]
+		}
+	}
+	return out
 }
 
 // termsAt is the contract whose terms are in force at day: the latest posted appendix of the
 // original covering it, or the original itself.
 func termsAt(cs []payContract, day string) *payContract {
-	var orig *payContract
-	for i, c := range cs {
-		if c.Original && c.Start <= day && (c.End == nil || day <= *c.End) {
-			orig = &cs[i]
-		}
-	}
+	orig := originalAt(cs, day)
 	if orig == nil {
 		return nil
 	}

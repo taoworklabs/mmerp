@@ -20,6 +20,8 @@ type payrollLine struct {
 	Format int          `json:"format"`
 	Input  vn.PayInput  `json:"input"`
 	Result vn.PayResult `json:"result"`
+	// Why each element is what it is; none on a line from before it was kept.
+	Why []decision `json:"why,omitempty"`
 }
 
 // decodeLine reads a stored line of any format.

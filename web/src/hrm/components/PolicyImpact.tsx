@@ -67,6 +67,11 @@ export function PolicyImpact({ of }: { of: Of }) {
                 {m.unpriced == null ? t('hrm.impact.unpriced_some') : t('hrm.impact.unpriced', { n: m.unpriced })}
               </Text>
             )}
+            {m.open !== 0 && (
+              <Text size="sm" tone="warning">
+                {m.open == null ? t('hrm.impact.open_some') : t('hrm.impact.open', { n: m.open })}
+              </Text>
+            )}
           </>
         )
       },
@@ -79,7 +84,7 @@ export function PolicyImpact({ of }: { of: Of }) {
       : []),
   ]
   // The list tells each one's pay: only where the user may see it, and there is someone in it.
-  const opens = (r: Row) => r.entity.detail && !!r.month && (r.month.affected ?? 0) + (r.month.unpriced ?? 0) > 0
+  const opens = (r: Row) => r.entity.detail && !!r.month && (r.month.affected ?? 0) + (r.month.unpriced ?? 0) + (r.month.open ?? 0) > 0
   return (
     <Stack gap="xs">
       <Text weight={600}>{t('hrm.impact.title')}</Text>
@@ -129,6 +134,11 @@ function PeopleTable({ people, columns: items }: { people: ImpactPerson[]; colum
             {t('hrm.impact.coverage', { name: c.name, old: t(`hrm.impact.coverage.${c.old}`), new: t(`hrm.impact.coverage.${c.new}`) })}
           </Text>
         ))}
+        {p.open && (
+          <Text size="sm" tone="warning">
+            {t('hrm.impact.open_person')}
+          </Text>
+        )}
         {p.items.map((i) => (
           <Text key={`${i.class}:${i.code}`} size="sm">
             {t('hrm.impact.item', { name: name(i), old: formatNumber(i.old), new: formatNumber(i.new) })}

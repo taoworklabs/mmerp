@@ -5212,6 +5212,14 @@
               "null"
             ]
           },
+          "open": {
+            "description": "Whom the new rules price on trial only: a payroll with them cannot be sent",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "problem": {
             "$ref": "#/components/schemas/ImpactProblem",
             "description": "What keeps the rules from giving a payroll of the month at all"
@@ -5231,6 +5239,7 @@
           "employees",
           "affected",
           "unpriced",
+          "open",
           "net_change",
           "cost_change",
           "problem"
@@ -5310,6 +5319,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "open": {
+            "description": "The new amounts are a trial: something is not stated, or the law leaves it open",
+            "type": "boolean"
+          },
           "problem": {
             "$ref": "#/components/schemas/ImpactProblem",
             "description": "Set when the new rules cannot price them; no amounts then"
@@ -5325,7 +5338,8 @@
           "new_cost",
           "items",
           "coverage",
-          "problem"
+          "problem",
+          "open"
         ],
         "type": "object"
       },
@@ -7708,6 +7722,54 @@
         ],
         "type": "object"
       },
+      "LineCoverage": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "description": "Who pays it instead, when covered elsewhere",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coverage": {
+            "description": "withheld: nothing is paid, for something the employee stated, which the actor may not see",
+            "enum": [
+              "covered",
+              "covered_elsewhere",
+              "not_covered",
+              "suspended",
+              "withheld"
+            ],
+            "type": "string"
+          },
+          "element": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "open": {
+            "description": "Computed on trial: see open_items",
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "element",
+          "name",
+          "coverage",
+          "by",
+          "reason",
+          "open"
+        ],
+        "type": "object"
+      },
       "LineInput": {
         "additionalProperties": false,
         "properties": {
@@ -8453,6 +8515,13 @@
             },
             "type": "array"
           },
+          "coverage": {
+            "description": "Contributions not simply paid, and why",
+            "items": {
+              "$ref": "#/components/schemas/LineCoverage"
+            },
+            "type": "array"
+          },
           "employee_id": {
             "format": "int64",
             "type": "integer"
@@ -8499,6 +8568,7 @@
           "overtime_hours",
           "amounts",
           "columns",
+          "coverage",
           "adjustments"
         ],
         "type": "object"
@@ -10292,6 +10362,90 @@
         ],
         "type": "object"
       },
+      "OpenItem": {
+        "additionalProperties": false,
+        "properties": {
+          "case": {
+            "description": "Whom the rule is about; null without the permission to know",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "employees": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "fact: nobody stated it, or it is asked otherwise now; law: the law leaves the rule open",
+            "enum": [
+              "fact",
+              "law"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Null for a fact every country shares, which the app names",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "description": "What the law leaves open",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/OpenPerson"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "name",
+          "case",
+          "note",
+          "employees",
+          "people"
+        ],
+        "type": "object"
+      },
+      "OpenPerson": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "full_name"
+        ],
+        "type": "object"
+      },
       "OpenQuestion": {
         "additionalProperties": false,
         "properties": {
@@ -11655,6 +11809,12 @@
           "number": {
             "type": "string"
           },
+          "open_items": {
+            "items": {
+              "$ref": "#/components/schemas/OpenItem"
+            },
+            "type": "array"
+          },
           "open_questions": {
             "items": {
               "$ref": "#/components/schemas/OpenQuestion"
@@ -11722,6 +11882,7 @@
           "sources_changed",
           "policy_updates",
           "open_questions",
+          "open_items",
           "paid_same_month",
           "columns",
           "totals",
@@ -11867,6 +12028,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/LineCoverage"
+            },
+            "type": "array"
+          },
           "employee_code": {
             "type": "string"
           },
@@ -11923,6 +12090,7 @@
           "paid_days",
           "overtime_hours",
           "warnings",
+          "coverage",
           "items",
           "gross",
           "net",
