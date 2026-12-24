@@ -26,6 +26,26 @@ type policyDecisionInput struct {
 
 type legalEntityQuestionsOutput struct{ Body LegalEntityQuestions }
 
+type policyImpactOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         PolicyImpact
+}
+
+type policyImpactInput struct {
+	Change int64 `query:"change_id" doc:"A change waiting for a decision; left out: the waiting bundle"`
+}
+
+type policyImpactPeopleInput struct {
+	Change      int64  `query:"change_id" doc:"As for the simulation itself"`
+	LegalEntity int64  `path:"legal_entity"`
+	Month       string `path:"month" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$"`
+}
+
+type policyImpactPeopleOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         ImpactPeople
+}
+
 type policyUpdateDecisionInput struct{ Body PolicyUpdateDecision }
 
 func registerPolicyHandlers(api huma.API, s *Service) {
@@ -70,6 +90,20 @@ func registerPolicyHandlers(api huma.API, s *Service) {
 		Description: "The bundle this version of the app brings is in force once approved. Needs hrm.policy.approve tenant-wide. Errors: policy_change_decided when another was read, policy_update_conflicts, policy_reason_required, invalid_policy_deferral."},
 		func(ctx context.Context, in *policyUpdateDecisionInput) (*struct{}, error) {
 			return nil, s.DecidePolicyUpdate(ctx, in.Body)
+		})
+	huma.Register(api, huma.Operation{OperationID: "get-policy-impact", Method: http.MethodGet, Path: "/hrm/policy/impact",
+		Summary:     "Simulate a waiting policy change on the latest payrolls",
+		Description: "Computes the latest closed payroll of each legal entity again from the inputs it kept, under the rules in force and under a waiting change or the waiting bundle, for its own month and each later one something takes effect in. A simulation on the past, no forecast; saves nothing. Amounts need hrm.salary.view at the legal entity; without it a count of one or two people is not told either. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either. Errors: not_found when nothing waits."},
+		func(ctx context.Context, in *policyImpactInput) (*policyImpactOutput, error) {
+			v, err := s.PolicyImpact(ctx, in.Change)
+			return &policyImpactOutput{CacheControl: "no-store", Body: v}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "get-policy-impact-people", Method: http.MethodGet, Path: "/hrm/policy/impact/{legal_entity}/{month}",
+		Summary:     "List whom a waiting policy change would have changed",
+		Description: "One month of a legal entity's simulation, person by person. Also needs hrm.salary.view at the legal entity; audited like reading the payroll. Errors: not_found when nothing waits, without a closed payroll or that month."},
+		func(ctx context.Context, in *policyImpactPeopleInput) (*policyImpactPeopleOutput, error) {
+			v, err := s.PolicyImpactPeople(ctx, in.Change, in.LegalEntity, in.Month)
+			return &policyImpactPeopleOutput{CacheControl: "no-store", Body: v}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "get-legal-entity-questions", Method: http.MethodGet, Path: "/hrm/policy/legal-entities",
 		Summary:     "Read what the policy asks about each legal entity",

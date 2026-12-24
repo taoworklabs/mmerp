@@ -574,6 +574,9 @@ func (r policyRules) compare(locale string) (changes, conflicts []PolicyDiff, er
 		if err := rules(f.ID, first, f.Names, picked(r.bundle.Facts, same, factOnly), picked(r.update.Facts, same, factOnly)); err != nil {
 			return nil, nil, err
 		}
+		if i := slices.IndexFunc(changes, func(c PolicyDiff) bool { return c.Key == f.ID }); i >= 0 {
+			changes[i].Fact = true
+		}
 	}
 	for _, q := range r.update.Questions {
 		if !slices.ContainsFunc(r.bundle.Questions, func(o pay.Question) bool { return reflect.DeepEqual(o, q) }) {

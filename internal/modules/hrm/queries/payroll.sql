@@ -206,3 +206,9 @@ WITH RECURSIVE down AS (
     SELECT o.id, o.parent_id FROM iam.org_units o JOIN down ON o.parent_id = down.id WHERE o.kind <> 'company'
 )
 SELECT down.id, down.parent_id::bigint AS parent_id FROM down;
+
+-- name: LatestPostedPayroll :one
+-- The legal entity's closed payroll of the latest period.
+SELECT p.id, d.number, p.period_start, p.period_end, p.pay_date FROM hrm.payroll_periods pp
+  JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN record.documents d ON d.id = p.id
+WHERE pp.legal_entity_id = $1 ORDER BY pp.period_start DESC LIMIT 1;

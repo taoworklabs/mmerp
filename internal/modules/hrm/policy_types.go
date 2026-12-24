@@ -116,6 +116,7 @@ type PolicyDiff struct {
 	EffectiveFrom string         `json:"effective_from" format:"date"`
 	Old           *PolicyContent `json:"old,omitempty" doc:"Left out when the version is new, and for an element"`
 	New           *PolicyContent `json:"new,omitempty" doc:"Left out when the version is gone, and for an element"`
+	Fact          bool           `json:"fact,omitempty" doc:"Something rules may ask of a case, by its key; no value"`
 	Question      bool           `json:"question,omitempty" doc:"A question about each legal entity, by its key; no value"`
 }
 

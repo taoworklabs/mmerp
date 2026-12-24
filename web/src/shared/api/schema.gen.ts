@@ -1661,6 +1661,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/policy/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Simulate a waiting policy change on the latest payrolls
+         * @description Computes the latest closed payroll of each legal entity again from the inputs it kept, under the rules in force and under a waiting change or the waiting bundle, for its own month and each later one something takes effect in. A simulation on the past, no forecast; saves nothing. Amounts need hrm.salary.view at the legal entity; without it a count of one or two people is not told either. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either. Errors: not_found when nothing waits.
+         */
+        get: operations["get-policy-impact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/policy/impact/{legal_entity}/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List whom a waiting policy change would have changed
+         * @description One month of a legal entity's simulation, person by person. Also needs hrm.salary.view at the legal entity; audited like reading the payroll. Errors: not_found when nothing waits, without a closed payroll or that month.
+         */
+        get: operations["get-policy-impact-people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/policy/legal-entities": {
         parameters: {
             query?: never;
@@ -4331,6 +4371,14 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        CoverageChange: {
+            element: string;
+            name: string;
+            /** @enum {string} */
+            new: "covered" | "covered_elsewhere" | "not_covered" | "suspended";
+            /** @enum {string} */
+            old: "covered" | "covered_elsewhere" | "not_covered" | "suspended";
+        };
         CreateDelegationOutputBody: {
             /**
              * Format: uri
@@ -5188,6 +5236,18 @@ export interface components {
              */
             version: number;
         };
+        EntityImpact: {
+            /** @description The actor may see amounts, who and by how much */
+            detail: boolean;
+            /** Format: int64 */
+            id: number;
+            /** @description The payroll's own, when something is in effect in it, then each later one something takes effect in */
+            months: components["schemas"]["ImpactMonth"][];
+            name: string;
+            /** @description YYYY-MM */
+            payroll_month: string | null;
+            payroll_number: string | null;
+        };
         Error: {
             /**
              * Format: uri
@@ -5309,6 +5369,68 @@ export interface components {
              */
             readonly $schema?: string;
             name: string;
+        };
+        ImpactMonth: {
+            /**
+             * Format: int64
+             * @description Whose amounts change, or who a contribution or tax applies to otherwise
+             */
+            affected: number | null;
+            /** Format: int64 */
+            cost_change: number | null;
+            /**
+             * Format: date
+             * @description The day the last of what applies in the month takes effect
+             */
+            effective_from: string | null;
+            /** Format: int64 */
+            employees: number;
+            /** @description YYYY-MM: whose rules are applied */
+            month: string;
+            /** Format: int64 */
+            net_change: number | null;
+            /** @description What keeps the rules from giving a payroll of the month at all */
+            problem: components["schemas"]["ImpactProblem"];
+            /**
+             * Format: int64
+             * @description Whom the new rules cannot price; not counted as affected
+             */
+            unpriced: number | null;
+        };
+        ImpactPeople: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/ImpactPeople.json
+             */
+            readonly $schema?: string;
+            /** @description Names of the items */
+            columns: components["schemas"]["PayColumn"][];
+            people: components["schemas"]["ImpactPerson"][];
+        };
+        ImpactPerson: {
+            code: string;
+            coverage: components["schemas"]["CoverageChange"][];
+            /** Format: int64 */
+            employee_id: number;
+            full_name: string;
+            items: components["schemas"]["ItemChange"][];
+            /** Format: int64 */
+            new_cost: number;
+            /** Format: int64 */
+            new_net: number;
+            /** Format: int64 */
+            old_cost: number;
+            /** Format: int64 */
+            old_net: number;
+            /** @description Set when the new rules cannot price them; no amounts then */
+            problem: components["schemas"]["ImpactProblem"];
+        };
+        ImpactProblem: {
+            code: string;
+            /** @description The value or fact it is about */
+            key: string;
+            name: string | null;
         };
         InboxItem: {
             action: string;
@@ -5520,6 +5642,15 @@ export interface components {
             /** Format: int64 */
             item_id: number;
             on_hand: string;
+        };
+        ItemChange: {
+            /** @enum {string} */
+            class: "earning" | "contribution_base" | "contribution" | "tax_base" | "tax" | "employer";
+            code: string;
+            /** Format: int64 */
+            new: number;
+            /** Format: int64 */
+            old: number;
         };
         ItemDetail: {
             /**
@@ -7727,6 +7858,8 @@ export interface components {
         PolicyDiff: {
             /** Format: date */
             effective_from: string;
+            /** @description Something rules may ask of a case, by its key; no value */
+            fact?: boolean;
             /** @description A param's key, or an element's ID */
             key: string;
             /** @description An element's name; null for a param */
@@ -7746,6 +7879,15 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["PolicyChange"][];
+        };
+        PolicyImpact: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PolicyImpact.json
+             */
+            readonly $schema?: string;
+            legal_entities: components["schemas"]["EntityImpact"][];
         };
         PolicyUpdate: {
             changes: components["schemas"]["PolicyDiff"][];
@@ -14298,6 +14440,75 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-policy-impact": {
+        parameters: {
+            query?: {
+                /** @description A change waiting for a decision; left out: the waiting bundle */
+                change_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyImpact"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-policy-impact-people": {
+        parameters: {
+            query?: {
+                /** @description As for the simulation itself */
+                change_id?: number;
+            };
+            header?: never;
+            path: {
+                legal_entity: number;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpactPeople"];
+                };
             };
             /** @description Error */
             default: {
