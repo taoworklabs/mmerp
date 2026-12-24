@@ -15,12 +15,60 @@ import (
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
-// fewest is how many people a sum of pay covers at least for who may not see one person's.
+// fewest is how many people a count names at least to who may not see one person's pay.
 const fewest = 3
+
+// proposal is something waiting for a decision: the rules in force, those it would bring, and the
+// days it takes effect on.
+type proposal struct {
+	before, after policyRules
+	dates         []string
+	// The actor chose the value. Trying a cap at one amount after another and seeing whom it
+	// touches tells the highest pay, so without the right to see pay they get no count.
+	own bool
+}
+
+// proposed reads the change waiting under an id, or the waiting bundle without one.
+func (s *Service) proposed(ctx context.Context, change int64) (proposal, error) {
+	var p proposal
+	r, err := s.readPolicy(ctx)
+	if err != nil {
+		return p, err
+	}
+	p.before = r
+	if change == 0 {
+		if r.update == nil {
+			return p, platform.ErrNotFound
+		}
+		changes, _, err := r.compare("")
+		if err != nil {
+			return p, err
+		}
+		for _, c := range changes {
+			p.dates = append(p.dates, c.EffectiveFrom)
+		}
+		p.after, err = r.over(*r.update, r.updateDigest)
+		return p, err
+	}
+	rows, err := store.PolicyChangeLog.Run(ctx, store.PolicyChangeLogParams{Statuses: []string{pending}})
+	if err != nil {
+		return p, err
+	}
+	i := slices.IndexFunc(rows, func(c store.PolicyChangeLogRow) bool { return c.ID == change })
+	if i < 0 {
+		return p, platform.ErrNotFound
+	}
+	p.dates = []string{*platform.DatePtr(rows[i].EffectiveFrom)}
+	actor, _ := platform.ActorFrom(ctx)
+	p.own = rows[i].CreatedBy.Valid && rows[i].CreatedBy.Int64 == actor
+	p.after, err = r.with(rows[i].ObjectID, rows[i].Jurisdiction, rows[i].EffectiveFrom, rows[i].Content)
+	return p, err
+}
 
 // impactMonth is one month's payroll under the rules in force and under those waiting.
 type impactMonth struct {
-	month  string // YYYY-MM
+	month  string  // YYYY-MM
+	since  *string // the day the last of what applies in it takes effect
 	people []impactPerson
 	// What keeps the new rules from giving a payroll at all; no people then.
 	problem *ImpactProblem
@@ -35,10 +83,10 @@ type impactPerson struct {
 }
 
 // impact computes a legal entity's latest closed payroll again under both sets of rules, for its
-// own month and for each later one something the update brings takes effect in, as if nobody's work
-// or contract had changed since. Both sides are computed: what the payroll kept may come from
-// rules older than those in force. Nothing is saved.
-func (s *Service) impact(ctx context.Context, r policyRules, entity int64) (store.LatestPostedPayrollRow, []impactMonth, error) {
+// own month and each later one, as far as something proposed takes effect in it, as if nobody's
+// work or contract had changed since: a simulation on the past, no forecast. Both sides are
+// computed: what the payroll kept may come from rules older than those in force. Nothing is saved.
+func (s *Service) impact(ctx context.Context, x proposal, entity int64) (store.LatestPostedPayrollRow, []impactMonth, error) {
 	p, err := store.LatestPostedPayroll.Run(ctx, entity)
 	if err != nil {
 		return p, nil, err
@@ -63,19 +111,16 @@ func (s *Service) impact(ctx context.Context, r policyRules, entity int64) (stor
 	if err != nil {
 		return p, nil, err
 	}
-	after, err := r.over(*r.update, r.updateDigest)
-	if err != nil {
-		return p, nil, err
-	}
-	changes, _, err := r.compare("")
-	if err != nil {
-		return p, nil, err
-	}
 	var out []impactMonth
-	for _, later := range monthsLater(p.PeriodStart.Time, changes) {
+	for _, later := range monthsLater(p, x.dates) {
 		at := shifted(p, later)
 		m := impactMonth{month: at.Start[:7]}
-		before, err := r.resolve(at, region)
+		for _, d := range x.dates {
+			if d <= max(at.End, at.PayDate) && (m.since == nil || d > *m.since) {
+				m.since = &d
+			}
+		}
+		before, err := x.before.resolve(at, region)
 		if err != nil {
 			m.problem, err = problemOf(err)
 			if err != nil {
@@ -84,7 +129,7 @@ func (s *Service) impact(ctx context.Context, r policyRules, entity int64) (stor
 			out = append(out, m)
 			continue
 		}
-		then, err := after.resolve(at, region)
+		then, err := x.after.resolve(at, region)
 		if err != nil {
 			m.problem, err = problemOf(err)
 			if err != nil {
@@ -101,15 +146,17 @@ func (s *Service) impact(ctx context.Context, r policyRules, entity int64) (stor
 	return p, out, nil
 }
 
-// monthsLater are how many months after start the changes that come after it take effect, 0 first
-// for those already in effect.
-func monthsLater(start time.Time, changes []PolicyDiff) []int {
-	out := []int{0}
-	for _, c := range changes {
-		from := dayOf(c.EffectiveFrom)
-		if n := (from.Year()-start.Year())*12 + int(from.Month()) - int(start.Month()); n > 0 {
-			out = append(out, n)
+// monthsLater are how many months after a payroll each date takes effect; 0 for one already in
+// effect in its period or on its pay date.
+func monthsLater(p store.LatestPostedPayrollRow, dates []string) []int {
+	var out []int
+	for _, d := range dates {
+		from, start := dayOf(d), p.PeriodStart.Time
+		n := 0
+		if at := shifted(p, 0); d > at.End && d > at.PayDate {
+			n = (from.Year()-start.Year())*12 + int(from.Month()) - int(start.Month())
 		}
+		out = append(out, n)
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
@@ -136,13 +183,13 @@ func problemOf(err error) (*ImpactProblem, error) {
 	return nil, err
 }
 
-// named gives a problem the name the new bundle has for its fact, if any.
+// named gives a problem the name the bundle has for its fact, if any.
 func (r policyRules) named(p *ImpactProblem, locale string) *ImpactProblem {
 	if p == nil {
 		return nil
 	}
 	out := *p
-	for _, f := range r.update.Facts {
+	for _, f := range r.bundle.Facts {
 		if vn.LegalKey(f.ID, "") == p.Key && f.Names != nil {
 			out.Name = new(nameIn(f.Names, locale))
 		}
@@ -220,18 +267,17 @@ func changedItems(old, new pay.Amounts) []pay.PayItem {
 	return out
 }
 
-// PolicyImpact says, for each legal entity where the actor may read the policy, how the bundle
-// waiting for approval would change its latest payroll.
-func (s *Service) PolicyImpact(ctx context.Context) (PolicyImpact, error) {
+// PolicyImpact says, for each legal entity where the actor may read the policy, what a waiting
+// change (0: the waiting bundle) would have made of its latest payroll.
+func (s *Service) PolicyImpact(ctx context.Context, change int64) (PolicyImpact, error) {
 	out := PolicyImpact{LegalEntities: []EntityImpact{}}
 	if err := s.requirePolicyView(ctx); err != nil {
 		return out, err
 	}
-	r, err := s.readPolicy(ctx)
-	if err != nil || r.update == nil {
+	x, err := s.proposed(ctx, change)
+	if err != nil {
 		return out, err
 	}
-	out.Digest = r.updateDigest
 	loc, err := s.locale(ctx)
 	if err != nil {
 		return out, err
@@ -241,19 +287,20 @@ func (s *Service) PolicyImpact(ctx context.Context) (PolicyImpact, error) {
 		return out, err
 	}
 	for _, le := range entities {
-		if ok, err := s.seesPolicyAt(ctx, le.ID); err != nil || !ok {
-			if err != nil {
-				return out, err
-			}
+		ok, err := s.seesPolicyAt(ctx, le.ID)
+		if err != nil {
+			return out, err
+		}
+		if !ok {
 			continue
 		}
-		e, _, err := s.entityImpact(ctx, r, le.ID)
+		e, err := s.entityImpact(ctx, x, le.ID)
 		if err != nil {
 			return out, err
 		}
 		e.Name = le.Name
 		for i, m := range e.Months {
-			e.Months[i].Problem = r.named(m.Problem, loc)
+			e.Months[i].Problem = x.after.named(m.Problem, loc)
 		}
 		out.LegalEntities = append(out.LegalEntities, e)
 	}
@@ -267,56 +314,60 @@ func (s *Service) seesPolicyAt(ctx context.Context, entity int64) (bool, error) 
 	return s.allowed(ctx, PermPolicyApprove, entity)
 }
 
-// entityImpact sums up a legal entity's months. Rates are public, so two sums over the same people
-// set against each other can tell one person's pay: two months, or net pay and cost of one. Who
-// may not see single pay therefore gets a single one, what the last month costs with everything
-// in effect, and only when three people's own differences or more make it up.
-func (s *Service) entityImpact(ctx context.Context, r policyRules, entity int64) (EntityImpact, []impactMonth, error) {
+// entityImpact counts and sums up a legal entity's months. Amounts are for who may see single pay
+// only, whatever they are made of: rates are public and what is proposed varies, so sums that are
+// each over many people, of two proposals, two months, or before and after a payroll closed, set
+// against each other can tell one person's. A count of one or two is not told to the rest either,
+// and none to who chose the value.
+func (s *Service) entityImpact(ctx context.Context, x proposal, entity int64) (EntityImpact, error) {
 	e := EntityImpact{ID: entity, Months: []ImpactMonth{}}
 	var err error
 	if e.Detail, err = s.allowed(ctx, PermSalaryView, entity); err != nil {
-		return e, nil, err
+		return e, err
 	}
-	p, months, err := s.impact(ctx, r, entity)
+	p, months, err := s.impact(ctx, x, entity)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return e, nil, nil
+		return e, nil
 	}
 	if err != nil {
-		return e, nil, err
+		return e, err
 	}
-	e.PayrollID, e.PayrollNumber, e.PayrollMonth = &p.ID, &p.Number, new(p.PeriodStart.Time.Format("2006-01"))
-	for i, m := range months {
-		v := ImpactMonth{Month: m.month, Employees: len(m.people), Problem: m.problem}
+	e.PayrollNumber, e.PayrollMonth = &p.Number, new(p.PeriodStart.Time.Format("2006-01"))
+	for _, m := range months {
+		v := ImpactMonth{Month: m.month, EffectiveFrom: m.since, Employees: len(m.people), Problem: m.problem}
+		affected, unpriced := 0, 0
 		var net, cost int64
-		movers := 0 // whose own cost moves: anyone else hides nobody in the sum
-		for _, x := range m.people {
-			if x.problem != nil {
-				v.Unpriced++
-				continue
+		for _, one := range m.people {
+			if one.problem != nil {
+				unpriced++
 			}
-			if x.isAffected {
-				v.Affected++
+			if one.isAffected {
+				affected++
 			}
-			net, cost = net+x.new.Net-x.old.Net, cost+x.new.Cost-x.old.Cost
-			if x.new.Cost != x.old.Cost {
-				movers++
+			net, cost = net+one.new.Net-one.old.Net, cost+one.new.Cost-one.old.Cost
+		}
+		told := func(n int) *int {
+			if e.Detail || n == 0 || n >= fewest {
+				return &n
 			}
+			return nil
+		}
+		v.Unpriced = told(unpriced)
+		if e.Detail || !x.own {
+			v.Affected = told(affected)
 		}
 		if e.Detail {
-			v.NetChange = &net
-		}
-		if e.Detail || i == len(months)-1 && (movers == 0 || movers >= fewest) {
-			v.CostChange = &cost
+			v.NetChange, v.CostChange = &net, &cost
 		}
 		e.Months = append(e.Months, v)
 	}
-	return e, months, nil
+	return e, nil
 }
 
-// PolicyImpactPeople lists who the waiting bundle changes in one month of a legal entity's
-// preview, and how. It tells each one's pay, so it needs hrm.salary.view there and is audited
-// like reading the payroll.
-func (s *Service) PolicyImpactPeople(ctx context.Context, entity int64, month string) (ImpactPeople, error) {
+// PolicyImpactPeople lists whom a waiting change (0: the waiting bundle) changes in one month of
+// a legal entity's preview, and how. It tells each one's pay, so it needs hrm.salary.view there and
+// is audited like reading the payroll.
+func (s *Service) PolicyImpactPeople(ctx context.Context, change, entity int64, month string) (ImpactPeople, error) {
 	out := ImpactPeople{Columns: []PayColumn{}, People: []ImpactPerson{}}
 	err := platform.InTx(ctx, func(ctx context.Context) error {
 		if err := s.checkLegalEntity(ctx, entity); err != nil {
@@ -328,14 +379,11 @@ func (s *Service) PolicyImpactPeople(ctx context.Context, entity int64, month st
 		if err := s.require(ctx, PermSalaryView, entity); err != nil {
 			return err
 		}
-		r, err := s.readPolicy(ctx)
+		x, err := s.proposed(ctx, change)
 		if err != nil {
 			return err
 		}
-		if r.update == nil {
-			return platform.ErrNotFound
-		}
-		p, months, err := s.impact(ctx, r, entity)
+		p, months, err := s.impact(ctx, x, entity)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return platform.ErrNotFound
 		}
@@ -354,18 +402,18 @@ func (s *Service) PolicyImpactPeople(ctx context.Context, entity int64, month st
 			return err
 		}
 		names := map[string]map[string]string{}
-		for _, e := range slices.Concat(r.bundle.Elements, r.update.Elements) {
+		for _, e := range slices.Concat(x.before.bundle.Elements, x.after.bundle.Elements) {
 			names[e.ID] = e.Names
 		}
 		var amounts []pay.Amounts
-		for _, x := range months[i].people {
-			if x.problem == nil && !x.isAffected {
+		for _, one := range months[i].people {
+			if one.problem == nil && !one.isAffected {
 				continue
 			}
-			v := ImpactPerson{EmployeeID: x.row.EmployeeID, Code: x.row.Code, FullName: x.row.FullName, OldNet: x.old.Net, NewNet: x.new.Net, OldCost: x.old.Cost, NewCost: x.new.Cost,
-				Items: []ItemChange{}, Coverage: x.coverage, Problem: r.named(x.problem, loc)}
-			for _, c := range changedItems(x.old, x.new) {
-				v.Items = append(v.Items, ItemChange{Code: c.Code, Class: c.Class, Old: x.old.Of(c.Code, c.Class), New: x.new.Of(c.Code, c.Class)})
+			v := ImpactPerson{EmployeeID: one.row.EmployeeID, Code: one.row.Code, FullName: one.row.FullName, OldNet: one.old.Net, NewNet: one.new.Net, OldCost: one.old.Cost, NewCost: one.new.Cost,
+				Items: []ItemChange{}, Coverage: one.coverage, Problem: x.after.named(one.problem, loc)}
+			for _, c := range changedItems(one.old, one.new) {
+				v.Items = append(v.Items, ItemChange{Code: c.Code, Class: c.Class, Old: one.old.Of(c.Code, c.Class), New: one.new.Of(c.Code, c.Class)})
 			}
 			if v.Coverage == nil {
 				v.Coverage = []CoverageChange{}
@@ -374,37 +422,38 @@ func (s *Service) PolicyImpactPeople(ctx context.Context, entity int64, month st
 				v.Coverage[j].Name = nameIn(names[c.Element], loc)
 			}
 			out.People = append(out.People, v)
-			amounts = append(amounts, x.old, x.new)
+			amounts = append(amounts, one.old, one.new)
 		}
-		out.Digest, out.Columns = r.updateDigest, payColumns(names, loc, amounts...)
+		out.Columns = payColumns(names, loc, amounts...)
 		return nil
 	})
 	return out, err
 }
 
-// PolicyImpact is what a waiting bundle would change, for whoever decides on it.
+// PolicyImpact is what something proposed would have made of the latest payrolls, for whoever
+// decides on it: a simulation on closed payrolls, no forecast.
 type PolicyImpact struct {
-	Digest        string         `json:"digest" doc:"Of the waiting bundle; empty without one"`
 	LegalEntities []EntityImpact `json:"legal_entities" nullable:"false"`
 }
 
 type EntityImpact struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// The payroll it is computed on again; null when none is closed.
-	PayrollID     *int64        `json:"payroll_id"`
+	// The closed payroll whose inputs are computed again; null when none is closed.
 	PayrollNumber *string       `json:"payroll_number"`
 	PayrollMonth  *string       `json:"payroll_month" doc:"YYYY-MM"`
-	Months        []ImpactMonth `json:"months" nullable:"false" doc:"The payroll's own, then each later one something takes effect in"`
-	Detail        bool          `json:"detail" doc:"The actor may see who and by how much"`
+	Months        []ImpactMonth `json:"months" nullable:"false" doc:"The payroll's own, when something is in effect in it, then each later one something takes effect in"`
+	Detail        bool          `json:"detail" doc:"The actor may see amounts, who and by how much"`
 }
 
 type ImpactMonth struct {
-	Month     string `json:"month" doc:"YYYY-MM"`
-	Employees int    `json:"employees"`
-	Affected  int    `json:"affected" doc:"Whose amounts change, or who a contribution or tax applies to otherwise"`
-	Unpriced  int    `json:"unpriced" doc:"Whom the new rules cannot price; not counted as affected"`
-	// Without hrm.salary.view only the cost of the last month, when three people or more make it up.
+	Month         string  `json:"month" doc:"YYYY-MM: whose rules are applied"`
+	EffectiveFrom *string `json:"effective_from" format:"date" doc:"The day the last of what applies in the month takes effect"`
+	Employees     int     `json:"employees"`
+	// Without hrm.salary.view null for one or two people; affected also to who proposed the value.
+	Affected *int `json:"affected" doc:"Whose amounts change, or who a contribution or tax applies to otherwise"`
+	Unpriced *int `json:"unpriced" doc:"Whom the new rules cannot price; not counted as affected"`
+	// Null without hrm.salary.view.
 	NetChange  *int64         `json:"net_change"`
 	CostChange *int64         `json:"cost_change"`
 	Problem    *ImpactProblem `json:"problem" doc:"What keeps the rules from giving a payroll of the month at all"`
@@ -419,7 +468,6 @@ type ImpactProblem struct {
 }
 
 type ImpactPeople struct {
-	Digest  string         `json:"digest"`
 	Columns []PayColumn    `json:"columns" nullable:"false" doc:"Names of the items"`
 	People  []ImpactPerson `json:"people" nullable:"false"`
 }

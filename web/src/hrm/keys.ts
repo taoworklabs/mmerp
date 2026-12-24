@@ -105,8 +105,9 @@ export const hrmKeys = {
     all: () => ['hrm', 'policy'] as const,
     current: () => ['hrm', 'policy', 'current'] as const,
     questions: () => ['hrm', 'policy', 'questions'] as const,
-    impact: (digest: string) => ['hrm', 'policy', 'impact', digest] as const,
-    impactPeople: (digest: string, legalEntity: number, month: string) => ['hrm', 'policy', 'impact', digest, legalEntity, month] as const,
+    // of is the digest of the waiting bundle, or the id of a waiting change.
+    impact: (of: string | number) => ['hrm', 'policy', 'impact', of] as const,
+    impactPeople: (of: string | number, legalEntity: number, month: string) => ['hrm', 'policy', 'impact', of, legalEntity, month] as const,
     history: (key: string) => ['hrm', 'policy', 'history', key] as const,
   },
   jobTitles: () => ['hrm', 'job-titles'] as const,

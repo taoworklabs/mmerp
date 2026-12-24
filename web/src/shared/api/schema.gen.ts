@@ -1661,6 +1661,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/policy/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Simulate a waiting policy change on the latest payrolls
+         * @description Computes the latest closed payroll of each legal entity again from the inputs it kept, under the rules in force and under a waiting change or the waiting bundle, for its own month and each later one something takes effect in. A simulation on the past, no forecast; saves nothing. Amounts need hrm.salary.view at the legal entity; without it a count of one or two people is not told either. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either. Errors: not_found when nothing waits.
+         */
+        get: operations["get-policy-impact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/policy/impact/{legal_entity}/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List whom a waiting policy change would have changed
+         * @description One month of a legal entity's simulation, person by person. Also needs hrm.salary.view at the legal entity; audited like reading the payroll. Errors: not_found when nothing waits, without a closed payroll or that month.
+         */
+        get: operations["get-policy-impact-people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/policy/legal-entities": {
         parameters: {
             query?: never;
@@ -1715,46 +1755,6 @@ export interface paths {
          * @description The bundle this version of the app brings is in force once approved. Needs hrm.policy.approve tenant-wide. Errors: policy_change_decided when another was read, policy_update_conflicts, policy_reason_required, invalid_policy_deferral.
          */
         post: operations["decide-policy-update"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/hrm/policy/update/impact": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Preview what a new policy bundle would change
-         * @description Computes the latest closed payroll of each legal entity again, under the rules in force and under the bundle waiting for approval, for its own month and each later one something takes effect in. Saves nothing. Without hrm.salary.view the only sum is the last month's cost, over three people at least. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either.
-         */
-        get: operations["get-policy-impact"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/hrm/policy/update/impact/{legal_entity}/{month}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List who a new policy bundle would change
-         * @description One month of a legal entity's preview, person by person. Also needs hrm.salary.view at the legal entity; audited like reading the payroll. Errors: not_found without a waiting bundle, a closed payroll or that month.
-         */
-        get: operations["get-policy-impact-people"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5237,15 +5237,13 @@ export interface components {
             version: number;
         };
         EntityImpact: {
-            /** @description The actor may see who and by how much */
+            /** @description The actor may see amounts, who and by how much */
             detail: boolean;
             /** Format: int64 */
             id: number;
-            /** @description The payroll's own, then each later one something takes effect in */
+            /** @description The payroll's own, when something is in effect in it, then each later one something takes effect in */
             months: components["schemas"]["ImpactMonth"][];
             name: string;
-            /** Format: int64 */
-            payroll_id: number | null;
             /** @description YYYY-MM */
             payroll_month: string | null;
             payroll_number: string | null;
@@ -5377,12 +5375,17 @@ export interface components {
              * Format: int64
              * @description Whose amounts change, or who a contribution or tax applies to otherwise
              */
-            affected: number;
+            affected: number | null;
             /** Format: int64 */
             cost_change: number | null;
+            /**
+             * Format: date
+             * @description The day the last of what applies in the month takes effect
+             */
+            effective_from: string | null;
             /** Format: int64 */
             employees: number;
-            /** @description YYYY-MM */
+            /** @description YYYY-MM: whose rules are applied */
             month: string;
             /** Format: int64 */
             net_change: number | null;
@@ -5392,7 +5395,7 @@ export interface components {
              * Format: int64
              * @description Whom the new rules cannot price; not counted as affected
              */
-            unpriced: number;
+            unpriced: number | null;
         };
         ImpactPeople: {
             /**
@@ -5403,7 +5406,6 @@ export interface components {
             readonly $schema?: string;
             /** @description Names of the items */
             columns: components["schemas"]["PayColumn"][];
-            digest: string;
             people: components["schemas"]["ImpactPerson"][];
         };
         ImpactPerson: {
@@ -7885,8 +7887,6 @@ export interface components {
              * @example /api/schemas/PolicyImpact.json
              */
             readonly $schema?: string;
-            /** @description Of the waiting bundle; empty without one */
-            digest: string;
             legal_entities: components["schemas"]["EntityImpact"][];
         };
         PolicyUpdate: {
@@ -14452,6 +14452,75 @@ export interface operations {
             };
         };
     };
+    "get-policy-impact": {
+        parameters: {
+            query?: {
+                /** @description A change waiting for a decision; left out: the waiting bundle */
+                change_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyImpact"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-policy-impact-people": {
+        parameters: {
+            query?: {
+                /** @description As for the simulation itself */
+                change_id?: number;
+            };
+            header?: never;
+            path: {
+                legal_entity: number;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpactPeople"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "get-legal-entity-questions": {
         parameters: {
             query?: never;
@@ -14531,69 +14600,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    "get-policy-impact": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "Cache-Control"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PolicyImpact"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    "get-policy-impact-people": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                legal_entity: number;
-                month: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "Cache-Control"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImpactPeople"];
-                };
             };
             /** @description Error */
             default: {

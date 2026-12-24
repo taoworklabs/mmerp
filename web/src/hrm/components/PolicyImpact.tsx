@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type EntityImpact, type ImpactMonth, type ImpactPerson, type ImpactProblem, type PayColumn } from '@/shared/api/hrm'
-import { formatMonthShort, formatNumber } from '@/shared/i18n'
+import { formatDate, formatMonthShort, formatNumber } from '@/shared/i18n'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { Notice } from '@/shared/ui/Notice'
 import { FormModal } from '@/shared/ui/page'
@@ -23,21 +23,35 @@ function problemText(t: TFunction, p: ImpactProblem) {
 
 type Row = { entity: EntityImpact; month?: ImpactMonth }
 
-// PolicyImpact previews what the waiting bundle does to each legal entity's latest payroll, and
-// for who may see pay, to whom. It never keeps anyone from deciding: a failure only says so.
-export function PolicyImpact({ digest }: { digest: string }) {
+// What is simulated: a waiting change by its id, or the waiting bundle by its digest.
+type Of = { change: number } | { digest: string }
+const keyOf = (of: Of) => ('change' in of ? of.change : of.digest)
+const queryOf = (of: Of) => ('change' in of ? { change_id: of.change } : {})
+
+// PolicyImpact shows what something waiting would have made of each legal entity's latest payroll,
+// and for who may see pay, of whom. It is a simulation on the past and says what it leaves out. It
+// never keeps anyone from deciding: a failure only says so.
+export function PolicyImpact({ of }: { of: Of }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState<{ entity: EntityImpact; month: string } | null>(null)
-  const query = useQuery({ queryKey: hrmKeys.policy.impact(digest), queryFn: () => unwrap(api.GET('/hrm/policy/update/impact')) })
+  const query = useQuery({ queryKey: hrmKeys.policy.impact(keyOf(of)), queryFn: () => unwrap(api.GET('/hrm/policy/impact', { params: { query: queryOf(of) } })) })
   if (query.isError) return <Notice tone="warning">{t('hrm.impact.load_failed')}</Notice>
   if (!query.data) return <ContentSkeleton />
-  const rows = query.data.legal_entities.flatMap((entity): Row[] => (entity.months.length === 0 ? [{ entity }] : entity.months.map((month) => ({ entity, month }))))
-  const sum = (m: ImpactMonth | undefined, n: number | null | undefined) =>
-    !m || m.problem ? '–' : n == null ? t('hrm.impact.hidden') : n === 0 ? t('hrm.impact.same') : signed(n)
+  const entities = query.data.legal_entities
+  const rows = entities.flatMap((entity): Row[] => (entity.months.length === 0 ? [{ entity }] : entity.months.map((month) => ({ entity, month }))))
+  // Without the permission no row has an amount, so the columns go.
+  const amounts = entities.some((e) => e.detail)
+  const sum = (m: ImpactMonth | undefined, n: number | null | undefined) => (!m || m.problem || n == null ? null : n === 0 ? t('hrm.impact.same') : signed(n))
   const columns: Column<Row>[] = [
     { key: 'entity', header: t('hrm.impact.legal_entity'), role: 'title', render: (r) => r.entity.name },
-    { key: 'month', header: t('hrm.impact.month'), role: 'meta', render: (r) => (r.month ? formatMonthShort(r.month.month) : null) },
-    { key: 'basis', header: t('hrm.impact.basis'), role: 'meta', render: (r) => (r.month ? `${r.entity.payroll_number} (${formatMonthShort(r.entity.payroll_month)})` : t('hrm.impact.no_payroll')) },
+    {
+      key: 'basis',
+      header: t('hrm.impact.basis'),
+      role: 'meta',
+      render: (r) => (r.month ? t('hrm.impact.basis_of', { month: formatMonthShort(r.entity.payroll_month), number: r.entity.payroll_number }) : t('hrm.impact.no_payroll')),
+    },
+    { key: 'month', header: t('hrm.impact.month'), role: 'meta', render: (r) => (r.month ? t('hrm.impact.month_of', { month: formatMonthShort(r.month.month) }) : null) },
+    { key: 'from', header: t('hrm.impact.effective'), role: 'meta', kind: 'date', render: (r) => (r.month?.effective_from ? formatDate(r.month.effective_from) : null) },
     {
       key: 'affected',
       header: t('hrm.impact.affected'),
@@ -47,27 +61,32 @@ export function PolicyImpact({ digest }: { digest: string }) {
         if (m.problem) return t('hrm.impact.problem', { what: problemText(t, m.problem) })
         return (
           <>
-            {t('hrm.impact.of', { n: m.affected, all: m.employees })}
-            {m.unpriced > 0 && (
+            {t('hrm.impact.of', { n: m.affected ?? t('hrm.impact.withheld'), all: m.employees })}
+            {m.unpriced !== 0 && (
               <Text size="sm" tone="danger">
-                {t('hrm.impact.unpriced', { count: m.unpriced })}
+                {m.unpriced == null ? t('hrm.impact.unpriced_some') : t('hrm.impact.unpriced', { n: m.unpriced })}
               </Text>
             )}
           </>
         )
       },
     },
-    { key: 'net', header: t('hrm.impact.net'), role: 'meta', kind: 'number', render: (r) => sum(r.month, r.month?.net_change) },
-    { key: 'cost', header: t('hrm.impact.cost'), role: 'meta', kind: 'number', render: (r) => sum(r.month, r.month?.cost_change) },
+    ...(amounts
+      ? ([
+          { key: 'net', header: t('hrm.impact.net'), role: 'meta', kind: 'number', render: (r) => sum(r.month, r.month?.net_change) },
+          { key: 'cost', header: t('hrm.impact.cost'), role: 'meta', kind: 'number', render: (r) => sum(r.month, r.month?.cost_change) },
+        ] satisfies Column<Row>[])
+      : []),
   ]
   // The list tells each one's pay: only where the user may see it, and there is someone in it.
-  const opens = (r: Row) => r.entity.detail && !!r.month && r.month.affected + r.month.unpriced > 0
+  const opens = (r: Row) => r.entity.detail && !!r.month && (r.month.affected ?? 0) + (r.month.unpriced ?? 0) > 0
   return (
     <Stack gap="xs">
       <Text weight={600}>{t('hrm.impact.title')}</Text>
-      <Text size="sm" tone="dimmed">
-        {t('hrm.impact.hint')} {query.data.legal_entities.some((e) => !e.detail && e.months.length > 0) && t('hrm.impact.hidden_hint')}
-      </Text>
+      <Notice tone="info" title={t('hrm.impact.simulation')}>
+        {t('hrm.impact.limits')}
+        {!amounts && entities.length > 0 && ` ${t('hrm.impact.no_amounts')}`}
+      </Notice>
       <DataTable
         label={t('hrm.impact.title')}
         columns={columns}
@@ -75,16 +94,16 @@ export function PolicyImpact({ digest }: { digest: string }) {
         rowKey={(r) => `${r.entity.id}:${r.month?.month ?? ''}`}
         onRowClick={rows.some(opens) ? (r) => opens(r) && setOpen({ entity: r.entity, month: r.month!.month }) : undefined}
       />
-      {open && <People digest={digest} entity={open.entity} month={open.month} onClose={() => setOpen(null)} />}
+      {open && <People of={of} entity={open.entity} month={open.month} onClose={() => setOpen(null)} />}
     </Stack>
   )
 }
 
-function People({ digest, entity, month, onClose }: { digest: string; entity: EntityImpact; month: string; onClose: () => void }) {
+function People({ of, entity, month, onClose }: { of: Of; entity: EntityImpact; month: string; onClose: () => void }) {
   const { t } = useTranslation()
   const query = useQuery({
-    queryKey: hrmKeys.policy.impactPeople(digest, entity.id, month),
-    queryFn: () => unwrap(api.GET('/hrm/policy/update/impact/{legal_entity}/{month}', { params: { path: { legal_entity: entity.id, month } } })),
+    queryKey: hrmKeys.policy.impactPeople(keyOf(of), entity.id, month),
+    queryFn: () => unwrap(api.GET('/hrm/policy/impact/{legal_entity}/{month}', { params: { path: { legal_entity: entity.id, month }, query: queryOf(of) } })),
     // Every load writes an audit row; reload only when asked.
     refetchOnWindowFocus: false,
   })

@@ -17,6 +17,7 @@ import { EmptyState, ErrorState, NotFoundPage } from '@/shared/ui/states'
 import { StatusBadge, type StatusTone } from '@/shared/ui/StatusBadge'
 import { useAction } from '@/shared/ui/useAction'
 import { DecisionModal, ProposeModal, type Decision } from '../components/PolicyModals'
+import { PolicyImpact } from '../components/PolicyImpact'
 import { PolicySource } from '../components/PolicySource'
 import { usePolicy, usePolicyChanged } from '../hooks/usePolicy'
 import { hrmKeys } from '../keys'
@@ -193,6 +194,7 @@ function WaitingChange({ change: c, kind }: { change: PolicyChange; kind: Policy
     >
       {action.error && <ErrorState message={action.error} />}
       <FieldList rows={rows} />
+      <PolicyImpact of={{ change: c.id }} />
       {action.dialog}
       {asking && <DecisionModal decision={asking} send={send} onClose={() => setAsking(null)} />}
     </Section>

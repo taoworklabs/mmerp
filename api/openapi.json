@@ -4744,7 +4744,7 @@
         "additionalProperties": false,
         "properties": {
           "detail": {
-            "description": "The actor may see who and by how much",
+            "description": "The actor may see amounts, who and by how much",
             "type": "boolean"
           },
           "id": {
@@ -4752,7 +4752,7 @@
             "type": "integer"
           },
           "months": {
-            "description": "The payroll's own, then each later one something takes effect in",
+            "description": "The payroll's own, when something is in effect in it, then each later one something takes effect in",
             "items": {
               "$ref": "#/components/schemas/ImpactMonth"
             },
@@ -4760,13 +4760,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "payroll_id": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
           },
           "payroll_month": {
             "description": "YYYY-MM",
@@ -4785,7 +4778,6 @@
         "required": [
           "id",
           "name",
-          "payroll_id",
           "payroll_number",
           "payroll_month",
           "months",
@@ -5185,7 +5177,10 @@
           "affected": {
             "description": "Whose amounts change, or who a contribution or tax applies to otherwise",
             "format": "int64",
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "cost_change": {
             "format": "int64",
@@ -5194,12 +5189,20 @@
               "null"
             ]
           },
+          "effective_from": {
+            "description": "The day the last of what applies in the month takes effect",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "employees": {
             "format": "int64",
             "type": "integer"
           },
           "month": {
-            "description": "YYYY-MM",
+            "description": "YYYY-MM: whose rules are applied",
             "type": "string"
           },
           "net_change": {
@@ -5216,11 +5219,15 @@
           "unpriced": {
             "description": "Whom the new rules cannot price; not counted as affected",
             "format": "int64",
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
           "month",
+          "effective_from",
           "employees",
           "affected",
           "unpriced",
@@ -5249,9 +5256,6 @@
             },
             "type": "array"
           },
-          "digest": {
-            "type": "string"
-          },
           "people": {
             "items": {
               "$ref": "#/components/schemas/ImpactPerson"
@@ -5260,7 +5264,6 @@
           }
         },
         "required": [
-          "digest",
           "columns",
           "people"
         ],
@@ -12541,10 +12544,6 @@
             "readOnly": true,
             "type": "string"
           },
-          "digest": {
-            "description": "Of the waiting bundle; empty without one",
-            "type": "string"
-          },
           "legal_entities": {
             "items": {
               "$ref": "#/components/schemas/EntityImpact"
@@ -12553,7 +12552,6 @@
           }
         },
         "required": [
-          "digest",
           "legal_entities"
         ],
         "type": "object"
@@ -26047,6 +26045,130 @@
         ]
       }
     },
+    "/hrm/policy/impact": {
+      "get": {
+        "description": "Computes the latest closed payroll of each legal entity again from the inputs it kept, under the rules in force and under a waiting change or the waiting bundle, for its own month and each later one something takes effect in. A simulation on the past, no forecast; saves nothing. Amounts need hrm.salary.view at the legal entity; without it a count of one or two people is not told either. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either. Errors: not_found when nothing waits.",
+        "operationId": "get-policy-impact",
+        "parameters": [
+          {
+            "description": "A change waiting for a decision; left out: the waiting bundle",
+            "explode": false,
+            "in": "query",
+            "name": "change_id",
+            "schema": {
+              "description": "A change waiting for a decision; left out: the waiting bundle",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyImpact"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Simulate a waiting policy change on the latest payrolls",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/policy/impact/{legal_entity}/{month}": {
+      "get": {
+        "description": "One month of a legal entity's simulation, person by person. Also needs hrm.salary.view at the legal entity; audited like reading the payroll. Errors: not_found when nothing waits, without a closed payroll or that month.",
+        "operationId": "get-policy-impact-people",
+        "parameters": [
+          {
+            "description": "As for the simulation itself",
+            "explode": false,
+            "in": "query",
+            "name": "change_id",
+            "schema": {
+              "description": "As for the simulation itself",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "legal_entity",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactPeople"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List whom a waiting policy change would have changed",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
     "/hrm/policy/legal-entities": {
       "get": {
         "description": "The questions no data answers, such as which case of a decree a legal entity falls under, with every answer given, by whom and on what basis. Those of a new bundle show before it is in force. allowed_actions has answer. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either.",
@@ -26146,106 +26268,6 @@
           }
         },
         "summary": "Approve or defer a new policy bundle",
-        "tags": [
-          "hrm",
-          "hrm"
-        ]
-      }
-    },
-    "/hrm/policy/update/impact": {
-      "get": {
-        "description": "Computes the latest closed payroll of each legal entity again, under the rules in force and under the bundle waiting for approval, for its own month and each later one something takes effect in. Saves nothing. Without hrm.salary.view the only sum is the last month's cost, over three people at least. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either.",
-        "operationId": "get-policy-impact",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PolicyImpact"
-                }
-              }
-            },
-            "description": "OK",
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Preview what a new policy bundle would change",
-        "tags": [
-          "hrm",
-          "hrm"
-        ]
-      }
-    },
-    "/hrm/policy/update/impact/{legal_entity}/{month}": {
-      "get": {
-        "description": "One month of a legal entity's preview, person by person. Also needs hrm.salary.view at the legal entity; audited like reading the payroll. Errors: not_found without a waiting bundle, a closed payroll or that month.",
-        "operationId": "get-policy-impact-people",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "legal_entity",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "month",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImpactPeople"
-                }
-              }
-            },
-            "description": "OK",
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "List who a new policy bundle would change",
         "tags": [
           "hrm",
           "hrm"

@@ -92,7 +92,7 @@ export function PolicyUpdateSection({ update, values, approve }: { update: Polic
       ) : (
         <DataTable label={t('hrm.policy.update', { revision: update.revision })} columns={columns} rows={update.changes} rowKey={(d) => `${d.key}:${d.effective_from}`} />
       )}
-      <PolicyImpact digest={update.digest} />
+      <PolicyImpact of={{ digest: update.digest }} />
       {action.dialog}
       {deferring && <DecisionModal decision="defer" send={(d) => decide({ ...d, decision: 'defer' })} onClose={() => setDeferring(false)} />}
     </Section>
