@@ -1,6 +1,6 @@
 import { Anchor, FieldList, Group, Panel, Stack, Text, Title } from '@mmerp/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { IconCalendarEvent } from '@tabler/icons-react'
+import { IconBan, IconCalendarEvent } from '@tabler/icons-react'
 import { Fragment, type ReactNode } from 'react'
 import { expect, userEvent, within } from 'storybook/test'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
@@ -138,7 +138,7 @@ const state = defineState<Status>({
   draft: { label: 'shared.document.status.draft', tone: 'neutral' },
   pending: { label: 'shared.document.status.pending_approval', tone: 'warning', mine: 'shared.document.status.awaiting_me' },
   posted: { label: 'shared.document.status.posted', tone: 'success' },
-  cancelled: { label: 'shared.document.status.cancelled', tone: 'neutral' },
+  cancelled: { label: 'shared.document.status.cancelled', tone: 'neutral', icon: IconBan },
 })
 const late = { severity: 'critical', text: 'Quá hạn 3 ngày' } as const
 const soon = { severity: 'warning', text: 'Còn 5 ngày', icon: IconCalendarEvent } as const

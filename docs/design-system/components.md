@@ -78,7 +78,7 @@ Where each one goes, and how many per place: `actions.md`.
 
 | Component | Use |
 | --- | --- |
-| `DocumentState` (`shared/document`) | A document's `draft` / `pending_approval` / `posted` / `cancelled`, on its own page and preview (`place="detail"`) and where another record names it. Colours are fixed: neutral, warning, success, neutral. A document type may rename the label (`<doc_type>.status.<status>`), never recolour it |
+| `DocumentState` (`shared/document`) | A document's `draft` / `pending_approval` / `posted` / `cancelled`, on its own page and preview (`place="detail"`) and where another record names it. Colours are fixed: neutral, warning, success, and neutral with a ⊘ icon, which tells a cancelled document from a draft. A document type may rename the label (`<doc_type>.status.<status>`), never recolour it |
 | `DocumentStatus` (`shared/document`) | A status by itself, of no document in particular: one a history entry names |
 | `StatusLozenge tone=…` (`shared/ui/StatusLozenge`) | A mark that is no state, in a table or a form: `success`, `neutral`, `info`, `warning`, `danger` |
 | `Badge` (`@mmerp/ui`) | A count, round: the fields still to fix in a section. On the corner of an icon it is an `Indicator` |

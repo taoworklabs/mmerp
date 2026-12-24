@@ -80,7 +80,7 @@ Status colours are fixed for every document type. `<DocumentState>` (or `useStat
 | `draft` | Grey | Nháp / Draft |
 | `pending_approval` | `warning` | Chờ duyệt / Pending approval |
 | `posted` | `success` | Đã ghi sổ / Posted |
-| `cancelled` | Grey | Đã hủy / Cancelled |
+| `cancelled` | Grey, with a ⊘ icon | Đã hủy / Cancelled |
 
 A document type may change the **label**, never the colour, through the translation key `<doc_type>.status.<status>` in the area's `meta` translation file. Examples: a `posted` leave request is "Đã duyệt" (Approved), a `posted` payroll is "Đã chốt" (Finalised), a `posted` contract is "Có hiệu lực" (In effect). A module's own progress (delivery, payment…) is a ring and a word (`defineProgress`), never a document status.
 

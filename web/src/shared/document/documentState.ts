@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next'
 import { api, unwrap } from '@/shared/api/core'
 import type { StateData, StateLook } from '@/shared/ui/value'
 import { defineState } from '@/shared/value'
-import { tone, type DocStatus } from './DocumentStatus'
+import { cancelledIcon, tone, type DocStatus } from './DocumentStatus'
 import { documentKeys } from './keys'
 
 // documentLooks is how each status of a document reads; posted is the i18n key of the type's own word
@@ -12,7 +12,7 @@ export const documentLooks = (posted = 'shared.document.status.posted'): Record<
   draft: { label: 'shared.document.status.draft', tone: tone.draft },
   pending_approval: { label: 'shared.document.status.pending_approval', tone: tone.pending_approval, mine: 'shared.document.status.awaiting_me' },
   posted: { label: posted, tone: tone.posted },
-  cancelled: { label: 'shared.document.status.cancelled', tone: tone.cancelled },
+  cancelled: { label: 'shared.document.status.cancelled', tone: tone.cancelled, icon: cancelledIcon },
 })
 
 // defineDocumentState declares a document type's status for its lists.

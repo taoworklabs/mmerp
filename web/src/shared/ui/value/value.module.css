@@ -54,6 +54,7 @@ td[data-fit] .entity[data-place='cell'] {
 
 .states {
   display: inline-flex;
+  vertical-align: middle;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mmerp-space-xxs) var(--mmerp-space-xs);

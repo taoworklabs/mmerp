@@ -2,6 +2,8 @@
   display: inline-flex;
   /* A lozenge in a column stack must not stretch to the row width. */
   width: fit-content;
+  /* By the box, not the text's baseline: an icon in front would lift it off its row. */
+  vertical-align: middle;
   align-items: center;
   gap: var(--mmerp-space-xxs);
   max-width: 100%;
