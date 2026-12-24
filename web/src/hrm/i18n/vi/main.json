@@ -473,7 +473,7 @@
   "hrm.impact.net": "Chênh lệch thực lĩnh",
   "hrm.impact.cost": "Chênh lệch chi phí",
   "hrm.impact.hidden": "Cần quyền xem lương",
-  "hrm.impact.hidden_hint": "Bạn không có quyền xem lương, nên chỉ thấy chênh lệch của kỳ cuối, và chỉ khi có từ 3 người góp vào con số đó.",
+  "hrm.impact.hidden_hint": "Bạn không có quyền xem lương, nên chỉ thấy chênh lệch chi phí của kỳ cuối, và chỉ khi có từ 3 người góp vào con số đó.",
   "hrm.impact.no_payroll": "Chưa có bảng lương nào đã chốt để tính thử.",
   "hrm.impact.same": "Không đổi",
   "hrm.impact.unpriced": "{{count}} người chưa tính được",

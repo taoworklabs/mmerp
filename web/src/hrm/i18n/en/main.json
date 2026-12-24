@@ -473,7 +473,7 @@
   "hrm.impact.net": "Net pay difference",
   "hrm.impact.cost": "Cost difference",
   "hrm.impact.hidden": "Needs salary access",
-  "hrm.impact.hidden_hint": "You may not see pay, so only the last period's difference shows, and only when three people or more make it up.",
+  "hrm.impact.hidden_hint": "You may not see pay, so only the last period's cost difference shows, and only when three people or more make it up.",
   "hrm.impact.no_payroll": "No closed payroll to compute yet.",
   "hrm.impact.same": "No change",
   "hrm.impact.unpriced": "Cannot be computed: {{count}} people",

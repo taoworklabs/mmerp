@@ -267,29 +267,10 @@ func (s *Service) seesPolicyAt(ctx context.Context, entity int64) (bool, error) 
 	return s.allowed(ctx, PermPolicyApprove, entity)
 }
 
-// sum adds up a change over people and counts whom it is made of: someone whose own is 0 hides
-// nobody in it.
-type sum struct {
-	total int64
-	of    int
-}
-
-func (s *sum) add(n int64) {
-	if s.total += n; n != 0 {
-		s.of++
-	}
-}
-
-func (s sum) shown(all bool) *int64 {
-	if all || s.of == 0 || s.of >= fewest {
-		return &s.total
-	}
-	return nil
-}
-
-// entityImpact sums up a legal entity's months. For who may not see single pay a sum takes three
-// people at least, and only the last month, with everything in effect, has any: rates are public,
-// so the sums of two months together can tell one person's pay.
+// entityImpact sums up a legal entity's months. Rates are public, so two sums over the same people
+// set against each other can tell one person's pay: two months, or net pay and cost of one. Who
+// may not see single pay therefore gets a single one, what the last month costs with everything
+// in effect, and only when three people's own differences or more make it up.
 func (s *Service) entityImpact(ctx context.Context, r policyRules, entity int64) (EntityImpact, []impactMonth, error) {
 	e := EntityImpact{ID: entity, Months: []ImpactMonth{}}
 	var err error
@@ -306,7 +287,8 @@ func (s *Service) entityImpact(ctx context.Context, r policyRules, entity int64)
 	e.PayrollID, e.PayrollNumber, e.PayrollMonth = &p.ID, &p.Number, new(p.PeriodStart.Time.Format("2006-01"))
 	for i, m := range months {
 		v := ImpactMonth{Month: m.month, Employees: len(m.people), Problem: m.problem}
-		var net, cost sum
+		var net, cost int64
+		movers := 0 // whose own cost moves: anyone else hides nobody in the sum
 		for _, x := range m.people {
 			if x.problem != nil {
 				v.Unpriced++
@@ -315,11 +297,16 @@ func (s *Service) entityImpact(ctx context.Context, r policyRules, entity int64)
 			if x.isAffected {
 				v.Affected++
 			}
-			net.add(x.new.Net - x.old.Net)
-			cost.add(x.new.Cost - x.old.Cost)
+			net, cost = net+x.new.Net-x.old.Net, cost+x.new.Cost-x.old.Cost
+			if x.new.Cost != x.old.Cost {
+				movers++
+			}
 		}
-		if e.Detail || i == len(months)-1 {
-			v.NetChange, v.CostChange = net.shown(e.Detail), cost.shown(e.Detail)
+		if e.Detail {
+			v.NetChange = &net
+		}
+		if e.Detail || i == len(months)-1 && (movers == 0 || movers >= fewest) {
+			v.CostChange = &cost
 		}
 		e.Months = append(e.Months, v)
 	}
@@ -417,7 +404,7 @@ type ImpactMonth struct {
 	Employees int    `json:"employees"`
 	Affected  int    `json:"affected" doc:"Whose amounts change, or who a contribution or tax applies to otherwise"`
 	Unpriced  int    `json:"unpriced" doc:"Whom the new rules cannot price; not counted as affected"`
-	// Without hrm.salary.view only the last month's, and only when three people or more make it up.
+	// Without hrm.salary.view only the cost of the last month, when three people or more make it up.
 	NetChange  *int64         `json:"net_change"`
 	CostChange *int64         `json:"cost_change"`
 	Problem    *ImpactProblem `json:"problem" doc:"What keeps the rules from giving a payroll of the month at all"`

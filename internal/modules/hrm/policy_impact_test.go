@@ -161,56 +161,44 @@ func TestPolicyImpactKeepsPayPrivate(t *testing.T) {
 		days[f.hire(code, f.a, "2026-01-05", 6_000_000)] = full("2026-04")
 	}
 	f.close(f.c, "2026-04", map[int64]map[int64][]string{f.a: days})
-	raise := func(b *pay.Bundle) { set(b, "vn.ui_employee", "0.02") }
-	f.hrm.Ship(next(t, raise))
+	// leaves takes whoever is insured on more or less than ten million out of a fund.
+	leaves := func(element int, op string) func(*pay.Bundle) {
+		return func(b *pay.Bundle) {
+			b.Elements[element].Who = slices.Insert(slices.Clone(b.Elements[element].Who), 0,
+				pay.Rule{ID: "some", When: []pay.Condition{{Amount: "vn.insured", Op: op, Value: "10000000"}}, Coverage: pay.NotCovered})
+		}
+	}
 	boss := f.approver()
-	if got := f.impact(boss, f.c); got != "2026-04 3/3 net -329000 cost 0" {
-		t.Errorf("three people: %s", got)
-	}
-	much := func(b *pay.Bundle, element int, coverage pay.Coverage) { // of E alone
-		b.Elements[element].Who = slices.Insert(slices.Clone(b.Elements[element].Who), 0, pay.Rule{ID: "much", When: []pay.Condition{{Amount: "vn.insured", Op: ">", Value: "10000000"}}, Coverage: coverage})
-	}
-	f.hrm.Ship(next(t, func(b *pay.Bundle) { much(b, 2, pay.NotCovered) }))
-	if got := f.impact(boss, f.c); got != "2026-04 1/3 net hidden cost hidden" {
-		t.Errorf("one person: %s", got)
-	}
-	f.hrm.Ship(next(t, func(b *pay.Bundle) { // of the other two
-		b.Elements[2].Who = slices.Insert(slices.Clone(b.Elements[2].Who), 0, pay.Rule{ID: "little", When: []pay.Condition{{Amount: "vn.insured", Op: "<", Value: "10000000"}}, Coverage: pay.NotCovered})
-	}))
-	if got := f.impact(boss, f.c); got != "2026-04 2/3 net hidden cost hidden" {
-		t.Errorf("two people: %s", got)
-	}
-	// All three join the unemployment fund on other terms, and only E's money moves: three names
-	// do not hide one amount.
-	f.hrm.Ship(next(t, func(b *pay.Bundle) {
-		set(b, "vn.ui_employee", "0")
-		set(b, "vn.ui_employer", "0")
-	}))
-	u := f.policy(f.pay).Update
-	f.check(f.hrm.DecidePolicyUpdate(boss, hrm.PolicyUpdateDecision{Digest: u.Digest, Decision: "approve"}))
-	f.hrm.Ship(next(t, func(b *pay.Bundle) {
-		b.Revision = "2027-02"
-		set(b, "vn.ui_employee", "0")
-		set(b, "vn.ui_employer", "0")
-		b.Elements[2].Who = []pay.Rule{{ID: "none", Coverage: pay.NotCovered}}
-		b.Elements[1].Who = slices.Insert(slices.Clone(b.Elements[1].Who), 0, pay.Rule{ID: "much", When: []pay.Condition{{Amount: "vn.insured", Op: ">", Value: "10000000"}}, Coverage: pay.NotCovered})
-	}))
-	if got := f.impact(boss, f.c); got != "2026-04 3/3 net hidden cost hidden" {
-		t.Errorf("one amount among three affected: %s", got)
-	}
-	// Everyone leaves the health fund.
-	f.hrm.Ship(next(t, func(b *pay.Bundle) {
-		set(b, "vn.hi_employee", "0")
-		set(b, "vn.hi_employer", "0")
-		b.Elements[1].Who = []pay.Rule{{ID: "none", Coverage: pay.NotCovered}}
-		b.Params = append(b.Params, pay.Param{ID: "vn.ui_employer", Kind: pay.Rate, From: "2026-06-01", Value: "0.02"})
-	}))
-	if got := f.impact(f.pay, f.c); strings.Contains(got, "hidden") || !strings.HasPrefix(got, "2026-04 3/3") {
-		t.Errorf("who may see pay: %s", got)
-	}
-	// Two months of sums could be set against each other: only the last has any.
-	if got := f.impact(boss, f.c); !strings.HasPrefix(got, "2026-04 3/3 net hidden cost hidden; 2026-06 3/3 net ") || strings.Count(got, "hidden") != 2 {
-		t.Errorf("two months: %s", got)
+	for _, c := range []struct {
+		name, want string
+		change     func(*pay.Bundle)
+	}{
+		{"net pay alone moves", "2026-04 3/3 net hidden cost 0", func(b *pay.Bundle) { set(b, "vn.ui_employee", "0.02") }},
+		// Net pay and cost together would leave the tax saved, which is E's alone.
+		{"both sides pay more", "2026-04 3/3 net hidden cost 340000", func(b *pay.Bundle) {
+			set(b, "vn.ui_employee", "0.02")
+			set(b, "vn.ui_employer", "0.02")
+		}},
+		{"of one", "2026-04 1/3 net hidden cost hidden", leaves(2, ">")},
+		{"of two", "2026-04 2/3 net hidden cost hidden", leaves(2, "<")},
+		// Three are affected, and only E's cost moves: two more names do not hide it.
+		{"one among three", "2026-04 3/3 net hidden cost hidden", func(b *pay.Bundle) {
+			set(b, "vn.ui_employee", "0.02")
+			leaves(3, ">")(b)
+		}},
+		// Two months could be set against each other: only the last has a sum.
+		{"two months", "2026-04 3/3 net hidden cost hidden; 2026-06 3/3 net hidden cost 680000", func(b *pay.Bundle) {
+			set(b, "vn.ui_employer", "0.02")
+			b.Params = append(b.Params, pay.Param{ID: "vn.ui_employer", Kind: pay.Rate, From: "2026-06-01", Value: "0.03"})
+		}},
+	} {
+		f.hrm.Ship(next(t, c.change))
+		if got := f.impact(boss, f.c); got != c.want {
+			t.Errorf("%s: got %s, want %s", c.name, got, c.want)
+		}
+		if got := f.impact(f.pay, f.c); strings.Contains(got, "hidden") {
+			t.Errorf("%s, to who may see pay: %s", c.name, got)
+		}
 	}
 	_, err := f.hrm.PolicyImpactPeople(boss, f.c, "2026-04")
 	wantErr(t, err, "forbidden")
