@@ -60,7 +60,7 @@ func TestBundle(t *testing.T) {
 var released = map[string]string{
 	"2026-12.3": "371741b7224e1f0661a1beeead1cb0804fd48f88fffa4c5c82f32236d264caa5",
 	"2026-12.4": "25ea77dd4fb70c700efec73f2a27f22c32edd1ee8b2870820bac798af32efe4e",
-	"2026-12.5": "7c485b4e37703ab4e3047aec6c2861a6a1a6b36560b44df216ccf1d02f396f8f",
+	"2026-12.5": "cb72a0262a340e905e10be9f7e32401038204e531770a4843936f492b5364e22",
 }
 
 func TestReleasedBundles(t *testing.T) {
@@ -121,11 +121,11 @@ func TestBundleTables(t *testing.T) {
 		}
 	}
 	want := map[string]string{
-		"vn.si":             "contract pension foreign_short foreign_exempt elsewhere absent allowance? changed? foreign_open? insured",
-		"vn.oa":             "contract pension foreign_short foreign_exempt absent allowance? changed? foreign_open? insured",
-		"vn.hi":             "contract pension foreign_short foreign_exempt elsewhere absent probation? changed? foreign_open? insured",
-		"vn.ui":             "contract foreign pension elsewhere absent allowance? changed? insured",
-		"vn.union":          "contract pension foreign_short foreign_exempt absent elsewhere? allowance? changed? foreign_open? insured",
+		"vn.si":             "contract pension foreign_short foreign_exempt elsewhere absent allowance? changed? mixed? foreign_mixed? foreign_open? insured",
+		"vn.oa":             "contract pension foreign_short foreign_exempt absent allowance? changed? mixed? foreign_mixed? foreign_open? insured",
+		"vn.hi":             "contract pension foreign_short foreign_exempt elsewhere absent probation? changed? mixed? foreign_mixed? foreign_open? insured",
+		"vn.ui":             "contract foreign pension elsewhere absent allowance? changed? mixed? insured",
+		"vn.union":          "contract pension foreign_short foreign_exempt absent elsewhere? allowance? changed? mixed? foreign_mixed? foreign_open? insured",
 		"vn.pit":            "resident",
 		"vn.contract_class": "service short below_floor probation",
 	}

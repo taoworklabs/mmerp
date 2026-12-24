@@ -17,7 +17,7 @@ import (
 
 // contractFacts are those read from a contract; a policy that asks none leaves a payroll as it was
 // before there were any.
-var contractFacts = []string{"relationship", "contract_term", "contract_months", "part_time", "days_outside"}
+var contractFacts = []string{"relationship", "contract_term", "contract_months", "part_time", "days_outside", "days_off_longest", "shortest_months"}
 
 func asksContract(p *pay.Policy) bool { return slices.ContainsFunc(contractFacts, p.Asks) }
 
@@ -64,24 +64,25 @@ func state(ctx context.Context, p *pay.Policy, x *vn.PayInput, contracts []payCo
 	return nil
 }
 
-// goBy picks the contract a period goes by, the last labour contract worked under in it, or the
-// last contract of another kind without one, and says what it is. The insured pay is what it says,
-// not the one signed after it: who ends a labour contract on the 25th to work for services is
-// insured for the month.
+// goBy picks the contract a period goes by, the longest labour contract worked under in it, or the
+// last contract of another kind without one, and says what it is. The insured pay is what the last
+// labour contract says, not one signed after it: who ends a labour contract on the 25th to work for
+// services is insured for the month.
 func goBy(x *vn.PayInput, contracts []payContract, said *vn.Stated) {
 	set := func(id string, n decimal.Decimal) { said.Facts[id] = n }
-	var by *payContract
-	last := -1
+	var by, last *payContract // last is whose pay is insured
+	under, at, told := make([]*payContract, len(x.Segments)), -1, true
 	for i, s := range slices.Backward(x.Segments) {
 		c := originalAt(contracts, s.To)
-		if c == nil || by != nil && (c.Category == nil || *c.Category != "employment") {
+		if under[i] = c; c == nil {
 			continue
 		}
-		if by == nil || !labour(by) && labour(c) {
-			by, last = c, i
-		}
-		if labour(by) {
-			break
+		told = told && c.Category != nil
+		switch {
+		case last == nil || !labour(last) && labour(c):
+			by, last, at = c, c, i
+		case labour(c) && termOf(c) > termOf(by):
+			by = c
 		}
 	}
 	if by == nil {
@@ -89,31 +90,60 @@ func goBy(x *vn.PayInput, contracts []payContract, said *vn.Stated) {
 		said.Choices["relationship"], said.Choices["contract_term"] = "employment", "indefinite"
 		set("part_time", decimal.Zero)
 		set("days_outside", x.UnpaidDays)
+		set("days_off_longest", x.UnpaidDays)
+		set("shortest_months", decimal.NewFromInt(endless))
 		return
 	}
-	x.InsuredTerms = x.Segments[last].Terms
-	under := decimal.Zero
-	for _, s := range x.Segments {
-		if c := originalAt(contracts, s.To); c != nil && deref(c.Category) == deref(by.Category) {
-			under = under.Add(s.PaidDays)
+	x.InsuredTerms = x.Segments[at].Terms
+	kind, longest, shortest := decimal.Zero, decimal.Zero, termOf(by)
+	for i, c := range under {
+		if c == nil || labour(c) != labour(by) || !labour(c) && *c.Category != *by.Category {
+			continue
 		}
+		kind = kind.Add(x.Segments[i].PaidDays)
+		if termOf(c) >= termOf(by) {
+			longest = longest.Add(x.Segments[i].PaidDays)
+		}
+		shortest = min(shortest, termOf(c))
 	}
-	set("days_outside", decimal.NewFromInt(int64(x.StandardDays)).Sub(under))
-	if by.Category != nil {
+	standard := decimal.NewFromInt(int64(x.StandardDays))
+	set("days_outside", standard.Sub(kind))
+	set("days_off_longest", standard.Sub(longest))
+	set("shortest_months", decimal.NewFromInt(int64(shortest)))
+	// One contract of a kind nobody stated leaves open which of them count.
+	if told {
 		said.Choices["relationship"] = *by.Category
 	}
 	if said.Choices["contract_term"] = "indefinite"; by.End != nil {
 		said.Choices["contract_term"] = "fixed"
-		set("contract_months", decimal.NewFromInt(int64(monthsWorked(by.Start, *by.End))))
+		set("contract_months", decimal.NewFromInt(int64(termOf(by))))
 	}
-	// An appendix may change the hours; one that does not say leaves them.
-	part := by.PartTime
-	if c := termsAt(contracts, x.Segments[last].To); c != nil && c.PartTime != nil {
-		part = c.PartTime
-	}
-	if part != nil {
+	if part := partTimeAt(contracts, last, x.Segments[at].To); part != nil {
 		set("part_time", decimal.NewFromInt(int64(boolIndex(*part))))
 	}
+}
+
+// endless is the term, in months, of a contract without an end.
+const endless = 1200
+
+// termOf is a contract's term in full months.
+func termOf(c *payContract) int {
+	if c.End == nil {
+		return endless
+	}
+	return monthsWorked(c.Start, *c.End)
+}
+
+// partTimeAt is what a contract says of the hours on a day: as its last appendix to say so left
+// them, else its own.
+func partTimeAt(contracts []payContract, original *payContract, day string) *bool {
+	out := original.PartTime
+	for _, c := range contracts { // by start
+		if !c.Original && c.Parent == original.ID && c.Start <= day && c.PartTime != nil {
+			out = c.PartTime
+		}
+	}
+	return out
 }
 
 // labour tells a labour contract; one whose kind nobody stated counts as one, on trial.

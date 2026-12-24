@@ -32,17 +32,18 @@ test('tax and insurance statements: stated, stated again, kept, and refused from
     await form.getByRole('combobox', { name: /^Giá trị/ }).click()
     await page.getByRole('option', { name: option, exact: true }).click()
   }
+  const receiving = 'Đang hưởng lương hưu, trợ cấp mất sức lao động, hoặc trợ cấp BHXH của cán bộ xã đã nghỉ'
   await row.getByRole('button', { name: /^Lương hưu/ }).click()
-  await pick('Đang hưởng')
+  await pick(receiving)
   await form.getByRole('textbox', { name: /^Căn cứ/ }).fill('Quyết định 77')
   await form.getByRole('button', { name: 'Lưu khai báo' }).click()
   await expect(form).toBeHidden()
-  await expect(row).toContainText('Đang hưởng')
+  await expect(row).toContainText(receiving)
   await expect(row).toContainText('Quyết định 77')
 
   // Someone states it while the form is open: the form says so and the other statement stays.
   await row.getByRole('button', { name: /^Lương hưu/ }).click()
-  await expect(form.getByText('01/2026: Đang hưởng · Quyết định 77')).toBeVisible()
+  await expect(form.getByText(`01/2026: ${receiving} · Quyết định 77`)).toBeVisible()
   const read = await (await api.get(`/api/hrm/employees/${emp}/facts`)).json()
   const pension = read.facts.find((f: { key: string }) => f.key === 'vn.pension')
   await ok(api.post(`/api/hrm/employees/${emp}/facts`, { data: { key: 'vn.pension', value: 'none', from_month: '2026-03', replaces: pension.last } }))

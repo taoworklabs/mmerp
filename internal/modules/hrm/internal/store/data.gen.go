@@ -111,6 +111,7 @@ var ReplacePolicyChange = data.ExecArg("hrm.ReplacePolicyChange", newQ, (*Querie
 var DecidePolicyChange = data.ExecArg("hrm.DecidePolicyChange", newQ, (*Queries).DecidePolicyChange)
 var DeferPolicyChange = data.ExecArg("hrm.DeferPolicyChange", newQ, (*Queries).DeferPolicyChange)
 var PolicyInForce = data.One("hrm.PolicyInForce", newQ, (*Queries).PolicyInForce)
+var AnyPostedPayroll = data.One("hrm.AnyPostedPayroll", newQ, (*Queries).AnyPostedPayroll)
 var PolicyDeferral = data.OneArg("hrm.PolicyDeferral", newQ, (*Queries).PolicyDeferral)
 var InstallPolicyBundle = data.OneArg("hrm.InstallPolicyBundle", newQ, (*Queries).InstallPolicyBundle)
 var ReviewPolicyBundle = data.ExecArg("hrm.ReviewPolicyBundle", newQ, (*Queries).ReviewPolicyBundle)

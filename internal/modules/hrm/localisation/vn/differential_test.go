@@ -79,7 +79,7 @@ func text(t *testing.T, v any) string {
 
 // ordinary has someone work under an open-ended labour contract, with nothing stated.
 func ordinary(x vn.PayInput) vn.PayInput {
-	x.Stated = &vn.Stated{Facts: map[string]decimal.Decimal{"part_time": decimal.Zero, "days_outside": x.UnpaidDays},
+	x.Stated = &vn.Stated{Facts: map[string]decimal.Decimal{"part_time": decimal.Zero, "days_outside": x.UnpaidDays, "days_off_longest": x.UnpaidDays, "shortest_months": decimal.NewFromInt(1200)},
 		Choices: map[string]string{"relationship": "employment", "contract_term": "indefinite"}}
 	return x
 }

@@ -56,7 +56,7 @@ func calc(t *testing.T, p *pay.Policy, mode platform.Rounding, in []vn.PayInput)
 func full(salary int64, paid string) vn.PayInput {
 	terms := ContractTerms{Salary: salary}
 	return vn.PayInput{StandardDays: 22, Segments: []vn.PaySegment{{From: "2026-04-01", To: "2026-04-30", Terms: terms, PaidDays: dec(paid)}},
-		InsuredTerms: terms, UnpaidDays: dec("22").Sub(dec(paid)), Stated: &vn.Stated{Facts: map[string]decimal.Decimal{"part_time": decimal.Zero, "days_outside": decimal.Zero},
+		InsuredTerms: terms, UnpaidDays: dec("22").Sub(dec(paid)), Stated: &vn.Stated{Facts: map[string]decimal.Decimal{"part_time": decimal.Zero, "days_outside": decimal.Zero, "days_off_longest": decimal.Zero, "shortest_months": decimal.NewFromInt(1200)},
 			Choices: map[string]string{"relationship": "employment", "contract_term": "indefinite"}}}
 }
 

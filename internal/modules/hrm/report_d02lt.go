@@ -93,7 +93,17 @@ func (s *Service) exportD02LT(ctx context.Context, params json.RawMessage) (data
 		case pb > 0 && cb == 0:
 			r.kind, r.terms, r.insured, r.effective = 1, pl.Input.InsuredTerms, pb, month
 			r.fixed = fixedOn(contracts, e.ID, month.AddDate(0, 0, -1))
+			d := cl.of(vn.SocialInsurance)
+			// On the payroll and out of the fund: that is why, though they leave later in the month.
+			left := inCur && d != nil && (d.Coverage == pay.NotCovered || d.Coverage == pay.CoveredElsewhere) &&
+				(!e.TerminationDate.Valid || !e.TerminationDate.Time.Before(month))
 			switch {
+			case left:
+				r.label, r.note = "Giảm lao động", why.why(*d)
+				// Another contract is why from its start; what they stated, from the month.
+				if from := lastContract(contracts, e.ID, month, monthEnd); !why.personal(*d) && from.After(month) {
+					r.effective = from
+				}
 			case e.TerminationDate.Valid && !e.TerminationDate.Time.Before(month.AddDate(0, -1, 0)) && !e.TerminationDate.Time.After(monthEnd):
 				r.label, r.effective = "Giảm lao động", e.TerminationDate.Time
 			case !inCur:
@@ -102,16 +112,7 @@ func (s *Service) exportD02LT(ctx context.Context, params json.RawMessage) (data
 					r.effective = c.EndDate.Time
 				}
 			default:
-				d := cl.of(vn.SocialInsurance)
-				if d == nil || d.Coverage == pay.Suspended {
-					r.label, r.to = "Nghỉ không lương, ốm đau từ 14 ngày", true
-					break
-				}
-				// Still working, no longer insured here.
-				r.label, r.note = "Giảm lao động", why.why(*d)
-				if c, ok := contractOn(contracts, e.ID, monthEnd); ok && c.StartDate.Time.After(month) {
-					r.effective = c.StartDate.Time
-				}
+				r.label, r.to = "Nghỉ không lương, ốm đau từ 14 ngày", true
 			}
 		case pb > 0 && cb > 0 && pb != cb:
 			r.kind, r.terms, r.insured, r.label = 2, cl.Input.InsuredTerms, cb, "Điều chỉnh tiền lương"
@@ -213,6 +214,17 @@ func contractOn(cs []store.ReportContractsRow, emp int64, date time.Time) (store
 	return out, found
 }
 
+// lastContract is the start of emp's last original contract in force in a month, zero without one.
+func lastContract(cs []store.ReportContractsRow, emp int64, start, end time.Time) time.Time {
+	var out time.Time
+	for _, c := range cs {
+		if c.EmployeeID == emp && !c.ParentID.Valid && !c.StartDate.Time.After(end) && (!c.EndDate.Valid || !c.EndDate.Time.Before(start)) {
+			out = c.StartDate.Time
+		}
+	}
+	return out
+}
+
 func fixedOn(cs []store.ReportContractsRow, emp int64, date time.Time) *bool {
 	if c, ok := contractOn(cs, emp, date); ok {
 		return &c.FixedTerm
@@ -221,11 +233,15 @@ func fixedOn(cs []store.ReportContractsRow, emp int64, date time.Time) *bool {
 }
 
 // joined is when an employee new to the legal entity starts: the later of the hire date and
-// the start of their first insured contract with it in force in the month.
+// the start of their first insured contract with it in force in the month, which one under a month
+// is not.
 func joined(cs []store.ReportContractsRow, e store.ReportEmployeesRow, start, end time.Time) time.Time {
 	out := e.HireDate.Time
 	for _, c := range cs {
 		if c.EmployeeID == e.ID && !c.ParentID.Valid && (!c.Category.Valid || c.Category.String == "employment") && !c.StartDate.Time.After(end) && (!c.EndDate.Valid || !c.EndDate.Time.Before(start)) {
+			if c.EndDate.Valid && monthsWorked(c.StartDate.Time.Format(time.DateOnly), c.EndDate.Time.Format(time.DateOnly)) < 1 {
+				continue
+			}
 			if c.StartDate.Time.After(out) {
 				out = c.StartDate.Time
 			}

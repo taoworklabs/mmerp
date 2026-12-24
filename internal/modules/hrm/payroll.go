@@ -26,9 +26,9 @@ import (
 )
 
 var (
-	// Amounts rest on what nobody stated; params: count, of employees.
+	// Amounts rest on what nobody stated.
 	ErrAssumptionsUnconfirmed = &platform.Error{Status: http.StatusConflict, Code: "assumptions_unconfirmed"}
-	// Amounts rest on a rule the law leaves open; params: count, of employees.
+	// Amounts rest on a rule the law leaves open.
 	ErrPolicyUnsettled = &platform.Error{Status: http.StatusConflict, Code: "policy_unsettled"}
 )
 
@@ -290,34 +290,28 @@ func (s *Service) payrollBeforeSubmit(ctx context.Context, d record.Doc) error {
 }
 
 // requireSettled refuses a payroll whose amounts rest on something nobody stated, or on a rule the
-// law leaves open: they were computed on trial, to be seen, not paid.
+// law leaves open: they were computed on trial, to be seen, not paid. How many people is for the
+// payroll itself to say, to whom it may.
 func requireSettled(ctx context.Context, id int64) error {
 	rows, err := store.PayrollLines.Run(ctx, id)
 	if err != nil {
 		return err
 	}
-	facts, law := 0, 0
+	law := false
 	for _, r := range rows {
 		l, err := openLine(ctx, r.Data)
 		if err != nil {
 			return err
 		}
-		open := l.open()
-		if slices.ContainsFunc(open, func(k string) bool { return !strings.Contains(k, "/") }) {
-			facts++
-		}
-		if slices.ContainsFunc(open, func(k string) bool { return strings.Contains(k, "/") }) {
-			law++
+		for _, key := range l.open() {
+			if !strings.Contains(key, "/") {
+				return ErrAssumptionsUnconfirmed
+			}
+			law = true
 		}
 	}
-	refuse := func(e *platform.Error, n int) error {
-		return &platform.Error{Status: e.Status, Code: e.Code, Params: map[string]any{"count": n}}
-	}
-	switch {
-	case facts > 0:
-		return refuse(ErrAssumptionsUnconfirmed, facts)
-	case law > 0:
-		return refuse(ErrPolicyUnsettled, law)
+	if law {
+		return ErrPolicyUnsettled
 	}
 	return nil
 }
@@ -899,10 +893,6 @@ func (s *Service) exportPayroll(ctx context.Context, params json.RawMessage) (da
 	if err != nil {
 		return dataio.Sheet{}, err
 	}
-	sensitive, err := s.allowed(ctx, PermSensitive, p.LegalEntityID)
-	if err != nil {
-		return dataio.Sheet{}, err
-	}
 	totals, err := payrollTotals(ctx, lines)
 	if err != nil {
 		return dataio.Sheet{}, err
@@ -913,14 +903,15 @@ func (s *Service) exportPayroll(ctx context.Context, params json.RawMessage) (da
 	}
 	titles, cells := exportColumns(payColumns(names, loc, amountsOf(totals)...), tr)
 	header := append([]string{tr("code", nil), tr("name", nil), tr("org_unit", nil), tr("standard_days", nil), tr("paid_days", nil), tr("overtime_hours", nil)}, titles...)
-	// A column of its own for contributions not simply paid, when anyone has one.
-	explained := slices.ContainsFunc(read, func(l payrollLine) bool { return len(why.coverage(l, sensitive)) > 0 })
+	// A column of its own for contributions not simply paid, when anyone has one. A file goes from
+	// hand to hand: it never tells what an employee stated, whoever made it.
+	explained := slices.ContainsFunc(read, func(l payrollLine) bool { return len(why.coverage(l, false)) > 0 })
 	if explained {
 		header = append(header, tr("coverage", nil))
 	}
 	note := func(l payrollLine) string {
 		var out []string
-		for _, c := range why.coverage(l, sensitive) {
+		for _, c := range why.coverage(l, false) {
 			s := c.Name + ": " + tr("coverage."+c.Coverage, nil)
 			if c.Open {
 				s = c.Name + ": " + tr("coverage.open", nil)

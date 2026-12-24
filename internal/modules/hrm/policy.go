@@ -73,9 +73,16 @@ func (s *Service) readPolicy(ctx context.Context) (policyRules, error) {
 		return r, err
 	}
 	row, err := store.PolicyInForce.Run(ctx)
+	before := len(r.own) > 0
+	if errors.Is(err, pgx.ErrNoRows) && !before {
+		var failed error
+		if before, failed = store.AnyPostedPayroll.Run(ctx); failed != nil {
+			return r, failed
+		}
+	}
 	switch {
-	case errors.Is(err, pgx.ErrNoRows) && len(r.own) > 0:
-		// Values from before there were bundles: what they were set over is what they go with.
+	case errors.Is(err, pgx.ErrNoRows) && before:
+		// Payrolls or values from before there were bundles: they go on with the rules they had.
 		if r.bundle, err = vn.Seeded(); err != nil {
 			return r, err
 		}

@@ -92,6 +92,8 @@ func insuranceCases() []insuranceCase {
 		{code: "N08", what: "contract for services, foreigner, drawing a pension, insured elsewhere", jobs: []job{{kind: "service", start: june, end: yearEnd}},
 			facts: foreigner(elsewhere, "1", pensioner, "receiving"), want: "- - - - -"},
 		{code: "N09", what: "foreigner, part time below the floor", jobs: []job{{kind: "employment", start: june, end: yearEnd, salary: 2_000_000, partTime: new(true)}}, facts: foreigner(), want: "- - - - -", inLieu: true},
+		// Nothing is paid whichever case it is: it need not be stated.
+		{code: "N11", what: "foreigner of an unstated case, absent", facts: map[string]string{"vn.nationality": "foreign"}, days: few, want: "0 0 0 - 0", inLieu: true},
 		{code: "N10", what: "entitled to a pension, insured elsewhere", facts: map[string]string{pensioner: "eligible", elsewhere: "1"}, want: "e + e - ?", inLieu: true},
 
 		{code: "P01", what: "from probation to a labour contract, 10 days in", want: "+ + + + +",
@@ -100,6 +102,16 @@ func insuranceCases() []insuranceCase {
 			jobs: []job{{kind: "probation", start: june, end: "2026-06-21"}, {kind: "employment", start: "2026-06-22", end: yearEnd}}},
 		{code: "P03", what: "from a labour contract to one for services", want: "+ + + + +",
 			jobs: []job{{kind: "employment", start: "2026-05-04", end: "2026-06-21"}, {kind: "service", start: "2026-06-22", end: yearEnd}}},
+		{code: "P04", what: "two weeks more after a labour contract, 14 days in", want: "+ + + + +",
+			jobs: []job{{kind: "employment", start: "2026-05-04", end: "2026-06-18"}, {kind: "employment", start: "2026-06-19", end: "2026-07-02"}}},
+		{code: "P05", what: "three weeks more after a labour contract, 8 days in", want: "? ? ? ? ?",
+			jobs: []job{{kind: "employment", start: "2026-05-04", end: "2026-06-10"}, {kind: "employment", start: "2026-06-11", end: juneEnd}}},
+		{code: "P06", what: "a labour contract after one under a month, 15 days in", want: "? ? ? ? ?",
+			jobs: []job{{kind: "employment", start: june, end: "2026-06-21"}, {kind: "employment", start: "2026-06-22", end: yearEnd}}},
+		{code: "P07", what: "a labour contract renewed for longer, 15 days in", want: "+ + + + +",
+			jobs: []job{{kind: "employment", start: "2026-05-04", end: "2026-06-21"}, {kind: "employment", start: "2026-06-22", end: yearEnd}}},
+		{code: "P08", what: "foreigner renewed for 6 months, 8 days in", facts: foreigner(), want: "? ? ? - ?", inLieu: true,
+			jobs: []job{{kind: "employment", start: "2025-06-11", end: "2026-06-10"}, {kind: "employment", start: "2026-06-11", end: "2026-12-10"}}},
 	}
 }
 
@@ -270,7 +282,7 @@ func TestInsuranceMatrix(t *testing.T) {
 				t.Errorf("%s: %s, want %s (%+v)", schemesOf, got, c.want, l.Coverage)
 			}
 			for _, id := range []string{vn.SocialInsurance, vn.AccidentInsurance, vn.HealthInsurance, vn.UnemploymentInsurance, vn.UnionFee} {
-				own, employer := l.PayrollLine.Of(id, pay.ContributionItem), l.PayrollLine.Of(id, pay.EmployerItem)
+				own, employer := l.Of(id, pay.ContributionItem), l.Of(id, pay.EmployerItem)
 				if own != w.employee[id] || employer != w.employer[id] {
 					t.Errorf("%s: employee %d, employer %d, want %d and %d", id, own, employer, w.employee[id], w.employer[id])
 				}
@@ -297,11 +309,7 @@ func TestInsuranceMatrix(t *testing.T) {
 	}
 
 	// What the law leaves open is computed to be seen, never to be paid.
-	err := f.send(f.waiting)
-	wantErr(t, err, "policy_unsettled")
-	if n := errParams(err)["count"]; n != len(f.open) {
-		t.Errorf("%v people unsettled, want %d", n, len(f.open))
-	}
+	wantErr(t, f.send(f.waiting), "policy_unsettled")
 	items := map[string][]string{}
 	for _, i := range f.payrollDoc(f.waiting).OpenItems {
 		if i.Kind != "law" || i.Note == nil || i.Case == nil || i.Employees == nil || *i.Employees != len(i.People) {
@@ -368,6 +376,12 @@ func (f *matrixFixture) blind() context.Context { return f.ctxFor("blind", "payr
 func TestInsuranceKeepsStatements(t *testing.T) {
 	f := newMatrixFixture(t)
 	blind := f.blind()
+	// Nor does the file, whoever made it.
+	for _, r := range f.exportedPayroll(f.first) {
+		if text := strings.Join(r, " "); strings.Contains(text, "lương hưu") || strings.Contains(text, "công ty khác") || strings.Contains(text, "cơ quan BHXH") {
+			t.Errorf("the export tells: %s", text)
+		}
+	}
 	for _, id := range []int64{f.first, f.waiting} {
 		p, err := f.hrm.Payroll(blind, id)
 		f.check(err)

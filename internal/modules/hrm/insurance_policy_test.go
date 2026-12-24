@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
@@ -36,11 +37,7 @@ func TestInsuranceContractUndeclared(t *testing.T) {
 	if got := f.coverage(id, f.emp); got != "? ? ? ? ?" || f.lines(id)[0].SocialInsurance != 1_760_000 {
 		t.Errorf("%s, %d", got, f.lines(id)[0].SocialInsurance)
 	}
-	err := f.send(id)
-	wantErr(t, err, "assumptions_unconfirmed")
-	if n := errParams(err)["count"]; n != 1 {
-		t.Errorf("%v people", n)
-	}
+	wantErr(t, f.send(id), "assumptions_unconfirmed")
 	in := hrm.ContractTypeInput{Name: "Xác định thời hạn", FixedTerm: true, Active: true, Category: "probation"}
 	must(t)(f.hrm.SaveContractType(f.hr, f.fixed, in))
 	wantErr(t, f.send(id), "payroll_sources_changed")
@@ -56,6 +53,48 @@ func TestInsuranceContractUndeclared(t *testing.T) {
 		t.Errorf("still waits for %q", got)
 	}
 	f.check(f.send(id))
+}
+
+// A contract nobody said the nature of keeps a month open, whatever contract follows it in there.
+func TestInsuranceUndeclaredThenAnother(t *testing.T) {
+	for _, next := range []string{"service", "employment"} {
+		t.Run(next, func(t *testing.T) {
+			f := newPayrollFixture(t)
+			f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-04-20")
+			f.exec(`UPDATE hrm.contract_types SET category = NULL WHERE id = $1`, f.fixed)
+			kind := must(t)(f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "Loại sau", FixedTerm: true, Active: true, Category: next}))
+			end := "2026-12-31"
+			c := must(t)(f.hrm.CreateContract(f.pay, hrm.NewContract{EmployeeID: f.emp, ContractFields: hrm.ContractFields{ContractTypeID: kind, StartDate: "2026-04-21", EndDate: &end,
+				Terms: hrm.ContractTerms{Salary: 22_000_000, Lines: []hrm.ContractLine{}}}}))
+			f.post(record.Ref{Type: "hrm.contract", ID: c}, 1)
+			f.timesheet(f.a, "2026-04", map[int64][]string{f.emp: full("2026-04")})
+			id := f.payroll("2026-04")
+			if got := f.opens(id); got != "fact relationship 1" {
+				t.Errorf("waits for %q", got)
+			}
+			if got := f.lines(id)[0].SocialInsurance; got != 1_760_000 {
+				t.Errorf("computed on trial: %d", got)
+			}
+			wantErr(t, f.send(id), "assumptions_unconfirmed")
+		})
+	}
+}
+
+// An appendix that says nothing of the hours leaves them as the one before it did.
+func TestInsurancePartTimeByAppendix(t *testing.T) {
+	f := newPayrollFixture(t)
+	f.contract(f.emp, sample{salary: 2_000_000}, "2026-01-01", "2026-12-31")
+	var parent int64
+	f.check(f.system.QueryRow(f.admin, `SELECT id FROM hrm.contracts WHERE employee_id = $1`, f.emp).Scan(&parent))
+	for _, a := range []hrm.ContractFields{{StartDate: "2026-02-01", PartTime: new(true)}, {StartDate: "2026-03-01"}} {
+		a.Terms = hrm.ContractTerms{Salary: 2_100_000, Lines: []hrm.ContractLine{}}
+		c := must(t)(f.hrm.CreateContract(f.pay, hrm.NewContract{EmployeeID: f.emp, ParentID: &parent, ContractFields: a}))
+		f.post(record.Ref{Type: "hrm.contract", ID: c}, 1)
+	}
+	f.timesheet(f.a, "2026-04", map[int64][]string{f.emp: full("2026-04")})
+	if got := f.coverage(f.payroll("2026-04"), f.emp); got != "- - - - -" {
+		t.Errorf("part time below the floor: %s", got)
+	}
 }
 
 // What an employee states changes the payroll it counts for, and no other.
@@ -107,15 +146,31 @@ func TestD02LTNoLongerInsured(t *testing.T) {
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	old := f.hire("OLD", f.a, "2026-01-05", 15_000_000)
-	f.close(f.c, "2026-05", map[int64]map[int64][]string{f.a: {f.emp: full("2026-05"), old: full("2026-05")}})
+	leaver := f.hire("BYE", f.a, "2026-01-05", 15_000_000)
+	f.close(f.c, "2026-05", map[int64]map[int64][]string{f.a: {f.emp: full("2026-05"), old: full("2026-05"), leaver: full("2026-05")}})
 	f.check(f.state(old, "vn.pension", "receiving", "2026-06"))
-	f.close(f.c, "2026-06", map[int64]map[int64][]string{f.a: {f.emp: full("2026-06"), old: full("2026-06")}})
+	f.appendix(old, "2026-06-15", 16_000_000) // which is not why
+	f.check(f.state(leaver, "vn.pension", "receiving", "2026-06"))
+	f.terminate(leaver, "2026-06-19", "mutual_agreement", 0)
+	// Two weeks first, which nobody is insured for.
+	e := employee("NEW", f.a)
+	e.HireDate = "2026-06-01"
+	joiner := must(t)(f.hrm.CreateEmployee(f.hr, e))
+	f.contract(joiner, sample{salary: 15_000_000}, "2026-06-01", "2026-06-14")
+	f.contract(joiner, sample{salary: 15_000_000}, "2026-06-15", "2027-06-14")
+	f.close(f.c, "2026-06", map[int64]map[int64][]string{f.a: {f.emp: full("2026-06"), old: full("2026-06"), leaver: workdays("2026-06-01", "2026-06-19"), joiner: full("2026-06")}})
 	rows, _ := f.exportReport(f.rep, "hrm.report.d02lt", `{"legal_entity_id":`+itoa(f.c)+`,"month":"2026-06"}`)
 	r := rowOf(t, rows, dName, "Nhân viên OLD")
 	wantCells(t, r, map[int]string{dKind: "Giảm lao động", dEff: "01/06/2026", dTo: ""})
-	if !strings.Contains(r[dNote], "lương hưu") || len(rows) != 2 {
+	if !strings.Contains(r[dNote], "lương hưu") || len(rows) != 4 {
 		t.Errorf("rows %v", rows)
 	}
+	r = rowOf(t, rows, dName, "Nhân viên BYE")
+	wantCells(t, r, map[int]string{dKind: "Giảm lao động", dEff: "01/06/2026"})
+	if !strings.Contains(r[dNote], "lương hưu") {
+		t.Errorf("leaves the company after the fund: %v", r)
+	}
+	wantCells(t, rowOf(t, rows, dName, "Nhân viên NEW"), map[int]string{dKind: "Tăng lao động", dEff: "15/06/2026"})
 }
 
 // An installation keeps the rules it approved: the same amounts and no stale payroll, until it
@@ -133,7 +188,7 @@ func TestInsuranceUpgrade(t *testing.T) {
 	f.timesheet(f.a, "2026-05", map[int64][]string{f.emp: full("2026-05"), trial: full("2026-05")})
 	id := f.payroll("2026-05")
 	before := f.line(id, f.emp)
-	if got := before.PayrollLine.Of(vn.SocialInsurance, pay.EmployerItem); got != 3_850_000 || f.line(id, trial).SocialInsurance != 800_000 {
+	if got := before.Of(vn.SocialInsurance, pay.EmployerItem); got != 3_850_000 || f.line(id, trial).SocialInsurance != 800_000 {
 		t.Fatalf("17.5%% in one fund: %d", got)
 	}
 
@@ -163,11 +218,25 @@ func TestInsuranceUpgrade(t *testing.T) {
 	f.check(f.hrm.DecidePolicyUpdate(f.approver(), hrm.PolicyUpdateDecision{Digest: u.Digest, Decision: "approve"}))
 	f.check(f.payrollJob(id))
 	after := f.line(id, f.emp)
-	if after.AmountsV1 != before.AmountsV1 || after.PayrollLine.Of(vn.AccidentInsurance, pay.EmployerItem) != 110_000 {
+	if after.AmountsV1 != before.AmountsV1 || after.Of(vn.AccidentInsurance, pay.EmployerItem) != 110_000 {
 		t.Errorf("an ordinary labour contract: %+v, was %+v", after.AmountsV1, before.AmountsV1)
 	}
 	if got := f.coverage(id, trial); got != "- - ? - -" {
 		t.Errorf("probation contract: %s", got)
+	}
+}
+
+// Whoever paid salaries before there were bundles goes on with the rules those had.
+func TestInsuranceUpgradeFromBeforeBundles(t *testing.T) {
+	f := newReportFixture(t)
+	if got := f.policy(f.pay); got.Update != nil {
+		t.Fatalf("a new installation waits for %+v", got.Update)
+	}
+	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
+	f.close(f.c, "2026-04", map[int64]map[int64][]string{f.a: {f.emp: full("2026-04")}})
+	f.exec(`TRUNCATE hrm.policy_reviews, hrm.policy_bundles CASCADE`)
+	if got := f.policy(f.pay); got.Revision != "2026-12.4" || got.Update == nil {
+		t.Errorf("goes on with %s, update %v", got.Revision, got.Update)
 	}
 }
 
@@ -201,6 +270,20 @@ func TestInsuranceUpgradeWithOwnRate(t *testing.T) {
 		f.hrm.Ship(b)
 		settle(f)
 	})
+	t.Run("from a day in between", func(t *testing.T) {
+		f := payrollAprilFixture(t)
+		was, err := vn.Seeded()
+		f.check(err)
+		f.hrm.Ship(was)
+		f.change("si_employer", "2026-06-01", "0.173")
+		b, err := vn.Bundle()
+		f.check(err)
+		f.hrm.Ship(b)
+		if got := conflicts(f); got != "si_employer 2026-06-01" {
+			t.Errorf("conflicts %q", got)
+		}
+		wantErr(t, approve(f), "policy_update_conflicts")
+	})
 	// Set before there were bundles; no payroll was computed since.
 	t.Run("from before bundles", func(t *testing.T) {
 		f := payrollAprilFixture(t)
@@ -210,7 +293,7 @@ func TestInsuranceUpgradeWithOwnRate(t *testing.T) {
 		}
 		settle(f)
 		id := f.payroll("2026-04")
-		if got := f.line(id, f.emp); got.EmployerSocial != 3_806_000 || got.PayrollLine.Of(vn.AccidentInsurance, pay.EmployerItem) != 0 {
+		if got := f.line(id, f.emp); got.EmployerSocial != 3_806_000 || got.Of(vn.AccidentInsurance, pay.EmployerItem) != 0 {
 			t.Errorf("17.3%% of 22,000,000 is %d", got.EmployerSocial)
 		}
 		settle(f) // still, now that a payroll recorded the bundle
