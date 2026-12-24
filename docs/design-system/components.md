@@ -88,7 +88,7 @@ A table says a state through its definition (`defineState`, `@/shared/value`), w
 | The state | In a table, or on a line under a title | On the record's own page |
 | --- | --- | --- |
 | Asks nothing of anyone (at work, cancelled, waiting for someone else) | `DotLabel`: a dot and its name | A badge |
-| Waits for the viewer, or for someone not known | A badge; to the viewer in words of its own ("Chờ bạn duyệt") | The same |
+| Waits for the viewer, or for someone not known | A badge; to the viewer in words of its own ("Chờ bạn duyệt") | A badge; a document's says "Chờ duyệt" to everyone, whom it waits on being in the popover behind it |
 | Carries a notice the module judged (`warning`, `critical`) | The notice's own badge with an icon, first when critical; an action asked of the viewer stays beside it | Both |
 
 A document's list takes its status column from `useStatusColumn(docType)` (`shared/document`); a type whose posted documents go further (a quotation ordered) builds its own from `documentLooks` and `documentStateOf`. The approvals inbox tells whose move it is. A request to cancel leaves the document posted, so its approver sees "Chờ bạn duyệt hủy" as a notice. While the inbox is not known, a pending document keeps its badge.
