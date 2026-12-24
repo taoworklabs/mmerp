@@ -6,11 +6,14 @@ import { Link, useSearchParams } from 'react-router'
 import { api, ApiError, unwrap, type StockCardRow } from '@/shared/api/core'
 import { useRecordLinks } from '@/shared/area'
 import { useMe } from '@/shared/auth/me'
-import { errorText, formatDate, formatDecimal, formatNumber, today as todayIn } from '@/shared/i18n'
+import { errorText, formatDate, today as todayIn } from '@/shared/i18n'
+import { docNumber } from '@/shared/master'
 import { type Column } from '@/shared/ui/DataTable'
 import { DateFilter, FilterChip, RemoteFilter } from '@/shared/ui/form'
 import { ListPage } from '@/shared/ui/page'
 import { EmptyState } from '@/shared/ui/states'
+import type { Maybe } from '@/shared/ui/value'
+import { amount, code, dong, figure, valueColumn, type ValueDef } from '@/shared/value'
 import { useWarehouseOptions } from '../hooks/useStock'
 import { stockKeys, type StockCardQuery } from '../keys'
 import { docTypeLabelKey, monthToDate } from '../stock'
@@ -19,6 +22,9 @@ import { docTypeLabelKey, monthToDate } from '../stock'
 type Row = StockCardRow & { key: string; edge?: 'opening' | 'closing' }
 
 const edgeRow = (edge: 'opening' | 'closing', date: string, balance: string): Row => ({ key: edge, edge, date, balance, doc_type: '', doc_id: 0, number: '', quantity: '', value: 0 })
+
+// ofMove is a column only a move has a value in: the opening and closing balances leave it empty.
+const ofMove = <V,>(def: ValueDef<V>, value: (r: Row) => Maybe<V>): Pick<Column<Row>, 'kind' | 'render'> => ({ kind: def.kind, render: (r) => (r.edge ? '' : def.render(value(r), 'cell')) })
 
 // StockCardPage: the moves of one item in one warehouse over a period, with the running balance.
 export function StockCardPage() {
@@ -83,19 +89,19 @@ export function StockCardPage() {
         if (link)
           return (
             <Anchor render={<Link to={link} />}>
-              {r.number}
+              {docNumber.as('reference').render({ code: r.number }, 'cell')}
             </Anchor>
           )
-        if (r.doc_id) return r.number
+        if (r.doc_id) return docNumber.as('reference').render({ code: r.number }, 'cell')
         const key = docTypeLabelKey(r.doc_type)
         return key ? t(key) : r.doc_type
       },
     },
-    { key: 'lot', header: t('stock.stock_card.lot'), role: 'meta', kind: 'code', render: (r) => r.lot_code ?? '' },
-    { key: 'serial', header: t('stock.stock_card.serial'), role: 'meta', kind: 'code', render: (r) => r.serial_code ?? '' },
-    { key: 'quantity', header: t('stock.stock_card.quantity'), role: 'meta', kind: 'number', render: (r) => formatDecimal(r.quantity, 3) },
-    { key: 'value', header: t('stock.stock_card.value'), role: 'meta', kind: 'number', render: (r) => (r.edge ? '' : formatNumber(r.value)) },
-    { key: 'balance', header: t('stock.stock_card.balance'), role: 'meta', kind: 'number', strong: true, render: (r) => formatDecimal(r.balance, 3) },
+    { key: 'lot', header: t('stock.stock_card.lot'), role: 'meta', ...ofMove(code, (r) => r.lot_code ?? null) },
+    { key: 'serial', header: t('stock.stock_card.serial'), role: 'meta', ...ofMove(code, (r) => r.serial_code ?? null) },
+    { key: 'quantity', header: t('stock.stock_card.quantity'), role: 'meta', ...ofMove(figure, (r) => ({ value: r.quantity })) },
+    { key: 'value', header: t('stock.stock_card.value'), role: 'meta', ...ofMove(amount, (r) => dong(r.value)) },
+    valueColumn(figure, { key: 'balance', header: t('stock.stock_card.balance'), role: 'meta', strong: true, value: (r) => ({ value: r.balance }) }),
   ]
   const rows = card.data && [edgeRow('opening', p.from, card.data.opening), ...card.data.rows.map((r, i) => ({ ...r, key: String(i) }))]
 

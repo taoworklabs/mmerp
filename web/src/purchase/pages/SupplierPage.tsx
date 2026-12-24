@@ -7,9 +7,9 @@ import { PersonAvatar } from '@/shared/ui/avatar'
 import { loaded } from '@/shared/ui/loaded'
 import { ErrorState } from '@/shared/ui/states'
 import { RecentOrders, useSupplierOverview, useSupplierStatus, useSupplierTabs } from '../components/SupplierOverview'
-import { SupplierStatus } from '../components/SupplierStatus'
 import { useSupplier } from '../hooks/usePurchase'
 import { supplierDocType } from '../keys'
+import { supplierState } from '../values'
 
 export function SupplierPage() {
   const { t } = useTranslation()
@@ -33,7 +33,7 @@ function SupplierView({ supplier: s }: { supplier: Supplier }) {
         title={p.name}
         breadcrumbs={[{ label: t('purchase.suppliers.title'), to: '/purchase/suppliers' }]}
         leading={<PersonAvatar name={p.name} size="lg" />}
-        status={<SupplierStatus active={s.active} />}
+        status={supplierState.render(s.active, 'detail')}
         subtitle={[s.code, s.org_unit_name].join(' · ')}
         contact={{ phone: p.phone, email: p.email }}
         warning={status.error && <ErrorState message={status.error} />}

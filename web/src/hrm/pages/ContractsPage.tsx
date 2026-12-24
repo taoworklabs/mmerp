@@ -3,18 +3,21 @@ import { IconCalendarDue, IconFileCertificate } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type ContractListItem, type ContractSort } from '@/shared/api/hrm'
-import { DocumentStatus, DocumentStatusFilter, type DocStatus } from '@/shared/document'
+import { DocumentStatusFilter, useStatusColumn, type DocStatus } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
-import { type Column } from '@/shared/ui/DataTable'
+import { docNumber } from '@/shared/master'
 import { FilterChip, OrgUnitFilter, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
+import type { ListColumn } from '@/shared/ui/listView'
 import { ListPage } from '@/shared/ui/page'
 import { SidePanel, usePeek } from '@/shared/ui/SidePanel'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { valueColumn } from '@/shared/value'
 import ContractPreview from '../components/ContractPreview'
 import { useContractTypes } from '../hooks/useContract'
 import { contractDocType, hrmKeys } from '../keys'
+import { employee, employeeOf } from '../values'
 
 // Every sort the API offers; `satisfies` fails tsc if the API drops one.
 const sorts = ['-start_date', 'start_date', 'end_date', '-end_date', '-number', 'number'] as const satisfies readonly ContractSort[]
@@ -51,9 +54,10 @@ export function ContractsPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<ContractListItem>[] = [
-    { key: 'number', header: t('hrm.contract.number'), role: 'title', kind: 'code', sortable: true, render: (c) => c.number },
-    { key: 'employee', header: t('hrm.contract.employee'), role: 'meta', render: (c) => `${c.employee_code} · ${c.employee_name}` },
+  const statusColumn = useStatusColumn<ContractListItem>(contractDocType)
+  const columns: ListColumn<ContractListItem>[] = [
+    valueColumn(docNumber.as('primary'), { key: 'number', header: t('hrm.contract.number'), role: 'title', sortable: true, value: (c) => ({ id: c.id, code: c.number }) }),
+    valueColumn(employee.as('reference'), { key: 'employee', header: t('hrm.contract.employee'), role: 'meta', value: employeeOf }),
     {
       key: 'kind',
       header: t('hrm.contract.kind'),
@@ -69,7 +73,7 @@ export function ContractsPage() {
       sortable: true,
       render: (c) => (c.parent_id ? '' : c.end_date ? formatDate(c.end_date) : t('hrm.contract.no_end')),
     },
-    { key: 'status', header: t('hrm.contract.status'), role: 'status', kind: 'status', render: (c) => <DocumentStatus docType={contractDocType} status={c.status} /> },
+    statusColumn,
   ]
   const view = useListView('hrm.contracts', columns)
   const open = list.data?.items.find((c) => String(c.id) === peek.id)

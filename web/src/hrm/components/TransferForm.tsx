@@ -4,9 +4,11 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Transfer, type TransferFields, type WorkHistoryItem } from '@/shared/api/hrm'
 import { useDocumentMutation } from '@/shared/document'
+import { orgUnit } from '@/shared/master'
 import { DateField, Form, FormActions, FormSection, OrgUnitField, ReadValue, SelectField, TextField, type ErrorFields } from '@/shared/ui/form'
 import { useJobTitles } from '../hooks/useJobTitles'
 import { transferDocType } from '../keys'
+import { employee } from '../values'
 import { EmployeeField } from './EmployeeField'
 
 // Pickers hold ids as strings.
@@ -86,15 +88,17 @@ export function TransferForm({ doc, employeeId, from, onCreated }: Props) {
   return (
     <Form form={form} onSubmit={save} errorFields={errorFields}>
       <FormSection title={t('hrm.transfer.section_previous')} icon={IconBriefcase}>
-        <ReadValue label={t('hrm.transfer.org_unit')}>{previous?.org_unit_name}</ReadValue>
+        <ReadValue label={t('hrm.transfer.org_unit')}>{previous && orgUnit.as('reference').render({ name: previous.org_unit_name }, 'detail')}</ReadValue>
         <ReadValue label={t('hrm.transfer.job_title')}>{previous?.job_title_name}</ReadValue>
-        <ReadValue label={t('hrm.transfer.manager')}>{previous?.manager_name}</ReadValue>
+        <ReadValue label={t('hrm.transfer.manager')}>
+          {previous?.manager_name && employee.as('reference').render({ name: previous.manager_name, code: previous.manager_code }, 'detail')}
+        </ReadValue>
       </FormSection>
       <FormSection title={t('hrm.transfer.section')} description={ro ? undefined : t('hrm.transfer.section_hint')} icon={IconArrowsExchange}>
         <DateField name="effective_date" label={t('hrm.transfer.date')} description={ro ? undefined : t('hrm.transfer.date_hint')} required readOnly={ro} />
         {ro ? (
           // The unit may be outside those the user can pick, so its name is the document's.
-          <ReadValue label={t('hrm.transfer.org_unit')}>{next?.org_unit_name}</ReadValue>
+          <ReadValue label={t('hrm.transfer.org_unit')}>{next && orgUnit.as('reference').render({ name: next.org_unit_name }, 'detail')}</ReadValue>
         ) : (
           <OrgUnitField name="org_unit_id" label={t('hrm.transfer.org_unit')} product="hrm" permission="hrm.transfer.edit" required />
         )}

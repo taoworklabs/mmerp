@@ -115,7 +115,7 @@ export const WithBadge: Story = {
     icon: <IconUser size={16} stroke={1.5} aria-hidden />,
     badge: (
       <Badge tone="danger" aria-label="2 trường còn lỗi">
-        2
+        {2}
       </Badge>
     ),
     children: (

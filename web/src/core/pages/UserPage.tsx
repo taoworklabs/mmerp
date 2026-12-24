@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { api, ApiError, unwrap, type Grant, type User } from '@/shared/api/core'
 import { DetailView, FieldEditProvider, FieldGroups, useStatusChange } from '@/shared/detail'
+import { orgUnit } from '@/shared/master'
 import { PersonAvatar } from '@/shared/ui/avatar'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { Form, FormActions, OrgUnitField, PasswordField, SelectField, passwordErrorText } from '@/shared/ui/form'
@@ -19,10 +20,11 @@ import { loaded } from '@/shared/ui/loaded'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { icon } from '@/shared/ui/theme'
 import { useAction } from '@/shared/ui/useAction'
+import { valueColumn } from '@/shared/value'
 import { coreKeys } from '../keys'
 import { useUserGroups, type UserEdit } from '../components/userFields'
 import { PasswordRules } from '../components/PasswordRules'
-import { UserBadges } from '../components/UserBadges'
+import { userState, userStateOf } from '../values'
 
 export function UserPage() {
   const { t } = useTranslation()
@@ -72,7 +74,7 @@ function UserView({ user: u }: { user: User }) {
         title={u.name}
         subtitle={u.login}
         leading={<PersonAvatar name={u.name} size="lg" />}
-        status={<UserBadges user={u} />}
+        status={userState.render(userStateOf(u), 'detail')}
         breadcrumbs={[{ label: t('core.user.title'), to: '/admin/users' }]}
         warning={status.error && <ErrorState message={status.error} />}
         actions={
@@ -158,7 +160,7 @@ function RolesTab({ userId, root }: { userId: number; root: boolean }) {
 
   const columns: Column<Grant>[] = [
     { key: 'role', header: t('core.user.role'), role: 'title', render: (g) => roleLabel(t, g.product, g.role) },
-    { key: 'unit', header: t('core.user.org_unit'), role: 'meta', render: (g) => g.org_unit_name ?? t('core.user.tenant_wide') },
+    valueColumn(orgUnit.as('reference'), { key: 'unit', header: t('core.user.org_unit'), role: 'meta', value: (g) => ({ name: g.org_unit_name ?? t('core.user.tenant_wide') }) }),
   ]
 
   const body = (

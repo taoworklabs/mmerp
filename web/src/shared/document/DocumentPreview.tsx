@@ -2,12 +2,13 @@ import { FieldList, Stack } from '@mmerp/ui'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { ContentSkeleton, ErrorState } from '@/shared/ui/states'
-import { DocumentStatus, type DocStatus } from './DocumentStatus'
+import type { DocStatus } from './DocumentStatus'
+import { DocumentState } from './statusColumn'
 
 // A label–value row, or a falsy value for one the document leaves out.
-export type PreviewRow = [string, string] | false | null | undefined | ''
+export type PreviewRow = [string, ReactNode] | false | null | undefined | ''
 
-export const previewRows = (rows: PreviewRow[]): [string, string][] => rows.filter((r): r is [string, string] => !!r)
+export const previewRows = (rows: PreviewRow[]): [string, ReactNode][] => rows.filter((r): r is [string, ReactNode] => !!r)
 
 type Props<T> = {
   docType: string
@@ -20,13 +21,13 @@ type Props<T> = {
 // DocumentPreview is the read-only view of a document in the approval inbox and side panels:
 // its status, then its rows. An area's preview loads outside its screens, so its strings live
 // in the area's meta translations.
-export function DocumentPreview<T extends { status: DocStatus }>({ docType, query, rows, notice }: Props<T>) {
+export function DocumentPreview<T extends { id: number; status: DocStatus }>({ docType, query, rows, notice }: Props<T>) {
   if (query.isPending) return <ContentSkeleton />
   if (query.isError) return <ErrorState queries={[query]} />
   const d = query.data
   return (
     <Stack gap="sm">
-      <DocumentStatus docType={docType} status={d.status} />
+      <DocumentState docType={docType} doc={d} place="detail" />
       {notice?.(d)}
       <FieldList rows={previewRows(rows(d))} />
     </Stack>

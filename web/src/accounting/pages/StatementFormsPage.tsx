@@ -13,6 +13,7 @@ import { useConfirm } from '@/shared/ui/confirm'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { icon } from '@/shared/ui/theme'
+import { code, valueColumn } from '@/shared/value'
 import { asList } from '../hooks/useAccounting'
 import { accountingKeys, type StatementFormName } from '../keys'
 
@@ -31,7 +32,7 @@ export function StatementFormsPage() {
     queryFn: async () => (await unwrap(api.GET('/accounting/statement-forms/{form}', { params: { path: { form } } }))).rows,
   })
   const columns: Column<StatementRow>[] = [
-    { key: 'code', header: t('accounting.statement.code'), role: 'title', kind: 'code', render: (r) => r.code },
+    valueColumn(code, { key: 'code', header: t('accounting.statement.code'), role: 'title', value: (r) => r.code }),
     { key: 'label', header: t('accounting.statement.label'), role: 'meta', render: (r) => r.label },
     { key: 'formula', header: t('accounting.statement_form.formula'), role: 'meta', kind: 'code', render: (r) => r.formula },
   ]

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { DocumentPreview } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
+import { warehouse } from '@/shared/master'
 import { useAdjustment } from '../hooks/useStock'
 import { adjustmentDocType } from '../keys'
 
@@ -13,7 +14,7 @@ export default function AdjustmentPreview({ id }: { id: number }) {
       docType={adjustmentDocType}
       query={useAdjustment(id)}
       rows={(d) => [
-        [t('stock.preview.warehouse'), `${d.warehouse_code} · ${d.warehouse_name}`],
+        [t('stock.preview.warehouse'), warehouse.as('reference').render({ code: d.warehouse_code, name: d.warehouse_name }, 'detail')],
         [t('stock.preview.date'), formatDate(d.date)],
         [t('stock.preview.reason'), d.reason],
         [t('stock.preview.lines'), String(d.lines.length)],

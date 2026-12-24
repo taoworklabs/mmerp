@@ -6,15 +6,18 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Warehouse, type WarehouseSort } from '@/shared/api/core'
 import { useCan } from '@/shared/auth/me'
-import { type Column } from '@/shared/ui/DataTable'
+import { orgUnit, warehouse } from '@/shared/master'
+import type { ListColumn } from '@/shared/ui/listView'
 import { CheckboxField, CodeField, FilterChip, Form, FormActions, LegalEntityField, SearchInput, SelectField, TextField, useLegalEntities, type Option } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { StatusLozenge } from '@/shared/ui/StatusLozenge'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { code, valueColumn } from '@/shared/value'
 import { stockKeys } from '../keys'
+import { warehouseState } from '../values'
 
 const sorts = ['code', '-code', 'name', '-name'] as const satisfies readonly WarehouseSort[]
 const defaults = { filters: { q: '', active: '' }, sort: 'code', sorts: [...sorts], pageSize: 50 }
@@ -49,7 +52,7 @@ export function WarehousesPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<Warehouse>[] = [
+  const columns: ListColumn<Warehouse>[] = [
     {
       key: 'name',
       header: t('stock.warehouse.name'),
@@ -57,20 +60,14 @@ export function WarehousesPage() {
       sortable: true,
       render: (x) => (
         <Group gap="xs" wrap={false}>
-          {x.name}
-          {x.is_default && <StatusBadge tone="neutral">{t('stock.warehouse.default')}</StatusBadge>}
+          {warehouse.as('primary').render({ id: x.id, name: x.name }, 'cell')}
+          {x.is_default && <StatusLozenge tone="neutral">{t('stock.warehouse.default')}</StatusLozenge>}
         </Group>
       ),
     },
-    { key: 'code', header: t('stock.warehouse.code'), role: 'meta', kind: 'code', sortable: true, render: (x) => x.code },
-    { key: 'legal_entity', header: t('stock.warehouse.legal_entity'), role: 'meta', render: (x) => entityName(x.legal_entity_id) },
-    {
-      key: 'active',
-      header: t('stock.warehouse.status'),
-      role: 'status',
-      kind: 'status',
-      render: (x) => <StatusBadge tone={x.active ? 'success' : 'neutral'}>{t(x.active ? 'stock.warehouse.in_use' : 'stock.warehouse.retired')}</StatusBadge>,
-    },
+    valueColumn(code, { key: 'code', header: t('stock.warehouse.code'), role: 'meta', sortable: true, value: (x) => x.code }),
+    valueColumn(orgUnit.as('reference'), { key: 'legal_entity', header: t('stock.warehouse.legal_entity'), role: 'meta', value: (x) => ({ id: x.legal_entity_id, name: entityName(x.legal_entity_id) }) }),
+    valueColumn(warehouseState, { key: 'active', header: t('stock.warehouse.status'), role: 'status', value: (x) => x.active }),
   ]
   const view = useListView('stock.warehouses', columns)
   return (

@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
-import { EmployeeLink } from '../components/EmployeeLink'
 import { OvertimeForm } from '../components/OvertimeForm'
 import { OvertimeMonth } from '../components/OvertimeMonth'
 import { formatMonthShort } from '@/shared/i18n'
@@ -9,6 +8,7 @@ import { loaded } from '@/shared/ui/loaded'
 import { useOvertime } from '../hooks/useOvertime'
 import { overtimeDocType } from '../keys'
 import { useRequestPaths } from '../requestPaths'
+import { employee } from '../values'
 
 export function OvertimePage() {
   const { t } = useTranslation()
@@ -25,9 +25,7 @@ export function OvertimePage() {
       doc={o}
       list={{ label: t('hrm.overtimes.title'), to: paths.list }}
       subtitle={[
-        <EmployeeLink key="employee" id={o.employee_id}>
-          {o.employee_name}
-        </EmployeeLink>,
+        employee.as('reference').render({ id: o.employee_id, name: o.employee_name }, 'inline'),
       ]}
       subject={o.employee_name}
       aside={[{ key: 'hours', title: t('hrm.overtime.hours_title', { month: formatMonthShort(o.date) }), content: <OvertimeMonth doc={o} /> }]}

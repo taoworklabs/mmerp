@@ -116,7 +116,7 @@ export default tseslint.config(
               name: '@mmerp/ui',
               allowImportNames: ['Anchor', 'Button', 'Divider', 'Group', 'List', 'Loader', 'Skeleton', 'Stack', 'Text', 'Tooltip', 'Panel', 'FieldList', 'KeyFacts', 'RecordColumns', 'ActionBar', 'RecordLink'],
               message:
-                'Use the shared/ui component (DataTable, FormModal, Notice, MenuAction, QueryView, StatusBadge, the form fields…); add one there if none fits.',
+                'Use the shared/ui component (DataTable, FormModal, Notice, MenuAction, QueryView, StatusLozenge, the form fields…); add one there if none fits.',
             },
           ],
         },

@@ -1,30 +1,28 @@
-import { Anchor, Button, Group } from '@mmerp/ui'
+import { Button, Group } from '@mmerp/ui'
 import { IconBook, IconRefresh } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { api, unwrap, type PendingDoc } from '@/shared/api/accounting'
-import { useRecordLinks } from '@/shared/area'
 import { useProductOn } from '@/shared/auth/me'
 import { formatDate } from '@/shared/i18n'
 import { type Column } from '@/shared/ui/DataTable'
 import { LegalEntityFilter, useLegalEntities } from '@/shared/ui/form'
 import { ListPage } from '@/shared/ui/page'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
-import { StatusBadge, type StatusTone } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
 import { useAction } from '@/shared/ui/useAction'
+import { valueColumn } from '@/shared/value'
 import { kindLabel } from '../balance'
+import { DocumentNumber } from '../components/DocumentNumber'
 import { asList } from '../hooks/useAccounting'
 import { accountingKeys } from '../keys'
-
-const reasonTone: Record<PendingDoc['reason'], StatusTone> = { queued: 'info', unmapped: 'warning', unbalanced: 'danger', too_large: 'danger' }
+import { pendingReason } from '../values'
 
 // PendingPage: the documents of a legal entity whose lines have not reached the ledger, and why;
 // each opens in the area that owns it.
 export function PendingPage() {
   const { t } = useTranslation()
-  const links = useRecordLinks()
   // Posting has no allowed_actions; a disabled product is read-only.
   const on = useProductOn('accounting')
   const postable = useLegalEntities({ product: 'accounting', permission: 'accounting.post' })
@@ -56,21 +54,12 @@ export function PendingPage() {
       header: t('accounting.pending.number'),
       role: 'title',
       kind: 'code',
-      render: (d) => {
-        const link = links(d.doc_type, d.doc_id)
-        return link ? <Anchor render={<Link to={link} />}>{d.number}</Anchor> : d.number
-      },
+      render: (d) => <DocumentNumber docType={d.doc_type} id={d.doc_id} number={d.number} />,
     },
     { key: 'type', header: t('accounting.pending.type'), role: 'meta', render: (d) => t(`${d.doc_type}.name`, { defaultValue: d.doc_type }) },
     { key: 'date', header: t('accounting.pending.date'), role: 'meta', kind: 'date', render: (d) => formatDate(d.date) },
     { key: 'missing', header: t('accounting.pending.missing_kinds'), role: 'meta', render: (d) => (d.missing_kinds ?? []).map((k) => kindLabel(t, k)).join(', ') },
-    {
-      key: 'reason',
-      header: t('accounting.pending.reason'),
-      role: 'status',
-      kind: 'status',
-      render: (d) => <StatusBadge tone={reasonTone[d.reason]}>{t(`accounting.pending.reason_${d.reason}`)}</StatusBadge>,
-    },
+    valueColumn(pendingReason, { key: 'reason', header: t('accounting.pending.reason'), role: 'status', value: (d) => ({ state: d.reason }) }),
   ]
 
   return (

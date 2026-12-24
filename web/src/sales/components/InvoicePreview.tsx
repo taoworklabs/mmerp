@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { DocumentPreview } from '@/shared/document'
-import { formatDate, formatNumber } from '@/shared/i18n'
+import { formatDate } from '@/shared/i18n'
+import { amount, dong } from '@/shared/value'
 import { useInvoice } from '../hooks/useSales'
 import { invoiceDocType } from '../keys'
 
@@ -17,7 +18,7 @@ export default function InvoicePreview({ id }: { id: number }) {
         [t('sales.preview.order'), d.order_number],
         [t('sales.preview.date'), formatDate(d.date)],
         [t('sales.preview.lines'), String(d.lines.length)],
-        [t('sales.preview.total'), formatNumber(d.totals.total)],
+        [t('sales.preview.total'), amount.render(dong(d.totals.total), 'detail')],
       ]}
     />
   )

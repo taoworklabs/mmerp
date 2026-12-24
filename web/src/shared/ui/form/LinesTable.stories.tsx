@@ -1,8 +1,14 @@
+import { Stack } from '@mmerp/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import type { ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { LinePrice, LinesPreview, LineUnit, PreviewNet, PreviewTotals, usePickItem, type PreviewRequest, type PreviewResponse } from '@/shared/document'
 import { formatDecimal, formatNumber } from '@/shared/i18n'
+import { item } from '@/shared/master'
+import { amount, defineProgress, dong, figure, quantity } from '@/shared/value'
+import { Section } from '../Section'
+import { StatusLozenge } from '../StatusLozenge'
 import { DecimalField, IntegerField, MoneyField, SelectField, TextField } from './fields'
 import { Form, FormActions, FormRow, FormSection } from './Form'
 import { CellAside, LinesTable, LinesTotals, type LineColumn } from './LinesTable'
@@ -95,6 +101,70 @@ export const ReadOnly: Story = {
       lineLabel={(n) => `# ${n}`}
       footer={<LinesTotals rows={totals} />}
     />
+  ),
+}
+
+// An order's saved lines, as its page shows them.
+type OrderLine = { code: string; name: string; quantity: string; unit: string; price: number; discount: number; vat: string; delivered?: string; invoiced: string; available?: string }
+const ordered: OrderLine[] = [
+  { code: 'SP0107', name: 'Gạo ST25 túi 5kg', quantity: '1200', unit: 'túi', price: 185_000, discount: 0, vat: '5%', delivered: '800', invoiced: '800' },
+  { code: 'SP0231', name: 'Hạt điều rang muối loại 1, đóng hộp thiếc 500g', quantity: '2.5', unit: 'tạ', price: 38_500_000, discount: 0, vat: '8%', delivered: '0', invoiced: '0' },
+  { code: 'DV-VC', name: 'Vận chuyển nội thành', quantity: '3', unit: 'chuyến', price: 350_000, discount: 0, vat: '8%', invoiced: '3' },
+]
+const discounted = ordered.map((l, i) => (i === 0 ? { ...l, discount: 11_100_000 } : l))
+const waiting = ordered.map((l, i): OrderLine => ({ ...l, delivered: undefined, invoiced: '0', available: i === 0 ? '950' : undefined }))
+
+const net = (l: OrderLine) => Number(l.quantity) * l.price - l.discount
+const delivery = defineProgress({ what: 'Giao hàng', notApplicable: 'Không cần' })
+
+const orderColumns = (lines: OrderLine[], progress: boolean): LineColumn<OrderLine>[] => [
+  { key: 'item', header: 'Mặt hàng', names: true, value: (l) => item.as('reference').render({ code: l.code, name: l.name }, 'cell') },
+  {
+    key: 'quantity',
+    header: 'Số lượng',
+    numeric: true,
+    value: (l) => (
+      <>
+        {quantity.render({ value: l.quantity, unit: l.unit }, 'cell')}
+        {l.available && (
+          <div>
+            <StatusLozenge tone="warning">{`Còn ${formatDecimal(l.available, 3)}`}</StatusLozenge>
+          </div>
+        )}
+      </>
+    ),
+  },
+  ...(progress
+    ? [
+        { key: 'delivered', header: 'Đã giao', numeric: true, value: (l: OrderLine) => (l.delivered === undefined ? delivery.render({ missing: 'notApplicable' }, 'cell') : figure.render({ value: l.delivered }, 'cell')) },
+        { key: 'invoiced', header: 'Đã xuất HĐ', numeric: true, value: (l: OrderLine) => figure.render({ value: l.invoiced }, 'cell') },
+      ]
+    : []),
+  { key: 'price', header: 'Đơn giá (đ)', numeric: true, value: (l) => amount.render(dong(l.price), 'cell') },
+  ...(lines.some((l) => l.discount) ? [{ key: 'discount', header: 'Chiết khấu (đ)', numeric: true, value: (l: OrderLine) => amount.render(dong(l.discount), 'cell') }] : []),
+  { key: 'vat', header: 'Thuế', value: (l) => l.vat },
+  { key: 'net', header: 'Thành tiền (đ)', numeric: true, value: (l) => amount.render(dong(net(l)), 'cell') },
+]
+
+// The main column of an order's page in a 1280px window.
+const Column = ({ children }: { children: ReactNode }) => <div style={{ maxWidth: 540 }}>{children}</div>
+const Lines = ({ title, hint, lines, columns }: { title: string; hint: string; lines: OrderLine[]; columns: LineColumn<OrderLine>[] }) => (
+  <Section title={title} description={hint}>
+    <Column>
+      <LinesTable<OrderLine> readOnly label={title} lines={lines} columns={columns} lineLabel={(n) => `Dòng ${n}`} />
+    </Column>
+  </Section>
+)
+
+export const OrderLines: Story = {
+  name: 'Dòng hàng của đơn',
+  render: () => (
+    <Stack gap="lg">
+      <Lines title="Đơn chưa giao hoặc đã giao đủ" hint="Tiến độ ở đầu trang đã nói hết, nên bảng không lặp lại." lines={ordered} columns={orderColumns(ordered, false)} />
+      <Lines title="Đơn đang giao dở" hint="Đã giao và đã xuất hóa đơn đứng ngay cạnh số lượng để so. Phần còn lại cuộn ngang, mặt hàng luôn ở lại." lines={ordered} columns={orderColumns(ordered, true)} />
+      <Lines title="Có dòng được chiết khấu" hint="Cột Chiết khấu chỉ hiện khi có." lines={discounted} columns={orderColumns(discounted, false)} />
+      <Lines title="Đơn chờ duyệt, thiếu hàng" hint="Số còn trong kho nằm dưới số lượng đặt." lines={waiting} columns={orderColumns(waiting, false)} />
+    </Stack>
   ),
 }
 

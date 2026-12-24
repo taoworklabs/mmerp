@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect, within } from 'storybook/test'
 import {
-  Alert, Badge, Button, Checkbox, FileInput, FormFields, Group, MultiSelect,
+  Alert, Lozenge, Button, Checkbox, FileInput, FormFields, Group, MultiSelect,
   NumberInput, Page, PageHeader, Panel, PasswordInput, Select, Stack, Text, Textarea, TextInput,
 } from '../index.ts'
 
@@ -23,8 +23,8 @@ function Components() {
               <Button variant="subtle" tone="neutral">Hủy</Button><Button loading>Đang lưu</Button><Button disabled>Không khả dụng</Button>
             </Group>
             <Group>
-              <Badge tone="neutral">Nháp</Badge><Badge tone="warning">Chờ duyệt</Badge>
-              <Badge tone="success">Đã duyệt</Badge><Badge tone="danger">Đã hủy</Badge><Badge tone="info">Thông tin</Badge>
+              <Lozenge tone="neutral">Nháp</Lozenge><Lozenge tone="warning">Chờ duyệt</Lozenge>
+              <Lozenge tone="success">Đã duyệt</Lozenge><Lozenge tone="danger">Từ chối</Lozenge><Lozenge tone="info">Thông tin</Lozenge>
             </Group>
             <Alert tone="info" title="Thông tin">Các thay đổi sẽ được lưu sau khi bạn xác nhận.</Alert>
           </Stack>

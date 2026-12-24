@@ -2,6 +2,7 @@ import { Anchor } from '@mmerp/ui'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { DocumentScreen } from '@/shared/document'
+import { warehouse } from '@/shared/master'
 import { loaded } from '@/shared/ui/loaded'
 import { GoodsReceiptForm } from '../components/GoodsReceiptForm'
 import { useGoodsReceipt } from '../hooks/usePurchase'
@@ -25,7 +26,7 @@ export function GoodsReceiptPage() {
         <Anchor key="order" render={<Link to={`/purchase/orders/${d.order_id}`} />} size="sm">
           {t('purchase.goods_receipt.order_link', { number: d.order_number })}
         </Anchor>,
-        `${d.warehouse_code} · ${d.warehouse_name}`,
+        warehouse.as('reference').render({ code: d.warehouse_code, name: d.warehouse_name }, 'inline'),
       ]}
       attachments
     >

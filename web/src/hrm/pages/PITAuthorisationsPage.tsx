@@ -10,10 +10,11 @@ import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { DateFilter, LegalEntityFilter, RowSelect, RowText, useLegalEntities, YearFilter } from '@/shared/ui/form'
 import { ListPage } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
-import { StatusBadge, type StatusTone } from '@/shared/ui/StatusBadge'
 import { ContentSkeleton, EmptyState, ErrorState } from '@/shared/ui/states'
 import { useAction } from '@/shared/ui/useAction'
+import { code, valueColumn } from '@/shared/value'
 import { hrmKeys } from '../keys'
+import { authorisationState, type AuthorisationState, employee } from '../values'
 
 // The first year mmerp has the finalisation forms for.
 const firstYear = 2026
@@ -23,8 +24,6 @@ const reviewNoteMax = 500
 type OtherIncome = NonNullable<PITAuthorisationPerson['other_income']>
 // What HR enters for someone who authorises.
 type Entry = { other_income: OtherIncome | null; arrived_month: number | null; review_note: string }
-
-const tones = { review: 'warning', ineligible: 'danger', unsupported: 'neutral' } satisfies Record<string, StatusTone>
 
 // PITAuthorisationsPage records who authorised a legal entity to finalise their PIT for a year,
 // among those on its posted payrolls of that year, judged on the day it finalises. The legal
@@ -153,17 +152,12 @@ function Authorisations({
   const editing = (p: PITAuthorisationPerson) => edit && picked.has(p.employee_id) && !barred(p)
   // Eligible with a reason: the arrival typed here, which HR has to answer for.
   const kind = (p: PITAuthorisationPerson) => (p.eligibility === 'eligible' ? (editing(p) && reviewed(p) ? 'review' : undefined) : p.eligibility)
-  const status = (p: PITAuthorisationPerson) => {
-    const k = kind(p)
-    if (p.elsewhere) return t('hrm.pit_authorisations.elsewhere')
-    if (k) return <StatusBadge tone={tones[k]}>{t(`hrm.pit_authorisations.eligibility.${k}`)}</StatusBadge>
-    return t(picked.has(p.employee_id) ? 'hrm.pit_authorisations.authorised' : 'hrm.pit_authorisations.not_authorised')
-  }
+  const state = (p: PITAuthorisationPerson): AuthorisationState => (p.elsewhere ? 'elsewhere' : (kind(p) ?? (picked.has(p.employee_id) ? 'authorised' : 'not_authorised')))
   // Why, and what HR checked about it.
   const reason = (p: PITAuthorisationPerson) => {
     const reasons: (PITAuthorisationPerson['reasons'][number] | 'arrival')[] = [...p.reasons]
     if (picked.has(p.employee_id) && !barred(p) && entry(p).arrived_month !== null) reasons.push('arrival')
-    if (reasons.length === 0 && !p.unsettled) return '–'
+    if (reasons.length === 0 && !p.unsettled) return ''
     return (
       <Stack gap="xs">
         {p.unsettled && (
@@ -198,15 +192,16 @@ function Authorisations({
   const incomes = (['none', 'withheld_10'] as const).map((value) => ({ value, label: t(`hrm.pit_authorisations.other_income.${value}`) }))
 
   const columns: Column<PITAuthorisationPerson>[] = [
-    { key: 'code', header: t('hrm.employee.code'), role: 'title', kind: 'code', render: (p) => p.code },
-    { key: 'name', header: t('hrm.employee.full_name'), role: 'meta', render: (p) => p.full_name },
+    valueColumn(code, { key: 'code', header: t('hrm.employee.code'), role: 'title', value: (p) => p.code }),
+    // As text, the name and the state wrap: the inputs after them need the room.
+    { ...valueColumn(employee.as('reference'), { key: 'name', header: t('hrm.employee.full_name'), role: 'meta', value: (p: PITAuthorisationPerson) => ({ id: p.employee_id, name: p.full_name }) }), kind: 'text' },
     {
       key: 'months',
       header: t('hrm.pit_authorisations.months_paid'),
       role: 'meta',
       render: (p) => t(p.december ? 'hrm.pit_authorisations.months_december' : 'hrm.pit_authorisations.months', { months: p.months_paid }),
     },
-    { key: 'status', header: t('hrm.pit_authorisations.status'), role: 'status', render: status },
+    { ...valueColumn(authorisationState, { key: 'status', header: t('hrm.pit_authorisations.status'), role: 'status', value: (p: PITAuthorisationPerson) => ({ state: state(p) }) }), kind: 'text' },
     { key: 'reason', header: t('hrm.pit_authorisations.reason'), role: 'meta', render: reason },
     {
       key: 'other_income',
@@ -214,7 +209,7 @@ function Authorisations({
       role: 'meta',
       render: (p) => {
         const value = entry(p).other_income
-        if (!editing(p)) return value ? t(`hrm.pit_authorisations.other_income.${value}`) : '–'
+        if (!editing(p)) return value ? t(`hrm.pit_authorisations.other_income.${value}`) : ''
         return (
           <RowSelect
             label={t('hrm.pit_authorisations.other_income_of', { name: p.full_name })}
@@ -232,7 +227,7 @@ function Authorisations({
       role: 'meta',
       render: (p) => {
         const month = entry(p).arrived_month
-        if (!editing(p)) return month ? t('hrm.pit_authorisations.arrived_month', { month }) : '–'
+        if (!editing(p)) return month ? t('hrm.pit_authorisations.arrived_month', { month }) : ''
         return (
           <RowSelect
             label={t('hrm.pit_authorisations.arrived_of', { name: p.full_name })}

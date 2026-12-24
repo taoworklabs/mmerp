@@ -6,8 +6,8 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Contract, type ContractFields } from '@/shared/api/hrm'
 import { useDocumentMutation } from '@/shared/document'
-import { formatNumber } from '@/shared/i18n'
 import { CheckboxField, DateField, Form, FormActions, FormRow, FormSection, LinesTable, MoneyField, ReadValue, SelectField, TextField, type LineColumn, type ErrorFields } from '@/shared/ui/form'
+import { amount, dong } from '@/shared/value'
 import { useContractTypes } from '../hooks/useContract'
 import { contractDocType } from '../keys'
 
@@ -188,7 +188,7 @@ export function lineColumns(t: TFunction): LineColumn<Line>[] {
       numeric: true,
       required: true,
       width: 128,
-      value: (l) => (l.amount == null ? '' : formatNumber(l.amount)),
+      value: (l) => amount.render(l.amount === null ? null : dong(l.amount), 'cell'),
       cell: (i, bare) => <MoneyField name={`lines.${i}.amount`} label={t('hrm.contract.line_amount', { n: i + 1 })} bare={bare} required />,
     },
     {

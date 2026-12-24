@@ -9,7 +9,7 @@ import { formatDate, formatMonth, formatNumber, formatTime, formatWeekday, today
 import { DayGrid, PeriodNav, type DayCell } from '@/shared/ui/DayGrid'
 import { Page } from '@/shared/ui/page'
 import { ContentSkeleton, ErrorState } from '@/shared/ui/states'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { StatusLozenge } from '@/shared/ui/StatusLozenge'
 import { icon } from '@/shared/ui/theme'
 import { useAction } from '@/shared/ui/useAction'
 import { hrmKeys } from '../keys'
@@ -131,7 +131,7 @@ function dayCell(date: string, d: Day | undefined, t: (k: string, o?: Record<str
         {d.kind === 'holiday' && <Text size="xs">{t('hrm.me.days.holiday')}</Text>}
         {d.kind === 'rest' && <Text size="xs" tone="dimmed">{t('hrm.me.days.rest')}</Text>}
         {d.worked != null && <Text size="xs">{t('hrm.me.days.worked', { n: formatNumber(Number(d.worked)) })}</Text>}
-        {d.worked != null && !d.worked_closed && <StatusBadge tone="warning">{t('hrm.me.days.not_closed')}</StatusBadge>}
+        {d.worked != null && !d.worked_closed && <StatusLozenge tone="warning">{t('hrm.me.days.not_closed')}</StatusLozenge>}
         {d.leave && (
           <Text size="xs">
             {t('hrm.me.days.leave', { type: d.leave.type_name, n: formatNumber(Number(d.leave.days)) })}

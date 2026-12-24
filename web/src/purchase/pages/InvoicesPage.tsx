@@ -2,18 +2,19 @@ import { IconCash, IconReceipt } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type InvoiceListItem, type InvoiceSort, type PaymentState } from '@/shared/api/purchase'
-import { DocumentStatus, DocumentStatusFilter, type DocStatus } from '@/shared/document'
-import { formatDate, formatNumber } from '@/shared/i18n'
-import type { Column } from '@/shared/ui/DataTable'
+import { DocumentStatusFilter, useStatusColumn, type DocStatus } from '@/shared/document'
+import { formatDate } from '@/shared/i18n'
+import { docNumber, partner } from '@/shared/master'
+import type { ListColumn } from '@/shared/ui/listView'
 import { FilterChip, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
 import { ListPage } from '@/shared/ui/page'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { useListParams } from '@/shared/url/listParams'
+import { amount, dong, valueColumn } from '@/shared/value'
 import { useSupplierFilter } from '../components/supplierFilter'
 import { useOrder } from '../hooks/usePurchase'
-import { paymentStateBadge } from '../invoiceLines'
 import { invoiceDocType, purchaseKeys } from '../keys'
+import { paidStage, payment } from '../values'
 
 const sorts = ['-date', 'date', '-number', 'number', '-total', 'total'] as const satisfies readonly InvoiceSort[]
 const defaults = { filters: { q: '', supplier_id: '', status: '', order_id: '', payment_state: '' }, sort: '-date', sorts: [...sorts], pageSize: 50 }
@@ -53,23 +54,15 @@ export function InvoicesPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<InvoiceListItem>[] = [
-    { key: 'number', header: t('purchase.doc.number'), role: 'title', kind: 'code', sortable: true, render: (d) => d.number },
+  const statusColumn = useStatusColumn<InvoiceListItem>(invoiceDocType)
+  const columns: ListColumn<InvoiceListItem>[] = [
+    valueColumn(docNumber.as('primary'), { key: 'number', header: t('purchase.doc.number'), role: 'title', sortable: true, value: (d) => ({ id: d.id, code: d.number }) }),
     { key: 'date', header: t('purchase.invoice.date'), role: 'meta', kind: 'date', sortable: true, render: (d) => formatDate(d.date) },
-    { key: 'supplier', header: t('purchase.doc.supplier'), role: 'meta', render: (d) => d.supplier_name },
-    { key: 'order', header: t('purchase.goods_receipt.order'), role: 'meta', kind: 'code', render: (d) => d.order_number },
-    { key: 'total', header: t('purchase.doc.total_vnd'), role: 'meta', kind: 'number', sortable: true, render: (d) => formatNumber(d.total) },
-    { key: 'status', header: t('purchase.doc.status'), role: 'status', kind: 'status', render: (d) => <DocumentStatus docType={invoiceDocType} status={d.status} /> },
-    {
-      key: 'payment_state',
-      header: t('purchase.payment_state.title'),
-      role: 'status',
-      kind: 'status',
-      render: (d) => {
-        const b = d.status === 'posted' ? paymentStateBadge(d.payment_state) : null
-        return b && <StatusBadge tone={b.tone}>{t(b.label)}</StatusBadge>
-      },
-    },
+    valueColumn(partner.as('reference'), { key: 'supplier', header: t('purchase.doc.supplier'), role: 'meta', value: (d) => ({ id: d.supplier_id, name: d.supplier_name }) }),
+    valueColumn(docNumber.as('reference'), { key: 'order', header: t('purchase.goods_receipt.order'), role: 'meta', value: (d) => ({ id: d.order_id, code: d.order_number }) }),
+    valueColumn(amount, { key: 'total', header: t('purchase.doc.total_col'), role: 'meta', sortable: true, value: (d) => dong(d.total) }),
+    valueColumn(payment, { key: 'payment_state', header: t('purchase.payment_state.title'), role: 'meta', value: paidStage }),
+    statusColumn,
   ]
   const view = useListView('purchase.invoices', columns)
 

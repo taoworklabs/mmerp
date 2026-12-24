@@ -2,7 +2,7 @@ import { Anchor, Button, Group } from '@mmerp/ui'
 import { IconFileInvoice, IconPackageImport } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { DocumentScreen, DocumentStatus } from '@/shared/document'
+import { DocumentScreen, DocumentState } from '@/shared/document'
 import { formatMoney } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { icon } from '@/shared/ui/theme'
@@ -39,7 +39,7 @@ export function OrderPage() {
                 <Anchor render={<Link to={`/purchase/goods-receipts/${r.id}`} />} size="sm">
                   {t('purchase.order.goods_receipt_link', { number: r.number })}
                 </Anchor>
-                <DocumentStatus docType={goodsReceiptDocType} status={r.status} />
+                <DocumentState docType={goodsReceiptDocType} doc={r} />
               </Group>
             ))}
             <Anchor render={<Link to={`/purchase/goods-receipts?order_id=${d.id}`} />} size="sm">
@@ -54,7 +54,7 @@ export function OrderPage() {
                 <Anchor render={<Link to={`/purchase/invoices/${r.id}`} />} size="sm">
                   {t('purchase.order.invoice_link', { number: r.number })}
                 </Anchor>
-                <DocumentStatus docType={invoiceDocType} status={r.status} />
+                <DocumentState docType={invoiceDocType} doc={r} />
               </Group>
             ))}
             <Anchor render={<Link to={`/purchase/invoices?order_id=${d.id}`} />} size="sm">

@@ -12,11 +12,11 @@ import { ContractsTab } from '../components/ContractsTab'
 import { DependentsTab } from '../components/DependentsTab'
 import { EmployeeFactsTab } from '../components/EmployeeFactsTab'
 import { useEmployeeFields } from '../components/EmployeeOverview'
-import { EmployeeStatus } from '../components/EmployeeStatus'
 import { useEmployeeFacts } from '../components/EmployeeSummary'
 import { WorkHistoryTab } from '../components/WorkHistoryTab'
 import { useEmployeeContracts } from '../hooks/useEmployeeRecords'
 import { employeeDocType, hrmKeys } from '../keys'
+import { employeeState } from '../values'
 
 export function EmployeePage() {
   const { t } = useTranslation()
@@ -47,7 +47,7 @@ function EmployeeView({ employee: e }: { employee: Employee }) {
         title={e.full_name}
         breadcrumbs={[{ label: t('hrm.employees.title'), to: '/hrm/employees' }]}
         leading={<PersonAvatar name={e.full_name} size="lg" />}
-        status={<EmployeeStatus status={e.status} />}
+        status={employeeState.render({ state: e.status }, 'detail')}
         // Who the employee is; their contacts are in the profile, called or written to from here.
         subtitle={[e.code, e.org_unit_name].join(' · ')}
         contact={{ phone: e.phone, email: e.email }}

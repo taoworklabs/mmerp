@@ -33,7 +33,8 @@ export function DateFilterChip({ label, icon, value: valueProp, defaultValue = n
   const [open, setOpen] = useState(false)
   const pickerRef = useRef<HTMLDivElement>(null)
   const active = value !== null && clearable
-  const variant = active ? 'light' : 'default'
+  const quiet = !active && clearable
+  const variant = active ? 'light' : quiet ? 'subtle' : 'default'
   const text = value !== null ? valueText(label, value) : label
   return (
     <Button.Group className={cx(styles.chip, className)} {...props}>
@@ -42,6 +43,8 @@ export function DateFilterChip({ label, icon, value: valueProp, defaultValue = n
           render={
             <Button
               variant={variant}
+              tone={quiet ? 'neutral' : undefined}
+              data-quiet={quiet ? '' : undefined}
               leftSection={icon}
               rightSection={!active && <ChevronDownIcon />}
               title={value !== null ? text : undefined}

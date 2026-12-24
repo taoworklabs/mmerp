@@ -7,15 +7,17 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { api, unwrap, type TimesheetListItem, type TimesheetSort } from '@/shared/api/hrm'
 import { useInvalidateRecord } from '@/shared/area'
-import { DocumentStatus, DocumentStatusFilter, type DocStatus } from '@/shared/document'
+import { DocumentStatusFilter, useStatusColumn, type DocStatus } from '@/shared/document'
 import { formatMonthShort } from '@/shared/i18n'
-import { type Column } from '@/shared/ui/DataTable'
+import { docNumber, orgUnit } from '@/shared/master'
 import { Form, FormActions, MonthField, MonthFilter, OrgUnitField, OrgUnitFilter } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
+import type { ListColumn } from '@/shared/ui/listView'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { valueColumn } from '@/shared/value'
 import { useTimesheetActions } from '../hooks/useTimesheet'
 import { hrmKeys, timesheetDocType } from '../keys'
 
@@ -49,11 +51,12 @@ export function TimesheetsPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<TimesheetListItem>[] = [
-    { key: 'number', header: t('hrm.timesheet.number'), role: 'title', kind: 'code', sortable: true, render: (s) => s.number },
-    { key: 'org_unit', header: t('hrm.timesheet.org_unit'), role: 'meta', render: (s) => s.org_unit_name },
+  const statusColumn = useStatusColumn<TimesheetListItem>(timesheetDocType)
+  const columns: ListColumn<TimesheetListItem>[] = [
+    valueColumn(docNumber.as('primary'), { key: 'number', header: t('hrm.timesheet.number'), role: 'title', sortable: true, value: (s) => ({ id: s.id, code: s.number }) }),
+    valueColumn(orgUnit.as('reference'), { key: 'org_unit', header: t('hrm.timesheet.org_unit'), role: 'meta', value: (s) => ({ id: s.org_unit_id, name: s.org_unit_name }) }),
     { key: 'period', header: t('hrm.timesheet.month'), role: 'meta', kind: 'date', sortable: true, render: (s) => formatMonthShort(s.period_start.slice(0, 7)) },
-    { key: 'status', header: t('hrm.timesheet.status'), role: 'status', kind: 'status', render: (s) => <DocumentStatus docType={timesheetDocType} status={s.status} /> },
+    statusColumn,
   ]
   const view = useListView('hrm.timesheets', columns)
 

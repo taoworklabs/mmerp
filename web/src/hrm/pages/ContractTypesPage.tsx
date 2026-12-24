@@ -12,10 +12,11 @@ import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
+import { valueColumn } from '@/shared/value'
 import { useContractTypes } from '../hooks/useContract'
 import { hrmKeys } from '../keys'
+import { contractTypeState, missingCategory } from '../values'
 
 // ContractTypesPage: the kinds of contract the customer uses, the approval field contract_kind.
 export function ContractTypesPage() {
@@ -31,15 +32,9 @@ export function ContractTypesPage() {
       key: 'category',
       header: t('hrm.contract_type.category'),
       role: 'meta',
-      render: (x) => (x.category ? t(`hrm.contract_type.category.${x.category}`) : <StatusBadge tone="warning">{t('hrm.contract_type.category.none')}</StatusBadge>),
+      render: (x) => (x.category ? t(`hrm.contract_type.category.${x.category}`) : missingCategory.render({ state: 'none' }, 'cell')),
     },
-    {
-      key: 'active',
-      header: t('hrm.contract_type.active'),
-      role: 'status',
-      kind: 'status',
-      render: (x) => <StatusBadge tone={x.active ? 'success' : 'neutral'}>{t(x.active ? 'hrm.contract_type.in_use' : 'hrm.contract_type.retired')}</StatusBadge>,
-    },
+    valueColumn(contractTypeState, { key: 'active', header: t('hrm.contract_type.active'), role: 'status', value: (x) => x.active }),
   ]
   const body = (
     <QueryView query={types} empty={<EmptyState title={t('hrm.contract_type.empty')} description={t('hrm.contract_type.empty_description')} />}>

@@ -4,8 +4,8 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Termination, type TerminationFields, type TerminationReason } from '@/shared/api/hrm'
 import { useDocumentMutation } from '@/shared/document'
-import { formatMoney, formatNumber } from '@/shared/i18n'
 import { CheckboxField, DateField, Form, FormActions, FormSection, IntegerField, ReadValue, SelectField, TextField, type ErrorFields } from '@/shared/ui/form'
+import { amount, dong, figure } from '@/shared/value'
 import { terminationDocType } from '../keys'
 
 // The reasons of the Labour Code, in its order; `satisfies` fails tsc if the API changes them.
@@ -141,12 +141,12 @@ function Allowance({ allowance: a }: { allowance: Termination['allowance'] }) {
   return (
     <>
       <ReadValue label={t('hrm.termination.allowance_kind')}>{t(`hrm.termination.allowance.${a.kind}`)}</ReadValue>
-      <ReadValue label={t('hrm.termination.months_worked')}>{formatNumber(a.months_worked)}</ReadValue>
+      <ReadValue label={t('hrm.termination.months_worked')}>{figure.render({ value: String(a.months_worked) }, 'detail')}</ReadValue>
       <ReadValue label={t('hrm.termination.years')}>{t('hrm.termination.years_value', { years: a.years, months: a.months_counted })}</ReadValue>
       {a.amount != null && a.average != null ? (
         <>
-          <ReadValue label={t('hrm.termination.average')}>{formatMoney(a.average)}</ReadValue>
-          <ReadValue label={t('hrm.termination.amount')}>{formatMoney(a.amount)}</ReadValue>
+          <ReadValue label={t('hrm.termination.average')}>{amount.render(dong(a.average), 'detail')}</ReadValue>
+          <ReadValue label={t('hrm.termination.amount')}>{amount.render(dong(a.amount), 'detail')}</ReadValue>
         </>
       ) : (
         <ReadValue label={t('hrm.termination.amount')}>{t('hrm.termination.amount_hidden')}</ReadValue>

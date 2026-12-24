@@ -12,10 +12,11 @@ import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
+import { valueColumn } from '@/shared/value'
 import { useJobTitles } from '../hooks/useJobTitles'
 import { hrmKeys } from '../keys'
+import { jobTitleState } from '../values'
 
 // JobTitlesPage: the job titles employees may have.
 export function JobTitlesPage() {
@@ -26,13 +27,7 @@ export function JobTitlesPage() {
   const writable = useProductOn('hrm')
   const columns: Column<JobTitle>[] = [
     { key: 'name', header: t('hrm.job_title.name'), role: 'title', render: (x) => x.name },
-    {
-      key: 'active',
-      header: t('hrm.job_title.active'),
-      role: 'status',
-      kind: 'status',
-      render: (x) => <StatusBadge tone={x.active ? 'success' : 'neutral'}>{t(x.active ? 'hrm.job_title.in_use' : 'hrm.job_title.retired')}</StatusBadge>,
-    },
+    valueColumn(jobTitleState, { key: 'active', header: t('hrm.job_title.active'), role: 'status', value: (x) => x.active }),
   ]
   return (
     <ListPage

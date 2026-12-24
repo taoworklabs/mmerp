@@ -21,6 +21,16 @@ describe('shownColumns', () => {
   })
 })
 
+describe('an optional column', () => {
+  const columns = [col('name'), { ...col('email'), optional: true as const }]
+  const keys = (choice?: boolean) => shownColumns(columns, choice === undefined ? undefined : { views: [], columns: [{ key: 'email', hidden: choice, width: null }] }).map((c) => c.key)
+  it('stays out until the user turns it on', () => {
+    expect(keys()).toEqual(['name'])
+    expect(keys(false)).toEqual(['name', 'email'])
+    expect(keys(true)).toEqual(['name'])
+  })
+})
+
 describe('withColumn', () => {
   it('adds a choice for a new column and changes an existing one', () => {
     const once = withColumn({ views: [], columns: [] }, 'phone', { hidden: true })

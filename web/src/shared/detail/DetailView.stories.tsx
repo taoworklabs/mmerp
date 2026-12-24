@@ -4,7 +4,7 @@ import { IconAddressBook, IconBriefcase, IconUser } from '@tabler/icons-react'
 import { useState } from 'react'
 import { expect, userEvent, within } from 'storybook/test'
 import { ApiError } from '@/shared/api/error'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { StatusLozenge } from '@/shared/ui/StatusLozenge'
 import type { RecordTab } from '@/shared/ui/page'
 import { DetailView } from './DetailView'
 import { FieldEditProvider, FieldGroups } from './FieldEdit'
@@ -86,7 +86,7 @@ function PersonPage({ access = 'editable', conflict = false, untabbed = false }:
       <DetailView
         title={p.name}
         breadcrumbs={[{ label: 'Nhân viên', to: '/' }]}
-        status={<StatusBadge tone={p.active ? 'success' : 'neutral'}>{p.active ? 'Đang làm việc' : 'Đã nghỉ'}</StatusBadge>}
+        status={<StatusLozenge tone={p.active ? 'success' : 'neutral'}>{p.active ? 'Đang làm việc' : 'Đã nghỉ'}</StatusLozenge>}
         subtitle={
           <Group gap="xs" render={<span />}>
             NV001 · Phòng Kế toán

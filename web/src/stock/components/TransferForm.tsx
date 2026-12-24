@@ -4,7 +4,9 @@ import { useForm, type Path } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError, unwrap, type StockItem, type Transfer, type TransferLine } from '@/shared/api/core'
 import { useDocumentMutation } from '@/shared/document'
-import { errorText, formatDecimal } from '@/shared/i18n'
+import { item, warehouse as warehouseDef } from '@/shared/master'
+import { code, quantity } from '@/shared/value'
+import { errorText } from '@/shared/i18n'
 import { DateField, DecimalField, Form, FormActions, FormRow, FormSection, LinesTable, SelectField, TextField, type ErrorFields, type LineColumn } from '@/shared/ui/form'
 import { useWarehouseOptions } from '../hooks/useStock'
 import { transferDocType } from '../keys'
@@ -140,7 +142,8 @@ export function TransferForm({ doc, onCreated }: Props) {
       key: 'item',
       header: t('stock.line.item_col'),
       required: true,
-      value: (l) => `${l.item_code} · ${l.item_name}`,
+      names: true,
+      value: (l) => item.as('reference').render({ code: l.item_code, name: l.item_name }, 'cell'),
       cell: (i, bare, line) => (
         <StockItemField
           name={`lines.${i}.item_id`}
@@ -161,7 +164,7 @@ export function TransferForm({ doc, onCreated }: Props) {
       key: 'lot',
       header: t('stock.on_hand.lot'),
       width: 144,
-      value: (l) => l.lot ?? '',
+      value: doc?.lines.some((l) => l.lot) ? (l) => code.render(l.lot ?? null, 'cell') : undefined,
       cell: (i, bare) =>
         lines[i]?.tracking === 'lot' && <TextField name={`lines.${i}.lot_code`} label={t('stock.adjustment.line.lot', { n: i + 1 })} bare={bare} required maxLength={100} />,
     },
@@ -169,7 +172,7 @@ export function TransferForm({ doc, onCreated }: Props) {
       key: 'serial',
       header: t('stock.on_hand.serial'),
       width: 144,
-      value: (l) => l.serial ?? '',
+      value: doc?.lines.some((l) => l.serial) ? (l) => code.render(l.serial ?? null, 'cell') : undefined,
       cell: (i, bare) =>
         lines[i]?.tracking === 'serial' && <TextField name={`lines.${i}.serial`} label={t('stock.adjustment.line.serial', { n: i + 1 })} bare={bare} required maxLength={100} />,
     },
@@ -179,7 +182,7 @@ export function TransferForm({ doc, onCreated }: Props) {
       numeric: true,
       required: true,
       width: 112,
-      value: (l) => `${formatDecimal(l.quantity, 3)} ${l.unit}`,
+      value: (l) => quantity.render({ value: l.quantity, unit: l.unit }, 'cell'),
       cell: (i, bare) => <DecimalField name={`lines.${i}.quantity`} label={t('stock.line.quantity', { n: i + 1 })} bare={bare} required scale={3} />,
     },
   ]
@@ -193,6 +196,7 @@ export function TransferForm({ doc, onCreated }: Props) {
           label={t('stock.transfer.from_warehouse')}
           required
           readOnly={ro}
+          read={doc && warehouseDef.as('reference').render({ code: doc.from_warehouse_code, name: doc.from_warehouse_name }, 'detail')}
           data={withSaved(doc?.from_warehouse_id, doc?.from_warehouse_code, doc?.from_warehouse_name)}
         />
         <SelectField
@@ -200,6 +204,7 @@ export function TransferForm({ doc, onCreated }: Props) {
           label={t('stock.transfer.to_warehouse')}
           required
           readOnly={ro}
+          read={doc && warehouseDef.as('reference').render({ code: doc.to_warehouse_code, name: doc.to_warehouse_name }, 'detail')}
           data={withSaved(doc?.to_warehouse_id, doc?.to_warehouse_code, doc?.to_warehouse_name)}
         />
         <TextField name="note" label={t('stock.transfer.note')} maxLength={500} wide readOnly={ro} />

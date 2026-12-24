@@ -175,7 +175,7 @@ export function useInvalidBadge(within: RefObject<HTMLElement | null>): ReactNod
   useEffect(() => setCount(submitCount > 0 ? invalidInputs(errors).filter((el) => within.current?.contains(el)).length : 0))
   return (
     count > 0 && (
-      <Badge tone="danger" className={classes.count} aria-label={t('shared.form.section_invalid', { count })}>
+      <Badge tone="danger" aria-label={t('shared.form.section_invalid', { count })}>
         {count}
       </Badge>
     )

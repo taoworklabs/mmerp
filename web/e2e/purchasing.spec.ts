@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from './test'
 import { created, createUser, ok, password, runId, signedInApi } from './api'
-import { as } from './helpers'
+import { as, progress } from './helpers'
 
 // One run, in order: a company of its own with purchasing teams A and B, a lot item, a serial item
 // and a service, a partner that is a Sales customer and becomes a supplier of team A, and an order
@@ -133,7 +133,9 @@ test('two goods receipts bring the stock lines in by lot and serial; a third bey
   expect((await orderView()).receipt_state).toBe('partial')
 
   const page = await as(browser, login.a, `/purchase/orders/${order}`)
-  await expect(page.getByText('Nhận một phần')).toBeVisible()
+  await progress(page, 'Nhận hàng: Một phần')
+  // Part way, each line says how much of it was received.
+  await expect(page.getByRole('columnheader', { name: 'Đã nhận', exact: true })).toBeVisible()
 
   expect(await code(receive([{ order_position: 1, quantity: '5', lot: { code: `L2${run}` } }]))).toBe('purchase_receipt_over_order')
   const second = await created(receive([{ order_position: 1, quantity: '4', lot: { code: `L2${run}` } }, { order_position: 2, quantity: '1', serial: `S2${run}` }]))

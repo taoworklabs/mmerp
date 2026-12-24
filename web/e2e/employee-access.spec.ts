@@ -1,6 +1,6 @@
 import { expect, test } from './test'
 import { created, createUser, employee, password, signedInApi, runId } from './api'
-import { signInAs } from './helpers'
+import { as, signInAs } from './helpers'
 
 // One run: a company with departments A and B, employees in both, and an HR user scoped to A.
 const run = runId()
@@ -126,4 +126,50 @@ test('status comes from the API, and the manager picker keeps one stable label',
   await page.waitForTimeout(1500)
   await expect(manager).toHaveValue(`M${run} · Nhân viên M${run}`)
   expect(searches).toBe(0)
+})
+
+test('who is about to leave shows only to who may see terminations, and the list links nobody further', async ({ page, browser, baseURL }) => {
+  const api = await signedInApi(baseURL!)
+  await created(api.post('/api/hrm/employees', { data: employee(`Q${run}`, ids.a, { termination_date: '2099-12-31', phone: '0905123456', email: `q${run}@demo.vn` }) }))
+  const viewer = `viewer_${run}`
+  await createUser(api, viewer, [{ role: 'hrm.viewer', unit: ids.a }])
+  const url = `/hrm/employees?q=Q${run}`
+
+  await signInAs(page, hrA, url)
+  const mine = page.getByRole('table', { name: 'Nhân viên' })
+  await expect(mine.getByText('Làm đến 31/12/2099')).toBeVisible()
+  // The email is a column to turn on.
+  await expect(mine.getByText(`q${run}@demo.vn`)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Cột' }).click()
+  await page.getByRole('checkbox', { name: 'Email' }).click()
+  await expect(mine.getByText(`q${run}@demo.vn`)).toBeVisible()
+
+  const other = await as(browser, viewer, url)
+  const theirs = other.getByRole('table', { name: 'Nhân viên' })
+  await expect(theirs.getByText('Đang làm')).toBeVisible()
+  await expect(theirs.getByText('Làm đến')).toHaveCount(0)
+  const seen = await (await (await signedInApi(baseURL!, viewer, password)).get(`/api/hrm/employees?q=Q${run}`)).json()
+  expect(seen.items[0].termination_date).toBeNull()
+  // One link per row, the employee's own.
+  await expect(theirs.locator('tbody a')).toHaveCount(1)
+  await other.context().close()
+})
+
+test('a phone in the list is selected and copied without opening the employee', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await signInAs(page, hrA, `/hrm/employees?q=Q${run}`)
+  const table = page.getByRole('table', { name: 'Nhân viên' })
+  // Dragged over, as text is selected; letting go is a click on the row too.
+  const box = (await table.getByText('0905123456').boundingBox())!
+  await page.mouse.move(box.x + 1, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2, { steps: 5 })
+  await page.mouse.up()
+  expect(await page.evaluate(() => getSelection()!.toString())).toContain('90512345')
+  await expect(page).toHaveURL(/\/hrm\/employees\?/)
+  await table.getByRole('button', { name: 'Sao chép 0905123456' }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('0905123456')
+  await expect(page).toHaveURL(/\/hrm\/employees\?/)
+  await table.getByText('Làm đến').click()
+  await expect(page).toHaveURL(/\/hrm\/employees\/\d+$/)
 })

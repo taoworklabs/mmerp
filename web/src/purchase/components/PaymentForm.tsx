@@ -8,6 +8,7 @@ import { api, unwrap, type AllocationInput, type Payment } from '@/shared/api/pu
 import { useMe } from '@/shared/auth/me'
 import { useDocumentMutation } from '@/shared/document'
 import { formatDate, formatNumber, today } from '@/shared/i18n'
+import { amount, dong } from '@/shared/value'
 import { DateField, Form, FormActions, FormRow, FormSection, LinesTable, LinesTotals, MoneyField, OrgUnitField, SelectField, TextField, type ErrorFields, type LineColumn } from '@/shared/ui/form'
 import { openInvoices } from '../hooks/usePurchase'
 import { paymentDocType } from '../keys'
@@ -120,7 +121,7 @@ export function PaymentForm({ doc, start, cancelTo, onCreated }: Props) {
       header: t('purchase.payment.allocation.invoice_total'),
       numeric: true,
       width: 144,
-      value: (a) => formatNumber(a.invoice_total),
+      value: (a) => amount.render(dong(a.invoice_total), 'cell'),
       cell: (i) => {
         const a = byId.get(allocations[i]?.invoice_id ?? '')
         return a && <Text size="sm" tone="dimmed">{formatNumber(a.invoice_total)}</Text>
@@ -142,7 +143,7 @@ export function PaymentForm({ doc, start, cancelTo, onCreated }: Props) {
       numeric: true,
       required: true,
       width: 160,
-      value: (a) => formatNumber(a.amount),
+      value: (a) => amount.render(dong(a.amount), 'cell'),
       cell: (i, bare) => <MoneyField name={`allocations.${i}.amount`} label={t('purchase.payment.allocation.amount', { n: i + 1 })} bare={bare} required />,
     },
   ]

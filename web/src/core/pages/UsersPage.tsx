@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type User } from '@/shared/api/core'
-import { PersonName } from '@/shared/ui/avatar'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { SearchInput } from '@/shared/ui/form'
 import { ListPage } from '@/shared/ui/page'
@@ -12,8 +11,9 @@ import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
-import { UserBadges } from '../components/UserBadges'
+import { valueColumn } from '@/shared/value'
 import { coreKeys } from '../keys'
+import { listedUser, userState, userStateOf } from '../values'
 
 const defaults = { filters: { q: '' }, sort: '', sorts: [''], pageSize: 50 }
 
@@ -26,9 +26,10 @@ export function UsersPage() {
   const needle = q.trim().toLocaleLowerCase()
   const matches = (u: User) => !needle || u.name.toLocaleLowerCase().includes(needle) || u.login.toLocaleLowerCase().includes(needle)
   const columns: Column<User>[] = [
-    { key: 'name', header: t('core.user.name'), role: 'title', kind: 'person', render: (u) => <PersonName name={u.name} /> },
+    valueColumn(listedUser.as('primary'), { key: 'name', header: t('core.user.name'), role: 'title', value: (u) => ({ id: u.id, name: u.name }) }),
+    // Whole, not as a code: a long login is not cut in its middle.
     { key: 'login', header: t('core.user.login'), role: 'meta', kind: 'code', render: (u) => u.login },
-    { key: 'status', header: t('core.user.status'), role: 'status', render: (u) => <UserBadges user={u} /> },
+    valueColumn(userState, { key: 'status', header: t('core.user.status'), role: 'status', value: userStateOf }),
   ]
 
   const body = (

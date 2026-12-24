@@ -7,15 +7,17 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { api, unwrap, type PayrollListItem } from '@/shared/api/hrm'
 import { useInvalidateRecord } from '@/shared/area'
-import { DocumentStatus, DocumentStatusFilter, type DocStatus } from '@/shared/document'
+import { DocumentStatusFilter, useStatusColumn, type DocStatus } from '@/shared/document'
 import { formatDate, formatMonthShort } from '@/shared/i18n'
-import { type Column } from '@/shared/ui/DataTable'
+import { docNumber, orgUnit } from '@/shared/master'
 import { DateField, FilterChip, Form, FormActions, LegalEntityField, MonthField, MonthFilter, useLegalEntities } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
+import type { ListColumn } from '@/shared/ui/listView'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
+import { valueColumn } from '@/shared/value'
 import { usePayrollActions } from '../hooks/usePayroll'
 import { hrmKeys, payrollDocType } from '../keys'
 import { suggestPayDate } from '../payDate'
@@ -49,12 +51,13 @@ export function PayrollsPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<PayrollListItem>[] = [
-    { key: 'number', header: t('hrm.payroll.number'), role: 'title', kind: 'code', render: (p) => p.number },
-    { key: 'legal_entity', header: t('hrm.payroll.legal_entity'), role: 'meta', render: (p) => p.legal_entity_name },
+  const statusColumn = useStatusColumn<PayrollListItem>(payrollDocType)
+  const columns: ListColumn<PayrollListItem>[] = [
+    valueColumn(docNumber.as('primary'), { key: 'number', header: t('hrm.payroll.number'), role: 'title', value: (p) => ({ id: p.id, code: p.number }) }),
+    valueColumn(orgUnit.as('reference'), { key: 'legal_entity', header: t('hrm.payroll.legal_entity'), role: 'meta', value: (p) => ({ id: p.legal_entity_id, name: p.legal_entity_name }) }),
     { key: 'month', header: t('hrm.payroll.month'), role: 'meta', kind: 'date', render: (p) => formatMonthShort(p.period_start.slice(0, 7)) },
     { key: 'pay_date', header: t('hrm.payroll.pay_date'), role: 'meta', kind: 'date', render: (p) => formatDate(p.pay_date) },
-    { key: 'status', header: t('hrm.payroll.status'), role: 'status', kind: 'status', render: (p) => <DocumentStatus docType={payrollDocType} status={p.status} /> },
+    statusColumn,
   ]
   const view = useListView('hrm.payrolls', columns)
 

@@ -2,15 +2,14 @@ import { Anchor, Button, Group } from '@mmerp/ui'
 import { IconCash } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { DocumentScreen, DocumentStatus } from '@/shared/document'
-import { formatMoney, formatNumber } from '@/shared/i18n'
+import { DocumentScreen, DocumentState } from '@/shared/document'
+import { formatMoney } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
 import { InvoiceForm } from '../components/InvoiceForm'
 import { useInvoice } from '../hooks/useSales'
-import { paymentStateBadge } from '../invoiceLines'
 import { invoiceDocType, receiptDocType } from '../keys'
+import { paidStage, payment } from '../values'
 
 const list = '/sales/invoices'
 
@@ -22,7 +21,6 @@ export function InvoicePage() {
   const state = loaded(useInvoice(id), { to: list, label: t('sales.invoices.back') })
   if (!state.ok) return state.fallback
   const d = state.data
-  const payment = d.status === 'posted' ? paymentStateBadge(d.payment_state) : null
   return (
     <DocumentScreen
       docType={invoiceDocType}
@@ -38,15 +36,15 @@ export function InvoicePage() {
             {d.receipts.map((r) => (
               <Group key={r.id} gap="xs" wrap={false} render={<span />}>
                 <Anchor render={<Link to={`/sales/receipts/${r.id}`} />} size="sm">
-                  {t('sales.invoice.receipt_link', { number: r.number, amount: formatNumber(r.amount) })}
+                  {t('sales.invoice.receipt_link', { number: r.number, amount: formatMoney(r.amount) })}
                 </Anchor>
-                <DocumentStatus docType={receiptDocType} status={r.status} />
+                <DocumentState docType={receiptDocType} doc={r} />
               </Group>
             ))}
           </Group>
         ),
       ]}
-      badges={payment && <StatusBadge tone={payment.tone}>{t(payment.label)}</StatusBadge>}
+      badges={d.status === 'posted' && payment.render(paidStage(d), 'inline')}
       facts={
         d.status === 'posted'
           ? [

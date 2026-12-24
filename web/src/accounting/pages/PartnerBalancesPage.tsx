@@ -4,17 +4,19 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type PartnerBalanceRow } from '@/shared/api/accounting'
-import { formatNumber } from '@/shared/i18n'
+import { partner } from '@/shared/master'
 import { type Column } from '@/shared/ui/DataTable'
 import { DateFilter, FilterChip, LegalEntityFilter } from '@/shared/ui/form'
 import { ListPage } from '@/shared/ui/page'
 import { EmptyState } from '@/shared/ui/states'
-import { rowBalance } from '../balance'
+import { amount, code, dong, valueColumn } from '@/shared/value'
 import { accountOptions, asList, useAccounts, useReportParams } from '../hooks/useAccounting'
 import { accountingKeys } from '../keys'
+import { balanceSide, blankOn } from '../values'
 
 // The totals row carries only the period's debits and credits; balances on both sides do not add up.
 type Row = PartnerBalanceRow & { total?: boolean }
+const isTotal = (r: Row) => !!r.total
 
 // PartnerBalancesPage: per partner and tracked account, the opening balance, the period's debits
 // and credits and the closing balance; a partner opens their ledger over the same range.
@@ -32,10 +34,6 @@ export function PartnerBalancesPage() {
 
   const ledgerOf = (r: Row) =>
     `/accounting/partner-ledger?${new URLSearchParams({ legal_entity_id: String(p.legal_entity_id), partner_id: String(r.partner_id), account_id: String(r.account_id), from: p.from, to: p.to })}`
-  const balance = (of: 'opening' | 'closing', side: 'debit' | 'credit') => (r: Row) => {
-    const n = rowBalance(r, of, side)
-    return n === null ? '' : formatNumber(n)
-  }
   const opening = t('accounting.trial.opening')
   const movement = t('accounting.trial.movement')
   const closing = t('accounting.trial.closing')
@@ -44,15 +42,15 @@ export function PartnerBalancesPage() {
       key: 'partner',
       header: t('accounting.partners.partner'),
       role: 'title',
-      render: (r) => (r.total ? r.partner_name : <Anchor render={<Link to={ledgerOf(r)} />}>{`${r.partner_code} · ${r.partner_name}`}</Anchor>),
+      render: (r) => (r.total ? r.partner_name : <Anchor render={<Link to={ledgerOf(r)} />}>{partner.as('primary').render({ id: r.partner_id, name: r.partner_name, code: r.partner_code }, 'cell')}</Anchor>),
     },
-    { key: 'account', header: t('accounting.partners.account'), role: 'meta', kind: 'code', render: (r) => r.account_code },
-    { key: 'opening_debit', header: t('accounting.side.debit_money'), band: opening, role: 'hidden', kind: 'number', render: balance('opening', 'debit') },
-    { key: 'opening_credit', header: t('accounting.side.credit_money'), band: opening, role: 'hidden', kind: 'number', render: balance('opening', 'credit') },
-    { key: 'debit', header: t('accounting.side.debit_money'), band: movement, role: 'meta', kind: 'number', render: (r) => formatNumber(r.debit) },
-    { key: 'credit', header: t('accounting.side.credit_money'), band: movement, role: 'meta', kind: 'number', render: (r) => formatNumber(r.credit) },
-    { key: 'closing_debit', header: t('accounting.side.debit_money'), band: closing, role: 'meta', kind: 'number', strong: true, render: balance('closing', 'debit') },
-    { key: 'closing_credit', header: t('accounting.side.credit_money'), band: closing, role: 'meta', kind: 'number', strong: true, render: balance('closing', 'credit') },
+    blankOn(isTotal, valueColumn(code, { key: 'account', header: t('accounting.partners.account'), role: 'meta', value: (r: Row) => r.account_code })),
+    blankOn(isTotal, valueColumn(amount, { key: 'opening_debit', header: t('accounting.side.debit_money'), band: opening, role: 'hidden', value: (r: Row) => balanceSide(r.opening, 'debit') })),
+    blankOn(isTotal, valueColumn(amount, { key: 'opening_credit', header: t('accounting.side.credit_money'), band: opening, role: 'hidden', value: (r: Row) => balanceSide(r.opening, 'credit') })),
+    valueColumn(amount, { key: 'debit', header: t('accounting.side.debit_money'), band: movement, role: 'meta', value: (r) => dong(r.debit) }),
+    valueColumn(amount, { key: 'credit', header: t('accounting.side.credit_money'), band: movement, role: 'meta', value: (r) => dong(r.credit) }),
+    blankOn(isTotal, valueColumn(amount, { key: 'closing_debit', header: t('accounting.side.debit_money'), band: closing, role: 'meta', strong: true, value: (r: Row) => balanceSide(r.closing, 'debit') })),
+    blankOn(isTotal, valueColumn(amount, { key: 'closing_credit', header: t('accounting.side.credit_money'), band: closing, role: 'meta', strong: true, value: (r: Row) => balanceSide(r.closing, 'credit') })),
   ]
   const d = balances.data
   const footer: Row | undefined = d && {

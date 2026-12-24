@@ -49,6 +49,8 @@ export type DataTableProps<T> = Omit<React.ComponentPropsWithRef<'div'>, 'childr
   selection?: Selection
   // Lets the user drag a column's right edge (or use arrow keys on it) to set its width.
   onResize?: (key: string, width: number) => void
+  // Rows no longer in force (a person who left) step back in a quieter text colour.
+  muted?: (row: T) => boolean
   // Secondary actions of a row, as menu items of the "…" menu at its end; null for none.
   menu?: (row: T) => ReactNode
   // "key" ascending, "-key" descending.
@@ -76,6 +78,7 @@ export function DataTable<T>({
   onRowClick,
   selection,
   onResize,
+  muted,
   menu,
   sort,
   onSort,
@@ -123,6 +126,7 @@ export function DataTable<T>({
         renderLink={renderLink}
         onRowClick={onRowClick}
         selection={selection}
+        muted={muted}
         menu={menu}
         label={label}
         group={group}
@@ -193,11 +197,14 @@ export function DataTable<T>({
                 {g.rows.map((row) => (
                   <Table.Tr
                     key={rowKey(row)}
-                    className={renderLink || onRowClick ? styles.row : undefined}
+                    className={cx((renderLink || onRowClick) && styles.row, muted?.(row) && styles.muted)}
                     aria-selected={selection ? selection.selected.has(rowKey(row)) : undefined}
                     // The link (or button) in the first cell handles keyboard, middle click and Ctrl+click itself.
                     onClick={(e) => {
                       if ((e.target as HTMLElement).closest('a,button,input,label,[role=menu],[role=checkbox]')) return
+                      // The click that ends selecting a text to copy it does not open the row.
+                      const selected = window.getSelection()
+                      if (selected && !selected.isCollapsed && selected.containsNode(e.currentTarget, true)) return
                       if (onRowClick) onRowClick(row)
                       // Only the first (sticky) cell's own link, never some other column's — the
                       // checkbox cell is never sticky, so this can't catch it either.
@@ -407,10 +414,10 @@ function SortButton<T>({ column, sort, onToggle }: { column: Column<T>; sort?: s
   )
 }
 
-type CardsProps<T> = Pick<DataTableProps<T>, 'columns' | 'rows' | 'rowKey' | 'renderLink' | 'onRowClick' | 'selection' | 'menu' | 'label' | 'group' | 'footer' | 'labels' | 'className' | 'style' | 'ref'> &
+type CardsProps<T> = Pick<DataTableProps<T>, 'columns' | 'rows' | 'rowKey' | 'renderLink' | 'onRowClick' | 'selection' | 'muted' | 'menu' | 'label' | 'group' | 'footer' | 'labels' | 'className' | 'style' | 'ref'> &
   Omit<React.ComponentPropsWithRef<'div'>, 'children' | 'className' | 'style' | 'ref'>
 
-function Cards<T>({ columns, rows, rowKey, renderLink, onRowClick, selection, menu, label, group, footer, labels, className, style, ref, ...rest }: CardsProps<T>) {
+function Cards<T>({ columns, rows, rowKey, renderLink, onRowClick, selection, muted, menu, label, group, footer, labels, className, style, ref, ...rest }: CardsProps<T>) {
   return (
     <Stack gap="xs" role="list" aria-label={label} ref={ref} className={className} style={style} {...rest}>
       {grouped(rows, group?.of).map((g) => (
@@ -430,6 +437,7 @@ function Cards<T>({ columns, rows, rowKey, renderLink, onRowClick, selection, me
               selected={selection?.selected.has(rowKey(row))}
               selectDisabled={selection?.disabled?.has(rowKey(row))}
               onSelect={selection && (() => toggle(selection, rowKey(row)))}
+              muted={muted?.(row)}
               menu={menu}
               labels={labels}
             />
@@ -443,7 +451,7 @@ function Cards<T>({ columns, rows, rowKey, renderLink, onRowClick, selection, me
 }
 
 // Card is one row as a card; a total card has no link, checkbox or menu. Its lines are divs, not
-// paragraphs: a column may render blocks (a badge, a group), which a <p> cannot hold.
+// paragraphs: a column may render blocks (a lozenge, a group), which a <p> cannot hold.
 function Card<T>({
   columns,
   row,
@@ -452,6 +460,7 @@ function Card<T>({
   selected,
   selectDisabled,
   onSelect,
+  muted,
   menu,
   labels,
   total,
@@ -463,6 +472,7 @@ function Card<T>({
   selected?: boolean
   selectDisabled?: boolean
   onSelect?: () => void
+  muted?: boolean
   menu?: (row: T) => ReactNode
   labels: DataTableLabels
   total?: boolean
@@ -472,7 +482,7 @@ function Card<T>({
   const meta = columns.filter((c) => c.role === 'meta')
   const titleContent = title?.render(row)
   return (
-    <Paper withBorder padding="sm" role="listitem" className={cx(styles.card, total && styles.totalCard)}>
+    <Paper withBorder padding="sm" role="listitem" className={cx(styles.card, total && styles.totalCard, muted && styles.muted)}>
       <Group justify="space-between" wrap={false} align="start">
         <Group gap="xs" wrap={false} align="start">
           {onSelect && (

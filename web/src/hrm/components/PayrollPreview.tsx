@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { DocumentPreview } from '@/shared/document'
-import { formatDate, formatMoney, formatMonth, formatNumber } from '@/shared/i18n'
+import { formatDate, formatMonth } from '@/shared/i18n'
+import { orgUnit } from '@/shared/master'
 import { Notice } from '@/shared/ui/Notice'
+import { amount, dong, figure } from '@/shared/value'
 import { usePayroll } from '../hooks/usePayroll'
 import { payrollDocType } from '../keys'
 
@@ -21,13 +23,13 @@ export default function PayrollPreview({ id }: { id: number }) {
       rows={(p) => {
         const sum = (k: 'gross' | 'net' | 'cost' | 'employees') => p.totals.reduce((n, x) => n + x[k], 0)
         return [
-          [t('hrm.payroll.legal_entity'), p.legal_entity_name],
+          [t('hrm.payroll.legal_entity'), orgUnit.as('reference').render({ name: p.legal_entity_name }, 'detail')],
           [t('hrm.payroll.month'), formatMonth(p.period_start.slice(0, 7))],
           [t('hrm.payroll.pay_date'), formatDate(p.pay_date)],
-          [t('hrm.payroll.employees'), formatNumber(sum('employees'))],
-          [t('hrm.payroll.gross'), formatMoney(sum('gross'))],
-          [t('hrm.payroll.net'), formatMoney(sum('net'))],
-          [t('hrm.payroll.cost'), formatMoney(sum('cost'))],
+          [t('hrm.payroll.employees'), figure.render({ value: String(sum('employees')) }, 'detail')],
+          [t('hrm.payroll.gross'), amount.render(dong(sum('gross')), 'detail')],
+          [t('hrm.payroll.net'), amount.render(dong(sum('net')), 'detail')],
+          [t('hrm.payroll.cost'), amount.render(dong(sum('cost')), 'detail')],
         ]
       }}
     />

@@ -2,13 +2,16 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Payroll } from '@/shared/api/hrm'
 import { useDocumentMutation } from '@/shared/document'
-import { formatMonthShort, formatNumber } from '@/shared/i18n'
-import { DataTable } from '@/shared/ui/DataTable'
+import { formatMonthShort } from '@/shared/i18n'
+import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { Form, FormActions, LinesTable, MoneyField, MonthField, TextField } from '@/shared/ui/form'
 import { Section } from '@/shared/ui/Section'
+import { amount, dong, valueColumn } from '@/shared/value'
 import { payrollDocType } from '../keys'
+import { employee, employeeOf } from '../values'
 import { EmployeeField } from './EmployeeField'
 
+type Adjustment = NonNullable<Payroll['adjustments']>[number]
 type Item = { employee_id: string | null; amount: number | null; source_period: string | null; reason: string }
 
 // AdjustmentsSection holds the back pay and recoveries of a payroll: edited in place, one row
@@ -17,6 +20,12 @@ type Item = { employee_id: string | null; amount: number | null; source_period: 
 export function AdjustmentsSection({ payroll, editable, onQueued }: { payroll: Payroll; editable: boolean; onQueued: (job: number) => void }) {
   const { t } = useTranslation()
   const current = payroll.adjustments ?? []
+  const columns: Column<Adjustment>[] = [
+    valueColumn(employee.as('reference'), { key: 'employee', header: t('hrm.payroll.employee'), role: 'title', value: employeeOf }),
+    { key: 'period', header: t('hrm.payroll.source_period'), role: 'meta', kind: 'date', render: (a) => formatMonthShort(a.source_period) },
+    { key: 'reason', header: t('hrm.payroll.reason'), role: 'meta', render: (a) => a.reason },
+    valueColumn(amount, { key: 'amount', header: t('hrm.payroll.adjustment_amount_col'), role: 'meta', value: (a) => dong(a.amount) }),
+  ]
   if (!editable)
     return current.length === 0 ? (
       <Section description={t('hrm.payroll.no_adjustments')} />
@@ -26,12 +35,7 @@ export function AdjustmentsSection({ payroll, editable, onQueued }: { payroll: P
           label={t('hrm.payroll.adjustments')}
           rows={current}
           rowKey={(a) => `${a.employee_id}:${a.source_period}:${a.reason}:${a.amount}`}
-          columns={[
-            { key: 'employee', header: t('hrm.payroll.employee'), role: 'title', render: (a) => `${a.employee_code} · ${a.employee_name}` },
-            { key: 'period', header: t('hrm.payroll.source_period'), role: 'meta', kind: 'date', render: (a) => formatMonthShort(a.source_period) },
-            { key: 'reason', header: t('hrm.payroll.reason'), role: 'meta', render: (a) => a.reason },
-            { key: 'amount', header: t('hrm.payroll.col.adjustment'), role: 'meta', kind: 'number', render: (a) => formatNumber(a.amount) },
-          ]}
+          columns={columns}
         />
       </Section>
     )

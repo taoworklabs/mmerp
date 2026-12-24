@@ -14,9 +14,10 @@ import { MenuAction } from '@/shared/ui/MenuAction'
 import { Notice } from '@/shared/ui/Notice'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { icon } from '@/shared/ui/theme'
+import { valueColumn } from '@/shared/value'
 import { coreKeys } from '../keys'
+import { delegationState, user } from '../values'
 
 // Delegations not yet ended: the user's own, or everyone's for whoever manages them all.
 // Its strings are in meta, like the inbox: it lives at the root, outside the admin screens.
@@ -59,17 +60,11 @@ export default function DelegationsPage() {
   }
 
   const columns: Column<Delegation>[] = [
-    ...(manageAll ? [{ key: 'user', header: t('core.delegations.user'), role: 'title', render: (d: Delegation) => d.user_name } as const] : []),
-    { key: 'delegate', header: t('core.delegations.delegate'), role: manageAll ? 'meta' : 'title', render: (d) => d.delegate_name },
+    ...(manageAll ? [valueColumn(user.as('primary'), { key: 'user', header: t('core.delegations.user'), role: 'title', value: (d: Delegation) => ({ id: d.user_id, name: d.user_name }) })] : []),
+    valueColumn(user.as(manageAll ? 'reference' : 'primary'), { key: 'delegate', header: t('core.delegations.delegate'), role: manageAll ? 'meta' : 'title', value: (d) => ({ id: d.delegate_id, name: d.delegate_name }) }),
     { key: 'starts_on', header: t('core.delegations.starts_on'), role: 'meta', kind: 'date', render: (d) => formatDate(d.starts_on) },
     { key: 'ends_on', header: t('core.delegations.ends_on'), role: 'meta', kind: 'date', render: (d) => formatDate(d.ends_on) },
-    {
-      key: 'status',
-      header: t('core.delegations.status'),
-      role: 'status',
-      kind: 'status',
-      render: (d) => <StatusBadge tone={d.active ? 'success' : 'info'}>{t(d.active ? 'core.delegations.active' : 'core.delegations.upcoming')}</StatusBadge>,
-    },
+    valueColumn(delegationState, { key: 'status', header: t('core.delegations.status'), role: 'status', value: (d: Delegation) => ({ state: d.active ? ('active' as const) : ('upcoming' as const) }) }),
   ]
 
   return (

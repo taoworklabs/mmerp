@@ -191,7 +191,7 @@ test.describe('contracts', () => {
     await d.getByRole('button', { name: 'Duyệt', exact: true }).click()
     await expect(d.getByText(/Nhân viên đã có hợp đồng có hiệu lực trùng thời hạn này/)).toBeVisible()
     await d.reload()
-    await status(d, 'Chờ duyệt')
+    await status(d, 'Chờ bạn duyệt')
   })
 
   test('the company list filters contracts ending soon and by kind, without amounts', async ({ browser }) => {

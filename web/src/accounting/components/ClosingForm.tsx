@@ -4,11 +4,13 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Closing, type ClosingLine } from '@/shared/api/accounting'
 import { useDocumentMutation } from '@/shared/document'
-import { formatNumber } from '@/shared/i18n'
+import { orgUnit } from '@/shared/master'
 import { DateField, Form, FormActions, FormRow, FormSection, LegalEntityField, LinesTable, SelectField, TextField, useLegalEntities, useOrgUnits, type ErrorFields, type LineColumn } from '@/shared/ui/form'
 import { Notice } from '@/shared/ui/Notice'
-import { accountLabel } from '../hooks/useAccounting'
+import { amount } from '@/shared/value'
+import { legalEntityOf } from '../hooks/useAccounting'
 import { closingDocType } from '../keys'
+import { account, entrySide } from '../values'
 
 type Values = { date: string | null; legal_entity_id: string | null; description: string }
 
@@ -48,10 +50,10 @@ export function ClosingForm({ doc, onCreated }: Props) {
   }
 
   const columns: LineColumn<ClosingLine>[] = [
-    { key: 'account', header: t('accounting.line.account_col'), value: (l) => accountLabel({ code: l.account_code, name: l.account_name }) },
-    { key: 'org_unit', header: t('accounting.line.org_unit_col'), width: 200, value: (l) => units.find((u) => u.id === l.org_unit_id)?.name ?? '' },
-    { key: 'debit', header: t('accounting.side.debit_money'), numeric: true, width: 160, value: (l) => formatNumber(l.debit) },
-    { key: 'credit', header: t('accounting.side.credit_money'), numeric: true, width: 160, value: (l) => formatNumber(l.credit) },
+    { key: 'account', header: t('accounting.line.account_col'), names: true, value: (l) => account.as('reference').render({ id: l.account_id, code: l.account_code, name: l.account_name }, 'cell') },
+    { key: 'org_unit', header: t('accounting.line.org_unit_col'), width: 200, value: doc?.lines.some((l) => l.org_unit_id) ? (l) => orgUnit.as('reference').render(units.find((u) => u.id === l.org_unit_id) ?? null, 'cell') : undefined },
+    { key: 'debit', header: t('accounting.side.debit_money'), numeric: true, width: 160, value: (l) => amount.render(entrySide(l.debit), 'cell') },
+    { key: 'credit', header: t('accounting.side.credit_money'), numeric: true, width: 160, value: (l) => amount.render(entrySide(l.credit), 'cell') },
   ]
   const posted = doc?.status === 'posted' || doc?.status === 'cancelled'
 
@@ -60,7 +62,7 @@ export function ClosingForm({ doc, onCreated }: Props) {
       <FormSection title={t('accounting.closing.section.general')} description={t('accounting.closing.section.general_hint')} icon={IconFileText}>
         <DateField name="date" label={t('accounting.closing.date')} description={ro ? undefined : t('accounting.closing.date_hint')} required readOnly={ro} />
         {ro ? (
-          <SelectField name="legal_entity_id" label={t('accounting.common.legal_entity')} data={entities} readOnly />
+          <SelectField name="legal_entity_id" label={t('accounting.common.legal_entity')} data={entities} readOnly read={doc && orgUnit.as('reference').render(legalEntityOf(entities, doc.legal_entity_id), 'detail')} />
         ) : (
           <LegalEntityField name="legal_entity_id" label={t('accounting.common.legal_entity')} product="accounting" permission="accounting.entry.edit" required />
         )}

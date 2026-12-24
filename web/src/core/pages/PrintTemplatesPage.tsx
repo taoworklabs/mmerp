@@ -13,6 +13,7 @@ import { FormModal, ListPage } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { ContentSkeleton, ErrorState } from '@/shared/ui/states'
 import { coreKeys } from '../keys'
+import { user } from '../values'
 
 // PrintTemplatesPage: the templates products print with. Their layout is fixed; tenant
 // administrators edit the wording of their text blocks, each save a new version.
@@ -41,7 +42,13 @@ export function PrintTemplatesPage() {
               key: 'saved',
               header: t('core.print.saved'),
               role: 'meta',
-              render: (p) => (p.saved_at ? t('core.print.saved_by', { at: formatDateTime(p.saved_at, me.timezone), name: p.saved_by_name }) : ''),
+              render: (p) =>
+                p.saved_at && (
+                  <>
+                    {formatDateTime(p.saved_at, me.timezone)}
+                    {p.saved_by_name && <> · {user.as('metadata').render({ name: p.saved_by_name }, 'cell')}</>}
+                  </>
+                ),
             },
           ]}
           // One action per row: the row itself opens it.

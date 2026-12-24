@@ -4,9 +4,11 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api, unwrap, type ReceiptListItem, type ReceiptSort } from '@/shared/api/sales'
-import { DocumentStatus, DocumentStatusFilter, type DocStatus } from '@/shared/document'
-import { formatDate, formatNumber } from '@/shared/i18n'
-import type { Column } from '@/shared/ui/DataTable'
+import { DocumentStatusFilter, useStatusColumn, type DocStatus } from '@/shared/document'
+import { formatDate } from '@/shared/i18n'
+import { docNumber, partner } from '@/shared/master'
+import { amount, dong, valueColumn } from '@/shared/value'
+import type { ListColumn } from '@/shared/ui/listView'
 import { FilterChip, SearchInput } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
 import { ListPage } from '@/shared/ui/page'
@@ -50,13 +52,14 @@ export function ReceiptsPage() {
     placeholderData: keepPreviousData,
   })
 
-  const columns: Column<ReceiptListItem>[] = [
-    { key: 'number', header: t('sales.doc.number'), role: 'title', kind: 'code', sortable: true, render: (d) => d.number },
+  const statusColumn = useStatusColumn<ReceiptListItem>(receiptDocType)
+  const columns: ListColumn<ReceiptListItem>[] = [
+    valueColumn(docNumber.as('primary'), { key: 'number', header: t('sales.doc.number'), role: 'title', sortable: true, value: (d) => ({ id: d.id, code: d.number }) }),
     { key: 'date', header: t('sales.receipt.date'), role: 'meta', kind: 'date', sortable: true, render: (d) => formatDate(d.date) },
-    { key: 'customer', header: t('sales.doc.customer'), role: 'meta', render: (d) => d.customer_name },
+    valueColumn(partner.as('reference'), { key: 'customer', header: t('sales.doc.customer'), role: 'meta', value: (d) => ({ id: d.customer_id, name: d.customer_name }) }),
     { key: 'method', header: t('sales.receipt.method'), role: 'meta', render: (d) => t(`sales.receipt.method_${d.method}`) },
-    { key: 'amount', header: t('sales.receipt.amount_vnd'), role: 'meta', kind: 'number', sortable: true, render: (d) => formatNumber(d.amount) },
-    { key: 'status', header: t('sales.doc.status'), role: 'status', kind: 'status', render: (d) => <DocumentStatus docType={receiptDocType} status={d.status} /> },
+    valueColumn(amount, { key: 'amount', header: t('sales.receipt.amount_vnd'), role: 'meta', sortable: true, value: (d) => dong(d.amount) }),
+    statusColumn,
   ]
   const view = useListView('sales.receipts', columns)
 

@@ -40,7 +40,7 @@ import {
   Anchor,
   AppShell,
   Avatar,
-  Badge,
+  Lozenge,
   Burger,
   Button,
   Combobox,
@@ -148,7 +148,7 @@ function PersonName({ name }: { name: string }) {
 }
 
 function Status({ status }: { status: Employee['status'] }) {
-  return status === 'active' ? <Badge tone="success">Đang làm việc</Badge> : <Badge tone="neutral">Đã nghỉ việc</Badge>
+  return status === 'active' ? <Lozenge tone="success">Đang làm việc</Lozenge> : <Lozenge tone="neutral">Đã nghỉ việc</Lozenge>
 }
 
 // ---- shell: header bar, grouped nav with a rail toggle ------------------------------------------

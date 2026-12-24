@@ -4,6 +4,7 @@ import { api, unwrap, type Account } from '@/shared/api/accounting'
 import { useMe } from '@/shared/auth/me'
 import { today as todayIn } from '@/shared/i18n'
 import { useLegalEntities, type Option } from '@/shared/ui/form'
+import type { EntityData } from '@/shared/ui/value'
 import { accountingKeys } from '../keys'
 
 // useAccounts loads the whole chart of accounts, ordered by code.
@@ -19,6 +20,13 @@ export const accountLabel = (a: Pick<Account, 'code' | 'name'>) => `${a.code} ·
 // accountOptions lists accounts as "code · name" options, those passing keep.
 export const accountOptions = (accounts: Account[] | undefined, keep: (a: Account) => boolean = () => true): Option[] =>
   (accounts ?? []).filter(keep).map((a) => ({ value: String(a.id), label: accountLabel(a) }))
+
+// legalEntityOf is the legal entity a record names, among those the viewer may see; null when it is
+// not one of them, or they are still loading.
+export function legalEntityOf(options: Option[], id: number): EntityData | null {
+  const found = options.find((o) => o.value === String(id))
+  return found ? { id, name: found.label } : null
+}
 
 // useJournalEntryActions: what the user may do before picking a journal entry (create).
 export function useJournalEntryActions() {

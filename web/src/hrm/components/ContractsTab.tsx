@@ -3,14 +3,16 @@ import { IconFilePlus, IconPlus } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { type ContractListItem, type Employee } from '@/shared/api/hrm'
-import { DocumentStatus } from '@/shared/document'
+import { useStatusColumn } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
+import { docNumber } from '@/shared/master'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { MenuAction } from '@/shared/ui/MenuAction'
 import { TabContent } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
 import { EmptyState } from '@/shared/ui/states'
 import { icon } from '@/shared/ui/theme'
+import { valueColumn } from '@/shared/value'
 import { useEmployeeContracts } from '../hooks/useEmployeeRecords'
 import { contractDocType } from '../keys'
 
@@ -22,8 +24,9 @@ export function ContractsTab({ employee }: { employee: Employee }) {
   const canCreate = employee.allowed_actions.includes('create_contract')
   const numbers = new Map((list.data ?? []).map((c) => [c.id, c.number]))
   const newPath = `/hrm/contracts/new?employee=${employee.id}`
+  const statusColumn = useStatusColumn<ContractListItem>(contractDocType)
   const columns: Column<ContractListItem>[] = [
-    { key: 'number', header: t('hrm.contract.number'), role: 'title', kind: 'code', render: (c) => c.number },
+    valueColumn(docNumber.as('primary'), { key: 'number', header: t('hrm.contract.number'), role: 'title', value: (c) => ({ id: c.id, code: c.number }) }),
     {
       key: 'kind',
       header: t('hrm.contract.kind'),
@@ -32,7 +35,7 @@ export function ContractsTab({ employee }: { employee: Employee }) {
     },
     { key: 'start_date', header: t('hrm.contract.start_date'), role: 'meta', kind: 'date', render: (c) => formatDate(c.start_date) },
     { key: 'end_date', header: t('hrm.contract.end_date'), role: 'hidden', kind: 'date', render: (c) => (c.parent_id ? '' : c.end_date ? formatDate(c.end_date) : t('hrm.contract.no_end')) },
-    { key: 'status', header: t('hrm.contract.status'), role: 'status', kind: 'status', render: (c) => <DocumentStatus docType={contractDocType} status={c.status} /> },
+    statusColumn,
   ]
   const body = (
     <QueryView query={list} empty={<EmptyState title={t('hrm.contract.empty')} description={canCreate ? t('hrm.contract.empty_description') : undefined} />}>

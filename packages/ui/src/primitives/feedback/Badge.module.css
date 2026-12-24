@@ -1,19 +1,17 @@
 .root {
   display: inline-flex;
-  /* A badge in a column stack must not stretch to the row width. */
-  width: fit-content;
+  flex: none;
   align-items: center;
-  max-width: 100%;
-  min-height: 20px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  padding: 0 var(--mmerp-space-xs);
-  border-radius: var(--mmerp-radius-sm);
-  border: 1px solid var(--mmerp-badge-border);
+  justify-content: center;
+  /* A circle for one digit, a pill for more. */
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 var(--mmerp-space-xxs);
+  border-radius: var(--mmerp-radius-full);
   background: var(--mmerp-badge-bg);
   color: var(--mmerp-badge-color);
   font-size: var(--mmerp-font-size-xs);
   font-weight: var(--mmerp-font-weight-medium);
+  font-variant-numeric: tabular-nums;
   line-height: var(--mmerp-line-height-xs);
 }

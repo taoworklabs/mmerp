@@ -30,7 +30,22 @@
   font-weight: var(--mmerp-font-weight-medium);
 }
 
-.filters [data-mmerp-control]:hover {
+/* What is not set, or asked for now and then, is a quiet word with no edge, so the filters that are
+   set stand out alone. An on/off filter says it is off with aria-pressed. */
+.chip [data-quiet],
+.tools [data-mmerp-control] {
+  font-weight: var(--mmerp-font-weight-regular);
+}
+
+.filters [data-mmerp-control]:is([data-quiet], [aria-pressed='false']) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--mmerp-color-dimmed);
+  font-weight: var(--mmerp-font-weight-regular);
+}
+
+.filters [data-mmerp-control]:hover,
+.filters [data-mmerp-control]:is([data-quiet], [aria-pressed='false']):hover {
   background: var(--mmerp-color-gray-light);
 }
 
@@ -107,7 +122,9 @@
   }
 }
 
+/* At the right end even when there are no page buttons before it. */
 .pageSize {
+  grid-column: -2;
   justify-self: end;
   width: 130px;
 }

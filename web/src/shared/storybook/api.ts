@@ -1,4 +1,5 @@
 import type { Middleware } from 'openapi-fetch'
+import { client } from '@/shared/api/client'
 import type { Me, Role, TypeRule } from '@/shared/api/core'
 import type { components } from '@/shared/api/schema.gen'
 
@@ -112,4 +113,14 @@ export const offline: Middleware = {
     }
     return json({ code: 'network_error' }, 503)
   },
+}
+
+// answering is a story's beforeEach giving a whole page its own reads: samples answers first, and
+// what it returns nothing for falls to offline, which would otherwise answer everything.
+export function answering(samples: Middleware) {
+  return () => {
+    client.eject(offline)
+    client.use(samples, offline)
+    return () => client.eject(samples)
+  }
 }

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Anchor } from '../../primitives/typography/Anchor.tsx'
 import { Avatar } from '../../primitives/data-display/Avatar.tsx'
-import { Badge } from '../../primitives/feedback/Badge.tsx'
+import { Lozenge } from '../../primitives/feedback/Lozenge.tsx'
 import { Stack } from '../../primitives/layout/Stack.tsx'
 import { RecordLink } from './RecordLink.tsx'
 
@@ -40,7 +40,7 @@ export const Person: Story = {
 export const Document: Story = {
   args: {
     title: <Anchor href="#">DH-2026-00012</Anchor>,
-    badge: <Badge tone="success">Đã ghi sổ</Badge>,
+    badge: <Lozenge tone="success">Đã ghi sổ</Lozenge>,
     meta: '15/12/2026',
     value: '12.000.000 ₫',
   },
@@ -49,8 +49,8 @@ export const Document: Story = {
 export const List: Story = {
   render: () => (
     <Stack gap="sm">
-      <RecordLink title={<Anchor href="#">DH-2026-00012</Anchor>} badge={<Badge tone="success">Đã ghi sổ</Badge>} meta="15/12/2026" value="12.000.000 ₫" />
-      <RecordLink title={<Anchor href="#">DH-2026-00009</Anchor>} badge={<Badge tone="neutral">Nháp</Badge>} meta="02/12/2026" value="3.500.000 ₫" />
+      <RecordLink title={<Anchor href="#">DH-2026-00012</Anchor>} badge={<Lozenge tone="success">Đã ghi sổ</Lozenge>} meta="15/12/2026" value="12.000.000 ₫" />
+      <RecordLink title={<Anchor href="#">DH-2026-00009</Anchor>} badge={<Lozenge tone="neutral">Nháp</Lozenge>} meta="02/12/2026" value="3.500.000 ₫" />
     </Stack>
   ),
 }

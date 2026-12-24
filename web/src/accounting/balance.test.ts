@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
-import { kindLabel, rowBalance, savedPartner, splitBalance } from './balance'
+import { kindLabel, savedPartner, splitBalance } from './balance'
 
 // t answers the keys it knows, else its default value.
 const catalog: Record<string, string> = { 'accounting.kind.salary_expense': 'Chi phí lương' }
@@ -24,17 +24,6 @@ describe('kindLabel', () => {
   })
   it('leaves an unknown kind raw', () => {
     expect(kindLabel(t, 'unknown_kind')).toBe('unknown_kind')
-  })
-})
-
-describe('rowBalance', () => {
-  it('splits the balance of a row', () => {
-    expect(rowBalance({ opening: 0, closing: -15 }, 'closing', 'credit')).toBe(15)
-  })
-  // A totals row of balances on both sides, or of several accounts, would net them.
-  it('leaves the balance cells of a totals row empty', () => {
-    expect(rowBalance({ total: true, opening: 40, closing: 25 }, 'closing', 'debit')).toBeNull()
-    expect(rowBalance({ total: true, opening: 40, closing: 25 }, 'opening', 'debit')).toBeNull()
   })
 })
 
