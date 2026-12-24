@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ContactActions } from '../ContactActions'
 import { icon } from '../theme'
-import type { Place } from './types'
+import type { Maybe, Place } from './types'
+import { whenPresent } from './Unavailable'
 import { shortCode } from './entity'
 import classes from './value.module.css'
 
@@ -23,14 +24,18 @@ export function ContactValue({ kind, value, place }: { kind: keyof typeof scheme
   )
 }
 
-// CodeValue is a code in a column of its own.
-export function CodeValue({ value, place }: { value: string; place: Place }) {
-  const short = place === 'detail' ? value : shortCode(value)
-  return (
-    <span className={classes.code} title={short === value ? undefined : value}>
-      {short}
-    </span>
-  )
+// CodeValue is a code in a column of its own. A phone's card leaves out one that is not there: with
+// no heading beside it, a dash would not say what is missing.
+export function CodeValue({ value, place }: { value: Maybe<string>; place: Place }) {
+  const shown = whenPresent(value, (code) => {
+    const short = place === 'detail' ? code : shortCode(code)
+    return (
+      <span className={classes.code} title={short === code ? undefined : code}>
+        {short}
+      </span>
+    )
+  })
+  return value === null || value === '' ? <span className={classes.noCode}>{shown}</span> : shown
 }
 
 // CopyButton copies a value and says so. Browsers offer the clipboard only over HTTPS: without it there

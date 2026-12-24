@@ -106,7 +106,7 @@ td[data-fit] .entity[data-place='cell'] {
 }
 
 /* A phone's card has no room for a line that only says there is nothing. */
-[role='listitem'] .progress[data-absent] {
+[role='listitem'] :is(.progress[data-absent], .noCode) {
   display: none;
 }
 

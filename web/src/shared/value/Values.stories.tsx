@@ -5,7 +5,7 @@ import { Fragment, type ReactNode } from 'react'
 import { expect, userEvent, within } from 'storybook/test'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import type { EntityData, Maybe, MoneyData, QuantityData, Stage, StateData } from '@/shared/ui/value'
-import { defineEntity, defineMoney, defineProgress, defineQuantity, defineState, email, phone, valueColumn } from './index'
+import { code, defineEntity, defineMoney, defineProgress, defineQuantity, defineState, email, phone, valueColumn } from './index'
 
 const meta = {
   title: 'App/Values',
@@ -353,4 +353,31 @@ export const Missing: Story = {
       <OnRecord rows={[['Chưa nhập', phone.render(null, 'detail')], ['Không áp dụng', phone.render({ missing: 'notApplicable' }, 'detail')], ['Không có quyền', phone.render({ missing: 'restricted' }, 'detail')]]} />
     </Stack>
   ),
+}
+
+type Lot = { id: number; item: string; lot: string | null }
+const lots: Lot[] = [
+  { id: 1, item: 'SP0107', lot: 'LO-2612' },
+  { id: 2, item: 'SP0231', lot: null },
+]
+
+// A phone's card has no headings, so a code that is not there takes no line.
+export const NoCodeOnCard: Story = {
+  tags: ['!dev', '!autodocs'],
+  render: () => (
+    <DataTable
+      cards
+      label="Tồn kho"
+      rows={lots}
+      rowKey={(l) => l.id}
+      columns={[
+        { key: 'item', header: 'Mặt hàng', role: 'title', render: (l) => l.item },
+        valueColumn(code, { key: 'lot', header: 'Lô', role: 'meta', value: (l: Lot) => l.lot }),
+      ]}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('LO-2612')).toBeVisible()
+    await expect(within(canvasElement).getByText('–')).not.toBeVisible()
+  },
 }

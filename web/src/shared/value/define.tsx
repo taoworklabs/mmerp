@@ -71,4 +71,4 @@ export function defineQuantity({ unit, digits = 3 }: { unit: 'column' | 'row'; d
 export const phone: ValueDef<string> = { kind: 'code', render: (value, place) => whenPresent(value, (v) => <ContactValue kind="phone" value={v} place={place} />) }
 export const email: ValueDef<string> = { kind: 'code', render: (value, place) => whenPresent(value, (v) => <ContactValue kind="email" value={v} place={place} />) }
 // A code in a column of its own, beside the name it belongs to.
-export const code: ValueDef<string> = { kind: 'code', render: (value, place) => whenPresent(value, (v) => <CodeValue value={v} place={place} />) }
+export const code: ValueDef<string> = { kind: 'code', render: (value, place) => <CodeValue value={value} place={place} /> }
