@@ -8,7 +8,6 @@
   min-height: 20px;
   overflow: hidden;
   white-space: nowrap;
-  text-overflow: ellipsis;
   padding: 0 var(--mmerp-space-xs);
   border-radius: var(--mmerp-radius-sm);
   border: 1px solid var(--mmerp-badge-border);
@@ -17,4 +16,11 @@
   font-size: var(--mmerp-font-size-xs);
   font-weight: var(--mmerp-font-weight-medium);
   line-height: var(--mmerp-line-height-xs);
+}
+
+/* The text gives way with "…", which a flex box does not do for text of its own; an icon stays whole. */
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
