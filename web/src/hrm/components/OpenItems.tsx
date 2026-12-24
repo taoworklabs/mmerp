@@ -9,6 +9,7 @@ import { Notice } from '@/shared/ui/Notice'
 const named = 5
 
 function who(t: TFunction, item: OpenItem) {
+  if (item.legal_entity) return t('hrm.payroll.open.entity')
   if (item.employees == null) return t('hrm.payroll.open.withheld')
   const people = item.people?.map((p) => `${p.code} · ${p.full_name}`)
   if (!people) return t('hrm.payroll.open.count', { n: item.employees })
@@ -20,7 +21,8 @@ function who(t: TFunction, item: OpenItem) {
 // for the company to state, what the law leaves open is for no one here.
 export function OpenItems({ items }: { items: OpenItem[] }) {
   const { t } = useTranslation()
-  const facts = items.filter((i) => i.kind === 'fact')
+  // Months whose people nobody stated are told on their own, with which.
+  const facts = items.filter((i) => i.kind === 'fact' && !i.key.startsWith('insured_peak'))
   const law = items.filter((i) => i.kind === 'law')
   const name = (i: OpenItem) => i.name ?? t(`hrm.payroll.open.${i.key}`, { defaultValue: i.key })
   return (
@@ -45,7 +47,7 @@ export function OpenItems({ items }: { items: OpenItem[] }) {
         <Notice tone="warning" title={t('hrm.payroll.open.law')}>
           {t('hrm.payroll.open.law_hint')}
           {law.map((i) => (
-            <div key={i.key}>{i.case ? t('hrm.payroll.open.law_item', { name: name(i), case: i.case, who: who(t, i), note: i.note }) : t('hrm.payroll.open.item', { name: name(i), who: who(t, i) })}</div>
+            <div key={i.key}>{i.legal_entity ? t('hrm.payroll.open.entity_law', { name: name(i), note: i.note }) : i.case ? t('hrm.payroll.open.law_item', { name: name(i), case: i.case, who: who(t, i), note: i.note }) : t('hrm.payroll.open.item', { name: name(i), who: who(t, i) })}</div>
           ))}
         </Notice>
       )}

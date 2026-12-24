@@ -1741,6 +1741,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/policy/legal-entities/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * State how many people a legal entity insured in a month, or that a closed month was put right
+         * @description With least and most: the count of a month no closed payroll tells. Without them: a closed payroll that has come to another rate was put right outside. Never edited: the latest statement of a month holds. Needs hrm.policy.edit tenant-wide. Errors: invalid_request, headcount_counted when a closed payroll tells the count.
+         */
+        post: operations["state-legal-entity-month"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/policy/update/decision": {
         parameters: {
             query?: never;
@@ -4097,6 +4117,18 @@ export interface components {
             current: string;
             next: string;
         };
+        ChangedMonth: {
+            /**
+             * Format: int64
+             * @description What it would cost the employer more, or less; null without hrm.salary.view
+             */
+            cost: number | null;
+            /** @description YYYY-MM */
+            month: string;
+            number: string;
+            /** Format: int64 */
+            payroll_id: number;
+        };
         Closing: {
             /**
              * Format: uri
@@ -5236,6 +5268,10 @@ export interface components {
              */
             version: number;
         };
+        EntityClass: {
+            name: string;
+            value: string;
+        };
         EntityImpact: {
             /** @description The actor may see amounts, who and by how much */
             detail: boolean;
@@ -5247,6 +5283,24 @@ export interface components {
             /** @description YYYY-MM */
             payroll_month: string | null;
             payroll_number: string | null;
+        };
+        EntityStanding: {
+            /** @description Closed months that come to another rate by what is known now: the payroll is not sent before each is redone or stated as put right */
+            changed_months: components["schemas"]["ChangedMonth"][];
+            /** @description What it is other than ordinary */
+            classes: components["schemas"]["EntityClass"][];
+            /**
+             * Format: int64
+             * @description People insured here for sure, by any way of counting
+             */
+            least: number | null;
+            /** @description YYYY-MM: nothing tells how many people were insured, which the amounts turn on */
+            missing_months: string[];
+            /**
+             * Format: int64
+             * @description Everyone who may count
+             */
+            most: number | null;
         };
         Error: {
             /**
@@ -6183,6 +6237,59 @@ export interface components {
              */
             open_from: string;
         };
+        LegalEntityMonth: {
+            basis: string | null;
+            /** @description The closed payroll would come to another rate now: cancel it and compute again, or state that it was put right */
+            changed: boolean;
+            /** Format: date-time */
+            confirmed_at: string | null;
+            confirmed_by: string | null;
+            /**
+             * Format: int64
+             * @description Insured here for sure, by any way of counting
+             */
+            least: number | null;
+            month: string;
+            /**
+             * Format: int64
+             * @description Everyone who may count
+             */
+            most: number | null;
+            /** Format: int64 */
+            payroll_id: number | null;
+            payroll_number: string | null;
+            /**
+             * @description missing: nothing tells, and later payrolls are not sent until someone states it
+             * @enum {string}
+             */
+            source: "payroll" | "stated" | "missing";
+        };
+        LegalEntityMonthInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/LegalEntityMonthInput.json
+             */
+            readonly $schema?: string;
+            /** @description The document it rests on */
+            basis: string;
+            /**
+             * Format: int64
+             * @description With most, or neither
+             */
+            least?: number | null;
+            /** Format: int64 */
+            legal_entity_id: number;
+            month: string;
+            /** Format: int64 */
+            most?: number | null;
+        };
+        LegalEntityMonths: {
+            /** Format: int64 */
+            id: number;
+            months: components["schemas"]["LegalEntityMonth"][];
+            name: string;
+        };
         LegalEntityQuestion: {
             basis: string;
             /**
@@ -6204,6 +6311,8 @@ export interface components {
              */
             readonly $schema?: string;
             allowed_actions: string[];
+            /** @description Of legal entities whose rate turns on how many people they insured in earlier months */
+            months: components["schemas"]["LegalEntityMonths"][];
             questions: components["schemas"]["LegalEntityQuestion"][];
         };
         LegalEntitySetting: {
@@ -7182,6 +7291,8 @@ export interface components {
              * @enum {string}
              */
             kind: "fact" | "law";
+            /** @description About the legal entity, so everyone: no employees nor people are given */
+            legal_entity: boolean;
             /** @description Null for a fact every country shares, which the app names */
             name: string | null;
             /** @description What the law leaves open */
@@ -7633,6 +7744,7 @@ export interface components {
             computed_at: string | null;
             /** Format: int64 */
             id: number;
+            legal_entity: components["schemas"]["EntityStanding"];
             /** Format: int64 */
             legal_entity_id: number;
             legal_entity_name: string;
@@ -14608,6 +14720,37 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LegalEntityAnswerInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "state-legal-entity-month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalEntityMonthInput"];
             };
         };
         responses: {

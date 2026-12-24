@@ -53,21 +53,24 @@ func TestElementsStartWithTheEarliestValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := policyRules{bundle: b, merged: merged}
-	r.merged.Elements = startingBy(merged.Elements, early, elementFrom)
-	r.merged.Classifications = startingBy(merged.Classifications, early, func(c *pay.Classification) (string, *string) { return c.ID, &c.From })
+	r.merged = startingBy(merged, early)
 	p, err := r.resolve(pay.Period{Start: "2025-11-01", End: "2025-11-30", PayDate: "2025-11-30"}, "1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(p.Resolved().Elements); n != len(b.Elements) {
-		t.Errorf("%d elements in November 2025", n)
+	if n, c := len(p.Resolved().Elements), len(p.Resolved().Classifications); n != 6 || c != 1 {
+		t.Errorf("%d elements, %d classifications in November 2025", n, c)
+	}
+	// What the law brought in later keeps its day, however early the values start.
+	if i := slices.IndexFunc(r.merged.Classifications, func(c pay.Classification) bool { return c.ID == "vn.oa_class" }); r.merged.Classifications[i].From != "2027-02-01" {
+		t.Errorf("a class of 2027 starts on %s", r.merged.Classifications[i].From)
 	}
 	if b.Elements[0].From != "2026-01-01" {
 		t.Error("the shipped bundle changed")
 	}
 	// Without a value for the month it is named, by the key the screen uses.
 	r = policyRules{bundle: b, merged: b}
-	r.merged.Elements = startingBy(b.Elements, []pay.Param{{ID: "vn.si_employee", From: "2025-10-01"}}, elementFrom)
+	r.merged = startingBy(b, []pay.Param{{ID: "vn.si_employee", From: "2025-10-01"}})
 	var e *platform.Error
 	if _, err := r.resolve(pay.Period{Start: "2025-11-01", End: "2025-11-30", PayDate: "2025-11-30"}, "1"); !errors.As(err, &e) || e.Code != errLegalParamMissing || e.Params["date"] != "2025-11-30" {
 		t.Errorf("missing values: %v", err)

@@ -66,6 +66,44 @@ func (q Question) Standing(a Answer) *Option {
 	return o
 }
 
+// fact is what an answer is to the rules: which option was chosen. Until someone answers, the usual
+// one counts on trial, or the first where none is.
+func (q Question) fact() Fact {
+	f := Fact{ID: q.ID, Kind: ChoiceFact, Owner: OfLegalEntity}
+	for _, o := range q.Options {
+		f.Options = append(f.Options, Choice{ID: o.ID})
+		if o.Usual && f.Trial == "" {
+			f.Trial = o.ID
+		}
+	}
+	if f.Trial == "" && len(q.Options) > 0 {
+		f.Trial = q.Options[0].ID
+	}
+	return f
+}
+
+// Says is what an answer that stands tells the rules of a period, by fact.
+func (q Question) Says(a Answer, at Period) (choices map[string]string, numbers map[string]int) {
+	choices, numbers = map[string]string{q.ID: a.Option, caseHolds: "throughout"}, map[string]int{}
+	switch {
+	case a.Kind == Until && a.Date < at.Start:
+		choices[caseHolds] = "over"
+	case a.Kind == Until && a.Date < at.End:
+		choices[caseHolds] = "partly"
+	case a.Kind == Formed && a.Date != "":
+		formed, start := day(a.Date), day(at.Start)
+		if n := (start.Year()-formed.Year())*12 + int(start.Month()) - int(formed.Month()); n >= 0 {
+			numbers[sinceFormed] = n
+		}
+	}
+	return choices, numbers
+}
+
+func day(s string) time.Time {
+	t, _ := time.Parse(time.DateOnly, s)
+	return t
+}
+
 // Proven tells whether an employer there on day needs no date to give the option: the day it was
 // formed cannot be later, so only a last day is met by it.
 func (o Option) Proven(day string) bool {

@@ -88,6 +88,13 @@ func (b Bundle) check(ext Extension) error {
 		identity(q.ID, "", q.From)
 		q.check(kinds, &p)
 	}
+	if len(b.Questions) > 1 && slices.ContainsFunc(b.Classifications, func(c Classification) bool {
+		return slices.ContainsFunc(c.Rules, func(r ClassRule) bool {
+			return slices.ContainsFunc(r.When, func(w Condition) bool { return w.Fact == caseHolds || w.Fact == sinceFormed })
+		})
+	}) {
+		p.add("questions", "%s and %s are of one question: with several nothing says which", caseHolds, sinceFormed)
+	}
 	if len(p) == 0 {
 		b.checkResolved(ext, &p)
 	}
@@ -179,13 +186,16 @@ func (b Bundle) checkElement(e Element, ext Extension, facts map[string]Fact, p 
 		} else if r.By != nil && (!strings.HasPrefix(r.By.ID, b.Country+".") || !named(r.By.Names)) {
 			p.add(e.ID, "rule %s: who covers needs an ID of the country and a name", r.ID)
 		}
+		if r.Per != nil {
+			b.checkCondition(e.ID, r.ID, Condition{Class: r.Per.Class, In: slices.Sorted(maps.Keys(r.Per.Args))}, facts, p)
+		}
 		switch r.Coverage {
 		case Covered:
 			if _, ok := ext.method(r.Method); !ok {
 				p.add(e.ID, "rule %s: unknown method %q", r.ID, r.Method)
 			}
 		case CoveredElsewhere, NotCovered, Suspended:
-			if r.Method != "" || r.Args != nil {
+			if r.Method != "" || r.Args != nil || r.Per != nil {
 				p.add(e.ID, "rule %s: nothing to compute when %s", r.ID, r.Coverage)
 			}
 		default:

@@ -1,6 +1,7 @@
 package pay_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -69,6 +70,28 @@ func TestQuestion(t *testing.T) {
 	} {
 		if got := c.o.Proven(c.day); got != c.want {
 			t.Errorf("%s: proven %v", c.name, got)
+		}
+	}
+	// To the rules it is a fact of the legal entity, with whether the case still holds in the period.
+	for _, c := range []struct {
+		name string
+		a    pay.Answer
+		at   pay.Period
+		want string
+	}{
+		{"no date", pay.Answer{Option: "standard"}, month("2026-05-01", "2026-05-31"), "standard throughout map[]"},
+		{"to the last day", pay.Answer{Option: "assigned", Kind: pay.Until, Date: "2026-05-31"}, month("2026-05-01", "2026-05-31"), "assigned throughout map[]"},
+		{"ends within", pay.Answer{Option: "assigned", Kind: pay.Until, Date: "2026-05-30"}, month("2026-05-01", "2026-05-31"), "assigned partly map[]"},
+		{"ends on the first", pay.Answer{Option: "assigned", Kind: pay.Until, Date: "2026-05-01"}, month("2026-05-01", "2026-05-31"), "assigned partly map[]"},
+		{"ended the day before", pay.Answer{Option: "assigned", Kind: pay.Until, Date: "2026-04-30"}, month("2026-05-01", "2026-05-31"), "assigned over map[]"},
+		{"the month it was formed", pay.Answer{Option: "new", Kind: pay.Formed, Date: "2026-05-31"}, month("2026-05-01", "2026-05-31"), "new throughout map[months_since_formed:0]"},
+		{"a year on", pay.Answer{Option: "new", Kind: pay.Formed, Date: "2026-05-31"}, month("2027-05-01", "2027-05-31"), "new throughout map[months_since_formed:12]"},
+		{"not formed yet", pay.Answer{Option: "new", Kind: pay.Formed, Date: "2026-06-01"}, month("2026-05-01", "2026-05-31"), "new throughout map[]"},
+		{"known without its day", pay.Answer{Option: "new", Kind: pay.Formed, ThereBy: "2026-05-01"}, month("2026-06-01", "2026-06-30"), "new throughout map[]"},
+	} {
+		choices, numbers := q.Says(c.a, c.at)
+		if got := fmt.Sprint(choices["xx.training_case"], " ", choices["case_holds"], " ", numbers); got != c.want {
+			t.Errorf("%s: says %s, want %s", c.name, got, c.want)
 		}
 	}
 	if q.Option("other") != nil {

@@ -96,6 +96,18 @@ func (q *Queries) InstallPolicyBundle(ctx context.Context, arg InstallPolicyBund
 	return id, err
 }
 
+const lastPayrollMonth = `-- name: LastPayrollMonth :one
+SELECT max(p.period_start)::date FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id WHERE d.legal_entity_id = $1
+`
+
+// The latest month a legal entity has a payroll of, in whatever state.
+func (q *Queries) LastPayrollMonth(ctx context.Context, legalEntityID int64) (pgtype.Date, error) {
+	row := q.db.QueryRow(ctx, lastPayrollMonth, legalEntityID)
+	var column_1 pgtype.Date
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const legalEntities = `-- name: LegalEntities :many
 SELECT id FROM iam.org_units WHERE kind = 'company' ORDER BY id
 `
@@ -172,6 +184,98 @@ func (q *Queries) LegalEntityFacts(ctx context.Context, key string) ([]LegalEnti
 			&i.Basis,
 			&i.ConfirmedAt,
 			&i.ConfirmedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const legalEntityMonths = `-- name: LegalEntityMonths :many
+SELECT m.id, m.month, m.least, m.most, m.payroll_id, m.classes, m.basis, m.confirmed_at, u.name AS confirmed_by
+FROM hrm.legal_entity_months m JOIN iam.users u ON u.id = m.confirmed_by
+WHERE m.legal_entity_id = $1 ORDER BY m.month, m.id
+`
+
+type LegalEntityMonthsRow struct {
+	ID          int64
+	Month       pgtype.Date
+	Least       pgtype.Int4
+	Most        pgtype.Int4
+	PayrollID   pgtype.Int8
+	Classes     pgtype.Text
+	Basis       string
+	ConfirmedAt pgtype.Timestamptz
+	ConfirmedBy string
+}
+
+// What was said of a legal entity's months, the first said first.
+func (q *Queries) LegalEntityMonths(ctx context.Context, legalEntityID int64) ([]LegalEntityMonthsRow, error) {
+	rows, err := q.db.Query(ctx, legalEntityMonths, legalEntityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LegalEntityMonthsRow
+	for rows.Next() {
+		var i LegalEntityMonthsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Month,
+			&i.Least,
+			&i.Most,
+			&i.PayrollID,
+			&i.Classes,
+			&i.Basis,
+			&i.ConfirmedAt,
+			&i.ConfirmedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const legalEntityPayrolls = `-- name: LegalEntityPayrolls :many
+SELECT p.id, d.number, p.period_start, p.period_end, p.pay_date, p.headcount
+FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN record.documents d ON d.id = p.id
+WHERE pp.legal_entity_id = $1 AND p.headcount IS NOT NULL ORDER BY p.period_start
+`
+
+type LegalEntityPayrollsRow struct {
+	ID          int64
+	Number      string
+	PeriodStart pgtype.Date
+	PeriodEnd   pgtype.Date
+	PayDate     pgtype.Date
+	Headcount   []byte
+}
+
+// The closed payrolls of a legal entity that counted its people, by month.
+func (q *Queries) LegalEntityPayrolls(ctx context.Context, legalEntityID int64) ([]LegalEntityPayrollsRow, error) {
+	rows, err := q.db.Query(ctx, legalEntityPayrolls, legalEntityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LegalEntityPayrollsRow
+	for rows.Next() {
+		var i LegalEntityPayrollsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.PeriodStart,
+			&i.PeriodEnd,
+			&i.PayDate,
+			&i.Headcount,
 		); err != nil {
 			return nil, err
 		}
@@ -524,4 +628,56 @@ func (q *Queries) SaveLegalEntityFact(ctx context.Context, arg SaveLegalEntityFa
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const settleHeadcount = `-- name: SettleHeadcount :exec
+INSERT INTO hrm.legal_entity_months (legal_entity_id, month, payroll_id, classes, basis, confirmed_by)
+VALUES ($1, $2, $3::bigint, $4::text, $5, $6)
+`
+
+type SettleHeadcountParams struct {
+	LegalEntityID int64
+	Month         pgtype.Date
+	PayrollID     int64
+	Classes       string
+	Basis         string
+	ConfirmedBy   int64
+}
+
+func (q *Queries) SettleHeadcount(ctx context.Context, arg SettleHeadcountParams) error {
+	_, err := q.db.Exec(ctx, settleHeadcount,
+		arg.LegalEntityID,
+		arg.Month,
+		arg.PayrollID,
+		arg.Classes,
+		arg.Basis,
+		arg.ConfirmedBy,
+	)
+	return err
+}
+
+const stateHeadcount = `-- name: StateHeadcount :exec
+INSERT INTO hrm.legal_entity_months (legal_entity_id, month, least, most, basis, confirmed_by)
+VALUES ($1, $2, $3::int, $4::int, $5, $6)
+`
+
+type StateHeadcountParams struct {
+	LegalEntityID int64
+	Month         pgtype.Date
+	Least         int32
+	Most          int32
+	Basis         string
+	ConfirmedBy   int64
+}
+
+func (q *Queries) StateHeadcount(ctx context.Context, arg StateHeadcountParams) error {
+	_, err := q.db.Exec(ctx, stateHeadcount,
+		arg.LegalEntityID,
+		arg.Month,
+		arg.Least,
+		arg.Most,
+		arg.Basis,
+		arg.ConfirmedBy,
+	)
+	return err
 }

@@ -118,9 +118,7 @@ func layered(b pay.Bundle, own []store.PolicyChangesRow) (pay.Bundle, error) {
 	if err != nil {
 		return b, err
 	}
-	merged.Elements = startingBy(merged.Elements, params, elementFrom)
-	merged.Classifications = startingBy(merged.Classifications, params, func(c *pay.Classification) (string, *string) { return c.ID, &c.From })
-	return merged, nil
+	return startingBy(merged, params), nil
 }
 
 // over is the rules with another bundle in force under the same values.
@@ -181,22 +179,28 @@ func (r policyRules) valueAt(key, date string) *pay.Param {
 	return out
 }
 
-func elementFrom(e *pay.Element) (string, *string) { return e.ID, &e.From }
-
-// startingBy lets the first version of each rule begin with the customer's earliest value: one
-// who entered values for months before the bundle's computes those by the same rules.
-func startingBy[T any](rules []T, params []pay.Param, of func(*T) (id string, from *string)) []T {
-	out := slices.Clone(rules)
-	for _, p := range params {
-		for i := range out {
-			id, from := of(&out[i])
-			first := !slices.ContainsFunc(out, func(o T) bool { other, f := of(&o); return other == id && *f < *from })
-			if first && p.From < *from {
-				*from = p.From
-			}
+// startingBy lets the rules a bundle starts with begin with the customer's earliest value: one who
+// entered values for months before the bundle's computes those by the same rules. A rule that came
+// into the law later keeps its day.
+func startingBy(b pay.Bundle, params []pay.Param) pay.Bundle {
+	if len(params) == 0 || len(b.Elements) == 0 {
+		return b
+	}
+	byFrom := func(a, b pay.Param) int { return cmp.Compare(a.From, b.From) }
+	first := slices.MinFunc(b.Elements, func(a, b pay.Element) int { return cmp.Compare(a.From, b.From) }).From
+	from := min(first, slices.MinFunc(params, byFrom).From)
+	b.Elements, b.Classifications = slices.Clone(b.Elements), slices.Clone(b.Classifications)
+	for i := range b.Elements {
+		if b.Elements[i].From == first {
+			b.Elements[i].From = from
 		}
 	}
-	return out
+	for i := range b.Classifications {
+		if b.Classifications[i].From == first {
+			b.Classifications[i].From = from
+		}
+	}
+	return b
 }
 
 // resolve is the policy of a period in a minimum wage region (1-4).

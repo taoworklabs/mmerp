@@ -211,16 +211,9 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 		if x.DeductedAtPrevious {
 			personal = decimal.Zero
 		}
-		cases[i] = pay.Case{Jurisdiction: policy.Jurisdiction(),
-			Amounts: map[string]decimal.Decimal{"vn.insured": Insured(x.InsuredTerms), "vn.insurable": Insurable(x.InsuredTerms),
-				"vn.taxable": decimal.NewFromInt(gross - exempt[i])},
-			Facts: map[string]decimal.Decimal{}}
-		if x.Stated != nil {
-			maps.Copy(cases[i].Facts, x.Stated.Facts)
-			cases[i].Choices, cases[i].Lapsed = x.Stated.Choices, x.Stated.Lapsed
-		}
-		maps.Copy(cases[i].Facts, map[string]decimal.Decimal{"unpaid_days": x.UnpaidDays, "personal_allowances": personal,
-			"dependents": decimal.NewFromInt(int64(x.Dependents))})
+		cases[i] = caseOf(policy, x)
+		cases[i].Amounts["vn.taxable"] = decimal.NewFromInt(gross - exempt[i])
+		cases[i].Facts["personal_allowances"], cases[i].Facts["dependents"] = personal, decimal.NewFromInt(int64(x.Dependents))
 	}
 	results, err := policy.Compute(mode, cases)
 	if err != nil {
@@ -241,6 +234,51 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 		}
 	}
 	return out, results, nil
+}
+
+// caseOf is what a policy may ask of an employee before anything of their pay is computed.
+func caseOf(policy *pay.Policy, x PayInput) pay.Case {
+	c := pay.Case{Jurisdiction: policy.Jurisdiction(), Facts: map[string]decimal.Decimal{},
+		Amounts: map[string]decimal.Decimal{"vn.insured": Insured(x.InsuredTerms), "vn.insurable": Insurable(x.InsuredTerms)}}
+	if x.Stated != nil {
+		maps.Copy(c.Facts, x.Stated.Facts)
+		c.Choices, c.Lapsed = x.Stated.Choices, x.Stated.Lapsed
+	}
+	c.Facts["unpaid_days"] = x.UnpaidDays
+	return c
+}
+
+// Worker is whom an input is of: the person, whatever profile it is, and whether they were under
+// the contract the month goes by, and to its last day.
+type Worker struct {
+	Person         int64
+	Employed, Last bool
+}
+
+// Headcount is how many people take part in compulsory social insurance through the employer in a
+// month. The law does not say how to count them, so most has everyone who may count, and least only
+// those who do on every reading: insured here for sure, not on leave without pay, and still there
+// on the month's last day.
+func Headcount(policy *pay.Policy, in []PayInput, who []Worker) (least, most int, err error) {
+	some, sure := map[int64]bool{}, map[int64]bool{}
+	for i, x := range in {
+		if !who[i].Employed {
+			continue
+		}
+		c, why, err := policy.Judge(SocialInsurance, caseOf(policy, x))
+		if err != nil {
+			return 0, 0, err
+		}
+		open := len(why.Open(SocialInsurance)) > 0
+		if c == pay.NotCovered && !open {
+			continue
+		}
+		some[who[i].Person] = true
+		if c == pay.Covered && !open && who[i].Last {
+			sure[who[i].Person] = true
+		}
+	}
+	return len(sure), len(some), nil
 }
 
 // inLieu tells that an employee is outside one of the three insurances here, and not because

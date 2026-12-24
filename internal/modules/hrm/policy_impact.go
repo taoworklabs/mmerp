@@ -251,8 +251,9 @@ func compared(before, after *pay.Policy, mode platform.Rounding, rows []store.Pa
 			p.coverage[k].personal = slices.ContainsFunc(then, func(d decision) bool { return of(d) && had.personal(d) }) ||
 				slices.ContainsFunc(now, func(d decision) bool { return of(d) && has.personal(d) })
 		}
-		p.open = slices.ContainsFunc(now, func(d decision) bool { return has.opens(d, true) })
-		p.openTold = slices.ContainsFunc(now, func(d decision) bool { return has.opens(d, false) })
+		entity := slices.ContainsFunc(now, has.opensForAll)
+		p.open = entity || slices.ContainsFunc(now, func(d decision) bool { return has.opens(d, true) })
+		p.openTold = entity || slices.ContainsFunc(now, func(d decision) bool { return has.opens(d, false) })
 		p.isAffected = p.affected()
 	}
 	return out, nil

@@ -34,13 +34,14 @@ func statementsOn(ctx context.Context, p *pay.Policy, ids []int64, day string) (
 }
 
 // state gives an input what the policy asks of the contract and of what the employee stated, and
-// has it go by that contract's terms.
-func state(ctx context.Context, p *pay.Policy, x *vn.PayInput, contracts []payContract, statements []store.PayrollFactsRow) error {
+// has it go by that contract's terms. It returns the last day of the month under a contract like
+// that one, empty without any.
+func state(ctx context.Context, p *pay.Policy, x *vn.PayInput, contracts []payContract, statements []store.PayrollFactsRow) (last string, err error) {
 	said := vn.Stated{Facts: map[string]decimal.Decimal{}, Choices: map[string]string{}}
 	for _, r := range statements {
 		v, err := openFact(ctx, r.Data)
 		if err != nil {
-			return err
+			return "", err
 		}
 		f, ok := p.Fact(r.Key)
 		switch {
@@ -51,24 +52,24 @@ func state(ctx context.Context, p *pay.Policy, x *vn.PayInput, contracts []payCo
 			said.Choices[r.Key] = v.Value
 		default:
 			if said.Facts[r.Key], err = decimal.NewFromString(v.Value); err != nil {
-				return err
+				return "", err
 			}
 		}
 	}
 	if asksContract(p) {
-		goBy(x, contracts, &said)
+		last = goBy(x, contracts, &said)
 	}
 	if len(said.Facts)+len(said.Choices)+len(said.Lapsed) > 0 {
 		x.Stated = &said
 	}
-	return nil
+	return last, nil
 }
 
 // goBy picks the contract a period goes by, the longest labour contract worked under in it, or the
 // last contract of another kind without one, and says what it is. The insured pay is what the last
 // labour contract says, not one signed after it: who ends a labour contract on the 25th to work for
-// services is insured for the month.
-func goBy(x *vn.PayInput, contracts []payContract, said *vn.Stated) {
+// services is insured for the month. It returns the last day under a contract of that kind.
+func goBy(x *vn.PayInput, contracts []payContract, said *vn.Stated) (end string) {
 	set := func(id string, n decimal.Decimal) { said.Facts[id] = n }
 	var by, last *payContract // last is whose pay is insured
 	under, at, told := make([]*payContract, len(x.Segments)), -1, true
@@ -92,7 +93,7 @@ func goBy(x *vn.PayInput, contracts []payContract, said *vn.Stated) {
 		set("days_outside", x.UnpaidDays)
 		set("days_off_longest", x.UnpaidDays)
 		set("shortest_months", decimal.NewFromInt(endless))
-		return
+		return ""
 	}
 	x.InsuredTerms = x.Segments[at].Terms
 	kind, longest, shortest := decimal.Zero, decimal.Zero, termOf(by)
@@ -100,7 +101,7 @@ func goBy(x *vn.PayInput, contracts []payContract, said *vn.Stated) {
 		if c == nil || labour(c) != labour(by) || !labour(c) && *c.Category != *by.Category {
 			continue
 		}
-		kind = kind.Add(x.Segments[i].PaidDays)
+		kind, end = kind.Add(x.Segments[i].PaidDays), x.Segments[i].To
 		if termOf(c) >= termOf(by) {
 			longest = longest.Add(x.Segments[i].PaidDays)
 		}
@@ -121,6 +122,7 @@ func goBy(x *vn.PayInput, contracts []payContract, said *vn.Stated) {
 	if part := partTimeAt(contracts, last, x.Segments[at].To); part != nil {
 		set("part_time", decimal.NewFromInt(int64(boolIndex(*part))))
 	}
+	return end
 }
 
 // endless is the term, in months, of a contract without an end.
@@ -149,8 +151,9 @@ func partTimeAt(contracts []payContract, original *payContract, day string) *boo
 // labour tells a labour contract; one whose kind nobody stated counts as one, on trial.
 func labour(c *payContract) bool { return c.Category == nil || *c.Category == "employment" }
 
-// restated is the inputs of a payroll as a policy asks them in a month: contracts as they were in
-// the payroll's own, statements as they stand in that month. Whose statements it opens goes in read.
+// restated is the inputs of a payroll as a policy asks them in a month: contracts and people as they
+// were in the payroll's own, statements and the legal entity's answers as they stand in that month.
+// Whose statements it opens goes in read.
 func (s *Service) restated(ctx context.Context, p *pay.Policy, entity int64, period, at pay.Period, rows []store.PayrollLinesRow, in []vn.PayInput, read map[int64]bool) ([]vn.PayInput, error) {
 	ids := make([]int64, len(rows))
 	for i, r := range rows {
@@ -164,15 +167,31 @@ func (s *Service) restated(ctx context.Context, p *pay.Policy, entity int64, per
 	if err != nil {
 		return nil, err
 	}
-	out := slices.Clone(in)
+	out, last := slices.Clone(in), make([]string, len(in))
 	for i := range out {
 		if len(statements[ids[i]]) > 0 {
 			read[ids[i]] = true
 		}
 		out[i].Stated = nil
-		if err := state(ctx, p, &out[i], contracts[ids[i]], statements[ids[i]]); err != nil {
+		if last[i], err = state(ctx, p, &out[i], contracts[ids[i]], statements[ids[i]]); err != nil {
 			return nil, err
 		}
+	}
+	if !asksEmployer(p) {
+		return out, nil
+	}
+	c, err := counted(ctx, p, out, ids, last, period.End)
+	if err != nil {
+		return nil, err
+	}
+	// As many people in each month from the payroll's own to the one computed.
+	e, err := employerIn(ctx, p, entity, at, nil, func(month string) (headcount, bool) { return c, month >= period.Start })
+	if err != nil {
+		return nil, err
+	}
+	e = e.with(c)
+	for i := range out {
+		e.tell(p, &out[i])
 	}
 	return out, nil
 }
@@ -293,12 +312,33 @@ func (r reasons) personal(d decision) bool {
 // stated: "paid elsewhere" does so as well as the reason.
 const withheld = "withheld"
 
-// opens tells that a decision is a trial, for a reason the reader may know.
+// ofEntity tells that what is open is about the legal entity, so the same for everyone.
+func (r reasons) ofEntity(key string) bool {
+	object, _, law := strings.Cut(key, "/")
+	if !law {
+		return r.resolved.Owner(key) == pay.OfLegalEntity
+	}
+	return slices.ContainsFunc(r.resolved.Classifications, func(c pay.Classification) bool {
+		return c.ID == object && c.Owner == pay.OfLegalEntity
+	})
+}
+
+// opens tells that a decision is a trial, for a reason the reader may know. What is open about the
+// legal entity is said once, not of each employee.
 func (r reasons) opens(d decision, sensitive bool) bool {
 	return slices.ContainsFunc(d.Why.Open(d.Element), func(key string) bool {
+		if r.ofEntity(key) {
+			return false
+		}
 		_, personal := r.openItem(key)
 		return sensitive || !personal
 	})
+}
+
+// opensForAll tells that a decision is a trial for what is open about the legal entity, other than a
+// question it has yet to answer.
+func (r reasons) opensForAll(d decision) bool {
+	return slices.ContainsFunc(d.Why.Open(d.Element), func(key string) bool { return r.ofEntity(key) && !r.resolved.Question(key) })
 }
 
 // coverage is what a line says of the elements that are not simply paid. Who may not see what
@@ -352,8 +392,8 @@ func (r reasons) forPayslip(l payrollLine) []payslipCoverage {
 
 // openItems gathers what keeps a payroll from being sent, over its lines: facts nobody stated, which
 // someone can, and rules the law leaves open, which no one here can. People are named to who may see
-// their pay. What rests on their own statements names nobody to who may not see those, nor the case,
-// nor a count of one or two.
+// their pay; what is about the legal entity names none. What rests on their own statements names
+// nobody to who may not see those, nor the case, nor a count of one or two.
 func (r reasons) openItems(lines []store.PayrollLinesRow, read []payrollLine, salary, sensitive bool) []OpenItem {
 	type found struct {
 		item     OpenItem
@@ -364,7 +404,12 @@ func (r reasons) openItems(lines []store.PayrollLinesRow, read []payrollLine, sa
 	for i, l := range read {
 		seen := map[string]bool{}
 		for _, key := range l.open() {
+			if r.resolved.Question(key) {
+				continue // told on its own
+			}
 			item, personal := r.openItem(key)
+			item.LegalEntity = r.ofEntity(key)
+			personal = personal && !item.LegalEntity
 			if personal && !sensitive {
 				// Two cases of one element become one item.
 				item = OpenItem{Kind: item.Kind, Key: item.Key, Name: item.Name}
@@ -386,6 +431,10 @@ func (r reasons) openItems(lines []store.PayrollLinesRow, read []payrollLine, sa
 	}
 	out := []OpenItem{}
 	for _, f := range all {
+		if f.item.LegalEntity {
+			out = append(out, f.item)
+			continue
+		}
 		hidden := f.personal && !sensitive
 		if n := len(f.people); !hidden || n >= fewest {
 			f.item.Employees = &n
@@ -455,10 +504,11 @@ type LineCoverage struct {
 type OpenItem struct {
 	Kind string `json:"kind" enum:"fact,law" doc:"fact: nobody stated it, or it is asked otherwise now; law: the law leaves the rule open"`
 	// The fact, or the element and its rule.
-	Key  string  `json:"key"`
-	Name *string `json:"name" doc:"Null for a fact every country shares, which the app names"`
-	Case *string `json:"case" doc:"Whom the rule is about; null without the permission to know"`
-	Note *string `json:"note" doc:"What the law leaves open"`
+	Key         string  `json:"key"`
+	Name        *string `json:"name" doc:"Null for a fact every country shares, which the app names"`
+	Case        *string `json:"case" doc:"Whom the rule is about; null without the permission to know"`
+	Note        *string `json:"note" doc:"What the law leaves open"`
+	LegalEntity bool    `json:"legal_entity" doc:"About the legal entity, so everyone: no employees nor people are given"`
 	// Null for one or two whom only their own statements tell, without hrm.employee.sensitive.
 	Employees *int `json:"employees"`
 	// Null without hrm.salary.view, or hrm.employee.sensitive where it rests on what they stated.

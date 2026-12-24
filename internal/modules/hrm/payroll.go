@@ -190,7 +190,11 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		if err != nil {
 			return err
 		}
-		in, err := s.payInputs(ctx, b, ref.ID)
+		in, last, err := s.payInputs(ctx, b, ref.ID)
+		if err != nil {
+			return err
+		}
+		count, err := tellEmployer(ctx, b, in, last)
 		if err != nil {
 			return err
 		}
@@ -239,7 +243,7 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		if err != nil {
 			return err
 		}
-		if err := store.SavePayrollResult.Run(ctx, store.SavePayrollResultParams{ID: ref.ID, InputsHash: hash, Policy: policy}); err != nil {
+		if err := store.SavePayrollResult.Run(ctx, store.SavePayrollResultParams{ID: ref.ID, InputsHash: hash, Policy: policy, Headcount: count}); err != nil {
 			return err
 		}
 		if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_computed", audit.Ref(ref), map[string]any{"employees": len(b.Employees), "sources": len(b.Sources)}); err != nil {
@@ -286,14 +290,17 @@ func (s *Service) payrollBeforeSubmit(ctx context.Context, d record.Doc) error {
 	if err := s.requireAnswers(ctx, p); err != nil {
 		return err
 	}
-	return requireSettled(ctx, p.ID)
+	if err := s.requireMonths(ctx, p); err != nil {
+		return err
+	}
+	return s.requireSettled(ctx, p)
 }
 
 // requireSettled refuses a payroll whose amounts rest on something nobody stated, or on a rule the
 // law leaves open: they were computed on trial, to be seen, not paid. How many people is for the
 // payroll itself to say, to whom it may.
-func requireSettled(ctx context.Context, id int64) error {
-	rows, err := store.PayrollLines.Run(ctx, id)
+func (s *Service) requireSettled(ctx context.Context, p store.GetPayrollRow) error {
+	rows, err := store.PayrollLines.Run(ctx, p.ID)
 	if err != nil {
 		return err
 	}
@@ -304,6 +311,10 @@ func requireSettled(ctx context.Context, id int64) error {
 			return err
 		}
 		for _, key := range l.open() {
+			if ofHistory(key) {
+				missing, err := s.missingMonths(ctx, p)
+				return platform.OrErr(err, ofMonths(ErrHeadcountMissing, missing))
+			}
 			if !strings.Contains(key, "/") {
 				return ErrAssumptionsUnconfirmed
 			}
@@ -368,7 +379,11 @@ func (s *Service) payrollTransition(ctx context.Context, d record.Doc, from reco
 	if err := s.requireAnswers(ctx, p); err != nil {
 		return err
 	}
-	if err := requireSettled(ctx, d.ID); err != nil {
+	// So may what an earlier month's people make of this one.
+	if err := s.requireMonths(ctx, p); err != nil {
+		return err
+	}
+	if err := s.requireSettled(ctx, p); err != nil {
 		return err
 	}
 	lines, err := s.payrollLines(ctx, d.ID)
@@ -777,6 +792,9 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		}
 		if d.Status == record.Draft || d.Status == record.PendingApproval {
 			out.OpenItems = why.openItems(rows, read, salary, sensitive)
+		}
+		if out.LegalEntity, err = s.entityStanding(ctx, p, d.Status, why, read, salary, sensitive); err != nil {
+			return err
 		}
 		if out.Totals, err = payrollTotals(ctx, lines); err != nil {
 			return err

@@ -3,6 +3,7 @@ package hrm_test
 import (
 	"context"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/iam"
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
@@ -114,6 +116,9 @@ func TestPayrollNeedsTheCase(t *testing.T) {
 	}
 	wantErr(t, f.answer("existing", nil, f.c, f.c2), "legal_entity_history_unknown") // C2's is not known
 	f.check(f.answer("existing", nil, f.c))
+	// The amounts were computed on what someone has said since.
+	wantErr(t, f.send(first), "payroll_sources_changed")
+	f.check(f.payrollJob(first))
 	f.check(f.send(first))
 	wantErr(t, f.send(second), "legal_entity_unconfirmed")
 
@@ -127,6 +132,7 @@ func TestPayrollNeedsTheCase(t *testing.T) {
 	}
 	wantErr(t, f.answer("existing", str("2027-02-01"), f.c2), "invalid_request")
 	f.check(f.answer("existing", str("2020-05-06"), f.c2))
+	f.check(f.payrollJob(second))
 	f.check(f.send(second))
 
 	// 17.3% to the end of 2027, 17.5% again from 2028.
@@ -138,44 +144,74 @@ func TestPayrollNeedsTheCase(t *testing.T) {
 	}
 }
 
-// The cases the ordinary rate is not right for hold payrolls up while they last, and only then.
-func TestPayrollOfACaseNotServed(t *testing.T) {
+// Every case of Decree 424/2026 is paid at its own rate, the exceptions while they last. The bundle
+// before had no rate for these and held their payrolls up.
+func TestPayrollOfEachCase(t *testing.T) {
 	f := newFactFixture(t)
+	old := releasedBundle(t, "2026-12.5")
+	f.hrm.Ship(old)
 	f.check(f.answer("small_converted", str("2027-02-10"), f.c))
-	f.check(f.answer("reduced_decision", str("2028-01-15"), f.c2))
+	f.check(f.answer("reduced_decision", str("2028-01-31"), f.c2))
 	c, c2 := f.entity(f.pay, f.c).Answers[0], f.entity(f.pay, f.c2).Answers[0]
 	if c.From != "2027-02-01" || deref(c.UnservedFrom) != "2027-02-01" || deref(c.UnservedTo) != "2028-01-31" || c.ConfirmedBy == "" || c.ConfirmedAt == "" || c.Basis == "" {
 		t.Errorf("C: %+v", c)
 	}
-	if deref(c2.UnservedFrom) != "2028-01-01" || deref(c2.UnservedTo) != "2028-01-15" {
+	if deref(c2.UnservedFrom) != "2028-01-01" || deref(c2.UnservedTo) != "2028-01-31" {
 		t.Errorf("C2: %+v", c2)
+	}
+	held := f.draft(f.c, f.a, "2027-02")
+	if got := f.open(held); got != "oa_case unserved small_converted" {
+		t.Errorf("under the bundle before: waits for %q", got)
+	}
+	wantErr(t, f.send(held), "legal_entity_unserved")
+
+	f.hrm.Ship(next(t, func(b *pay.Bundle) {}))
+	f.check(f.hrm.DecidePolicyUpdate(f.approver(), hrm.PolicyUpdateDecision{Digest: f.policy(f.pay).Update.Digest, Decision: "approve"}))
+	f.check(f.payrollJob(held)) // nobody answers again
+	f.check(f.send(held))
+	if got := f.accident(held); got != 0 {
+		t.Errorf("February pays %d", got)
 	}
 	for _, x := range []struct {
 		entity, unit int64
-		month, want  string
+		month        string
+		want         int64
 	}{
-		{f.c, f.a, "2027-02", "small_converted"}, // 0% for twelve months from the month formed in
-		{f.c, f.a, "2027-12", "small_converted"},
-		{f.c, f.a, "2028-01", "small_converted"},
-		{f.c, f.a, "2028-02", ""},
-		{f.c2, f.d2, "2027-02", ""}, // the old 0.3% is the ordinary rate of 2027
-		{f.c2, f.d2, "2027-12", ""},
-		{f.c2, f.d2, "2028-01", "reduced_decision"},
-		{f.c2, f.d2, "2028-02", ""},
+		{f.c, f.a, "2027-03", 0},
+		{f.c2, f.d2, "2027-02", 60_000}, // the old 0.3% is the ordinary rate of 2027
+		{f.c2, f.d2, "2027-12", 60_000},
+		{f.c2, f.d2, "2028-01", 60_000},
+		{f.c2, f.d2, "2028-02", 100_000},
 	} {
 		id := f.draft(x.entity, x.unit, x.month)
-		if x.want == "" {
-			if got := f.open(id); got != "" {
-				t.Errorf("%s waits for %s", x.month, got)
-			}
-			f.check(f.send(id))
-			continue
+		if got := f.accident(id); got != x.want || f.open(id) != "" || f.opens(id) != "" {
+			t.Errorf("%s: %d, want %d; waits for %q %q", x.month, got, x.want, f.open(id), f.opens(id))
 		}
-		if got := f.open(id); got != "oa_case unserved "+x.want {
-			t.Errorf("%s waits for %q", x.month, got)
-		}
-		wantErr(t, f.send(id), "legal_entity_unserved")
+		f.check(f.send(id))
 	}
+}
+
+// accident is what the employer pays for occupational accidents, over everyone.
+func (f *payrollFixture) accident(payroll int64) (out int64) {
+	f.t.Helper()
+	for _, l := range f.lines(payroll) {
+		out += l.Of(vn.AccidentInsurance, pay.EmployerItem)
+	}
+	return out
+}
+
+// releasedBundle is a revision an installation may still have in force.
+func releasedBundle(t *testing.T, revision string) pay.Bundle {
+	t.Helper()
+	raw, err := os.ReadFile("localisation/vn/released/" + revision + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := pay.Parse(raw, vn.Extension)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 // An answer is a new row, from a period still open on; who gave it and on what basis stay.
@@ -261,23 +297,25 @@ func TestAnswerChangedWhileWaiting(t *testing.T) {
 	doc, err := f.rec.Get(f.admin, payrollRef(id))
 	f.check(err)
 	f.check(f.answer("small_converted", str("2027-02-10"), f.c))
-	if got := f.open(id); got != "oa_case unserved small_converted" {
-		t.Errorf("waits for %q", got)
-	}
-	wantErr(t, f.appr.Approve(second, *doc.ApprovalTicket, 1), "legal_entity_unserved")
+	wantErr(t, f.appr.Approve(second, *doc.ApprovalTicket, 1), "payroll_sources_changed")
 	f.check(f.answer("existing", str("2020-05-06"), f.c))
 	f.check(f.appr.Approve(second, *doc.ApprovalTicket, 1))
+}
+
+// beforeDecree makes a bundle that knows nothing of Decree 424/2026.
+func beforeDecree(b *pay.Bundle) {
+	b.Revision, b.Questions = "2026-old", nil
+	b.Params = slices.DeleteFunc(b.Params, func(p pay.Param) bool { return strings.HasPrefix(p.ID, "vn.oa_") && p.From != "2026-01-01" })
+	b.Elements = slices.DeleteFunc(b.Elements, func(e pay.Element) bool { return e.From == "2027-02-01" })
+	b.Classifications = slices.DeleteFunc(slices.Clone(b.Classifications), func(c pay.Classification) bool { return c.ID == "vn.oa_class" })
+	b.Facts = slices.DeleteFunc(slices.Clone(b.Facts), func(f pay.Fact) bool { return f.ID == "months_since_formed" || strings.HasPrefix(f.ID, "insured_peak") })
 }
 
 // The bundle in force decides what a payroll waits for; the one waiting can be answered already.
 func TestQuestionOfABundleNotInForce(t *testing.T) {
 	f := newFactFixture(t)
 	now := next(t, func(b *pay.Bundle) { b.Revision = "2027-01" })
-	old := next(t, func(b *pay.Bundle) {
-		b.Revision, b.Questions = "2026-old", nil
-		b.Params = slices.DeleteFunc(b.Params, func(p pay.Param) bool { return p.ID == "vn.oa_employer" && p.From != "2026-01-01" })
-	})
-	f.hrm.Ship(old)
+	f.hrm.Ship(next(t, beforeDecree))
 	id := f.draft(f.c, f.a, "2027-02")
 	f.hrm.Ship(now)
 	if got := f.open(id); got != "" {
@@ -389,9 +427,12 @@ func TestAnswerUnderANewBundle(t *testing.T) {
 		"no date at all":         {"existing", str("2020-05-06"), func(q *pay.Question) { q.Options[existing].Date, q.Options[existing].To = "", "" }, "oa_case outdated existing"},
 		"another meaning":        {"existing", str("2020-05-06"), func(q *pay.Question) { q.Options[existing].Revision = 1 }, "oa_case outdated existing"},
 		"the option is gone":     {"existing", str("2020-05-06"), func(q *pay.Question) { q.Options = q.Options[1:] }, "oa_case outdated existing"},
-		"served from now on":     {"small_converted", str("2027-02-10"), func(q *pay.Question) { q.Options[converted].UnservedFrom = "" }, ""},
-		"a shorter time":         {"small_converted", str("2027-02-10"), func(q *pay.Question) { q.Options[converted].Months = 1 }, ""},
-		"still not served":       {"small_converted", str("2027-02-10"), func(q *pay.Question) { q.Options[converted].Months = 24 }, "oa_case unserved small_converted"},
+		// Rates no rule has yet hold its payrolls up again, for as long as it lasts.
+		"no rate for it": {"small_converted", str("2027-03-10"), func(q *pay.Question) { q.Options[converted].UnservedFrom = "2027-02-01" }, "oa_case unserved small_converted"},
+		"no rate for it, a time": {"small_converted", str("2027-03-10"), func(q *pay.Question) {
+			q.Options[converted].UnservedFrom, q.Options[converted].Months = "2027-02-01", 12
+		}, "oa_case unserved small_converted"},
+		"no rate for it, not yet": {"small_converted", str("2027-03-10"), func(q *pay.Question) { q.Options[converted].UnservedFrom = "2028-01-01" }, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFactFixture(t)
@@ -457,13 +498,10 @@ func TestPayrollWaitsForAQuestion(t *testing.T) {
 }
 
 // An organisation with a value of its own: the new rates wait until it settles that value, its
-// own then counts, and a legal entity in an exception still waits, were it the only one.
+// own then counts, and a legal entity in an exception still pays the rate of that.
 func TestCaseUnderAnOwnValue(t *testing.T) {
 	f := newFactFixture(t)
-	f.hrm.Ship(next(t, func(b *pay.Bundle) {
-		b.Revision, b.Questions = "2026-old", nil
-		b.Params = slices.DeleteFunc(b.Params, func(p pay.Param) bool { return p.ID == "vn.oa_employer" && p.From != "2026-01-01" })
-	}))
+	f.hrm.Ship(next(t, beforeDecree))
 	f.change("oa_employer", "2026-01-01", "0.003")
 	f.hrm.Ship(next(t, func(*pay.Bundle) {}))
 	u := f.policy(f.pay).Update
@@ -484,5 +522,9 @@ func TestCaseUnderAnOwnValue(t *testing.T) {
 	}
 	wantErr(t, f.send(id), "legal_entity_unconfirmed")
 	f.check(f.answer("small_converted", str("2027-02-10"), f.c))
-	wantErr(t, f.send(id), "legal_entity_unserved")
+	f.check(f.payrollJob(id))
+	if got := f.accident(id); got != 0 {
+		t.Errorf("an exception under the own rate: %d", got)
+	}
+	f.check(f.send(id))
 }

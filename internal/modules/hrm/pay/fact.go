@@ -107,8 +107,22 @@ var common = []Fact{
 	{ID: "contract_months", Kind: NumberFact, Owner: OfEmployment}, // full months of a fixed term
 	{ID: "part_time", Kind: NumberFact, Owner: OfEmployment, flag: true},
 	{ID: "insured_elsewhere", Kind: NumberFact, Owner: OfEmployment, flag: true}, // another employer pays the contributions
+	// What a legal entity answered to the question the bundle asks of it: whether it still holds in
+	// the period, and the months since it was formed, 0 in the month it was.
+	{ID: caseHolds, Kind: ChoiceFact, Owner: OfLegalEntity, Options: []Choice{{ID: "throughout"}, {ID: "partly"}, {ID: "over"}}},
+	{ID: sinceFormed, Kind: NumberFact, Owner: OfLegalEntity},
+	// People insured through it in the period, everyone who may count, and those who count however
+	// a law may be read; then the most of either in a month before, since it was formed.
 	{ID: "insured_count", Kind: NumberFact, Owner: OfLegalEntity, total: true},
+	{ID: "insured_sure", Kind: NumberFact, Owner: OfLegalEntity, total: true},
+	{ID: "insured_peak", Kind: NumberFact, Owner: OfLegalEntity, total: true},
+	{ID: "insured_peak_sure", Kind: NumberFact, Owner: OfLegalEntity, total: true},
 }
+
+const (
+	caseHolds   = "case_holds"
+	sinceFormed = "months_since_formed"
+)
 
 // facts are those the bundle's rules may ask for, by ID.
 func (b Bundle) facts() map[string]Fact {
@@ -122,6 +136,9 @@ func (b Bundle) facts() map[string]Fact {
 			f = known
 		}
 		out[f.ID] = f
+	}
+	for _, q := range b.Questions {
+		out[q.ID] = q.fact()
 	}
 	return out
 }

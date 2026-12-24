@@ -51,7 +51,7 @@ JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id;
 
 -- name: SavePayrollResult :exec
-UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = @inputs_hash, policy = @policy WHERE id = @id;
+UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = @inputs_hash, policy = @policy, headcount = @headcount WHERE id = @id;
 
 -- name: ClearPayrollComputed :exec
 UPDATE hrm.payrolls SET computed_at = NULL WHERE id = $1;
@@ -228,3 +228,12 @@ SELECT down.id, down.parent_id::bigint AS parent_id FROM down;
 SELECT p.id, d.number, p.period_start, p.period_end, p.pay_date FROM hrm.payroll_periods pp
   JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN record.documents d ON d.id = p.id
 WHERE pp.legal_entity_id = $1 ORDER BY pp.period_start DESC LIMIT 1;
+
+-- name: PeopleOf :many
+-- Whose each profile is: the first of the profiles of the same person it follows.
+WITH RECURSIVE up (profile, id, previous_id) AS (
+    SELECT e.id, e.id, e.previous_id FROM hrm.employees e WHERE e.id = ANY(@ids::bigint[])
+    UNION ALL
+    SELECT u.profile, e.id, e.previous_id FROM up u JOIN hrm.employees e ON e.id = u.previous_id
+)
+SELECT profile::bigint AS profile, id::bigint AS person FROM up WHERE previous_id IS NULL;

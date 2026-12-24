@@ -10,6 +10,7 @@ const catalog: Record<string, string> = {
   'shared.error.version_conflict': 'Bản ghi đã thay đổi.',
   'hrm.error.contract_overlaps': 'Hợp đồng trùng với hợp đồng đang hiệu lực.',
   'hrm.error.rehire_before_left': 'Phải sau ngày {{date}}.',
+  'hrm.error.headcount_missing': 'Thiếu các tháng {{months}}.',
   'hrm.error.invalid_leave_days': 'Số ngày nghỉ không hợp lệ: {{max}}.',
 }
 const t = ((keys: string | string[], opts?: Record<string, unknown>) => {
@@ -34,6 +35,11 @@ describe('errorText', () => {
   it('fills the parameters of a product code', () => {
     setErrorPrefixes(['hrm', 'core'])
     expect(errorText(t, new ApiError(422, 'invalid_leave_days', { max: 12 }))).toBe('Số ngày nghỉ không hợp lệ: 12.')
+  })
+
+  it('lists months the way people read them', () => {
+    setErrorPrefixes(['hrm', 'core'])
+    expect(errorText(t, new ApiError(409, 'headcount_missing', { months: ['2027-02', '2027-03'] }))).toBe('Thiếu các tháng 02/2027, 03/2027.')
   })
 
   it('shows a date parameter the way people read it', () => {

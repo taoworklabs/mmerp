@@ -84,6 +84,10 @@ type payrollBasis struct {
 	// What each contract is by law, when the policy asks: it is told of the contract type, not of
 	// the contract.
 	Kinds map[int64]string `json:"contract_kinds,omitempty"`
+	// Set when the policy turns on what the legal entity is.
+	Entity *entityBasis `json:"entity,omitempty"`
+
+	employer employer
 
 	statements map[int64][]store.PayrollFactsRow
 	paid       string // the pay date
@@ -133,6 +137,12 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 	}
 	if b.Policy, err = pay.Digest(b.policy.Resolved()); err != nil {
 		return b, err
+	}
+	if asksEmployer(b.policy) {
+		if b.employer, err = employerIn(ctx, b.policy, legalEntity, b.period(), nil, nil); err != nil {
+			return b, err
+		}
+		b.Entity = &entityBasis{Choices: b.employer.choices, Facts: b.employer.facts}
 	}
 	if b.Calendar, err = workCalendar(ctx, legalEntity, prevStart.Format(time.DateOnly), pe); err != nil {
 		return b, err
@@ -275,9 +285,9 @@ func missingTimesheets(ctx context.Context, units []int64, start pgtype.Date) er
 func pgDate(t time.Time) pgtype.Date { return pgtype.Date{Time: t, Valid: true} }
 
 // payInputs decrypts what the basis cannot hold (contract terms, dependents, adjustments)
-// and builds each employee's input, in the basis's employee order. Each contract whose
-// terms are read is audited.
-func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64) ([]vn.PayInput, error) {
+// and builds each employee's input, in the basis's employee order, with the last day each was under
+// the kind of contract the month goes by. Each contract whose terms are read is audited.
+func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64) ([]vn.PayInput, []string, error) {
 	start, end := dayOf(b.Start), dayOf(b.End)
 	prevStart, prevEnd := start.AddDate(0, -1, 0), start.AddDate(0, 0, -1)
 	ids := make([]int64, len(b.Employees))
@@ -287,22 +297,22 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 
 	contracts, err := contractsOf(ctx, b.LegalEntity, ids, prevStart, b.End)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, id := range ids {
 		for i, c := range contracts[id] {
 			if err := s.d.Audit.RecordFor(ctx, "hrm.contract_terms_viewed", audit.Ref{Type: contractType, ID: c.ID}, nil); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			if contracts[id][i].Terms, err = openTerms(ctx, c.sealed); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 	}
 
 	deps, err := store.PayrollDependents.Run(ctx, ids)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// Dependents are deducted from the income of the month it is paid in.
 	month := b.paid[:7]
@@ -312,12 +322,12 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		if _, seen := dependents[d.EmployeeID]; !seen {
 			dependents[d.EmployeeID] = 0
 			if err := s.d.Audit.RecordFor(ctx, "hrm.dependents_viewed", audit.Ref{Type: employeeType, ID: d.EmployeeID}, nil); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 		dep, err := openDependent(ctx, d.Data)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if dep.DeductionFrom != nil && *dep.DeductionFrom <= month && (dep.DeductionTo == nil || month <= *dep.DeductionTo) {
 			dependents[d.EmployeeID]++
@@ -325,12 +335,12 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 	}
 	adjustments, err := s.adjustments(ctx, payrollID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	cal := b.Calendar
 	std := cal.standardDays(start, end)
-	out := make([]vn.PayInput, len(b.Employees))
+	out, last := make([]vn.PayInput, len(b.Employees)), make([]string, len(b.Employees))
 	for i, e := range b.Employees {
 		x := vn.PayInput{StandardDays: std, Dependents: dependents[e.ID], Overtime: []vn.OvertimeDay{}, DeductedAtPrevious: e.DeductedAtPrevious}
 		if x.DeductedAtPrevious {
@@ -395,11 +405,11 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		}
 		if len(b.statements[e.ID]) > 0 {
 			if err := s.d.Audit.RecordFor(ctx, "hrm.employee_facts_viewed", audit.Ref{Type: employeeType, ID: e.ID}, nil); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
-		if err := state(ctx, b.policy, &x, cs, b.statements[e.ID]); err != nil {
-			return nil, err
+		if last[i], err = state(ctx, b.policy, &x, cs, b.statements[e.ID]); err != nil {
+			return nil, nil, err
 		}
 		for _, o := range b.Overtime {
 			if o.EmployeeID != e.ID {
@@ -422,12 +432,12 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		}
 		if e.Allowance != nil && e.Allowance.kind() != vn.AllowanceNone {
 			if x.Severance, err = s.severanceOf(ctx, b.LegalEntity, e); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 		out[i] = x
 	}
-	return out, nil
+	return out, last, nil
 }
 
 // payContract is a posted contract or appendix with its terms; an appendix runs to its original's end.

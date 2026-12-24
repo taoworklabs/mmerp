@@ -1,6 +1,7 @@
 package pay_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -368,5 +369,131 @@ func TestTables(t *testing.T) {
 		} else if strings.HasSuffix(c.want, "four") && got["xx.worker unreachable: short, four"] {
 			t.Errorf("%s: noted as unreachable", c.name)
 		}
+	}
+}
+
+// perFirm writes the accident fund's two rows for firms as one, whose rate goes by the kind of firm.
+func perFirm(t *testing.T) string {
+	t.Helper()
+	var raw map[string]any
+	if err := json.Unmarshal(file(t, "xland_work.json"), &raw); err != nil {
+		t.Fatal(err)
+	}
+	fund := raw["elements"].([]any)[1].(map[string]any)
+	who := fund["who"].([]any)
+	who[2].(map[string]any)["per"] = map[string]any{"class": "xx.firm", "args": map[string]any{"small": map[string]any{"employer": "0"}}}
+	fund["who"] = []any{who[0], who[2]}
+	out, err := json.Marshal(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
+}
+
+// Who is insured and at what rate are two questions: a rule gives the rate by what the firm is, and
+// says so in its trace.
+func TestRatePerClass(t *testing.T) {
+	good := perFirm(t)
+	b, err := pay.Parse([]byte(good), pay.Extension{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := b.Resolve(pay.Extension{}, pay.Period{Start: "2026-03-01", End: "2026-03-31", PayDate: "2026-03-31"}, "xx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	small := func(c *pay.Case) { c.Choices["xx.founded"], c.Facts["insured_count"] = "cooperative", dec("10") }
+	for _, c := range []struct {
+		name string
+		in   func(*pay.Case)
+		want string
+	}{
+		{"an ordinary firm", nil, "covered 1000 asked ordinary"},
+		{"a small one", small, "covered 0 asked small"},
+		{"for services at a small one", func(c *pay.Case) { small(c); c.Choices["relationship"] = "service" }, "outside 0 asked "},
+	} {
+		r := results(t, p, worker(c.in))["xx.accident"]
+		class := ""
+		for _, a := range r.Why.Asked {
+			if a.What == "xx.firm" {
+				class = a.Value
+			}
+		}
+		if got := fmt.Sprintf("%s %d asked %s", r.Rule, r.Employer, class); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+
+	// The same can be asked without computing anyone's pay.
+	if c, _, err := p.Judge("xx.accident", worker(small)); err != nil || c != pay.Covered {
+		t.Errorf("judged %s (%v)", c, err)
+	}
+	if v, why, err := p.Classify("xx.firm", worker(small)); err != nil || v != "small" || len(why.Asked) != 2 {
+		t.Errorf("classified %s by %+v (%v)", v, why, err)
+	}
+	var u *pay.Unsupported
+	lacking := worker(small)
+	delete(lacking.Facts, "insured_count")
+	if _, err := p.Compute(platform.RoundLine, []pay.Case{lacking}); !errors.As(err, &u) || u.Object != "insured_count" {
+		t.Errorf("a firm nobody counted: %v", err)
+	}
+	if _, _, err := p.Classify("xx.firm", lacking); !errors.As(err, &u) || u.Object != "insured_count" {
+		t.Errorf("a firm nobody counted, classified: %v", err)
+	}
+
+	for _, c := range []struct{ name, old, new, want string }{
+		{"a value it lacks", `"args":{"small":{`, `"args":{"tiny":{`, `no value "tiny"`},
+		{"unknown classification", `"class":"xx.firm"}`, `"class":"xx.farm"}`, "xx.farm"},
+		{"arguments it cannot read", `"small":{"employer":"0"}`, `"small":{"employer":"$xx.nothing"}`, "xx.nothing"},
+		{"nothing to pay", `"coverage":"not_covered","id":"outside"`, `"coverage":"not_covered","id":"outside","per":{"class":"xx.firm","args":{"small":{}}}`, "nothing to compute"},
+	} {
+		if !strings.Contains(good, c.old) {
+			t.Errorf("%s: the fixture has no %s", c.name, c.old)
+		} else if _, err := pay.Parse([]byte(strings.Replace(good, c.old, c.new, 1)), pay.Extension{}); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want one about %q", c.name, err, c.want)
+		}
+	}
+}
+
+// Whose a fact is says who is asked when it is open, and from when it matters.
+func TestFactsOfAPolicy(t *testing.T) {
+	b, err := pay.Parse([]byte(strings.Replace(string(file(t, "xland_work.json")), `"elements": [`, `"questions": [{"id": "xx.scheme", "param": "xx.accident_rate", "from": "2026-01-01",
+		"options": [{"id": "none"}, {"id": "joined", "usual": true}]}], "elements": [`, 1)), pay.Extension{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.AskedFrom("xx.scheme") != "" || b.AskedFrom("insured_count") != "2026-01-01" {
+		t.Errorf("asked from %q and %q", b.AskedFrom("xx.scheme"), b.AskedFrom("insured_count"))
+	}
+	resolve := func() *pay.Policy {
+		t.Helper()
+		p, err := b.Resolve(pay.Extension{}, pay.Period{Start: "2026-03-01", End: "2026-03-31", PayDate: "2026-03-31"}, "xx")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	if p := resolve(); len(p.Questions()) != 0 || p.Resolved().Question("xx.scheme") {
+		t.Error("a question no rule turns on")
+	}
+	i := slices.IndexFunc(b.Classifications, func(c pay.Classification) bool { return c.ID == "xx.firm" })
+	b.Classifications = slices.Clone(b.Classifications)
+	b.Classifications[i].Rules = []pay.ClassRule{{ID: "small", When: []pay.Condition{{Fact: "xx.scheme", In: []string{"joined"}}}, Is: "small"}}
+	p := resolve()
+	r := p.Resolved()
+	if len(p.Questions()) != 1 || !r.Question("xx.scheme") || r.Question("xx.residence") || r.Question("part_time") {
+		t.Error("the question a rule turns on")
+	}
+	for fact, want := range map[string]pay.FactOwner{"xx.scheme": pay.OfLegalEntity, "insured_count": pay.OfLegalEntity, "part_time": pay.OfEmployment, "xx.residence": pay.OfPerson} {
+		if got := r.Owner(fact); got != want {
+			t.Errorf("%s is of the %s", fact, got)
+		}
+	}
+	// Until someone answers, the usual option counts on trial.
+	if v, why, err := p.Classify("xx.firm", worker(nil)); err != nil || v != "small" || !slices.Equal(why.Open("xx.firm"), []string{"xx.scheme"}) {
+		t.Errorf("unanswered: %s, open %v (%v)", v, why.Open("xx.firm"), err)
+	}
+	if v, why, err := p.Classify("xx.firm", worker(func(c *pay.Case) { c.Choices["xx.scheme"] = "none" })); err != nil || v != "ordinary" || len(why.Open("xx.firm")) != 0 {
+		t.Errorf("answered: %s, open %v (%v)", v, why.Open("xx.firm"), err)
 	}
 }
