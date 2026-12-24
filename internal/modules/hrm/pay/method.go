@@ -8,7 +8,8 @@ import (
 )
 
 // Method reads its arguments once per policy and returns the calculation. Once released its
-// meaning never changes: another way to compute is another name.
+// meaning never changes: another way to compute is another name. It reads the params its arguments
+// name and no other: which law applied is told by them.
 type Method func(args json.RawMessage, p *Policy) (Calc, error)
 
 // Calc computes the shares on a base, unrounded.
@@ -18,7 +19,19 @@ type Calc func(base decimal.Decimal) Shares
 type Shares struct{ Employee, Employer decimal.Decimal }
 
 // methods every country may use.
-var methods = map[string]Method{"rate_share": rateShare, "brackets": progressive}
+var methods = map[string]Method{"rate_share": rateShare, "rate": rate, "brackets": progressive}
+
+// rate is the base times one rate, all on the employee.
+func rate(args json.RawMessage, p *Policy) (Calc, error) {
+	var a struct {
+		Rate Operand `json:"rate"`
+	}
+	if err := Args(args, &a); err != nil {
+		return nil, err
+	}
+	r, err := p.Number(a.Rate)
+	return func(base decimal.Decimal) Shares { return Shares{Employee: base.Mul(r)} }, err
+}
 
 // rateShare is the base times each side's rate; a side left out pays nothing.
 func rateShare(args json.RawMessage, p *Policy) (Calc, error) {

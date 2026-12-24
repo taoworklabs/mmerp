@@ -149,22 +149,8 @@ func (b Bundle) checkElement(e Element, ext Extension, facts map[string]Fact, p 
 	if len(e.Names) == 0 || slices.Contains(slices.Collect(maps.Values(e.Names)), "") {
 		p.add(e.ID, "needs a name in every language it lists")
 	}
-	if len(e.Base.Include) == 0 {
-		p.add(e.ID, "its base includes nothing")
-	}
-	for _, t := range e.Base.Include {
-		if !slices.Contains(b.Tags, t) {
-			p.add(e.ID, "undeclared tag %q", t)
-		}
-	}
-	if e.Class != Tax && len(e.Base.Deduct) > 0 {
-		p.add(e.ID, "only a tax deducts contributions")
-	}
-	for _, a := range e.Base.Allowances {
-		if f, ok := facts[a.Per]; !ok || f.Kind != NumberFact {
-			p.add(e.ID, "allowance per unknown fact %q", a.Per)
-		}
-	}
+	b.checkBase(e.ID, e.Class, e.Base, facts, p)
+	pools := map[string]Accumulation{}
 	ids := map[string]bool{}
 	for i, r := range e.Who {
 		if r.ID == "" || ids[r.ID] {
@@ -194,8 +180,18 @@ func (b Bundle) checkElement(e Element, ext Extension, facts map[string]Fact, p 
 			if _, ok := ext.method(r.Method); !ok {
 				p.add(e.ID, "rule %s: unknown method %q", r.ID, r.Method)
 			}
+			if r.Base != nil {
+				b.checkBase(e.ID+": rule "+r.ID, e.Class, *r.Base, facts, p)
+			}
+			if a := r.Accumulate; a != nil {
+				a.check(e.ID, r.ID, p)
+				if other, ok := pools[a.Pool]; ok && other != *a {
+					p.add(e.ID, "rule %s: accumulates in pool %s otherwise than the rule before it", r.ID, a.Pool)
+				}
+				pools[a.Pool] = *a
+			}
 		case CoveredElsewhere, NotCovered, Suspended:
-			if r.Method != "" || r.Args != nil || r.Per != nil {
+			if r.Method != "" || r.Args != nil || r.Per != nil || r.Base != nil || r.Accumulate != nil {
 				p.add(e.ID, "rule %s: nothing to compute when %s", r.ID, r.Coverage)
 			}
 		default:
@@ -204,6 +200,25 @@ func (b Bundle) checkElement(e Element, ext Extension, facts map[string]Fact, p 
 	}
 	if len(e.Who) == 0 {
 		p.add(e.ID, "applies to no one")
+	}
+}
+
+func (b Bundle) checkBase(object string, class Class, base Base, facts map[string]Fact, p *problems) {
+	if len(base.Include) == 0 {
+		p.add(object, "its base includes nothing")
+	}
+	for _, t := range base.Include {
+		if !slices.Contains(b.Tags, t) {
+			p.add(object, "undeclared tag %q", t)
+		}
+	}
+	if class != Tax && len(base.Deduct) > 0 {
+		p.add(object, "only a tax deducts contributions")
+	}
+	for _, a := range base.Allowances {
+		if f, ok := facts[a.Per]; !ok || f.Kind != NumberFact {
+			p.add(object, "allowance per unknown fact %q", a.Per)
+		}
 	}
 }
 

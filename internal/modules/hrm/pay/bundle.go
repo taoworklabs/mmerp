@@ -132,12 +132,16 @@ type Rule struct {
 	Coverage Coverage          `json:"coverage"`
 	// By is who covers in the employer's place, only when covered elsewhere.
 	By *Choice `json:"by,omitempty"`
-	// Method and its arguments, only when covered.
+	// Method and its arguments, only when covered, like all that follows but Unsettled.
 	Method string          `json:"method,omitempty"`
 	Args   json.RawMessage `json:"args,omitempty"`
 	// Per gives other arguments to some values of a classification, such as a rate that turns on
 	// what the employer is. It says how much, never whether: that is for the conditions.
 	Per *Per `json:"per,omitempty"`
+	// Base takes the place of the element's own, whole, for whom the rule covers.
+	Base *Base `json:"base,omitempty"`
+	// Accumulate computes over a window of time instead of this payment alone.
+	Accumulate *Accumulation `json:"accumulate,omitempty"`
 	// Unsettled is what the law leaves open about the rule, by language: its amounts are a trial and
 	// do not count until it is settled.
 	Unsettled map[string]string `json:"unsettled,omitempty"`
