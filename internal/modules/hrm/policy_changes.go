@@ -540,24 +540,39 @@ func (r policyRules) compare(locale string) (changes, conflicts []PolicyDiff, er
 			conflicts = append(conflicts, d)
 		}
 	}
+	rules := func(id, from string, names map[string]string, old, new any) error {
+		a, err := pay.Digest(old)
+		if err != nil {
+			return err
+		}
+		b, err := pay.Digest(new)
+		if err != nil || a == b || slices.ContainsFunc(changes, func(c PolicyDiff) bool { return c.Key == id && c.EffectiveFrom == from }) {
+			return err
+		}
+		name := cmp.Or(nameIn(names, locale), id)
+		changes = append(changes, PolicyDiff{Key: id, Name: &name, EffectiveFrom: from})
+		return nil
+	}
 	for _, e := range slices.Concat(r.update.Elements, r.bundle.Elements) {
 		same := func(o pay.Element) bool { return o.ID == e.ID && o.Jurisdiction == e.Jurisdiction && o.From == e.From }
-		i, j := slices.IndexFunc(r.bundle.Elements, same), slices.IndexFunc(r.update.Elements, same)
-		if i >= 0 && j >= 0 {
-			a, err := pay.Digest(rulesOnly(r.bundle.Elements[i]))
-			if err != nil {
-				return nil, nil, err
-			}
-			b, err := pay.Digest(rulesOnly(r.update.Elements[j]))
-			if err != nil {
-				return nil, nil, err
-			}
-			if a == b {
-				continue
-			}
+		if err := rules(e.ID, e.From, e.Names, picked(r.bundle.Elements, same, rulesOnly), picked(r.update.Elements, same, rulesOnly)); err != nil {
+			return nil, nil, err
 		}
-		if !slices.ContainsFunc(changes, func(c PolicyDiff) bool { return c.Key == e.ID && c.EffectiveFrom == e.From }) {
-			changes = append(changes, PolicyDiff{Key: e.ID, Name: new(nameIn(e.Names, locale)), EffectiveFrom: e.From})
+	}
+	for _, c := range slices.Concat(r.update.Classifications, r.bundle.Classifications) {
+		same := func(o pay.Classification) bool {
+			return o.ID == c.ID && o.Jurisdiction == c.Jurisdiction && o.From == c.From
+		}
+		if err := rules(c.ID, c.From, c.Names, picked(r.bundle.Classifications, same, classOnly), picked(r.update.Classifications, same, classOnly)); err != nil {
+			return nil, nil, err
+		}
+	}
+	for _, f := range slices.Concat(r.update.Facts, r.bundle.Facts) {
+		same := func(o pay.Fact) bool { return o.ID == f.ID }
+		// A fact has no date of its own: what it says counts as far back as the rules go.
+		first := slices.MinFunc(r.update.Elements, func(a, b pay.Element) int { return cmp.Compare(a.From, b.From) }).From
+		if err := rules(f.ID, first, f.Names, picked(r.bundle.Facts, same, factOnly), picked(r.update.Facts, same, factOnly)); err != nil {
+			return nil, nil, err
 		}
 	}
 	for _, q := range r.update.Questions {
@@ -568,10 +583,52 @@ func (r policyRules) compare(locale string) (changes, conflicts []PolicyDiff, er
 	return changes, conflicts, nil
 }
 
-// rulesOnly is an element without what does not touch an amount.
+// picked is what matters of the one object same finds, nil without one.
+func picked[T any](all []T, same func(T) bool, matters func(T) T) *T {
+	i := slices.IndexFunc(all, same)
+	if i < 0 {
+		return nil
+	}
+	return new(matters(all[i]))
+}
+
+// rulesOnly is an element without what touches neither an amount nor whether it counts.
 func rulesOnly(e pay.Element) pay.Element {
-	e.Names = nil
+	e.Names, e.Who = nil, slices.Clone(e.Who)
+	for i := range e.Who {
+		e.Who[i].Unsettled = openOnly(e.Who[i].Unsettled)
+	}
 	return e
+}
+
+// classOnly and factOnly are the same of what elements ask.
+func classOnly(c pay.Classification) pay.Classification {
+	c.Names, c.Values, c.Rules = nil, unnamed(c.Values), slices.Clone(c.Rules)
+	for i := range c.Rules {
+		c.Rules[i].Unsettled = openOnly(c.Rules[i].Unsettled)
+	}
+	return c
+}
+
+func factOnly(f pay.Fact) pay.Fact {
+	f.Names, f.Options = nil, unnamed(f.Options)
+	return f
+}
+
+func unnamed(all []pay.Choice) []pay.Choice {
+	out := slices.Clone(all)
+	for i := range out {
+		out[i].Names = nil
+	}
+	return out
+}
+
+// openOnly keeps that a rule is left open, not how the reason is worded.
+func openOnly(unsettled string) string {
+	if unsettled == "" {
+		return ""
+	}
+	return "open"
 }
 
 // effect is a fingerprint of what a policy computes, whatever its values are called, cite or
@@ -590,6 +647,14 @@ func effect(p *pay.Policy) (string, error) {
 	for i := range r.Elements {
 		r.Elements[i] = rulesOnly(r.Elements[i])
 		r.Elements[i].From, r.Elements[i].Recognition = "", ""
+	}
+	r.Classifications, r.Facts = slices.Clone(r.Classifications), slices.Clone(r.Facts)
+	for i := range r.Classifications {
+		r.Classifications[i] = classOnly(r.Classifications[i])
+		r.Classifications[i].From, r.Classifications[i].Recognition = "", ""
+	}
+	for i := range r.Facts {
+		r.Facts[i] = factOnly(r.Facts[i])
 	}
 	return pay.Digest(r)
 }

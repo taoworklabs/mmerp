@@ -1,0 +1,140 @@
+{
+  "format": 1,
+  "publisher": "acme",
+  "country": "xx",
+  "revision": "2026-work",
+  "capabilities": {
+    "payroll_calculation": {"support": "supported"},
+    "taxation": {"support": "supported"},
+    "statutory_contributions": {"support": "supported"},
+    "annual_reconciliation": {"support": "unsupported"},
+    "statutory_reporting": {"support": "unsupported"},
+    "leave": {"support": "unsupported"},
+    "termination_benefits": {"support": "unsupported"},
+    "electronic_filing": {"support": "unsupported"}
+  },
+  "tags": ["xx.wages", "xx.agreed"],
+  "params": [
+    {"id": "xx.short_months", "kind": "number", "from": "2026-01-01", "value": "3"},
+    {"id": "xx.short_months", "kind": "number", "from": "2026-07-01", "value": "6"},
+    {"id": "xx.floor", "kind": "amount", "from": "2026-01-01", "value": "50000"},
+    {"id": "xx.small_people", "kind": "number", "from": "2026-01-01", "value": "10"},
+    {"id": "xx.pension_rate", "kind": "rate", "from": "2026-01-01", "value": "0.1"},
+    {"id": "xx.accident_rate", "kind": "rate", "from": "2026-01-01", "value": "0.01"},
+    {"id": "xx.health_rate", "kind": "rate", "from": "2026-01-01", "value": "0.02"},
+    {"id": "xx.visitor_tax", "kind": "rate", "from": "2026-01-01", "value": "0.2"},
+    {"id": "xx.tax", "kind": "rate", "from": "2026-01-01", "value": "0.05"}
+  ],
+  "facts": [
+    {"id": "relationship", "trial": "employment"},
+    {"id": "part_time", "unstated": "0"},
+    {
+      "id": "xx.residence",
+      "names": {"en": "Residence"},
+      "kind": "choice",
+      "owner": "person",
+      "options": [{"id": "citizen", "names": {"en": "Citizen"}}, {"id": "settled", "names": {"en": "Settled"}}, {"id": "visitor", "names": {"en": "Visitor"}}],
+      "unstated": "citizen"
+    },
+    {
+      "id": "xx.founded",
+      "names": {"en": "How the firm began"},
+      "kind": "choice",
+      "owner": "legal_entity",
+      "options": [{"id": "ordinary", "names": {"en": "Ordinary"}}, {"id": "cooperative", "names": {"en": "From a cooperative"}}]
+    }
+  ],
+  "classifications": [
+    {
+      "id": "xx.worker",
+      "names": {"en": "Kind of worker"},
+      "owner": "employment",
+      "from": "2026-01-01",
+      "values": [
+        {"id": "outside", "names": {"en": "Not an employee"}},
+        {"id": "temporary", "names": {"en": "Temporary"}},
+        {"id": "marginal", "names": {"en": "Under the floor"}},
+        {"id": "regular", "names": {"en": "Regular"}}
+      ],
+      "rules": [
+        {"id": "service", "when": [{"fact": "relationship", "in": ["service"]}], "is": "outside"},
+        {"id": "short", "when": [{"fact": "contract_term", "in": ["fixed"]}, {"fact": "contract_months", "op": "<", "value": "$xx.short_months"}], "is": "temporary"},
+        {"id": "low", "when": [{"amount": "xx.agreed", "op": "<", "value": "$xx.floor"}, {"fact": "part_time", "op": "=", "value": "1"}], "is": "marginal"}
+      ],
+      "otherwise": "regular"
+    },
+    {
+      "id": "xx.taxpayer",
+      "names": {"en": "Kind of taxpayer"},
+      "owner": "person",
+      "from": "2026-01-01",
+      "values": [{"id": "resident", "names": {"en": "Resident"}}, {"id": "visitor", "names": {"en": "Visitor"}}],
+      "rules": [
+        {"id": "visitor", "when": [{"fact": "xx.residence", "in": ["visitor"]}], "is": "visitor"},
+        {"id": "resident", "when": [{"fact": "xx.residence", "in": ["citizen", "settled"]}], "is": "resident"}
+      ],
+      "otherwise": "unresolved"
+    },
+    {
+      "id": "xx.firm",
+      "names": {"en": "Kind of firm"},
+      "owner": "legal_entity",
+      "from": "2026-01-01",
+      "values": [{"id": "small", "names": {"en": "Small and new"}}, {"id": "ordinary", "names": {"en": "Ordinary"}}],
+      "rules": [
+        {"id": "small", "when": [{"fact": "xx.founded", "in": ["cooperative"]}, {"fact": "insured_count", "op": "<=", "value": "$xx.small_people"}], "is": "small"}
+      ],
+      "otherwise": "ordinary"
+    }
+  ],
+  "elements": [
+    {
+      "id": "xx.pension",
+      "names": {"en": "Pension fund"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "base": {"include": ["xx.wages"]},
+      "who": [
+        {"id": "worker", "when": [{"class": "xx.worker", "in": ["outside", "temporary", "marginal"]}], "coverage": "not_covered"},
+        {"id": "elsewhere", "when": [{"fact": "insured_elsewhere", "op": "=", "value": "1"}], "coverage": "covered_elsewhere"},
+        {"id": "absent", "when": [{"fact": "unpaid_days", "op": ">=", "value": "14"}], "coverage": "suspended"},
+        {"id": "covered", "coverage": "covered", "method": "rate_share", "args": {"employee": "$xx.pension_rate", "employer": "$xx.pension_rate"}}
+      ]
+    },
+    {
+      "id": "xx.accident",
+      "names": {"en": "Accident fund"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "base": {"include": ["xx.wages"]},
+      "who": [
+        {"id": "outside", "when": [{"class": "xx.worker", "in": ["outside"]}], "coverage": "not_covered"},
+        {"id": "small_firm", "when": [{"class": "xx.firm", "in": ["small"]}], "coverage": "covered", "method": "rate_share", "args": {"employer": "0"}},
+        {"id": "covered", "coverage": "covered", "method": "rate_share", "args": {"employer": "$xx.accident_rate"}}
+      ]
+    },
+    {
+      "id": "xx.health",
+      "names": {"en": "Health fund"},
+      "class": "contribution",
+      "from": "2026-01-01",
+      "base": {"include": ["xx.wages"]},
+      "who": [
+        {"id": "temporary", "when": [{"class": "xx.worker", "in": ["temporary"]}], "coverage": "not_covered", "unsettled": "whether the health act follows the pension act here"},
+        {"id": "covered", "coverage": "covered", "method": "rate_share", "args": {"employee": "$xx.health_rate"}}
+      ]
+    },
+    {
+      "id": "xx.income_tax",
+      "names": {"en": "Income tax"},
+      "class": "tax",
+      "from": "2026-01-01",
+      "recognition": "pay_date",
+      "base": {"include": ["xx.wages"], "deduct": ["contributions"]},
+      "who": [
+        {"id": "visitor", "when": [{"class": "xx.taxpayer", "in": ["visitor"]}], "coverage": "covered", "method": "rate_share", "args": {"employee": "$xx.visitor_tax"}},
+        {"id": "resident", "coverage": "covered", "method": "rate_share", "args": {"employee": "$xx.tax"}}
+      ]
+    }
+  ]
+}

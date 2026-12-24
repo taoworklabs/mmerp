@@ -102,7 +102,8 @@ func layered(b pay.Bundle, own []store.PolicyChangesRow) (pay.Bundle, error) {
 	if err != nil {
 		return b, err
 	}
-	merged.Elements = startingBy(merged.Elements, params)
+	merged.Elements = startingBy(merged.Elements, params, elementFrom)
+	merged.Classifications = startingBy(merged.Classifications, params, func(c *pay.Classification) (string, *string) { return c.ID, &c.From })
 	return merged, nil
 }
 
@@ -164,15 +165,18 @@ func (r policyRules) valueAt(key, date string) *pay.Param {
 	return out
 }
 
-// startingBy lets the first version of each element begin with the customer's earliest value:
-// one who entered values for months before the bundle's computes those by the same rules.
-func startingBy(elements []pay.Element, params []pay.Param) []pay.Element {
-	out := slices.Clone(elements)
+func elementFrom(e *pay.Element) (string, *string) { return e.ID, &e.From }
+
+// startingBy lets the first version of each rule begin with the customer's earliest value: one
+// who entered values for months before the bundle's computes those by the same rules.
+func startingBy[T any](rules []T, params []pay.Param, of func(*T) (id string, from *string)) []T {
+	out := slices.Clone(rules)
 	for _, p := range params {
-		for i, e := range out {
-			first := !slices.ContainsFunc(out, func(o pay.Element) bool { return o.ID == e.ID && o.From < e.From })
-			if first && p.From < e.From {
-				out[i].From = p.From
+		for i := range out {
+			id, from := of(&out[i])
+			first := !slices.ContainsFunc(out, func(o T) bool { other, f := of(&o); return other == id && *f < *from })
+			if first && p.From < *from {
+				*from = p.From
 			}
 		}
 	}

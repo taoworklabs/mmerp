@@ -365,6 +365,54 @@ func TestPolicyUpdateOfWords(t *testing.T) {
 	f.check(f.send(id))
 }
 
+// An update that asks more of a case shows what it asks by, and holds up the payrolls whose rules
+// it changes; the payroll keeps those rules. Until it is approved nothing moves.
+func TestPolicyUpdateOfRules(t *testing.T) {
+	f := payrollAprilFixture(t)
+	id := f.payroll("2026-04")
+	name := func(vi string) map[string]string { return map[string]string{"vi": vi, "en": vi} }
+	ship := func(trial, unsettled string) {
+		f.hrm.Ship(next(t, func(b *pay.Bundle) {
+			b.Facts = []pay.Fact{{ID: "relationship", Trial: trial}}
+			b.Classifications = []pay.Classification{{ID: "vn.contract_class", Names: name("Diện hợp đồng"), Owner: pay.OfEmployment, From: "2026-01-01",
+				Values: []pay.Choice{{ID: "service", Names: name("Dịch vụ")}, {ID: "ordinary", Names: name("Thường")}},
+				Rules:  []pay.ClassRule{{ID: "service", When: []pay.Condition{{Fact: "relationship", In: []string{"service"}}}, Is: "service"}}, Otherwise: "ordinary"}}
+			who := slices.Clone(b.Elements[0].Who)
+			b.Elements[0].Who = slices.Insert(who, 0, pay.Rule{ID: "contract", When: []pay.Condition{{Class: "vn.contract_class", In: []string{"service"}}}, Coverage: pay.NotCovered, Unsettled: unsettled})
+		}))
+	}
+	insured := f.lines(id)[0].SocialInsurance
+	ship("employment", "")
+	u := f.policy(f.pay).Update
+	var changed []string
+	for _, d := range u.Changes {
+		changed = append(changed, d.Key+" "+deref(d.Name)+" "+d.EffectiveFrom)
+	}
+	if want := []string{"vn.si BHXH 2026-01-01", "vn.contract_class Diện hợp đồng 2026-01-01", "relationship relationship 2026-01-01"}; !slices.Equal(changed, want) {
+		t.Errorf("changes %q", changed)
+	}
+	wantErr(t, f.send(id), "policy_updates_waiting")
+	f.check(f.hrm.DecidePolicyUpdate(f.approver(), hrm.PolicyUpdateDecision{Digest: u.Digest, Decision: "approve"}))
+	f.check(f.payrollJob(id))
+	if got := f.lines(id)[0].SocialInsurance; got != insured || insured == 0 {
+		t.Errorf("as an employee on trial: %d, was %d", got, insured)
+	}
+	if _, raw := f.snapshot(id); !strings.Contains(string(raw), `"vn.contract_class"`) || !strings.Contains(string(raw), `"trial"`) {
+		t.Error("the payroll does not keep what its rules asked")
+	}
+
+	// Worded otherwise it changes nothing; asked otherwise it does.
+	ship("employment", "whether it is so")
+	if n := len(f.policy(f.pay).Update.Changes); n != 1 {
+		t.Errorf("a rule left open: %d changes", n)
+	}
+	ship("service", "")
+	if u := f.policy(f.pay).Update; len(u.Changes) != 1 || u.Changes[0].Key != "relationship" {
+		t.Errorf("another trial: %+v", u.Changes)
+	}
+	wantErr(t, f.send(id), "policy_updates_waiting")
+}
+
 // A value of the company's own is never overtaken: it stays where the bundle did not move
 // under it, and any other case waits for someone to choose.
 func TestPolicyUpdateKeepsOwnValues(t *testing.T) {

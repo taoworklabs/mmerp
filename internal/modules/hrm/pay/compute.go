@@ -1,6 +1,7 @@
 package pay
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/shopspring/decimal"
@@ -13,7 +14,9 @@ type Case struct {
 	// Jurisdiction must be the policy's: one policy never prices work done under another.
 	Jurisdiction string
 	Amounts      map[string]decimal.Decimal // by tag
-	Facts        map[string]decimal.Decimal
+	// Facts are the numbers stated, Choices the options; one left out was not stated.
+	Facts   map[string]decimal.Decimal
+	Choices map[string]string
 }
 
 // Result is one element of one case, with what explains it.
@@ -22,6 +25,7 @@ type Result struct {
 	Class    Class
 	Rule     string // the rule of Who that applied
 	Coverage Coverage
+	Why      Trace // how it was picked
 	// Amount is what the base included; Allowances what was taken off it, in the element's
 	// order; Base what the method was given, after deductions, floor and cap.
 	Amount     decimal.Decimal
@@ -37,16 +41,18 @@ type Result struct {
 // cases and allocated back, so the cases and their order are part of the input.
 func (p *Policy) Compute(mode platform.Rounding, cases []Case) ([][]Result, error) {
 	out := make([][]Result, len(cases))
+	people := make([]asking, len(cases))
 	for i, c := range cases {
 		if c.Jurisdiction != p.jurisdiction {
 			return nil, &Unsupported{Code: JurisdictionMismatch, Object: c.Jurisdiction}
 		}
 		out[i] = make([]Result, 0, len(p.elements))
+		people[i] = asking{p: p, c: c, classes: map[string]classified{}}
 	}
 	for _, e := range p.elements {
 		employee, employer := make([]decimal.Decimal, len(cases)), make([]decimal.Decimal, len(cases))
-		for i, c := range cases {
-			r, s, err := e.apply(c, out[i])
+		for i := range people {
+			r, s, err := e.apply(&people[i], out[i])
 			if err != nil {
 				return nil, fmt.Errorf("pay: case %d, %s: %w", i, e.id, err)
 			}
@@ -64,20 +70,26 @@ func (p *Policy) Compute(mode platform.Rounding, cases []Case) ([][]Result, erro
 }
 
 // apply is one element for one case, unrounded; done holds the elements before it.
-func (e *element) apply(c Case, done []Result) (Result, Shares, error) {
+func (e *element) apply(x *asking, done []Result) (Result, Shares, error) {
 	r := Result{Element: e.id, Class: e.class, Allowances: []int64{}}
 	for _, tag := range e.include {
-		v, ok := c.Amounts[tag]
+		v, ok := x.c.Amounts[tag]
 		if !ok {
 			return r, Shares{}, &Unsupported{Code: AmountMissing, Object: tag}
 		}
 		r.Amount = r.Amount.Add(v)
 	}
-	rule, err := e.rule(c)
+	i, why, unknown, err := x.first(e.rows)
 	if err != nil {
 		return r, Shares{}, err
 	}
-	r.Rule, r.Coverage = rule.id, rule.coverage
+	if unknown != nil {
+		return r, Shares{}, unknown
+	}
+	if i < 0 {
+		return r, Shares{}, errors.New("no rule applies")
+	}
+	r.Rule, r.Coverage, r.Why = e.rows[i].id, e.rules[i].coverage, why
 	base := r.Amount
 	for _, d := range done {
 		if e.deduct[d.Element] {
@@ -85,11 +97,14 @@ func (e *element) apply(c Case, done []Result) (Result, Shares, error) {
 		}
 	}
 	for _, a := range e.allowances {
-		n, ok := c.Facts[a.per]
-		if !ok {
+		n, known, err := x.p.facts[a.per].of(x.c)
+		if err != nil {
+			return r, Shares{}, err
+		}
+		if !known {
 			return r, Shares{}, &Unsupported{Code: FactMissing, Object: a.per}
 		}
-		v := platform.Round(a.amount.Mul(n))
+		v := platform.Round(a.amount.Mul(n.number))
 		r.Allowances = append(r.Allowances, v)
 		base = base.Sub(decimal.NewFromInt(v))
 	}
@@ -101,34 +116,10 @@ func (e *element) apply(c Case, done []Result) (Result, Shares, error) {
 		base = decimal.Min(base, *e.cap)
 	}
 	r.Base = base
-	if rule.calc == nil {
+	if e.rules[i].calc == nil {
 		return r, Shares{}, nil
 	}
-	return r, rule.calc(base), nil
-}
-
-// rule is the first whose conditions hold; the last holds for everyone.
-func (e *element) rule(c Case) (rule, error) {
-	for _, r := range e.rules {
-		ok, err := r.holds(c)
-		if err != nil || ok {
-			return r, err
-		}
-	}
-	return rule{}, fmt.Errorf("no rule applies")
-}
-
-func (r rule) holds(c Case) (bool, error) {
-	for _, w := range r.when {
-		v, ok := c.Facts[w.fact]
-		if !ok {
-			return false, &Unsupported{Code: FactMissing, Object: w.fact}
-		}
-		if !ops[w.op](v.Cmp(w.value)) {
-			return false, nil
-		}
-	}
-	return true, nil
+	return r, e.rules[i].calc(base), nil
 }
 
 var ops = map[string]func(cmp int) bool{

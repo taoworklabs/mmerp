@@ -24,9 +24,12 @@ type Bundle struct {
 	Revision     string                `json:"revision"`
 	Capabilities map[Capability]Extent `json:"capabilities"`
 	// Tags name the amounts a base may include; the caller gives each case an amount per tag.
-	Tags     []string  `json:"tags"`
-	Params   []Param   `json:"params"`
-	Elements []Element `json:"elements"`
+	Tags   []string `json:"tags"`
+	Params []Param  `json:"params"`
+	// Facts are what rules may ask beside those every country shares.
+	Facts           []Fact           `json:"facts,omitempty"`
+	Classifications []Classification `json:"classifications,omitempty"`
+	Elements        []Element        `json:"elements"`
 	// Questions someone answers for each legal entity before its payrolls count.
 	Questions []Question `json:"questions,omitempty"`
 }
@@ -127,13 +130,19 @@ type Rule struct {
 	// Method and its arguments, only when covered.
 	Method string          `json:"method,omitempty"`
 	Args   json.RawMessage `json:"args,omitempty"`
+	// Unsettled is what the law leaves open about the rule: its amounts do not count until it is.
+	Unsettled string `json:"unsettled,omitempty"`
 }
 
-// Condition compares a fact of the case with a number.
+// Condition asks one thing of the case: a fact, a classification or an amount, by its tag. A
+// number is compared with Value; a choice is one of In.
 type Condition struct {
-	Fact  string  `json:"fact"`
-	Op    string  `json:"op"` // <, <=, =, >=, >
-	Value Operand `json:"value"`
+	Fact   string   `json:"fact,omitempty"`
+	Class  string   `json:"class,omitempty"`
+	Amount string   `json:"amount,omitempty"`
+	Op     string   `json:"op,omitempty"` // <, <=, =, >=, >
+	Value  Operand  `json:"value,omitempty"`
+	In     []string `json:"in,omitempty"`
 }
 
 // Coverage says why an element is or is not paid: "covered elsewhere" and "not covered" may
