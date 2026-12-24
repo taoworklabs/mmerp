@@ -17,7 +17,7 @@ test.beforeAll(async ({ baseURL }) => {
     { role: 'hrm.payroll', unit: q },
   ])
   const e = await created(api.post('/api/hrm/employees', { data: employee(`PTE${run}`, q) }))
-  const kind = await created(api.post('/api/hrm/contract-types', { data: { name: `Không xác định thời hạn ${run}`, fixed_term: false, active: true } }))
+  const kind = await created(api.post('/api/hrm/contract-types', { data: { name: `Không xác định thời hạn ${run}`, fixed_term: false, active: true, category: 'employment' } }))
   const id = await created(
     api.post('/api/hrm/contracts', {
       data: { employee_id: e, contract_type_id: kind, start_date: '2026-01-01', end_date: null, terms: { salary: 9_000_000, lines: [] } },

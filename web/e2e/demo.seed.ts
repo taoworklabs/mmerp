@@ -381,23 +381,23 @@ test('seed the Demo demo company', async ({ baseURL }) => {
 
   // Contracts, in đồng; heads get a position allowance.
   const kinds: Record<string, number> = {}
-  for (const [name, fixed_term, active] of [
-    ['Không xác định thời hạn', false, true],
-    ['Xác định thời hạn 12 tháng', true, true],
-    ['Xác định thời hạn 36 tháng', true, true],
-    ['Thử việc', true, true],
-    ['Hợp đồng mùa vụ', true, false],
+  for (const [name, fixed_term, active, category] of [
+    ['Không xác định thời hạn', false, true, 'employment'],
+    ['Xác định thời hạn 12 tháng', true, true, 'employment'],
+    ['Xác định thời hạn 36 tháng', true, true, 'employment'],
+    ['Thử việc', true, true, 'probation'],
+    ['Hợp đồng mùa vụ', true, false, 'employment'],
   ] as const) {
-    kinds[name] = await created(admin.post('/api/hrm/contract-types', { data: { name, fixed_term, active } }))
+    kinds[name] = await created(admin.post('/api/hrm/contract-types', { data: { name, fixed_term, active, category } }))
   }
   function terms(e: Emp, raise = 0) {
     const salary = e.code === 'NV0001' ? 60e6 : round(baseSalary[e.unit] * (e.head ? 1.6 : 1) * (1 + (e.n % 5) * 0.06) * (1 + raise))
-    const lines = [{ kind: 'support', name: 'Ăn ca', amount: 730_000, taxable: false }]
+    const lines: Record<string, unknown>[] = [{ kind: 'support', name: 'Ăn ca', amount: 730_000, taxable: false, insured: false }]
     if (e.head) lines.unshift({ kind: 'allowance', name: 'Phụ cấp chức vụ', amount: e.unit === 'bgd' ? 8_000_000 : 3_000_000, taxable: true })
     if (e.unit === 'kho') lines.unshift({ kind: 'allowance', name: 'Phụ cấp độc hại', amount: 1_000_000, taxable: true })
     if (e.unit === 'dx') lines.unshift({ kind: 'allowance', name: 'Phụ cấp lái xe', amount: 1_500_000, taxable: true })
     if (e.unit === 'kdhn' || e.unit === 'kdhcm') {
-      lines.push({ kind: 'support', name: 'Xăng xe', amount: 800_000, taxable: true }, { kind: 'support', name: 'Điện thoại', amount: 300_000, taxable: true })
+      lines.push({ kind: 'support', name: 'Xăng xe', amount: 800_000, taxable: true, insured: false }, { kind: 'support', name: 'Điện thoại', amount: 300_000, taxable: true, insured: false })
     }
     return { salary, lines }
   }

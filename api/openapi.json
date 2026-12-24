@@ -1564,6 +1564,12 @@
               "null"
             ]
           },
+          "part_time": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "start_date": {
             "format": "date",
             "type": "string"
@@ -1599,6 +1605,7 @@
           "contract_type_name",
           "start_date",
           "end_date",
+          "part_time",
           "terms",
           "allowed_actions"
         ],
@@ -1611,6 +1618,12 @@
             "format": "int64",
             "minimum": 0,
             "type": "integer"
+          },
+          "insured": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "kind": {
             "enum": [
@@ -1772,8 +1785,19 @@
           "active": {
             "type": "boolean"
           },
+          "category": {
+            "description": "Null: not stated yet",
+            "enum": [
+              "employment",
+              "probation",
+              "service"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "fixed_term": {
-            "description": "Contracts of this kind need an end date; the others may not have one",
             "type": "boolean"
           },
           "id": {
@@ -1781,8 +1805,6 @@
             "type": "integer"
           },
           "name": {
-            "maxLength": 100,
-            "minLength": 1,
             "type": "string"
           }
         },
@@ -1790,7 +1812,8 @@
           "id",
           "name",
           "fixed_term",
-          "active"
+          "active",
+          "category"
         ],
         "type": "object"
       },
@@ -1809,6 +1832,15 @@
           "active": {
             "type": "boolean"
           },
+          "category": {
+            "description": "What it is by law: a labour contract, a probation contract signed on its own, or a contract for services",
+            "enum": [
+              "employment",
+              "probation",
+              "service"
+            ],
+            "type": "string"
+          },
           "fixed_term": {
             "description": "Contracts of this kind need an end date; the others may not have one",
             "type": "boolean"
@@ -1822,7 +1854,8 @@
         "required": [
           "name",
           "fixed_term",
-          "active"
+          "active",
+          "category"
         ],
         "type": "object"
       },
@@ -1847,6 +1880,13 @@
             "format": "date",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "part_time": {
+            "description": "Works less than full time; null: not stated",
+            "type": [
+              "boolean",
               "null"
             ]
           },
@@ -3815,6 +3855,150 @@
         ],
         "type": "object"
       },
+      "EmployeeFact": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "flag: 1 or 0",
+            "enum": [
+              "choice",
+              "flag",
+              "number"
+            ],
+            "type": "string"
+          },
+          "last": {
+            "description": "The statement made last, to send back as the one a new one replaces",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Null for a fact every country shares, which the app names",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/FactOption"
+            },
+            "type": "array"
+          },
+          "statements": {
+            "items": {
+              "$ref": "#/components/schemas/FactStatement"
+            },
+            "type": "array"
+          },
+          "trial": {
+            "description": "What amounts assume while nothing is stated, before they may count",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unstated": {
+            "description": "What counts while nothing is stated",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "kind",
+          "options",
+          "unstated",
+          "trial",
+          "last",
+          "statements"
+        ],
+        "type": "object"
+      },
+      "EmployeeFactInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/EmployeeFactInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "from_month": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "note": {
+            "description": "The document it rests on",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "replaces": {
+            "description": "last, as read; null when nothing was stated. Another one since refuses the request",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "value": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "from_month",
+          "replaces"
+        ],
+        "type": "object"
+      },
+      "EmployeeFacts": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/EmployeeFacts.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/EmployeeFact"
+            },
+            "type": "array"
+          },
+          "open_from": {
+            "description": "YYYY-MM: the first month a new statement may hold from",
+            "type": "string"
+          }
+        },
+        "required": [
+          "open_from",
+          "facts"
+        ],
+        "type": "object"
+      },
       "EmployeeList": {
         "additionalProperties": false,
         "properties": {
@@ -4607,6 +4791,61 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "FactOption": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "FactStatement": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outdated": {
+            "description": "The policy has come to ask otherwise: it has to be stated again",
+            "type": "boolean"
+          },
+          "value": {
+            "description": "An option's ID, or a plain decimal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "from",
+          "note",
+          "outdated",
+          "created_by",
+          "created_at"
+        ],
         "type": "object"
       },
       "Field": {
@@ -8218,6 +8457,13 @@
           "parent_id": {
             "format": "int64",
             "type": "integer"
+          },
+          "part_time": {
+            "description": "Works less than full time; null: not stated",
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "request_id": {
             "description": "Generated once per form: sending it again returns the first document",
@@ -23287,6 +23533,100 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DependentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/employees/{id}/facts": {
+      "get": {
+        "description": "What the policy has the employee state for insurance and tax, such as nationality or a pension, with every statement made. Needs hrm.employee.sensitive at the employee's unit; each call is audited.",
+        "operationId": "list-employee-facts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeFacts"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      },
+      "post": {
+        "description": "A statement is never edited: a new one holds from its month on, never from a closed payroll period. Needs hrm.employee.edit and hrm.employee.sensitive. Errors: invalid_request, employee_fact_changed when one was made since it was read.",
+        "operationId": "state-employee-fact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeFactInput"
               }
             }
           },

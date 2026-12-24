@@ -33,7 +33,7 @@ func (s *Service) ContractTypes(ctx context.Context) ([]ContractType, error) {
 	rows, err := store.ListContractTypes.Run(ctx)
 	out := make([]ContractType, len(rows))
 	for i, r := range rows {
-		out[i] = ContractType{ID: r.ID, ContractTypeInput: ContractTypeInput{Name: r.Name, FixedTerm: r.FixedTerm, Active: r.Active}}
+		out[i] = ContractType{ID: r.ID, Name: r.Name, FixedTerm: r.FixedTerm, Active: r.Active, Category: platform.TextPtr(r.Category)}
 	}
 	return out, err
 }
@@ -43,13 +43,17 @@ func (s *Service) SaveContractType(ctx context.Context, id int64, in ContractTyp
 	if err := s.d.IAM.RequireTenantWide(ctx, "hrm", PermContractTypeManage); err != nil {
 		return 0, err
 	}
+	if in.Category == "" {
+		return 0, &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Params: map[string]any{"fields": []string{"category"}}}
+	}
+	category := pgtype.Text{String: in.Category, Valid: true}
 	err := platform.InTx(ctx, func(ctx context.Context) error {
 		var err error
 		if id == 0 {
-			id, err = store.CreateContractType.Run(ctx, store.CreateContractTypeParams{Name: in.Name, FixedTerm: in.FixedTerm, Active: in.Active})
+			id, err = store.CreateContractType.Run(ctx, store.CreateContractTypeParams{Name: in.Name, FixedTerm: in.FixedTerm, Active: in.Active, Category: category})
 		} else {
 			var n int64
-			n, err = store.UpdateContractType.Run(ctx, store.UpdateContractTypeParams{ID: id, Name: in.Name, FixedTerm: in.FixedTerm, Active: in.Active})
+			n, err = store.UpdateContractType.Run(ctx, store.UpdateContractTypeParams{ID: id, Name: in.Name, FixedTerm: in.FixedTerm, Active: in.Active, Category: category})
 			if err == nil && n == 0 {
 				return platform.ErrNotFound
 			}
@@ -57,7 +61,7 @@ func (s *Service) SaveContractType(ctx context.Context, id int64, in ContractTyp
 		if err != nil {
 			return err
 		}
-		return s.d.Audit.Record(ctx, "hrm.contract_type_saved", map[string]any{"id": id, "name": in.Name, "fixed_term": in.FixedTerm, "active": in.Active})
+		return s.d.Audit.Record(ctx, "hrm.contract_type_saved", map[string]any{"id": id, "name": in.Name, "fixed_term": in.FixedTerm, "active": in.Active, "category": in.Category})
 	})
 	return id, err
 }
@@ -256,7 +260,7 @@ func (s *Service) Contract(ctx context.Context, id int64) (Contract, error) {
 			ID: id, Number: d.Number, Status: string(d.Status), Version: d.Version, EmployeeID: r.EmployeeID,
 			EmployeeCode: r.EmployeeCode, EmployeeName: r.EmployeeName, ParentID: platform.Int8Ptr(r.ParentID),
 			ParentNumber: platform.TextPtr(r.ParentNumber), ContractTypeID: r.ContractTypeID, ContractTypeName: r.ContractTypeName,
-			StartDate: *platform.DatePtr(r.StartDate), EndDate: platform.DatePtr(r.EndDate), AllowedActions: actions,
+			StartDate: *platform.DatePtr(r.StartDate), EndDate: platform.DatePtr(r.EndDate), PartTime: boolPtr(r.PartTime), AllowedActions: actions,
 		}
 		if ok, err := s.allowed(ctx, PermSalaryView, r.OrgUnitID); err != nil || !ok {
 			return err
@@ -354,7 +358,7 @@ func (s *Service) UpdateContract(ctx context.Context, id int64, in ContractUpdat
 			return err
 		}
 		if err := store.UpdateContract.Run(ctx, store.UpdateContractParams{
-			ID: id, ContractTypeID: row.ContractTypeID, StartDate: row.StartDate, EndDate: row.EndDate, Terms: row.Terms,
+			ID: id, ContractTypeID: row.ContractTypeID, StartDate: row.StartDate, EndDate: row.EndDate, Terms: row.Terms, PartTime: row.PartTime,
 		}); err != nil {
 			return err
 		}
@@ -362,7 +366,7 @@ func (s *Service) UpdateContract(ctx context.Context, id int64, in ContractUpdat
 		if err != nil {
 			return err
 		}
-		before := ContractFields{ContractTypeID: old.ContractTypeID, StartDate: *platform.DatePtr(old.StartDate), EndDate: platform.DatePtr(old.EndDate), Terms: terms}
+		before := ContractFields{ContractTypeID: old.ContractTypeID, StartDate: *platform.DatePtr(old.StartDate), EndDate: platform.DatePtr(old.EndDate), PartTime: boolPtr(old.PartTime), Terms: terms}
 		return s.d.Audit.RecordChanges(ctx, "hrm.contract_updated", audit.Ref{Type: contractType, ID: id}, contractChanges(&before, old.ContractTypeName, &in.ContractFields, typeName))
 	})
 }
@@ -403,6 +407,10 @@ func (s *Service) contractHeader(ctx context.Context, unit int64, parent *store.
 		// A salary allowance is always taxable; only a support may be tax-free.
 		case l.Kind != "allowance" && l.Kind != "support" || l.Kind == "allowance" && !l.Taxable:
 			return h, row, "", ErrContractTerms
+		case l.Kind == "support" && l.Insured == nil:
+			return h, row, "", contractLineErr("contract_line_insured_required", i+1)
+		case l.Kind == "allowance":
+			in.Terms.Lines[i].Insured = nil // always
 		}
 	}
 	t, err := store.GetContractType.Run(ctx, in.ContractTypeID)
@@ -426,7 +434,7 @@ func (s *Service) contractHeader(ctx context.Context, unit int64, parent *store.
 	if err != nil {
 		return h, row, "", err
 	}
-	row = store.CreateContractParams{ContractTypeID: t.ID, StartDate: start, EndDate: platform.NullDate(in.EndDate), Terms: platform.Encrypt(ctx, termsAAD, raw)}
+	row = store.CreateContractParams{ContractTypeID: t.ID, StartDate: start, EndDate: platform.NullDate(in.EndDate), Terms: platform.Encrypt(ctx, termsAAD, raw), PartTime: nullBool(in.PartTime)}
 	h = record.Header{Date: in.StartDate, OrgUnitID: unit, Fields: map[string]string{"contract_kind": strconv.FormatInt(t.ID, 10)}}
 	return h, row, t.Name, nil
 }
@@ -442,9 +450,19 @@ func contractChanges(old *ContractFields, oldType string, n *ContractFields, new
 		{Field: "contract_type", Old: oldType, New: newType},
 		{Field: "start_date", Old: o.StartDate, New: n.StartDate},
 		{Field: "end_date", Old: o.EndDate, New: n.EndDate},
+		{Field: "part_time", Old: o.PartTime, New: n.PartTime},
 		{Field: "terms", Old: oldTerms, New: &n.Terms, Sensitive: true},
 	}
 }
+
+func boolPtr(v pgtype.Bool) *bool {
+	if !v.Valid {
+		return nil
+	}
+	return &v.Bool
+}
+
+func nullBool(v *bool) pgtype.Bool { return pgtype.Bool{Bool: deref(v), Valid: v != nil} }
 
 func openTerms(ctx context.Context, sealed []byte) (ContractTerms, error) {
 	var t ContractTerms

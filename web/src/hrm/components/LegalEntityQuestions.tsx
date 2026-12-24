@@ -180,20 +180,20 @@ function AnswerModal({ question: q, legalEntities, many, onClose }: { question: 
         {asksDate && <DateField name="date" label={t(`hrm.question.${option.date!}`)} description={option.usual ? t('hrm.question.unknown') : undefined} required />}
         {!many && <MonthField name="from_month" label={t('hrm.question.from')} description={t('hrm.question.from_hint', { month: month(one.open_from) })} required />}
         <TextField name="basis" label={t('hrm.question.answer_basis')} description={t('hrm.question.basis_hint')} multiline required maxLength={500} />
+        {earlier.length > 0 && (
+          <Stack gap="xs">
+            <Text size="sm" tone="dimmed">
+              {t('hrm.question.earlier')}
+            </Text>
+            {earlier.map((a) => (
+              <Text key={a.confirmed_at} size="sm">
+                {month(a.from)}: {text.option(a.option)} · {a.basis}
+              </Text>
+            ))}
+          </Stack>
+        )}
         <FormActions submitLabel={t('hrm.question.confirm')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
       </Form>
-      {earlier.length > 0 && (
-        <Stack gap="xs">
-          <Text size="sm" tone="dimmed">
-            {t('hrm.question.earlier')}
-          </Text>
-          {earlier.map((a) => (
-            <Text key={a.confirmed_at} size="sm">
-              {month(a.from)}: {text.option(a.option)} · {a.basis}
-            </Text>
-          ))}
-        </Stack>
-      )}
     </FormModal>
   )
 }

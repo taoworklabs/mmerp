@@ -20,7 +20,7 @@ test.beforeAll(async ({ baseURL }) => {
     { role: 'hrm.payroll', unit: null },
     { role: 'hrm.sensitive_viewer', unit: null },
   ])
-  const kind = await created(api.post('/api/hrm/contract-types', { data: { name: `Có thời hạn ${run}`, fixed_term: true, active: true } }))
+  const kind = await created(api.post('/api/hrm/contract-types', { data: { name: `Có thời hạn ${run}`, fixed_term: true, active: true, category: 'employment' } }))
   const days = Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`).filter((d) => ![0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay()))
   const lines = []
   for (const [who, end] of [

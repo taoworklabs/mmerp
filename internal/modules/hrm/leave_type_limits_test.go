@@ -99,7 +99,7 @@ func TestKindNameTaken(t *testing.T) {
 	_, err = f.hrm.SaveLeaveType(f.hr, other, hrm.LeaveTypeInput{Name: "kết hôn", Active: true})
 	wantErr(t, err, "leave_type_taken")
 
-	must(t)(f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "Thử việc", Active: true}))
-	_, err = f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "THỬ VIỆC", Active: true})
+	must(t)(f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "Thử việc", Active: true, Category: "probation"}))
+	_, err = f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "THỬ VIỆC", Active: true, Category: "probation"})
 	wantErr(t, err, "contract_type_taken")
 }

@@ -34,8 +34,8 @@ test.beforeAll(async ({ baseURL }) => {
   const e = await created(api.post('/api/hrm/employees', { data: employee(`CTE${run}`, q, { user_login: login.e, manager_id: m }) }))
   const e2 = await created(api.post('/api/hrm/employees', { data: employee(`CTF${run}`, q, { manager_id: m }) }))
   const e3 = await created(api.post('/api/hrm/employees', { data: employee(`CTG${run}`, q, { manager_id: m }) }))
-  const open = await created(api.post('/api/hrm/contract-types', { data: { name: kinds.open, fixed_term: false, active: true } }))
-  const fixed = await created(api.post('/api/hrm/contract-types', { data: { name: kinds.fixed, fixed_term: true, active: true } }))
+  const open = await created(api.post('/api/hrm/contract-types', { data: { name: kinds.open, fixed_term: false, active: true, category: 'employment' } }))
+  const fixed = await created(api.post('/api/hrm/contract-types', { data: { name: kinds.fixed, fixed_term: true, active: true, category: 'employment' } }))
   const rule = await api.put('/api/approval-rules/hrm.contract', {
     data: { flow: toFlow([{ approver: { kind: 'user', user_ids: [dirId] } }]), max_levels: 3, fallback_product: 'hrm', fallback_role: 'hr' },
   })
@@ -70,18 +70,23 @@ async function contractViaApi(employeeId: number, kind: number, start: string, e
 test.describe('contract kinds', () => {
   test('HR adds a fixed-term kind and an open-ended one, and retires a kind', async ({ browser }) => {
     const page = await as(browser, admin.login, '/hrm/contract-types')
-    const add = async (name: string, fixed: boolean) => {
+    const add = async (name: string, fixed: boolean, nature: string) => {
       await page.getByRole('button', { name: 'Thêm loại hợp đồng' }).click()
       const dialog = page.getByRole('dialog')
       await dialog.getByRole('textbox', { name: /^Tên loại hợp đồng/ }).fill(name)
+      // What it is by law is asked, not read from the name.
+      await dialog.getByRole('button', { name: 'Lưu' }).click()
+      await expect(dialog.getByText('Chưa nhập.')).toBeVisible()
+      await dialog.getByRole('combobox', { name: /^Tính chất/ }).click()
+      await page.getByRole('option', { name: nature }).click()
       if (fixed) await dialog.getByRole('checkbox', { name: 'Có thời hạn' }).check()
       await dialog.getByRole('button', { name: 'Lưu' }).click()
       await expect(dialog).toBeHidden()
     }
-    await add(`Thử việc ${run}`, true)
-    await add(`Mùa vụ ${run}`, false)
+    await add(`Thử việc ${run}`, true, 'Hợp đồng thử việc ký riêng')
+    await add(`Mùa vụ ${run}`, false, 'Hợp đồng lao động')
     const table = page.getByRole('table', { name: 'Loại hợp đồng' })
-    await expect(table.getByRole('row', { name: new RegExp(`Thử việc ${run}.*Có thời hạn.*Đang dùng`) })).toBeVisible()
+    await expect(table.getByRole('row', { name: new RegExp(`Thử việc ${run}.*Có thời hạn.*Hợp đồng thử việc ký riêng.*Đang dùng`) })).toBeVisible()
     await expect(table.getByRole('row', { name: new RegExp(`Mùa vụ ${run}.*Không thời hạn`) })).toBeVisible()
 
     // A settings row opens its edit from the row itself.
@@ -116,10 +121,21 @@ test.describe('contracts', () => {
     await pay.getByRole('button', { name: 'Thêm khoản' }).click()
     await pay.getByRole('textbox', { name: /^Tên khoản 1/ }).fill('Phụ cấp trách nhiệm')
     await pay.getByRole('textbox', { name: /^Số tiền khoản 1/ }).fill('2000000')
+    // A support says whether it is insured; nothing is picked for the user.
+    await pay.getByRole('button', { name: 'Thêm khoản' }).click()
+    await pay.getByRole('combobox', { name: 'Khoản 2', exact: true }).click()
+    await pay.getByRole('option', { name: 'Khoản hỗ trợ' }).click()
+    await pay.getByRole('textbox', { name: /^Tên khoản 2/ }).fill('Xăng xe')
+    await pay.getByRole('textbox', { name: /^Số tiền khoản 2/ }).fill('500000')
+    await pay.getByRole('checkbox', { name: 'Làm không trọn thời gian' }).check()
     // Without the end date a fixed-term contract is not saved.
     await pay.getByRole('button', { name: 'Tạo bản nháp' }).click()
     await expect(heading(pay, 'HD')).toHaveCount(0)
     await end.fill('31/12/2026')
+    await pay.getByRole('button', { name: 'Tạo bản nháp' }).click()
+    await expect(heading(pay, 'HD')).toHaveCount(0)
+    await pay.getByRole('combobox', { name: /^Khoản 2 tính đóng bảo hiểm/ }).click()
+    await pay.getByRole('option', { name: 'Có', exact: true }).click()
     await pay.getByRole('button', { name: 'Tạo bản nháp' }).click()
     await expect(heading(pay, 'HD')).toBeVisible()
     const number = (await heading(pay, 'HD').textContent())!

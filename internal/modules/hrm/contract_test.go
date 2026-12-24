@@ -29,13 +29,13 @@ func newContractFixture(t *testing.T) *contractFixture {
 	f := &contractFixture{leaveFixture: newLeaveFixture(t)}
 	f.pay = f.ctxFor("pay", "hr@*", "payroll@*")
 	f.head = f.ctxFor("head", "hr@*")
-	f.kind = must(t)(f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "Không xác định thời hạn", Active: true}))
-	f.fixed = must(t)(f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "Xác định thời hạn", FixedTerm: true, Active: true}))
+	f.kind = must(t)(f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "Không xác định thời hạn", Active: true, Category: "employment"}))
+	f.fixed = must(t)(f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "Xác định thời hạn", FixedTerm: true, Active: true, Category: "employment"}))
 	return f
 }
 
 func terms(salary int64) hrm.ContractTerms {
-	return hrm.ContractTerms{Salary: salary, Lines: []hrm.ContractLine{{Kind: "support", Name: "Ăn ca", Amount: 730_000}}}
+	return hrm.ContractTerms{Salary: salary, Lines: []hrm.ContractLine{{Kind: "support", Name: "Ăn ca", Amount: 730_000, Insured: new(false)}}}
 }
 
 // original creates a draft original of E from start, of the fixed-term kind when it has an end.
@@ -159,7 +159,7 @@ func TestContractRules(t *testing.T) {
 	}})
 	wantErr(t, err, "contract_line_name_required")
 	_, err = f.hrm.CreateContract(f.pay, hrm.NewContract{EmployeeID: f.emp, ContractFields: hrm.ContractFields{
-		ContractTypeID: f.kind, StartDate: "2026-01-01", Terms: hrm.ContractTerms{Lines: []hrm.ContractLine{{Kind: "support", Name: "Ăn trưa", Amount: 1}, {Kind: "support", Name: "Xăng xe", Amount: -1}}},
+		ContractTypeID: f.kind, StartDate: "2026-01-01", Terms: hrm.ContractTerms{Lines: []hrm.ContractLine{{Kind: "support", Name: "Ăn trưa", Amount: 1, Insured: new(false)}, {Kind: "support", Name: "Xăng xe", Amount: -1, Insured: new(false)}}},
 	}})
 	wantErr(t, err, "invalid_contract_line_amount")
 	if pe, ok := errors.AsType[*platform.Error](err); !ok || pe.Params["line"] != 2 {
@@ -486,5 +486,40 @@ func TestEmployeeCurrentContractFollowsContractScope(t *testing.T) {
 	}
 	if e, err := f.hrm.Employee(f.hr, f.emp); err != nil || e.CurrentContract == nil {
 		t.Fatalf("all units: %+v %v", e.CurrentContract, err)
+	}
+}
+
+// What a contract is and what it insures are asked, never guessed.
+func TestContractCoverage(t *testing.T) {
+	f := newContractFixture(t)
+	_, err := f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "Cộng tác viên", Active: true})
+	wantErr(t, err, "invalid_request")
+	id := must(t)(f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "Cộng tác viên", Active: true, Category: "service"}))
+	if _, err := f.system.Exec(f.admin, `UPDATE hrm.contract_types SET category = NULL WHERE id = $1`, f.kind); err != nil { // from before it was asked
+		t.Fatal(err)
+	}
+	types, err := f.hrm.ContractTypes(f.hr)
+	f.check(err)
+	for _, x := range types {
+		if x.ID == id && deref(x.Category) != "service" || x.ID == f.kind && x.Category != nil {
+			t.Errorf("%+v", x)
+		}
+	}
+
+	in := hrm.NewContract{EmployeeID: f.emp, ContractFields: hrm.ContractFields{ContractTypeID: f.kind, StartDate: "2026-01-01", PartTime: new(true),
+		Terms: hrm.ContractTerms{Salary: 3_000_000, Lines: []hrm.ContractLine{{Kind: "allowance", Name: "Chức vụ", Amount: 500_000, Taxable: true, Insured: new(false)}, {Kind: "support", Name: "Xăng xe", Amount: 300_000}}}}}
+	_, err = f.hrm.CreateContract(f.pay, in)
+	if e, ok := errors.AsType[*platform.Error](err); !ok || e.Code != "contract_line_insured_required" || e.Params["line"] != 2 {
+		t.Fatalf("a support nobody asked about: %v", err)
+	}
+	in.Terms.Lines[1].Insured = new(true)
+	c := f.contract(must(t)(f.hrm.CreateContract(f.pay, in)))
+	if c.PartTime == nil || !*c.PartTime || c.Terms.Lines[0].Insured != nil || c.Terms.Lines[1].Insured == nil || !*c.Terms.Lines[1].Insured {
+		t.Errorf("%+v, lines %+v", c, c.Terms.Lines)
+	}
+	in.PartTime = nil
+	f.check(f.hrm.UpdateContract(f.pay, c.ID, hrm.ContractUpdate{Version: c.Version, ContractFields: in.ContractFields}))
+	if c := f.contract(c.ID); c.PartTime != nil {
+		t.Errorf("part time %v", *c.PartTime)
 	}
 }

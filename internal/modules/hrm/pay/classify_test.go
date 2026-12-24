@@ -217,6 +217,44 @@ func TestClassificationByItsDate(t *testing.T) {
 	}
 }
 
+// A statement answers a fact as it was asked; one no rule turns on is not part of a policy.
+func TestStatements(t *testing.T) {
+	b := bundle(t, "xland_work.json", pay.Extension{})
+	home, _ := b.Fact("xx.residence")
+	part, _ := b.Fact("part_time")
+	if _, ok := b.Fact("age"); ok {
+		t.Error("the bundle says nothing of age")
+	}
+	if part.Kind != pay.NumberFact || !part.Flag() || home.Flag() {
+		t.Errorf("part time %+v", part)
+	}
+	for _, c := range []struct {
+		name string
+		f    pay.Fact
+		s    pay.Statement
+		want bool
+	}{
+		{"an option", home, pay.Statement{Kind: pay.ChoiceFact, Value: "visitor"}, true},
+		{"none of them", home, pay.Statement{Kind: pay.ChoiceFact, Value: "tourist"}, false},
+		{"asked as a number", home, pay.Statement{Kind: pay.NumberFact, Value: "visitor"}, false},
+		{"asked something else", home, pay.Statement{Kind: pay.ChoiceFact, Value: "visitor", Revision: 1}, false},
+		{"yes", part, pay.Statement{Kind: pay.NumberFact, Value: "1"}, true},
+		{"neither yes nor no", part, pay.Statement{Kind: pay.NumberFact, Value: "2"}, false},
+	} {
+		if got := c.f.Standing(c.s); got != c.want {
+			t.Errorf("%s: stands %v", c.name, got)
+		}
+	}
+	b.Facts = append(slices.Clone(b.Facts), pay.Fact{ID: "xx.hobby", Kind: pay.NumberFact, Owner: pay.OfPerson, Unstated: "0"})
+	p, err := b.Resolve(pay.Extension{}, pay.Period{Start: "2026-03-01", End: "2026-03-31", PayDate: "2026-03-31"}, "xx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := p.Resolved().Facts; len(f) != 4 || slices.ContainsFunc(f, func(f pay.Fact) bool { return f.ID == "xx.hobby" }) {
+		t.Errorf("made of %+v", f)
+	}
+}
+
 func TestParseRefusesClassifications(t *testing.T) {
 	good := string(file(t, "xland_work.json"))
 	for _, c := range []struct{ name, old, new, want string }{
@@ -248,6 +286,8 @@ func TestParseRefusesClassifications(t *testing.T) {
 		{"plain and on trial", `{"id": "part_time", "unstated": "0"}`, `{"id": "part_time", "unstated": "0", "trial": "1"}`, "exclude each other"},
 		{"a trial it lacks", `"trial": "employment"`, `"trial": "friendship"`, `no option "friendship"`},
 		{"unstated and no number", `"unstated": "0"`, `"unstated": "no"`, "plain number"},
+		{"neither yes nor no", `{"id": "part_time", "unstated": "0"}`, `{"id": "part_time", "unstated": "2"}`, "neither 1 nor 0"},
+		{"revision below zero", `{"id": "part_time", "unstated": "0"}`, `{"id": "part_time", "unstated": "0", "revision": -1}`, "revision -1"},
 		{"a fact without a name", `"names": {"en": "Residence"},`, ``, "needs a name"},
 		{"a fact and a tag", `["xx.wages", "xx.agreed"]`, `["xx.wages", "xx.agreed", "xx.founded"]`, "both a fact and a tag"},
 		{"a foreign fact", `"id": "xx.founded"`, `"id": "yy.founded"`, "yy.founded"},

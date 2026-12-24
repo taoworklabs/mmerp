@@ -133,8 +133,8 @@ func (q *Queries) ContractTermsAt(ctx context.Context, arg ContractTermsAtParams
 }
 
 const createContract = `-- name: CreateContract :exec
-INSERT INTO hrm.contracts (id, employee_id, contract_type_id, parent_id, start_date, end_date, terms)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO hrm.contracts (id, employee_id, contract_type_id, parent_id, start_date, end_date, terms, part_time)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type CreateContractParams struct {
@@ -145,6 +145,7 @@ type CreateContractParams struct {
 	StartDate      pgtype.Date
 	EndDate        pgtype.Date
 	Terms          []byte
+	PartTime       pgtype.Bool
 }
 
 func (q *Queries) CreateContract(ctx context.Context, arg CreateContractParams) error {
@@ -156,22 +157,29 @@ func (q *Queries) CreateContract(ctx context.Context, arg CreateContractParams) 
 		arg.StartDate,
 		arg.EndDate,
 		arg.Terms,
+		arg.PartTime,
 	)
 	return err
 }
 
 const createContractType = `-- name: CreateContractType :one
-INSERT INTO hrm.contract_types (name, fixed_term, active) VALUES ($1, $2, $3) RETURNING id
+INSERT INTO hrm.contract_types (name, fixed_term, active, category) VALUES ($1, $2, $3, $4) RETURNING id
 `
 
 type CreateContractTypeParams struct {
 	Name      string
 	FixedTerm bool
 	Active    bool
+	Category  pgtype.Text
 }
 
 func (q *Queries) CreateContractType(ctx context.Context, arg CreateContractTypeParams) (int64, error) {
-	row := q.db.QueryRow(ctx, createContractType, arg.Name, arg.FixedTerm, arg.Active)
+	row := q.db.QueryRow(ctx, createContractType,
+		arg.Name,
+		arg.FixedTerm,
+		arg.Active,
+		arg.Category,
+	)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -235,7 +243,7 @@ func (q *Queries) DeleteContract(ctx context.Context, id int64) error {
 }
 
 const getContract = `-- name: GetContract :one
-SELECT c.id, c.employee_id, c.contract_type_id, c.parent_id, c.start_date, c.end_date, c.terms,
+SELECT c.id, c.employee_id, c.contract_type_id, c.parent_id, c.start_date, c.end_date, c.terms, c.part_time,
        e.code AS employee_code, e.full_name AS employee_name, e.user_id AS employee_user_id,
        t.name AS contract_type_name, d.org_unit_id,
        p.parent_id AS parent_parent_id, p.start_date AS parent_start, p.end_date AS parent_end,
@@ -257,6 +265,7 @@ type GetContractRow struct {
 	StartDate        pgtype.Date
 	EndDate          pgtype.Date
 	Terms            []byte
+	PartTime         pgtype.Bool
 	EmployeeCode     string
 	EmployeeName     string
 	EmployeeUserID   pgtype.Int8
@@ -280,6 +289,7 @@ func (q *Queries) GetContract(ctx context.Context, id int64) (GetContractRow, er
 		&i.StartDate,
 		&i.EndDate,
 		&i.Terms,
+		&i.PartTime,
 		&i.EmployeeCode,
 		&i.EmployeeName,
 		&i.EmployeeUserID,
@@ -295,7 +305,7 @@ func (q *Queries) GetContract(ctx context.Context, id int64) (GetContractRow, er
 }
 
 const getContractType = `-- name: GetContractType :one
-SELECT id, name, active, fixed_term FROM hrm.contract_types WHERE id = $1
+SELECT id, name, active, fixed_term, category FROM hrm.contract_types WHERE id = $1
 `
 
 func (q *Queries) GetContractType(ctx context.Context, id int64) (HrmContractType, error) {
@@ -306,6 +316,7 @@ func (q *Queries) GetContractType(ctx context.Context, id int64) (HrmContractTyp
 		&i.Name,
 		&i.Active,
 		&i.FixedTerm,
+		&i.Category,
 	)
 	return i, err
 }
@@ -325,7 +336,7 @@ func (q *Queries) HasPostedAppendix(ctx context.Context, parentID pgtype.Int8) (
 }
 
 const listContractTypes = `-- name: ListContractTypes :many
-SELECT id, name, active, fixed_term FROM hrm.contract_types ORDER BY lower(name)
+SELECT id, name, active, fixed_term, category FROM hrm.contract_types ORDER BY lower(name)
 `
 
 func (q *Queries) ListContractTypes(ctx context.Context) ([]HrmContractType, error) {
@@ -342,6 +353,7 @@ func (q *Queries) ListContractTypes(ctx context.Context) ([]HrmContractType, err
 			&i.Name,
 			&i.Active,
 			&i.FixedTerm,
+			&i.Category,
 		); err != nil {
 			return nil, err
 		}
@@ -409,7 +421,7 @@ func (q *Queries) ListEmployeeContracts(ctx context.Context, arg ListEmployeeCon
 }
 
 const updateContract = `-- name: UpdateContract :exec
-UPDATE hrm.contracts SET contract_type_id = $2, start_date = $3, end_date = $4, terms = $5 WHERE id = $1
+UPDATE hrm.contracts SET contract_type_id = $2, start_date = $3, end_date = $4, terms = $5, part_time = $6 WHERE id = $1
 `
 
 type UpdateContractParams struct {
@@ -418,6 +430,7 @@ type UpdateContractParams struct {
 	StartDate      pgtype.Date
 	EndDate        pgtype.Date
 	Terms          []byte
+	PartTime       pgtype.Bool
 }
 
 func (q *Queries) UpdateContract(ctx context.Context, arg UpdateContractParams) error {
@@ -427,12 +440,13 @@ func (q *Queries) UpdateContract(ctx context.Context, arg UpdateContractParams) 
 		arg.StartDate,
 		arg.EndDate,
 		arg.Terms,
+		arg.PartTime,
 	)
 	return err
 }
 
 const updateContractType = `-- name: UpdateContractType :execrows
-UPDATE hrm.contract_types SET name = $2, fixed_term = $3, active = $4 WHERE id = $1
+UPDATE hrm.contract_types SET name = $2, fixed_term = $3, active = $4, category = $5 WHERE id = $1
 `
 
 type UpdateContractTypeParams struct {
@@ -440,6 +454,7 @@ type UpdateContractTypeParams struct {
 	Name      string
 	FixedTerm bool
 	Active    bool
+	Category  pgtype.Text
 }
 
 func (q *Queries) UpdateContractType(ctx context.Context, arg UpdateContractTypeParams) (int64, error) {
@@ -448,6 +463,7 @@ func (q *Queries) UpdateContractType(ctx context.Context, arg UpdateContractType
 		arg.Name,
 		arg.FixedTerm,
 		arg.Active,
+		arg.Category,
 	)
 	if err != nil {
 		return 0, err

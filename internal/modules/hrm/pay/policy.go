@@ -115,7 +115,7 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 		return nil, err
 	}
 
-	p := &Policy{jurisdiction: jurisdiction, params: map[string]Param{}, facts: b.facts(), classes: map[string]class{}, resolved: Resolved{Jurisdiction: jurisdiction, Facts: b.Facts}}
+	p := &Policy{jurisdiction: jurisdiction, params: map[string]Param{}, facts: b.facts(), classes: map[string]class{}, resolved: Resolved{Jurisdiction: jurisdiction}}
 	// What an element recognised by pay date reads.
 	byPayDate := &Policy{jurisdiction: jurisdiction, params: map[string]Param{}}
 	for i, v := range b.Params {
@@ -148,6 +148,11 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 		}
 		if p.classes[c.ID], err = from.compileClass(c); err != nil {
 			return nil, fmt.Errorf("pay: %s: %w", c.ID, err)
+		}
+	}
+	for _, f := range b.Facts {
+		if p.resolved.asks(f.ID) {
+			p.resolved.Facts = append(p.resolved.Facts, f)
 		}
 	}
 	contributions := map[string]bool{}

@@ -7,6 +7,9 @@ type ContractLine struct {
 	Name    string `json:"name" minLength:"1" maxLength:"200"`
 	Amount  int64  `json:"amount" minimum:"0"`
 	Taxable bool   `json:"taxable"`
+	// Insured: contributions are paid on it. An allowance always is; null on a support from before
+	// it was asked.
+	Insured *bool `json:"insured,omitempty" nullable:"true"`
 }
 
 // ContractTerms are the money terms of a contract or appendix, stored encrypted.

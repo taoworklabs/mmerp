@@ -131,6 +131,8 @@
   "hrm.error.appendix_outside_contract": "Ngày hiệu lực của phụ lục phải nằm trong thời hạn của hợp đồng gốc.",
   "hrm.error.invalid_contract_terms": "Lương không được âm, và phụ cấp lương luôn chịu thuế.",
   "hrm.error.contract_line_name_required": "Dòng {{line}}: hãy nhập tên khoản phụ cấp hoặc hỗ trợ.",
+  "hrm.error.contract_line_insured_required": "Dòng {{line}}: chọn khoản hỗ trợ này có tính đóng bảo hiểm hay không.",
+  "hrm.error.employee_fact_changed": "Vừa có người khai lại mục này. Chưa ghi gì cả. Đóng form để tải lại rồi khai tiếp nếu cần.",
   "hrm.error.invalid_contract_line_amount": "Dòng {{line}}: số tiền không được âm.",
   "hrm.error.contract_overlaps": "Nhân viên đã có hợp đồng có hiệu lực trùng thời hạn này. Hủy hợp đồng cũ hoặc đổi thời hạn.",
   "hrm.error.contract_parent_not_posted": "Hợp đồng gốc chưa có hiệu lực. Duyệt hợp đồng gốc trước.",
