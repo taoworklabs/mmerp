@@ -14,7 +14,7 @@ export function Badge({ tone = 'primary', variant = 'light', className, style, .
   // contrast than other tinted surfaces at this small a size.
   const color = ramp(tone)
   // The gray ramp starts paler, so its tint and edge sit deeper.
-  const [tint, edge] = tone === 'neutral' ? [2, 4] : [1, 2]
+  const [tint, edge] = tone === 'neutral' ? [1, 4] : [0, 2]
   const vars: StyleVars = {
     ...style,
     '--mmerp-badge-bg':
