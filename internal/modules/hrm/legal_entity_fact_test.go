@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/taoworklabs/mmerp/internal/core/approval"
 	"github.com/taoworklabs/mmerp/internal/core/iam"
@@ -318,32 +319,36 @@ func TestAnswersFromAnOldList(t *testing.T) {
 	f.check(f.hrm.AnswerLegalEntities(f.pay, answers("existing", nil, f.read(f.c))))
 }
 
-// Two answers read from the same page at the same moment: one is recorded.
-func TestAnswersAtOnce(t *testing.T) {
+// Someone's answer is under way when another, read from the same page, comes in: the second waits
+// for the first and is refused.
+func TestAnswerWhileAnotherIsGiven(t *testing.T) {
 	f := newFactFixture(t)
 	f.check(f.send(f.draft(f.c, f.a, "2027-01")))
 	f.check(f.send(f.draft(f.c2, f.d2, "2027-01")))
-	all, one := f.read(f.c2, f.c), f.read(f.c)
-	errs := make(chan error)
-	for i := range 8 {
-		go func() {
-			if i%2 == 0 {
-				errs <- f.hrm.AnswerLegalEntities(f.pay, answers("existing", nil, all))
-				return
-			}
-			errs <- f.hrm.AnswerLegalEntities(f.pay, answers("reduced_decision", str("2028-06-30"), one))
-		}()
+	both := f.read(f.c, f.c2)
+	first, err := f.core.System.Begin(f.admin)
+	f.check(err)
+	defer func() { _ = first.Rollback(context.Background()) }()
+	// As far as the first has come: a share of the lock is all it may leave to others.
+	for _, q := range []string{
+		`SELECT legal_entity_id FROM hrm.payroll_locks WHERE legal_entity_id = $1 FOR SHARE`,
+		`INSERT INTO hrm.legal_entity_facts (legal_entity_id, key, value, from_date, basis, confirmed_by)
+		 SELECT $1, 'oa_case', '{"option": "reduced_decision", "kind": "until", "date": "2028-06-30"}', '2027-02-01', 'Quyết định 12', min(id) FROM iam.users`,
+	} {
+		_, err := first.Exec(f.admin, q, f.c)
+		f.check(err)
 	}
-	done := 0
-	for range 8 {
-		if err := <-errs; err == nil {
-			done++
-		} else if errCode(err) != "legal_entity_answered" {
-			t.Error(err)
-		}
+	second := make(chan error, 1)
+	go func() { second <- f.hrm.AnswerLegalEntities(f.pay, answers("existing", nil, both)) }()
+	select {
+	case err := <-second:
+		t.Fatalf("did not wait: %v", err)
+	case <-time.After(500 * time.Millisecond):
 	}
-	if n := len(f.entity(f.pay, f.c).Answers); done != 1 || n != 1 {
-		t.Errorf("%d went through, C has %d", done, n)
+	f.check(first.Commit(f.admin))
+	wantErr(t, <-second, "legal_entity_answered")
+	if c, c2 := f.entity(f.pay, f.c).Answers, f.entity(f.pay, f.c2).Answers; len(c) != 1 || c[0].Option != "reduced_decision" || len(c2) != 0 {
+		t.Errorf("C %+v, C2 %+v", c, c2)
 	}
 }
 
