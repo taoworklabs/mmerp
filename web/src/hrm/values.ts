@@ -81,9 +81,10 @@ export const entityMonthState = defineState<LegalEntityMonth['source'] | 'change
   changed: { label: 'hrm.entity_months.changed', tone: 'danger' },
 })
 
-// What an employee stated under a rule since changed: it has to be asked again.
-export const factState = defineState<'outdated'>({
+// What an employee stated under a rule since changed, or for a time now past: it has to be asked again.
+export const factState = defineState<'outdated' | 'expired'>({
   outdated: { label: 'hrm.fact.outdated', tone: 'warning' },
+  expired: { label: 'hrm.fact.expired', tone: 'warning' },
 })
 
 type Eligibility = NonNullable<PITAuthorisationPerson['eligibility']>

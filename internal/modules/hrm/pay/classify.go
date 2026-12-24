@@ -95,6 +95,7 @@ type row struct {
 }
 
 type class struct {
+	by        Recognition
 	rows      []row
 	is        []string // by row
 	otherwise string
@@ -122,7 +123,7 @@ func (p *Policy) tests(when []Condition) ([]test, error) {
 }
 
 func (p *Policy) compileClass(c Classification) (class, error) {
-	out := class{otherwise: c.Otherwise}
+	out := class{by: c.Recognition, otherwise: c.Otherwise}
 	for _, r := range c.Rules {
 		when, err := p.tests(r.When)
 		if err != nil {
@@ -137,6 +138,7 @@ func (p *Policy) compileClass(c Classification) (class, error) {
 type asking struct {
 	p       *Policy
 	c       Case
+	by      Recognition // of what asks
 	classes map[string]classified
 }
 
@@ -144,6 +146,14 @@ type classified struct {
 	value   string
 	why     Trace
 	unknown *Unsupported
+}
+
+// said is what the case states on the date that what asks goes by.
+func (x *asking) said() Said {
+	if x.by == ByPayDate && x.c.OnPayDate != nil {
+		return *x.c.OnPayDate
+	}
+	return Said{Facts: x.c.Facts, Choices: x.c.Choices, Lapsed: x.c.Lapsed}
 }
 
 // first is the index of the first row whose conditions all hold, -1 when none does, and how it
@@ -213,7 +223,7 @@ func (x *asking) value(w test) (v value, why *Trace, unknown *Unsupported, err e
 		}
 		return value{number: n, source: Computed}, nil, nil, nil
 	}
-	v, known, err := x.p.facts[w.id].of(x.c)
+	v, known, err := x.p.facts[w.id].of(x.said())
 	if err == nil && !known {
 		unknown = &Unsupported{Code: FactMissing, Object: w.id}
 	}
@@ -225,7 +235,11 @@ func (x *asking) class(id string) (classified, error) {
 		return c, nil
 	}
 	c := x.p.classes[id]
+	// It goes by its own date, whatever that of the element that asks it.
+	by := x.by
+	x.by = c.by
 	i, why, unknown, err := x.first(c.rows)
+	x.by = by
 	if err != nil {
 		return classified{}, err
 	}
@@ -279,6 +293,7 @@ func (b Bundle) checkClassification(c Classification, facts map[string]Fact, p *
 		}
 		for _, w := range r.When {
 			b.checkCondition(c.ID, r.ID, w, facts, p)
+			checkDate(c.ID, "rule "+r.ID, facts[w.Fact], c.Recognition, p)
 			f, asksFact := facts[w.Fact]
 			switch {
 			case w.Class != "":
@@ -291,6 +306,20 @@ func (b Bundle) checkClassification(c Classification, facts map[string]Fact, p *
 				p.add(c.ID, "rule %s asks %s, which is added up from what people are", r.ID, w.Fact)
 			}
 		}
+	}
+}
+
+// checkDate refuses to ask a fact on a date it says nothing of.
+func checkDate(object, what string, f Fact, by Recognition, p *problems) {
+	if by == "" {
+		by = ByPeriod
+	}
+	only := f.by
+	if f.Owner == OfLegalEntity {
+		only = ByPeriod // nothing reads what a legal entity is on another day
+	}
+	if only != "" && only != by {
+		p.add(object, "%s goes by %s, and %s only by %s", what, by, f.ID, only)
 	}
 }
 

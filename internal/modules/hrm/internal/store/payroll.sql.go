@@ -742,7 +742,7 @@ func (q *Queries) PayrollEmployeesAmong(ctx context.Context, arg PayrollEmployee
 }
 
 const payrollFacts = `-- name: PayrollFacts :many
-SELECT DISTINCT ON (employee_id, key) id, employee_id, key, data FROM hrm.employee_facts
+SELECT DISTINCT ON (employee_id, key) id, employee_id, key, data, from_date FROM hrm.employee_facts
 WHERE employee_id = ANY($1::bigint[]) AND from_date <= $2::date
 ORDER BY employee_id, key, from_date DESC, id DESC
 `
@@ -757,6 +757,7 @@ type PayrollFactsRow struct {
 	EmployeeID int64
 	Key        string
 	Data       []byte
+	FromDate   pgtype.Date
 }
 
 // The statement in force on a day of each fact of each employee: the latest to start, then the
@@ -775,6 +776,7 @@ func (q *Queries) PayrollFacts(ctx context.Context, arg PayrollFactsParams) ([]P
 			&i.EmployeeID,
 			&i.Key,
 			&i.Data,
+			&i.FromDate,
 		); err != nil {
 			return nil, err
 		}
@@ -996,6 +998,49 @@ func (q *Queries) PayrollOvertime(ctx context.Context, arg PayrollOvertimeParams
 			&i.DayKind,
 			&i.DayHours,
 			&i.NightHours,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const payrollProfiles = `-- name: PayrollProfiles :many
+WITH RECURSIVE own (employee_id, id, depth) AS (
+    SELECT e.id, e.id, 0 FROM hrm.employees e WHERE e.id = ANY($1::bigint[])
+    UNION ALL
+    SELECT o.employee_id, n.id, o.depth + 1 FROM own o JOIN hrm.employees n ON n.previous_id = o.id
+)
+SELECT o.employee_id::bigint AS employee_id, e.id, e.hire_date, e.termination_date FROM own o JOIN hrm.employees e ON e.id = o.id
+ORDER BY o.employee_id, o.depth
+`
+
+type PayrollProfilesRow struct {
+	EmployeeID      int64
+	ID              int64
+	HireDate        pgtype.Date
+	TerminationDate pgtype.Date
+}
+
+// Each employee's own profile, then those the same person was hired under after it.
+func (q *Queries) PayrollProfiles(ctx context.Context, ids []int64) ([]PayrollProfilesRow, error) {
+	rows, err := q.db.Query(ctx, payrollProfiles, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PayrollProfilesRow
+	for rows.Next() {
+		var i PayrollProfilesRow
+		if err := rows.Scan(
+			&i.EmployeeID,
+			&i.ID,
+			&i.HireDate,
+			&i.TerminationDate,
 		); err != nil {
 			return nil, err
 		}

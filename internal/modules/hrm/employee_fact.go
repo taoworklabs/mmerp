@@ -75,6 +75,10 @@ func (s *Service) EmployeeFacts(ctx context.Context, employeeID int64) (Employee
 		if err != nil {
 			return err
 		}
+		today, err := s.d.Setting.Today(ctx)
+		if err != nil {
+			return err
+		}
 		rows, err := store.EmployeeFacts.Run(ctx, employeeID)
 		if err != nil {
 			return err
@@ -84,6 +88,9 @@ func (s *Service) EmployeeFacts(ctx context.Context, employeeID int64) (Employee
 				Unstated: platform.Optional(f.Unstated), Trial: platform.Optional(f.Trial), Statements: []FactStatement{}}
 			if f.Flag() {
 				view.Kind = "flag"
+			}
+			if f.Lasts != nil {
+				view.Lasts = new(string(f.Lasts.Every))
 			}
 			for _, o := range f.Options {
 				view.Options = append(view.Options, FactOption{ID: o.ID, Name: nameIn(o.Names, loc)})
@@ -96,8 +103,10 @@ func (s *Service) EmployeeFacts(ctx context.Context, employeeID int64) (Employee
 				if err != nil {
 					return err
 				}
-				view.Statements = append(view.Statements, FactStatement{Value: v.Value, From: *platform.DatePtr(row.FromDate), Note: platform.Optional(v.Note),
-					Outdated: !f.Standing(v.Statement), CreatedBy: row.CreatedBy, CreatedAt: *platform.Instant(row.CreatedAt)})
+				from := *platform.DatePtr(row.FromDate)
+				until := f.Until(from)
+				view.Statements = append(view.Statements, FactStatement{Value: v.Value, From: from, Until: platform.Optional(until), Note: platform.Optional(v.Note),
+					Outdated: !f.Standing(v.Statement), Expired: until != "" && until < *platform.DatePtr(today), CreatedBy: row.CreatedBy, CreatedAt: *platform.Instant(row.CreatedAt)})
 				view.Last = new(max(row.ID, deref(view.Last)))
 			}
 			out.Facts = append(out.Facts, view)
@@ -250,6 +259,7 @@ type EmployeeFact struct {
 	Options  []FactOption `json:"options" nullable:"false"`
 	Unstated *string      `json:"unstated" doc:"What counts while nothing is stated"`
 	Trial    *string      `json:"trial" doc:"What amounts assume while nothing is stated, before they may count"`
+	Lasts    *string      `json:"lasts" enum:"month,quarter,year" doc:"A statement holds to the end of the one it starts in; null: until another is made"`
 	Last     *int64       `json:"last" doc:"The statement made last, to send back as the one a new one replaces"`
 	// The one that holds last first.
 	Statements []FactStatement `json:"statements" nullable:"false"`
@@ -263,8 +273,10 @@ type FactOption struct {
 type FactStatement struct {
 	Value     string  `json:"value" doc:"An option's ID, or a plain decimal"`
 	From      string  `json:"from" format:"date"`
+	Until     *string `json:"until" format:"date" doc:"The last day it holds, unless another takes its place before; null when nothing ends it"`
 	Note      *string `json:"note"`
 	Outdated  bool    `json:"outdated" doc:"The policy has come to ask otherwise: it has to be stated again"`
+	Expired   bool    `json:"expired" doc:"Its last day is past"`
 	CreatedBy string  `json:"created_by"`
 	CreatedAt string  `json:"created_at" format:"date-time"`
 }

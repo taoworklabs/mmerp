@@ -149,7 +149,7 @@ func (b Bundle) checkElement(e Element, ext Extension, facts map[string]Fact, p 
 	if len(e.Names) == 0 || slices.Contains(slices.Collect(maps.Values(e.Names)), "") {
 		p.add(e.ID, "needs a name in every language it lists")
 	}
-	b.checkBase(e.ID, e.Class, e.Base, facts, p)
+	b.checkBase(e.ID, e, e.Base, facts, p)
 	pools := map[string]Accumulation{}
 	ids := map[string]bool{}
 	for i, r := range e.Who {
@@ -162,6 +162,7 @@ func (b Bundle) checkElement(e Element, ext Extension, facts map[string]Fact, p 
 		}
 		for _, w := range r.When {
 			b.checkCondition(e.ID, r.ID, w, facts, p)
+			checkDate(e.ID, "rule "+r.ID, facts[w.Fact], e.Recognition, p)
 		}
 		if r.Names != nil && !named(r.Names) || r.Unsettled != nil && !named(r.Unsettled) {
 			p.add(e.ID, "rule %s needs its reason in every language it lists", r.ID)
@@ -181,7 +182,7 @@ func (b Bundle) checkElement(e Element, ext Extension, facts map[string]Fact, p 
 				p.add(e.ID, "rule %s: unknown method %q", r.ID, r.Method)
 			}
 			if r.Base != nil {
-				b.checkBase(e.ID+": rule "+r.ID, e.Class, *r.Base, facts, p)
+				b.checkBase(e.ID+": rule "+r.ID, e, *r.Base, facts, p)
 			}
 			if a := r.Accumulate; a != nil {
 				a.check(e.ID, r.ID, p)
@@ -203,7 +204,7 @@ func (b Bundle) checkElement(e Element, ext Extension, facts map[string]Fact, p 
 	}
 }
 
-func (b Bundle) checkBase(object string, class Class, base Base, facts map[string]Fact, p *problems) {
+func (b Bundle) checkBase(object string, e Element, base Base, facts map[string]Fact, p *problems) {
 	if len(base.Include) == 0 {
 		p.add(object, "its base includes nothing")
 	}
@@ -212,13 +213,14 @@ func (b Bundle) checkBase(object string, class Class, base Base, facts map[strin
 			p.add(object, "undeclared tag %q", t)
 		}
 	}
-	if class != Tax && len(base.Deduct) > 0 {
+	if e.Class != Tax && len(base.Deduct) > 0 {
 		p.add(object, "only a tax deducts contributions")
 	}
 	for _, a := range base.Allowances {
 		if f, ok := facts[a.Per]; !ok || f.Kind != NumberFact {
 			p.add(object, "allowance per unknown fact %q", a.Per)
 		}
+		checkDate(object, "its allowance", facts[a.Per], e.Recognition, p)
 	}
 }
 

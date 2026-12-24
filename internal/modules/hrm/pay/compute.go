@@ -21,9 +21,19 @@ type Case struct {
 	// Lapsed are facts someone stated under a question that has since come to ask something else:
 	// what counts while nobody states them is only a trial then, never silence.
 	Lapsed []string
+	// OnPayDate is what is stated as of the day of payment, for what goes by that day: all of it, so
+	// what is left out of it is not stated then, whatever the rest of the case says. Nil: the same.
+	OnPayDate *Said
 	// Before is what was recognised earlier, for the rules that accumulate; nil is not said, which
 	// such a rule refuses, and not nothing.
 	Before *Before
+}
+
+// Said is what is stated of a case on one date: see Case.
+type Said struct {
+	Facts   map[string]decimal.Decimal
+	Choices map[string]string
+	Lapsed  []string
 }
 
 // Result is one element of one case, with what explains it.
@@ -101,6 +111,7 @@ type inPool struct {
 // apply is one element for one case, unrounded; done holds the elements before it.
 func (e *element) apply(x *asking, done []Result) (Result, owing, error) {
 	r := Result{Element: e.id, Class: e.class, Allowances: []int64{}}
+	x.by = e.by
 	if err := e.abandons(x.c.Jurisdiction, x.c.Before); err != nil {
 		return r, owing{}, err
 	}
@@ -170,7 +181,7 @@ func (e *element) apply(x *asking, done []Result) (Result, owing, error) {
 func (b base) left(x *asking, amount decimal.Decimal) (decimal.Decimal, []int64, error) {
 	taken := []int64{}
 	for _, a := range b.allowances {
-		n, known, err := x.p.facts[a.per].of(x.c)
+		n, known, err := x.p.facts[a.per].of(x.said())
 		if err != nil {
 			return amount, taken, err
 		}
@@ -197,7 +208,7 @@ func (p *Policy) Judge(id string, c Case) (Coverage, Trace, error) {
 	if i < 0 {
 		return NotCovered, Trace{}, nil
 	}
-	x := asking{p: p, c: c, classes: map[string]classified{}}
+	x := asking{p: p, c: c, by: p.elements[i].by, classes: map[string]classified{}}
 	j, why, unknown, err := x.first(p.elements[i].rows)
 	switch {
 	case err != nil:

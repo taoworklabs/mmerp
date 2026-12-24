@@ -57,7 +57,8 @@ func TestEmployeeFacts(t *testing.T) {
 	for _, x := range all.Facts {
 		keys = append(keys, fmt.Sprintf("%s %s %s/%s", x.Key, x.Kind, deref(x.Unstated), deref(x.Trial)))
 	}
-	if want := []string{"insured_elsewhere flag 0/", "vn.nationality choice vietnamese/", "vn.foreign_case choice /none", "vn.pension choice none/"}; !slices.Equal(keys, want) {
+	if want := []string{"insured_elsewhere flag 0/", "vn.nationality choice vietnamese/", "vn.foreign_case choice /none", "vn.pension choice none/",
+		"vn.tax_residence choice unconfirmed/", "vn.tax_commitment choice none/", "vn.tax_withhold_small choice no/"}; !slices.Equal(keys, want) {
 		t.Errorf("asked %q", keys)
 	}
 	if n := f.fact(f.emp, "vn.nationality"); deref(n.Name) != "Quốc tịch" || n.Options[1] != (hrm.FactOption{ID: "foreign", Name: "Nước ngoài"}) || f.fact(f.emp, "insured_elsewhere").Name != nil {
@@ -147,7 +148,7 @@ func TestEmployeeFactsAreSensitive(t *testing.T) {
 			}
 		}
 	}
-	if v, err := f.hrm.EmployeeFacts(reader, f.emp); err != nil || len(v.Facts) != 4 {
+	if v, err := f.hrm.EmployeeFacts(reader, f.emp); err != nil || len(v.Facts) != 7 {
 		t.Errorf("who may read: %v", err)
 	}
 	wantErr(t, f.hrm.StateEmployeeFact(reader, f.emp, hrm.EmployeeFactInput{Key: "vn.pension", Value: "none", FromMonth: "2026-06"}), "forbidden")
@@ -174,6 +175,26 @@ func TestEmployeeFactWhileAnotherIsStated(t *testing.T) {
 	wantErr(t, <-second, "employee_fact_changed")
 	if n := len(f.fact(f.emp, "vn.pension").Statements); n != 1 {
 		t.Errorf("%d statements", n)
+	}
+}
+
+// A statement made for a year says when it ends, and that it has; any other does not end.
+func TestEmployeeFactThatEnds(t *testing.T) {
+	f := newPayrollFixture(t)
+	f.exec(`UPDATE hrm.employees SET hire_date = '2025-01-01' WHERE id = $1`, f.emp)
+	f.check(f.state(f.emp, "vn.tax_commitment", "given", "2025-03"))
+	f.check(f.state(f.emp, "vn.tax_residence", "resident", "2025-03"))
+	got := f.fact(f.emp, "vn.tax_commitment")
+	if s := got.Statements[0]; deref(got.Lasts) != "year" || s.From != "2025-03-01" || deref(s.Until) != "2025-12-31" || !s.Expired {
+		t.Errorf("of 2025: %+v", got)
+	}
+	f.check(f.state(f.emp, "vn.tax_commitment", "given", "2099-12"))
+	if s := f.fact(f.emp, "vn.tax_commitment").Statements; len(s) != 2 || deref(s[0].Until) != "2099-12-31" || s[0].Expired || !s[1].Expired {
+		t.Errorf("made again: %+v", s)
+	}
+	home := f.fact(f.emp, "vn.tax_residence")
+	if s := home.Statements[0]; home.Lasts != nil || s.Until != nil || s.Expired {
+		t.Errorf("residence: %+v", home)
 	}
 }
 
@@ -213,11 +234,14 @@ func TestRehireKeepsFactsOfThePerson(t *testing.T) {
 	f.check(f.state(f.emp, "vn.nationality", "vietnamese", "2026-05"))
 	f.check(f.state(f.emp, "vn.foreign_case", "treaty", "2026-05"))
 	f.check(f.state(f.emp, "insured_elsewhere", "1", "2026-05"))
+	f.check(f.state(f.emp, "vn.tax_residence", "resident", "2026-05"))
+	f.check(f.state(f.emp, "vn.tax_commitment", "given", "2026-05"))
 	f.terminate(f.emp, "2026-06-30", "mutual_agreement", 0)
 	again := employee("E2", f.a)
 	again.HireDate, again.PreviousID = "2026-08-01", &f.emp
 	id := must(t)(f.hrm.CreateEmployee(f.pay, again))
-	for key, want := range map[string]string{"vn.nationality": "vietnamese 2026-05-01, foreign 2026-05-01", "vn.foreign_case": "", "insured_elsewhere": "", "vn.pension": ""} {
+	for key, want := range map[string]string{"vn.nationality": "vietnamese 2026-05-01, foreign 2026-05-01", "vn.foreign_case": "", "insured_elsewhere": "", "vn.pension": "",
+		"vn.tax_residence": "resident 2026-05-01", "vn.tax_commitment": ""} {
 		if got := said(f.fact(id, key)); got != want {
 			t.Errorf("%s: %q, want %q", key, got, want)
 		}
