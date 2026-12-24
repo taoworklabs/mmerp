@@ -1730,7 +1730,7 @@ export interface paths {
         };
         /**
          * Preview what a new policy bundle would change
-         * @description Computes the latest closed payroll of each legal entity again, under the rules in force and under the bundle waiting for approval, for its own month and each later one something takes effect in. Saves nothing. Sums over fewer than three people need hrm.salary.view. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either.
+         * @description Computes the latest closed payroll of each legal entity again, under the rules in force and under the bundle waiting for approval, for its own month and each later one something takes effect in. Saves nothing. Without hrm.salary.view the only sum is the last month's cost, over three people at least. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either.
          */
         get: operations["get-policy-impact"];
         put?: never;
