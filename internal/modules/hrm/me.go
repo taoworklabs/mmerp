@@ -231,6 +231,11 @@ func (s *Service) MyPayslip(ctx context.Context, payrollID, employee int64) (MyP
 			return err
 		}
 		out.Columns = payColumns(names, loc, out.Amounts)
+		why, err := s.reasonsOf(ctx, r.Policy)
+		if err != nil {
+			return err
+		}
+		out.Coverage = why.coverage(l, true) // their own statements
 		for _, a := range adjustments {
 			if a.EmployeeID == r.EmployeeID {
 				out.Adjustments = append(out.Adjustments, a.PayrollAdjustmentInput)

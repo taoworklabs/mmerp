@@ -9,7 +9,7 @@ const groups: { group: string; keys: string[] }[] = [
   { group: 'wages', keys: ['base_salary', 'min_wage_region_1', 'min_wage_region_2', 'min_wage_region_3', 'min_wage_region_4'] },
   {
     group: 'insurance',
-    keys: ['si_employee', 'hi_employee', 'ui_employee', 'si_employer', 'hi_employer', 'ui_employer', 'union_employer', 'insurance_cap_multiplier', 'insurance_skip_days'],
+    keys: ['si_employee', 'hi_employee', 'ui_employee', 'si_employer', 'oa_employer', 'hi_employer', 'ui_employer', 'union_employer', 'insurance_cap_multiplier', 'insurance_skip_days', 'si_min_months', 'si_foreign_min_months'],
   },
   { group: 'tax', keys: ['personal_deduction', 'personal_deduction_months', 'pit_authorisation_contract_months', 'dependent_deduction', 'pit_brackets'] },
   { group: 'overtime', keys: ['ot_exempt_hours_month', 'ot_exempt_hours_year', 'ot_hours_per_day'] },

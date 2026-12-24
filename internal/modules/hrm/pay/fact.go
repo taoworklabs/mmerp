@@ -96,6 +96,9 @@ var common = []Fact{
 	{ID: "dependents", Kind: NumberFact, Owner: OfPerson},              // people deducted for in the period
 	{ID: "personal_allowances", Kind: NumberFact, Owner: OfEmployment}, // 1 when this pay takes the person's own allowance, else 0
 	{ID: "unpaid_days", Kind: NumberFact, Owner: OfEmployment},         // working days neither worked nor paid
+	// Working days not paid under contracts of the relationship the case goes by: absences, and days
+	// under another kind of contract.
+	{ID: "days_outside", Kind: NumberFact, Owner: OfEmployment},
 	{ID: "relationship", Kind: ChoiceFact, Owner: OfEmployment, Options: []Choice{{ID: "employment"}, {ID: "probation"}, {ID: "service"}}},
 	{ID: "contract_term", Kind: ChoiceFact, Owner: OfEmployment, Options: []Choice{{ID: "fixed"}, {ID: "indefinite"}}},
 	{ID: "contract_months", Kind: NumberFact, Owner: OfEmployment}, // full months of a fixed term
@@ -240,7 +243,7 @@ func (f Fact) of(c Case) (v value, ok bool, err error) {
 	if said == "" {
 		return v, false, nil
 	}
-	if v.source = Unstated; f.Trial != "" {
+	if v.source = Unstated; f.Trial != "" || slices.Contains(c.Lapsed, f.ID) {
 		v.source = OnTrial
 	}
 	if f.Kind == ChoiceFact {

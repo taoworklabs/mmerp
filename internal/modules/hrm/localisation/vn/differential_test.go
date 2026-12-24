@@ -3,6 +3,7 @@ package vn_test
 import (
 	"encoding/json"
 	"math/rand/v2"
+	"slices"
 	"sync"
 	"testing"
 
@@ -19,11 +20,11 @@ func dec(s string) decimal.Decimal { return decimal.RequireFromString(s) }
 
 func whole(n int64) decimal.Decimal { return decimal.NewFromInt(n) }
 
-// policyOf is the engine's policy for the parameters of the old calculation: the shipped
-// bundle with every value a customer's own.
-func policyOf(t *testing.T, p params) *pay.Policy {
+// policyOf is the engine's policy for the parameters of the old calculation: a bundle with every
+// value a customer's own.
+func policyOf(t *testing.T, bundle func() (pay.Bundle, error), p params) *pay.Policy {
 	t.Helper()
-	b, err := vn.Bundle()
+	b, err := bundle()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,19 +37,26 @@ func policyOf(t *testing.T, p params) *pay.Policy {
 		"ot_exempt_hours_month": p.OTMonth, "ot_exempt_hours_year": p.OTYear, "ot_hours_per_day": p.HoursPerDay, "insurance_skip_days": p.SkipDays,
 	}
 	var own []pay.Param
+	laid := 0
 	for _, q := range b.Params {
-		if q.From != "2026-01-01" || q.Use == pay.Annual {
+		key := vn.LegalKey(q.ID, q.Jurisdiction)
+		if v, was := values[key]; q.From != "2026-01-01" || q.Use == pay.Annual || !was && q.Brackets == nil {
+			// The fund that had no rate of its own then, and what contracts are now sorted by.
+			if key == "oa_employer" {
+				q.Value = "0"
+				own = append(own, q)
+			}
 			continue
+		} else if q.Brackets == nil {
+			q.Value = v.String()
 		}
 		if q.Brackets != nil {
 			q.Brackets = p.Brackets
-		} else {
-			q.Value = values[vn.LegalKey(q.ID, q.Jurisdiction)].String()
 		}
-		own = append(own, q)
+		own, laid = append(own, q), laid+1
 	}
-	if len(own) != len(values)+1 {
-		t.Fatalf("%d params laid over the bundle, want %d", len(own), len(values)+1)
+	if laid != len(values)+1 {
+		t.Fatalf("%d params laid over the bundle, want %d", laid, len(values)+1)
 	}
 	if b, err = b.With(own); err != nil {
 		t.Fatal(err)
@@ -69,12 +77,36 @@ func text(t *testing.T, v any) string {
 	return string(b)
 }
 
-// same runs both calculations and compares every field of every person.
+// ordinary has someone work under an open-ended labour contract, with nothing stated.
+func ordinary(x vn.PayInput) vn.PayInput {
+	x.Stated = &vn.Stated{Facts: map[string]decimal.Decimal{"part_time": decimal.Zero, "days_outside": x.UnpaidDays},
+		Choices: map[string]string{"relationship": "employment", "contract_term": "indefinite"}}
+	return x
+}
+
+// same runs both calculations and compares every field of every person. The bundle shipped now asks
+// more, and for an ordinary labour contract gives the same.
 func same(t *testing.T, name string, p params, mode platform.Rounding, in []vn.PayInput) []vn.PayResult {
 	t.Helper()
-	got, err := vn.Calc(policyOf(t, p), mode, in)
+	got, err := vn.Calc(policyOf(t, vn.Seeded, p), mode, in)
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)
+	}
+	labour := make([]vn.PayInput, len(in))
+	for i, x := range in {
+		labour[i] = ordinary(x)
+		// Supports count towards insurance now where the contract says so.
+		labour[i].InsuredTerms.Lines = slices.DeleteFunc(slices.Clone(x.InsuredTerms.Lines), func(l pay.ContractLine) bool { return l.Kind != "allowance" })
+	}
+	now, err := vn.Calc(policyOf(t, vn.Bundle, p), mode, labour)
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	for i := range now {
+		now[i].Items = slices.DeleteFunc(now[i].Items, func(x pay.PayItem) bool { return x.Code == vn.AccidentInsurance })
+		if g, w := text(t, now[i]), text(t, got[i]); g != w {
+			t.Fatalf("%s, %s, person %d under the bundle of now:\n got %s\nwant %s", name, mode, i, g, w)
+		}
 	}
 	want := calcPayroll(p, mode, in)
 	for i, w := range want {
@@ -298,7 +330,7 @@ func TestBoundaries(t *testing.T) {
 func TestDeterministic(t *testing.T) {
 	g := gen{rand.New(rand.NewPCG(7, 7))}
 	p := g.params()
-	policy := policyOf(t, p)
+	policy := policyOf(t, vn.Seeded, p)
 	in := make([]vn.PayInput, 40)
 	for i := range in {
 		in[i] = g.input(p)
@@ -342,7 +374,7 @@ func TestEngineVersion(t *testing.T) {
 		p := g.params()
 		in := []vn.PayInput{g.input(p), g.input(p), g.input(p)}
 		for _, mode := range modes {
-			r, err := vn.Calc(policyOf(t, p), mode, in)
+			r, err := vn.Calc(policyOf(t, vn.Seeded, p), mode, in)
 			if err != nil {
 				t.Fatal(err)
 			}

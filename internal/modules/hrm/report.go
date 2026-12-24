@@ -36,6 +36,7 @@ func (s *Service) registerReports() {
 
 // reportMonth is one posted payroll of the legal entity: each employee's decrypted line.
 type reportMonth struct {
+	ID    int64
 	Start time.Time
 	// Paid is its pay date; only the reports by pay date have it.
 	Paid  time.Time
@@ -79,7 +80,7 @@ func (s *Service) reportBasis(ctx context.Context, entityID int64, first time.Ti
 		if err != nil {
 			return b, err
 		}
-		rm := reportMonth{Start: start}
+		rm := reportMonth{ID: id.Int64, Start: start}
 		if rm.Lines, err = reportLines(ctx, id.Int64); err != nil {
 			return b, err
 		}
@@ -106,7 +107,7 @@ func (s *Service) paidBasis(ctx context.Context, entityID int64, first time.Time
 		return b, payrollsMissing(missing)
 	}
 	for _, p := range paid {
-		rm := reportMonth{Start: p.PeriodStart.Time, Paid: p.PayDate.Time}
+		rm := reportMonth{ID: p.ID, Start: p.PeriodStart.Time, Paid: p.PayDate.Time}
 		if rm.Lines, err = reportLines(ctx, p.ID); err != nil {
 			return b, err
 		}

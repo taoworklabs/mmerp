@@ -24,6 +24,7 @@ type d02Row struct {
 	person    int
 	label     string
 	terms     ContractTerms
+	insured   int64 // what contributions are paid on, before the cap
 	fixed     *bool
 	effective time.Time
 	to        bool // the movement lasts this month only
@@ -58,6 +59,15 @@ func (s *Service) exportD02LT(ctx context.Context, params json.RawMessage) (data
 	if err != nil {
 		return dataio.Sheet{}, err
 	}
+	posted, err := store.GetPayroll.Run(ctx, b.Months[1].ID)
+	if err != nil {
+		return dataio.Sheet{}, err
+	}
+	why, err := s.reasonsOf(ctx, posted.Policy)
+	if err != nil {
+		return dataio.Sheet{}, err
+	}
+	why.locale = "vi" // the form's
 	monthEnd := month.AddDate(0, 1, -1)
 	var moves []d02Row
 	maybeBack := map[int64]int{}
@@ -69,15 +79,19 @@ func (s *Service) exportD02LT(ctx context.Context, params json.RawMessage) (data
 		r := d02Row{person: len(listed)}
 		switch {
 		case cb > 0 && pb == 0:
-			r.kind, r.terms, r.effective = 0, cl.Input.InsuredTerms, month
+			r.kind, r.terms, r.insured = 0, cl.Input.InsuredTerms, cb
 			r.label, r.effective = "Tăng lao động", joined(contracts, e, month, monthEnd)
-			if inPrev {
+			switch d := pl.of(vn.SocialInsurance); {
+			case !inPrev:
+			case d == nil || d.Coverage == pay.Suspended:
 				// On the payroll without contributing: a return only if once insured here.
 				maybeBack[e.ID] = len(moves)
+			case r.effective.Before(month):
+				r.effective = month // under the same contract, it is their case that changed
 			}
 			r.fixed = fixedOn(contracts, e.ID, monthEnd)
 		case pb > 0 && cb == 0:
-			r.kind, r.terms, r.effective = 1, pl.Input.InsuredTerms, month
+			r.kind, r.terms, r.insured, r.effective = 1, pl.Input.InsuredTerms, pb, month
 			r.fixed = fixedOn(contracts, e.ID, month.AddDate(0, 0, -1))
 			switch {
 			case e.TerminationDate.Valid && !e.TerminationDate.Time.Before(month.AddDate(0, -1, 0)) && !e.TerminationDate.Time.After(monthEnd):
@@ -88,13 +102,24 @@ func (s *Service) exportD02LT(ctx context.Context, params json.RawMessage) (data
 					r.effective = c.EndDate.Time
 				}
 			default:
-				r.label, r.to = "Nghỉ không lương, ốm đau từ 14 ngày", true
+				d := cl.of(vn.SocialInsurance)
+				if d == nil || d.Coverage == pay.Suspended {
+					r.label, r.to = "Nghỉ không lương, ốm đau từ 14 ngày", true
+					break
+				}
+				// Still working, no longer insured here.
+				r.label, r.note = "Giảm lao động", why.why(*d)
+				if c, ok := contractOn(contracts, e.ID, monthEnd); ok && c.StartDate.Time.After(month) {
+					r.effective = c.StartDate.Time
+				}
 			}
 		case pb > 0 && cb > 0 && pb != cb:
-			r.kind, r.terms, r.label = 2, cl.Input.InsuredTerms, "Điều chỉnh tiền lương"
+			r.kind, r.terms, r.insured, r.label = 2, cl.Input.InsuredTerms, cb, "Điều chỉnh tiền lương"
 			r.note = "Từ " + dottedThousands(pb) + " lên " + dottedThousands(cb)
 			r.fixed = fixedOn(contracts, e.ID, monthEnd)
-			if c, ok := contractOn(contracts, e.ID, monthEnd); ok {
+			r.effective = month
+			// Under the same contract, it is the rules that count another part of the pay.
+			if c, ok := contractOn(contracts, e.ID, monthEnd); ok && c.StartDate.Time.After(month) {
 				r.effective = c.StartDate.Time
 			}
 		default:
@@ -143,13 +168,7 @@ func d02Cells(n int, p reportPerson, title string, m d02Row, month time.Time) []
 	}
 	row[4] = title
 	row[5] = m.terms.Salary
-	var allowances int64
-	for _, l := range m.terms.Lines {
-		if l.Kind == "allowance" {
-			allowances += l.Amount
-		}
-	}
-	if allowances > 0 {
+	if allowances := m.insured - m.terms.Salary; allowances > 0 {
 		row[10] = allowances
 	}
 	if m.fixed != nil {
@@ -202,11 +221,11 @@ func fixedOn(cs []store.ReportContractsRow, emp int64, date time.Time) *bool {
 }
 
 // joined is when an employee new to the legal entity starts: the later of the hire date and
-// the start of their first contract with it in force in the month.
+// the start of their first insured contract with it in force in the month.
 func joined(cs []store.ReportContractsRow, e store.ReportEmployeesRow, start, end time.Time) time.Time {
 	out := e.HireDate.Time
 	for _, c := range cs {
-		if c.EmployeeID == e.ID && !c.ParentID.Valid && !c.StartDate.Time.After(end) && (!c.EndDate.Valid || !c.EndDate.Time.Before(start)) {
+		if c.EmployeeID == e.ID && !c.ParentID.Valid && (!c.Category.Valid || c.Category.String == "employment") && !c.StartDate.Time.After(end) && (!c.EndDate.Valid || !c.EndDate.Time.Before(start)) {
 			if c.StartDate.Time.After(out) {
 				out = c.StartDate.Time
 			}

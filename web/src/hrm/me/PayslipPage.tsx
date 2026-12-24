@@ -1,4 +1,4 @@
-import { FieldList, Stack } from '@mmerp/ui'
+import { FieldList, Stack, Text } from '@mmerp/ui'
 import { IconPrinter } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +9,7 @@ import { ExportButton } from '@/shared/jobs'
 import { loaded } from '@/shared/ui/loaded'
 import { Page } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
+import { coverageText } from '../coverageText'
 import { hrmKeys } from '../keys'
 import { itemAmount, itemName, shown } from '../payItems'
 
@@ -58,6 +59,13 @@ export function PayslipPage() {
         <Section title={p('tax')}>
           <FieldList rows={of('contribution_base', 'tax_base')} />
         </Section>
+        {s.coverage.length > 0 && (
+          <Section title={t('hrm.payroll.coverage')}>
+            {s.coverage.map((c) => (
+              <Text key={c.element}>{coverageText(t, c)}</Text>
+            ))}
+          </Section>
+        )}
         {s.adjustments.length > 0 && (
           <Section title={p('adjustments')}>
             <FieldList rows={s.adjustments.map((x) => [formatMonth(x.source_period), `${formatMoney(x.amount)} · ${x.reason}`])} />

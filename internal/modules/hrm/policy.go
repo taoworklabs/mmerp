@@ -69,8 +69,20 @@ func (s *Service) readPolicy(ctx context.Context) (policyRules, error) {
 		return r, err
 	}
 	r.bundle, r.digest = shipped, digest
+	if r.own, err = store.PolicyChanges.Run(ctx); err != nil {
+		return r, err
+	}
 	row, err := store.PolicyInForce.Run(ctx)
 	switch {
+	case errors.Is(err, pgx.ErrNoRows) && len(r.own) > 0:
+		// Values from before there were bundles: what they were set over is what they go with.
+		if r.bundle, err = vn.Seeded(); err != nil {
+			return r, err
+		}
+		if r.digest, err = pay.Digest(r.bundle); err != nil {
+			return r, err
+		}
+		r.update, r.updateDigest = &shipped, digest
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return r, err
@@ -80,9 +92,6 @@ func (s *Service) readPolicy(ctx context.Context) (policyRules, error) {
 			return r, err
 		}
 		r.digest = row.Digest
-	}
-	if r.own, err = store.PolicyChanges.Run(ctx); err != nil {
-		return r, err
 	}
 	r.merged, err = layered(r.bundle, r.own)
 	return r, err

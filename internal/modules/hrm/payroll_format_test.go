@@ -28,7 +28,7 @@ func TestStoredLineFormats(t *testing.T) {
 	if r.Gross != 97_146_420 || r.Net != 94_311_420 || r.Cost != 103_491_420 || r.PaidDays.String() != "20.5" || len(r.Warnings) != 2 {
 		t.Errorf("result %+v", r)
 	}
-	again, err := vn.Calc(policy2026(t), platform.RoundLine, []vn.PayInput{old.Input})
+	again, err := vn.Calc(policyOf(t, vn.Seeded), platform.RoundLine, []vn.PayInput{old.Input})
 	if err != nil || mustJSON(t, again[0]) != mustJSON(t, r) {
 		t.Errorf("computed again: %s, want %s (%v)", mustJSON(t, again), mustJSON(t, r), err)
 	}

@@ -5389,6 +5389,11 @@ export interface components {
             month: string;
             /** Format: int64 */
             net_change: number | null;
+            /**
+             * Format: int64
+             * @description Whom the new rules price on trial only: a payroll with them cannot be sent
+             */
+            open: number | null;
             /** @description What keeps the rules from giving a payroll of the month at all */
             problem: components["schemas"]["ImpactProblem"];
             /**
@@ -5423,6 +5428,8 @@ export interface components {
             old_cost: number;
             /** Format: int64 */
             old_net: number;
+            /** @description The new amounts are a trial: something is not stated, or the law leaves it open */
+            open: boolean;
             /** @description Set when the new rules cannot price them; no amounts then */
             problem: components["schemas"]["ImpactProblem"];
         };
@@ -6232,6 +6239,20 @@ export interface components {
             /** @description A VAT rate code: see list-vat-rates */
             vat_rate: string;
         };
+        LineCoverage: {
+            /** @description Who pays it instead, when covered elsewhere */
+            by: string | null;
+            /**
+             * @description withheld: nothing is paid, for something the employee stated, which the actor may not see
+             * @enum {string}
+             */
+            coverage: "covered" | "covered_elsewhere" | "not_covered" | "suspended" | "withheld";
+            element: string;
+            name: string;
+            /** @description Computed on trial: see open_items */
+            open: boolean;
+            reason: string | null;
+        };
         LineInput: {
             description: string;
             /** @description 0 to 100, up to 2 decimals */
@@ -6460,6 +6481,8 @@ export interface components {
             amounts: components["schemas"]["Amounts"];
             /** @description The items of amounts, in the order to show them */
             columns: components["schemas"]["PayColumn"][];
+            /** @description Contributions not simply paid, and why */
+            coverage: components["schemas"]["LineCoverage"][];
             /** Format: int64 */
             employee_id: number;
             /** @description The legal entity that paid */
@@ -7148,6 +7171,29 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["PurchaseAllocation"][];
         };
+        OpenItem: {
+            /** @description Whom the rule is about; null without the permission to know */
+            case: string | null;
+            /** Format: int64 */
+            employees: number | null;
+            key: string;
+            /**
+             * @description fact: nobody stated it, or it is asked otherwise now; law: the law leaves the rule open
+             * @enum {string}
+             */
+            kind: "fact" | "law";
+            /** @description Null for a fact every country shares, which the app names */
+            name: string | null;
+            /** @description What the law leaves open */
+            note: string | null;
+            people: components["schemas"]["OpenPerson"][] | null;
+        };
+        OpenPerson: {
+            code: string;
+            full_name: string;
+            /** Format: int64 */
+            id: number;
+        };
         OpenQuestion: {
             key: string;
             /** @description The answer; null while unconfirmed */
@@ -7592,6 +7638,7 @@ export interface components {
             legal_entity_name: string;
             lines: components["schemas"]["PayrollLine"][] | null;
             number: string;
+            open_items: components["schemas"]["OpenItem"][];
             open_questions: components["schemas"]["OpenQuestion"][];
             paid_same_month: components["schemas"]["OtherPayroll"][];
             /** Format: date */
@@ -7666,6 +7713,7 @@ export interface components {
              * @description Gross plus what the employer pays on top
              */
             cost: number;
+            coverage: components["schemas"]["LineCoverage"][];
             employee_code: string;
             /** Format: int64 */
             employee_id: number;

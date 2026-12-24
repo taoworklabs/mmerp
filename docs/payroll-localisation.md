@@ -123,10 +123,10 @@ Phát hiện khi đối chiếu với luật. Chúng tồn tại dù có làm đ
 | --- | --- | --- | --- | --- |
 | V1 (đã sửa ở N1) | Không có ngày trả lương | `hrm.payrolls` chỉ có `period_start`, `period_end`; `report.go:67` xếp quý theo kỳ lương | Lương tháng 3 trả ngày 5/4 bị kê vào quý I | Cao: chính `hrm.md` viết thu nhập ghi nhận khi trả |
 | V2 | Trả sau khi nghỉ vẫn tính lũy tiến, đủ giảm trừ | `payroll_calc.go:228`–`244` không xét ngày nghỉ | Xem ví dụ dưới | Vừa: Nghị định 253/2026 Điều 50.2, đọc qua nguồn thứ cấp và hướng dẫn của Thuế Hà Nội [1][2] |
-| V3 | Mọi hợp đồng đều đóng bảo hiểm và tính lũy tiến | `payroll_calc.go:217` chỉ xét 14 ngày; `contract_types` chỉ có `fixed_term` | Hợp đồng thử việc riêng vẫn bị trừ BHXH [5]; hợp đồng dưới 3 tháng không khấu trừ 10% | Cao |
+| V3 (phần bảo hiểm đã sửa ở N2) | Mọi hợp đồng đều đóng bảo hiểm và tính lũy tiến | `payroll_calc.go:217` chỉ xét 14 ngày; `contract_types` chỉ có `fixed_term` | Hợp đồng thử việc riêng vẫn bị trừ BHXH [5]; hợp đồng dưới 3 tháng không khấu trừ 10% | Cao |
 | V4 | Không có mức sàn căn cứ đóng BHXH | `payroll_calc.go:223` chỉ có `Min` với trần | Người làm bán thời gian đóng thiếu | Cao: Luật 41/2024 Điều 31.1.đ [3] |
 | V5 | Làm hai nơi | Không khai được bảo hiểm đóng ở nơi khác; hai hồ sơ song song không biết là một người | Đóng trùng, giảm trừ hai lần | Cao [4] |
-| V6 | TNLĐ-BNN gộp trong `si_employer` (17,5%) | `legal_params.go:19` | Không tính được cho nơi làm thứ hai, nơi chỉ đóng quỹ này | Cao [4] |
+| V6 (đã sửa ở N2) | TNLĐ-BNN gộp trong `si_employer` (17,5%) | `legal_params.go:19` | Không tính được cho nơi làm thứ hai, nơi chỉ đóng quỹ này | Cao [4] |
 | V7 | Tham số không lưu cùng bảng lương | `payroll.go:217` chỉ lưu hash | Không giải thích hay tính lại được từ dữ liệu đã lưu | Cao |
 | V8 | Không có thưởng hay khoản biến đổi | Chỉ có `adjustment`, đòi kỳ gốc đã đóng | Thưởng Tết phải nhập như truy lĩnh | Cao |
 
@@ -668,7 +668,7 @@ Bundle không khai "cần mmerp phiên bản mấy" bằng tay. Hệ thống đ�
 
 ### D.5 Bundle Việt Nam
 
-Đã có từ PR 1: `internal/modules/hrm/localisation/vn/bundle.json`, mô tả đúng cách tính đang chạy. Hai object trong đó:
+Ở `internal/modules/hrm/localisation/vn/bundle.json`. Bản đầu tiên mô tả đúng cách tính khi đó; hai object trong bản ấy:
 
 ```json
 [
@@ -700,7 +700,18 @@ Bundle không khai "cần mmerp phiên bản mấy" bằng tay. Hệ thống đ�
 
 Mọi con số là tham số (`$vn.…`), nên đổi luật là thêm một dòng tham số có ngày.
 
-**Sau N2 và N3**, cùng cấu trúc nhận thêm dòng; phần code chỉ là các dữ kiện mới mà điều kiện hỏi tới: `vn.si` thêm các dòng "loại hợp đồng không thuộc diện", "đang đóng ở nơi khác", "hợp đồng thứ hai"; `vn.pit` thêm "không cư trú" và "trả sau khi nghỉ việc" lên trên dòng `resident`. Nội dung luật chính xác của các dòng đó chờ K1–K4.
+**Từ bundle `2026-12.5` (N2d)**, cùng cấu trúc có thêm dòng: mỗi quỹ một bảng diện tham gia riêng, `vn.oa` (TNLĐ-BNN) tách khỏi `vn.si`. Danh sách trường hợp, gồm cả những trường hợp luật chưa rõ, ở [products/hrm.md](../products/hrm.md#who-joins-which-fund). `vn.pit` nhận "không cư trú" và "trả sau khi nghỉ việc" ở N3.
+
+Bốn lớp không được lẫn vào nhau:
+
+| Lớp | Nằm ở | Ví dụ |
+| --- | --- | --- |
+| Khả năng của engine | `pay`, không nhắc tới nước nào | Chọn dòng đầu tiên đúng, giữ dấu vết, đánh dấu số tạm tính |
+| Quy tắc diện tham gia | `who` và `classifications` của bundle | "Hợp đồng thử việc ký riêng: không thuộc diện BHXH" |
+| Chính sách đã xác minh | Dòng không có `unsettled` | Người hưởng lương hưu: cơ quan BHXH đóng BHYT (văn bản hợp nhất Luật BHYT, Điều 13) |
+| Trường hợp luật chưa rõ | Dòng có `unsettled` kèm câu hỏi | KPCĐ của người đóng BHXH ở nơi khác |
+
+Dòng có `unsettled` tính ra số để xem, không bao giờ để trả: bảng lương có người thuộc dòng đó không gửi duyệt được. Khi có câu trả lời, sửa là một bundle mới bỏ `unsettled`, không phải đổi code.
 
 Ma trận bảo hiểm khi làm nhiều nơi. Căn cứ: trả lời của BHXH Việt Nam, tháng 11/2026 [4].
 
@@ -710,9 +721,9 @@ Ma trận bảo hiểm khi làm nhiều nơi. Căn cứ: trả lời của BHXH 
 | BHYT | Đóng, theo hợp đồng đóng BHXH | Không | `covered_elsewhere` |
 | TNLĐ-BNN | Người sử dụng lao động đóng | Người sử dụng lao động đóng | `covered` |
 
-Khoản trả thay bảo hiểm (Bộ luật Lao động, Điều 168.3) chỉ phát sinh với `not_covered`, ví dụ người đã hưởng lương hưu. Nơi làm thứ hai **không** nợ khoản này. Nếu kết quả điều kiện chỉ là `bool` thì hai ca trên lẫn vào nhau và công ty trả thừa; vì vậy nó là một lý do.
+Khoản trả thay bảo hiểm (Bộ luật Lao động, Điều 168.3) phát sinh khi không ai đóng, hoặc khi người đóng không phải một người sử dụng lao động khác, ví dụ người đang hưởng lương hưu (cơ quan BHXH đóng BHYT). Nơi làm thứ hai **không** nợ khoản này. Nếu kết quả điều kiện chỉ là `bool` thì hai ca trên lẫn vào nhau và công ty trả thừa; vì vậy nó là một lý do.
 
-`vn.oa` (TNLĐ-BNN) dùng cùng bảng nhưng không có dòng `contract_rank`; đó là toàn bộ khác biệt.
+`vn.oa` (TNLĐ-BNN) có bảng riêng, không có dòng "đang đóng ở nơi khác". KPCĐ cho hợp đồng thứ hai chưa có căn cứ rõ ràng nên để `unsettled`.
 
 Ví dụ: hợp đồng thứ hai, lương 20.000.000 đ. BHXH, BHYT, BHTN = 0; TNLĐ-BNN = 0,5% × 20.000.000 = 100.000 đ; trả thay = 0.
 
@@ -800,7 +811,7 @@ Mỗi bundle khai nó phục vụ được tới đâu, để không ai tưởng
 | --- | --- | --- |
 | `payroll_calculation` | partial: chưa có thưởng, đợt trả ngoài kỳ | supported |
 | `taxation` | partial: chỉ người cư trú, biểu lũy tiến | supported |
-| `statutory_contributions` | partial: một người sử dụng lao động, chưa có mức sàn | supported |
+| `statutory_contributions` | partial: chưa có mức sàn, tháng đóng theo thỏa thuận, các trường hợp luật chưa rõ | supported |
 | `annual_reconciliation` | partial: theo từng hồ sơ | unsupported |
 | `statutory_reporting` | partial: D02-LT, 05/KK, 05/QTT; chưa có chứng từ khấu trừ | unsupported |
 | `leave` | partial: chưa trừ nghỉ không lương dài | unsupported |
@@ -1324,7 +1335,7 @@ Mỗi dòng một PR.
 | Việc | Nội dung | Sửa |
 | --- | --- | --- |
 | N1 | **Đã xây**, xem [products/hrm.md](../products/hrm.md#pay-date). Ngày trả lương `pay_date`, `Recognition`; quý kê khai theo ngày ghi nhận. Dòng cũ nhận `period_end` | V1 |
-| N2 | **Diện tham gia và căn cứ đóng**: tính chất hợp đồng, điều kiện bảo hiểm, tách TNLĐ-BNN, sàn căn cứ | V3, V4, V6 |
+| N2 | **Diện tham gia và căn cứ đóng**: tính chất hợp đồng, điều kiện bảo hiểm, tách TNLĐ-BNN **đã xây**, xem [products/hrm.md](../products/hrm.md#who-joins-which-fund). Còn lại: mức TNLĐ-BNN theo pháp nhân (N2e), sàn căn cứ (N2f) | V3, V4, V6 |
 | N3 | **Phân loại thuế và cách khấu trừ**: `employee_facts`, khấu trừ 10% và 20%, trả sau nghỉ việc. Cần N1 | V2, V3 |
 | N8 | **Lũy kế thuế và nhiều lần trả**: đợt trả ngoài kỳ, cộng dồn thu nhập và giảm trừ theo kỳ tính thuế | V2, thưởng, [giới hạn của N1](#giới-hạn-còn-lại-sau-n1) |
 | N4 | **Nhiều việc làm**: `persons`, việc làm song song, ưu tiên hợp đồng, trả thay bảo hiểm | V5 |

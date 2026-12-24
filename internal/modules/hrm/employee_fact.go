@@ -23,6 +23,9 @@ const factAAD = "hrm.employee_facts.data"
 // their profile, contract or timesheet.
 var stated = []string{"insured_elsewhere"}
 
+// stateable tells a fact an employee states from one read elsewhere.
+func stateable(fact string) bool { return strings.Contains(fact, ".") || slices.Contains(stated, fact) }
+
 // employeeFact is a statement as stored.
 type employeeFact struct {
 	pay.Statement
@@ -39,7 +42,7 @@ func (r policyRules) statedFacts() []pay.Fact {
 	var out []pay.Fact
 	for _, f := range b.Facts {
 		f, _ := b.Fact(f.ID)
-		if f.Owner != pay.OfLegalEntity && (strings.Contains(f.ID, ".") || slices.Contains(stated, f.ID)) {
+		if f.Owner != pay.OfLegalEntity && stateable(f.ID) {
 			out = append(out, f)
 		}
 	}

@@ -54,9 +54,13 @@ func TestElementsStartWithTheEarliestValue(t *testing.T) {
 	}
 	r := policyRules{bundle: b, merged: merged}
 	r.merged.Elements = startingBy(merged.Elements, early, elementFrom)
+	r.merged.Classifications = startingBy(merged.Classifications, early, func(c *pay.Classification) (string, *string) { return c.ID, &c.From })
 	p, err := r.resolve(pay.Period{Start: "2025-11-01", End: "2025-11-30", PayDate: "2025-11-30"}, "1")
-	if err != nil || len(p.Resolved().Elements) != len(b.Elements) {
-		t.Errorf("%d elements in November 2025 (%v)", len(p.Resolved().Elements), err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(p.Resolved().Elements); n != len(b.Elements) {
+		t.Errorf("%d elements in November 2025", n)
 	}
 	if b.Elements[0].From != "2026-01-01" {
 		t.Error("the shipped bundle changed")

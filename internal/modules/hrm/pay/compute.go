@@ -17,6 +17,9 @@ type Case struct {
 	// Facts are the numbers stated, Choices the options; one left out was not stated.
 	Facts   map[string]decimal.Decimal
 	Choices map[string]string
+	// Lapsed are facts someone stated under a question that has since come to ask something else:
+	// what counts while nobody states them is only a trial then, never silence.
+	Lapsed []string
 }
 
 // Result is one element of one case, with what explains it.
@@ -25,7 +28,8 @@ type Result struct {
 	Class    Class
 	Rule     string // the rule of Who that applied
 	Coverage Coverage
-	Why      Trace // how it was picked
+	By       string // who covers it elsewhere
+	Why      Trace  // how it was picked
 	// Amount is what the base included; Allowances what was taken off it, in the element's
 	// order; Base what the method was given, after deductions, floor and cap.
 	Amount     decimal.Decimal
@@ -89,7 +93,7 @@ func (e *element) apply(x *asking, done []Result) (Result, Shares, error) {
 	if i < 0 {
 		return r, Shares{}, errors.New("no rule applies")
 	}
-	r.Rule, r.Coverage, r.Why = e.rows[i].id, e.rules[i].coverage, why
+	r.Rule, r.Coverage, r.By, r.Why = e.rows[i].id, e.rules[i].coverage, e.rules[i].by, why
 	base := r.Amount
 	for _, d := range done {
 		if e.deduct[d.Element] {

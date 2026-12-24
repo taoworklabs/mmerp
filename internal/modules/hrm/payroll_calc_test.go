@@ -18,7 +18,12 @@ func dec(s string) decimal.Decimal { return decimal.RequireFromString(s) }
 // policy2026 is the shipped policy for April 2026, region I.
 func policy2026(t *testing.T) *pay.Policy {
 	t.Helper()
-	b, err := vn.Bundle()
+	return policyOf(t, vn.Bundle)
+}
+
+func policyOf(t *testing.T, bundle func() (pay.Bundle, error)) *pay.Policy {
+	t.Helper()
+	b, err := bundle()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +56,8 @@ func calc(t *testing.T, p *pay.Policy, mode platform.Rounding, in []vn.PayInput)
 func full(salary int64, paid string) vn.PayInput {
 	terms := ContractTerms{Salary: salary}
 	return vn.PayInput{StandardDays: 22, Segments: []vn.PaySegment{{From: "2026-04-01", To: "2026-04-30", Terms: terms, PaidDays: dec(paid)}},
-		InsuredTerms: terms, UnpaidDays: dec("22").Sub(dec(paid))}
+		InsuredTerms: terms, UnpaidDays: dec("22").Sub(dec(paid)), Stated: &vn.Stated{Facts: map[string]decimal.Decimal{"part_time": decimal.Zero, "days_outside": decimal.Zero},
+			Choices: map[string]string{"relationship": "employment", "contract_term": "indefinite"}}}
 }
 
 func TestCalcItems(t *testing.T) {

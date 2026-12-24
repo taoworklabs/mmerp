@@ -19,6 +19,7 @@ const (
 // Elements of the bundle the reports and the ledger know by name.
 const (
 	SocialInsurance       = "vn.si"
+	AccidentInsurance     = "vn.oa"
 	HealthInsurance       = "vn.hi"
 	UnemploymentInsurance = "vn.ui"
 	UnionFee              = "vn.union"

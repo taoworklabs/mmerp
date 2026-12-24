@@ -3,6 +3,7 @@ package hrm
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"time"
 
@@ -72,6 +73,7 @@ type impactMonth struct {
 	people []impactPerson
 	// What keeps the new rules from giving a payroll at all; no people then.
 	problem *ImpactProblem
+	read    map[int64]bool // whose statements it opened
 }
 
 type impactPerson struct {
@@ -79,6 +81,8 @@ type impactPerson struct {
 	old, new   pay.Amounts
 	coverage   []CoverageChange
 	problem    *ImpactProblem // the new rules cannot price them
+	open       bool           // the new rules price them on trial only
+	openTold   bool           // and for a reason that tells nothing they stated
 	isAffected bool
 }
 
@@ -114,7 +118,7 @@ func (s *Service) impact(ctx context.Context, x proposal, entity int64) (store.L
 	var out []impactMonth
 	for _, later := range monthsLater(p, x.dates) {
 		at := shifted(p, later)
-		m := impactMonth{month: at.Start[:7]}
+		m := impactMonth{month: at.Start[:7], read: map[int64]bool{}}
 		for _, d := range x.dates {
 			if d <= max(at.End, at.PayDate) && (m.since == nil || d > *m.since) {
 				m.since = &d
@@ -138,7 +142,16 @@ func (s *Service) impact(ctx context.Context, x proposal, entity int64) (store.L
 			out = append(out, m)
 			continue
 		}
-		if m.people, err = compared(before, then, mode, rows, in); err != nil {
+		period := shifted(p, 0)
+		was, err := s.restated(ctx, before, entity, period, at, rows, in, m.read)
+		if err != nil {
+			return p, nil, err
+		}
+		is, err := s.restated(ctx, then, entity, period, at, rows, in, m.read)
+		if err != nil {
+			return p, nil, err
+		}
+		if m.people, err = compared(before, then, mode, rows, was, is); err != nil {
 			return p, nil, err
 		}
 		out = append(out, m)
@@ -199,7 +212,7 @@ func (r policyRules) named(p *ImpactProblem, locale string) *ImpactProblem {
 
 // compared computes everyone under both policies. Whom the new one cannot price is told apart and
 // left out of both, since rounding in total shares amounts among all.
-func compared(before, after *pay.Policy, mode platform.Rounding, rows []store.PayrollLinesRow, in []vn.PayInput) ([]impactPerson, error) {
+func compared(before, after *pay.Policy, mode platform.Rounding, rows []store.PayrollLinesRow, old, in []vn.PayInput) ([]impactPerson, error) {
 	out := make([]impactPerson, len(rows))
 	at := make([]int, len(rows))
 	for i := range rows {
@@ -208,7 +221,7 @@ func compared(before, after *pay.Policy, mode platform.Rounding, rows []store.Pa
 	is, isWhy, err := vn.CalcWhy(after, mode, in)
 	if err != nil {
 		at = at[:0]
-		var priced []vn.PayInput
+		var priced, had []vn.PayInput
 		for i := range rows {
 			if _, err := vn.Calc(after, mode, in[i:i+1]); err != nil {
 				if out[i].problem, err = problemOf(err); err != nil {
@@ -216,44 +229,67 @@ func compared(before, after *pay.Policy, mode platform.Rounding, rows []store.Pa
 				}
 				continue
 			}
-			priced, at = append(priced, in[i]), append(at, i)
+			priced, had, at = append(priced, in[i]), append(had, old[i]), append(at, i)
 		}
-		in = priced
+		in, old = priced, had
 		if is, isWhy, err = vn.CalcWhy(after, mode, in); err != nil {
 			return nil, err
 		}
 	}
-	was, wasWhy, err := vn.CalcWhy(before, mode, in)
+	was, wasWhy, err := vn.CalcWhy(before, mode, old)
 	if err != nil {
 		return nil, err
 	}
+	had, has := reasons{resolved: before.Resolved()}, reasons{resolved: after.Resolved()}
 	for j, i := range at {
 		p := &out[i]
 		p.old, p.new = was[j].Amounts, is[j].Amounts
 		p.coverage = coverageChanges(wasWhy[j], isWhy[j])
-		p.isAffected = len(p.coverage) > 0 || len(changedItems(p.old, p.new)) > 0
+		then, now := decisions(wasWhy[j]), decisions(isWhy[j])
+		for k, c := range p.coverage {
+			of := func(d decision) bool { return d.Element == c.Element }
+			p.coverage[k].personal = slices.ContainsFunc(then, func(d decision) bool { return of(d) && had.personal(d) }) ||
+				slices.ContainsFunc(now, func(d decision) bool { return of(d) && has.personal(d) })
+		}
+		p.open = slices.ContainsFunc(now, func(d decision) bool { return has.opens(d, true) })
+		p.openTold = slices.ContainsFunc(now, func(d decision) bool { return has.opens(d, false) })
+		p.isAffected = p.affected()
 	}
 	return out, nil
+}
+
+func (p impactPerson) affected() bool {
+	return moved(p.old, p.new) || slices.ContainsFunc(p.coverage, func(c CoverageChange) bool { return !c.split })
 }
 
 // coverageChanges are the elements that apply to someone otherwise than before. One only a side
 // has counts when it applies.
 func coverageChanges(old, new []pay.Result) []CoverageChange {
+	at := func(all []pay.Result, id string) int {
+		return slices.IndexFunc(all, func(r pay.Result) bool { return r.Element == id })
+	}
 	of := func(all []pay.Result, id string) pay.Coverage {
-		i := slices.IndexFunc(all, func(r pay.Result) bool { return r.Element == id })
-		if i < 0 {
-			return pay.NotCovered
+		if i := at(all, id); i >= 0 {
+			return all[i].Coverage
 		}
-		return all[i].Coverage
+		return pay.NotCovered
 	}
 	var out []CoverageChange
 	for _, r := range slices.Concat(old, new) {
-		c := CoverageChange{Element: r.Element, Old: string(of(old, r.Element)), New: string(of(new, r.Element))}
+		c := CoverageChange{Element: r.Element, Old: string(of(old, r.Element)), New: string(of(new, r.Element)),
+			split: at(old, r.Element) < 0 || at(new, r.Element) < 0}
 		if c.Old != c.New && !slices.Contains(out, c) {
 			out = append(out, c)
 		}
 	}
 	return out
+}
+
+// moved tells that someone gets, pays or costs another amount. What the employer pays moving from
+// one fund to another at the same total is not that: a fund split in two would list everyone.
+func moved(old, new pay.Amounts) bool {
+	return old.Net != new.Net || old.Cost != new.Cost ||
+		slices.ContainsFunc(changedItems(old, new), func(i pay.PayItem) bool { return i.Class != pay.EmployerItem })
 }
 
 // changedItems are the items whose amount differs.
@@ -325,6 +361,10 @@ func (s *Service) entityImpact(ctx context.Context, x proposal, entity int64) (E
 	if e.Detail, err = s.allowed(ctx, PermSalaryView, entity); err != nil {
 		return e, err
 	}
+	sensitive, err := s.allowed(ctx, PermSensitive, entity)
+	if err != nil {
+		return e, err
+	}
 	p, months, err := s.impact(ctx, x, entity)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return e, nil
@@ -335,11 +375,17 @@ func (s *Service) entityImpact(ctx context.Context, x proposal, entity int64) (E
 	e.PayrollNumber, e.PayrollMonth = &p.Number, new(p.PeriodStart.Time.Format("2006-01"))
 	for _, m := range months {
 		v := ImpactMonth{Month: m.month, EffectiveFrom: m.since, Employees: len(m.people), Problem: m.problem}
-		affected, unpriced := 0, 0
+		affected, unpriced, open, openTold := 0, 0, 0, 0
 		var net, cost int64
 		for _, one := range m.people {
 			if one.problem != nil {
 				unpriced++
+			}
+			if one.open {
+				open++
+			}
+			if one.openTold {
+				openTold++
 			}
 			if one.isAffected {
 				affected++
@@ -354,7 +400,11 @@ func (s *Service) entityImpact(ctx context.Context, x proposal, entity int64) (E
 		}
 		v.Unpriced = told(unpriced)
 		if e.Detail || !x.own {
-			v.Affected = told(affected)
+			v.Affected, v.Open = told(affected), told(open)
+			// One or two on trial for what they stated: that there are any is all there is to say.
+			if !sensitive && open > openTold && open < fewest {
+				v.Open = nil
+			}
 		}
 		if e.Detail {
 			v.NetChange, v.CostChange = &net, &cost
@@ -397,6 +447,15 @@ func (s *Service) PolicyImpactPeople(ctx context.Context, change, entity int64, 
 		if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_lines_viewed", audit.Ref{Type: payrollType, ID: p.ID}, nil); err != nil {
 			return err
 		}
+		for _, id := range slices.Sorted(maps.Keys(months[i].read)) {
+			if err := s.d.Audit.RecordFor(ctx, "hrm.employee_facts_viewed", audit.Ref{Type: employeeType, ID: id}, nil); err != nil {
+				return err
+			}
+		}
+		sensitive, err := s.allowed(ctx, PermSensitive, entity)
+		if err != nil {
+			return err
+		}
 		loc, err := s.locale(ctx)
 		if err != nil {
 			return err
@@ -407,11 +466,17 @@ func (s *Service) PolicyImpactPeople(ctx context.Context, change, entity int64, 
 		}
 		var amounts []pay.Amounts
 		for _, one := range months[i].people {
-			if one.problem == nil && !one.isAffected {
+			if !sensitive {
+				// Their amounts are told, why they move is not where they stated it.
+				one.open = one.openTold
+				one.coverage = slices.DeleteFunc(one.coverage, func(c CoverageChange) bool { return c.personal })
+				one.isAffected = one.affected()
+			}
+			if one.problem == nil && !one.isAffected && !one.open {
 				continue
 			}
 			v := ImpactPerson{EmployeeID: one.row.EmployeeID, Code: one.row.Code, FullName: one.row.FullName, OldNet: one.old.Net, NewNet: one.new.Net, OldCost: one.old.Cost, NewCost: one.new.Cost,
-				Items: []ItemChange{}, Coverage: one.coverage, Problem: x.after.named(one.problem, loc)}
+				Items: []ItemChange{}, Coverage: one.coverage, Problem: x.after.named(one.problem, loc), Open: one.open}
 			for _, c := range changedItems(one.old, one.new) {
 				v.Items = append(v.Items, ItemChange{Code: c.Code, Class: c.Class, Old: one.old.Of(c.Code, c.Class), New: one.new.Of(c.Code, c.Class)})
 			}
@@ -450,9 +515,10 @@ type ImpactMonth struct {
 	Month         string  `json:"month" doc:"YYYY-MM: whose rules are applied"`
 	EffectiveFrom *string `json:"effective_from" format:"date" doc:"The day the last of what applies in the month takes effect"`
 	Employees     int     `json:"employees"`
-	// Without hrm.salary.view null for one or two people; affected also to who proposed the value.
+	// Without hrm.salary.view null for one or two people; affected and open also to who proposed the value.
 	Affected *int `json:"affected" doc:"Whose amounts change, or who a contribution or tax applies to otherwise"`
 	Unpriced *int `json:"unpriced" doc:"Whom the new rules cannot price; not counted as affected"`
+	Open     *int `json:"open" doc:"Whom the new rules price on trial only: a payroll with them cannot be sent"`
 	// Null without hrm.salary.view.
 	NetChange  *int64         `json:"net_change"`
 	CostChange *int64         `json:"cost_change"`
@@ -483,6 +549,7 @@ type ImpactPerson struct {
 	Items      []ItemChange     `json:"items" nullable:"false"`
 	Coverage   []CoverageChange `json:"coverage" nullable:"false"`
 	Problem    *ImpactProblem   `json:"problem" doc:"Set when the new rules cannot price them; no amounts then"`
+	Open       bool             `json:"open" doc:"The new amounts are a trial: something is not stated, or the law leaves it open"`
 }
 
 type ItemChange struct {
@@ -497,4 +564,7 @@ type CoverageChange struct {
 	Name    string `json:"name"`
 	Old     string `json:"old" enum:"covered,covered_elsewhere,not_covered,suspended"`
 	New     string `json:"new" enum:"covered,covered_elsewhere,not_covered,suspended"`
+
+	split    bool // only one side has the element: what it costs says whether it matters
+	personal bool // it rests on what the employee stated
 }

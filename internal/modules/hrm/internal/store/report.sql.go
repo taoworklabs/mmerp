@@ -275,7 +275,7 @@ func (q *Queries) PayDates(ctx context.Context, legalEntityID int64) ([]PayDates
 }
 
 const reportContracts = `-- name: ReportContracts :many
-SELECT c.employee_id, c.parent_id, c.start_date, coalesce(p.end_date, c.end_date) AS end_date, t.fixed_term
+SELECT c.employee_id, c.parent_id, c.start_date, coalesce(p.end_date, c.end_date) AS end_date, t.fixed_term, t.category
 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id LEFT JOIN hrm.contracts p ON p.id = c.parent_id
   JOIN hrm.contract_types t ON t.id = c.contract_type_id
 WHERE d.status = 'posted' AND d.legal_entity_id = $1 AND c.employee_id = ANY($2::bigint[])
@@ -293,6 +293,7 @@ type ReportContractsRow struct {
 	StartDate  pgtype.Date
 	EndDate    pgtype.Date
 	FixedTerm  bool
+	Category   pgtype.Text
 }
 
 // Posted contracts and addenda of the employees with the legal entity; an addendum runs to its
@@ -312,6 +313,7 @@ func (q *Queries) ReportContracts(ctx context.Context, arg ReportContractsParams
 			&i.StartDate,
 			&i.EndDate,
 			&i.FixedTerm,
+			&i.Category,
 		); err != nil {
 			return nil, err
 		}

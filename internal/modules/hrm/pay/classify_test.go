@@ -159,6 +159,9 @@ func TestTrace(t *testing.T) {
 	if pension.Why.Rule != "worker" || !slices.Equal(pension.Why.Others, []string{"elsewhere", "absent"}) {
 		t.Errorf("pension %+v", pension.Why)
 	}
+	if by := results(t, p, worker(func(c *pay.Case) { c.Facts["insured_elsewhere"] = dec("1") }))["xx.pension"]; by.Coverage != pay.CoveredElsewhere || by.By != "xx.other_firm" || by.Employee+by.Employer != 0 {
+		t.Errorf("insured by another firm: %+v", by)
+	}
 	if others := pension.Why.Asked[0].Why.Others; !slices.Equal(others, []string{"low"}) {
 		t.Errorf("a temporary worker is also %v", others)
 	}
@@ -180,6 +183,20 @@ func TestTrace(t *testing.T) {
 	}
 	if got := res["xx.income_tax"]; got.Why.Open("xx.income_tax") != nil || asked(got.Why) != "xx.taxpayer=resident computed (resident: xx.residence=citizen unstated)" {
 		t.Errorf("tax open %v, asked %s", got.Why.Open("xx.income_tax"), asked(got.Why))
+	}
+}
+
+// Silence is an answer to some facts. Someone who did state one, before it came to ask something
+// else, was not silent.
+func TestLapsedStatement(t *testing.T) {
+	p := work(t, "2026-03-01", "2026-03-31", "2026-03-31")
+	silent := func(c *pay.Case) { delete(c.Choices, "xx.residence") }
+	if open := results(t, p, worker(silent))["xx.income_tax"].Why.Open("xx.income_tax"); open != nil {
+		t.Errorf("silence waits for %v", open)
+	}
+	tax := results(t, p, worker(func(c *pay.Case) { silent(c); c.Lapsed = []string{"xx.residence"} }))["xx.income_tax"]
+	if open := tax.Why.Open("xx.income_tax"); !slices.Equal(open, []string{"xx.residence"}) || tax.Employee == 0 {
+		t.Errorf("a lapsed statement waits for %v, tax %d", open, tax.Employee)
 	}
 }
 
@@ -291,6 +308,9 @@ func TestParseRefusesClassifications(t *testing.T) {
 		{"a fact without a name", `"names": {"en": "Residence"},`, ``, "needs a name"},
 		{"a fact and a tag", `["xx.wages", "xx.agreed"]`, `["xx.wages", "xx.agreed", "xx.founded"]`, "both a fact and a tag"},
 		{"a foreign fact", `"id": "xx.founded"`, `"id": "yy.founded"`, "yy.founded"},
+		{"elsewhere, not said where", `, "by": {"id": "xx.other_firm", "names": {"en": "the other firm"}}`, ``, "names who covers"},
+		{"elsewhere by no name", `"by": {"id": "xx.other_firm", "names": {"en": "the other firm"}}`, `"by": {"id": "xx.other_firm"}`, "a name"},
+		{"left open for no reason", `"unsettled": {"en": "whether the health act follows the pension act here"}`, `"unsettled": {}`, "needs its reason"},
 		{"unknown field", `"otherwise": "regular"`, `"otherwise": "regular", "else": "regular"`, "else"},
 	} {
 		if !strings.Contains(good, c.old) {

@@ -170,6 +170,15 @@ func (b Bundle) checkElement(e Element, ext Extension, facts map[string]Fact, p 
 		for _, w := range r.When {
 			b.checkCondition(e.ID, r.ID, w, facts, p)
 		}
+		if r.Names != nil && !named(r.Names) || r.Unsettled != nil && !named(r.Unsettled) {
+			p.add(e.ID, "rule %s needs its reason in every language it lists", r.ID)
+		}
+		// Whoever reads that someone else pays has to be told who.
+		if (r.Coverage == CoveredElsewhere) != (r.By != nil) {
+			p.add(e.ID, "rule %s: covered elsewhere names who covers, and only that", r.ID)
+		} else if r.By != nil && (!strings.HasPrefix(r.By.ID, b.Country+".") || !named(r.By.Names)) {
+			p.add(e.ID, "rule %s: who covers needs an ID of the country and a name", r.ID)
+		}
 		switch r.Coverage {
 		case Covered:
 			if _, ok := ext.method(r.Method); !ok {

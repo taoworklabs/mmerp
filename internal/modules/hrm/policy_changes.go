@@ -599,7 +599,10 @@ func picked[T any](all []T, same func(T) bool, matters func(T) T) *T {
 func rulesOnly(e pay.Element) pay.Element {
 	e.Names, e.Who = nil, slices.Clone(e.Who)
 	for i := range e.Who {
-		e.Who[i].Unsettled = openOnly(e.Who[i].Unsettled)
+		e.Who[i].Names, e.Who[i].Unsettled = nil, openOnly(e.Who[i].Unsettled)
+		if by := e.Who[i].By; by != nil {
+			e.Who[i].By = &pay.Choice{ID: by.ID}
+		}
 	}
 	return e
 }
@@ -627,11 +630,11 @@ func unnamed(all []pay.Choice) []pay.Choice {
 }
 
 // openOnly keeps that a rule is left open, not how the reason is worded.
-func openOnly(unsettled string) string {
-	if unsettled == "" {
-		return ""
+func openOnly(unsettled map[string]string) map[string]string {
+	if unsettled == nil {
+		return nil
 	}
-	return "open"
+	return map[string]string{"": "open"}
 }
 
 // effect is a fingerprint of what a policy computes, whatever its values are called, cite or

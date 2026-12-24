@@ -77,5 +77,6 @@ type MyPayslip struct {
 	OvertimeHours string                   `json:"overtime_hours"`
 	Amounts       pay.Amounts              `json:"amounts"`
 	Columns       []PayColumn              `json:"columns" nullable:"false" doc:"The items of amounts, in the order to show them"`
+	Coverage      []LineCoverage           `json:"coverage" nullable:"false" doc:"Contributions not simply paid, and why"`
 	Adjustments   []PayrollAdjustmentInput `json:"adjustments" nullable:"false"`
 }
