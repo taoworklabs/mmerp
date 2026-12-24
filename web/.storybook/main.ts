@@ -8,6 +8,9 @@ const config: StorybookConfig = {
   framework: '@storybook/react-vite',
   stories: ['../src/**/*.stories.tsx', ...(process.env.VITEST ? [] : [kit])],
   addons: ['@storybook/addon-a11y', '@storybook/addon-docs', '@storybook/addon-vitest'],
+  // Storybook puts its own server options in place of vite.config.ts's, so what lets the kit's fonts be
+  // read has to be said again.
+  viteFinal: (vite) => ({ ...vite, server: { ...vite.server, fs: { ...vite.server?.fs, allow: ['..'] } } }),
 }
 
 export default config
