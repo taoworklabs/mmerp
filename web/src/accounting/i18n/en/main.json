@@ -97,7 +97,6 @@
   "accounting.entry.date": "Posting date",
   "accounting.entry.description": "Description",
   "accounting.entry.total": "Amount (₫)",
-  "accounting.entry.status": "Status",
   "accounting.entry.created": "Journal entry created.",
   "accounting.entry.section.general": "General",
   "accounting.entry.section.general_hint": "Date, legal entity and what the entry is for.",

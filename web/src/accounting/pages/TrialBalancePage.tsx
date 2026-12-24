@@ -2,17 +2,18 @@ import { IconScale } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type TrialRow } from '@/shared/api/accounting'
-import { formatNumber } from '@/shared/i18n'
 import { type Column } from '@/shared/ui/DataTable'
 import { DateFilter, LegalEntityFilter } from '@/shared/ui/form'
 import { ListPage } from '@/shared/ui/page'
 import { EmptyState } from '@/shared/ui/states'
-import { splitBalance } from '../balance'
+import { amount, code, dong, valueColumn } from '@/shared/value'
 import { asList, useReportParams } from '../hooks/useAccounting'
 import { accountingKeys } from '../keys'
+import { balanceSide, blankOn } from '../values'
 
 // The totals row carries only what the server totals: the period's debits and credits.
 type Row = TrialRow & { total?: boolean }
+const isTotal = (r: Row) => !!r.total
 
 // TrialBalancePage: per account, the opening balance, the period's debits and credits and the
 // closing balance over a range; parents roll up their children.
@@ -27,19 +28,18 @@ export function TrialBalancePage() {
     placeholderData: keepPreviousData,
   })
 
-  const balance = (of: 'opening' | 'closing', side: 'debit' | 'credit') => (r: Row) => (r.total ? '' : formatNumber(splitBalance(r[of])[side]))
   const opening = t('accounting.trial.opening')
   const movement = t('accounting.trial.movement')
   const closing = t('accounting.trial.closing')
   const columns: Column<Row>[] = [
-    { key: 'code', header: t('accounting.trial.code'), role: 'title', kind: 'code', render: (r) => r.code },
+    valueColumn(code, { key: 'code', header: t('accounting.trial.code'), role: 'title', value: (r) => r.code }),
     { key: 'name', header: t('accounting.trial.name'), role: 'meta', render: (r) => r.name },
-    { key: 'opening_debit', header: t('accounting.side.debit_money'), band: opening, role: 'hidden', kind: 'number', render: balance('opening', 'debit') },
-    { key: 'opening_credit', header: t('accounting.side.credit_money'), band: opening, role: 'hidden', kind: 'number', render: balance('opening', 'credit') },
-    { key: 'debit', header: t('accounting.side.debit_money'), band: movement, role: 'meta', kind: 'number', render: (r) => formatNumber(r.debit) },
-    { key: 'credit', header: t('accounting.side.credit_money'), band: movement, role: 'meta', kind: 'number', render: (r) => formatNumber(r.credit) },
-    { key: 'closing_debit', header: t('accounting.side.debit_money'), band: closing, role: 'meta', kind: 'number', strong: true, render: balance('closing', 'debit') },
-    { key: 'closing_credit', header: t('accounting.side.credit_money'), band: closing, role: 'meta', kind: 'number', strong: true, render: balance('closing', 'credit') },
+    blankOn(isTotal, valueColumn(amount, { key: 'opening_debit', header: t('accounting.side.debit_money'), band: opening, role: 'hidden', value: (r: Row) => balanceSide(r.opening, 'debit') })),
+    blankOn(isTotal, valueColumn(amount, { key: 'opening_credit', header: t('accounting.side.credit_money'), band: opening, role: 'hidden', value: (r: Row) => balanceSide(r.opening, 'credit') })),
+    valueColumn(amount, { key: 'debit', header: t('accounting.side.debit_money'), band: movement, role: 'meta', value: (r) => dong(r.debit) }),
+    valueColumn(amount, { key: 'credit', header: t('accounting.side.credit_money'), band: movement, role: 'meta', value: (r) => dong(r.credit) }),
+    blankOn(isTotal, valueColumn(amount, { key: 'closing_debit', header: t('accounting.side.debit_money'), band: closing, role: 'meta', strong: true, value: (r: Row) => balanceSide(r.closing, 'debit') })),
+    blankOn(isTotal, valueColumn(amount, { key: 'closing_credit', header: t('accounting.side.credit_money'), band: closing, role: 'meta', strong: true, value: (r: Row) => balanceSide(r.closing, 'credit') })),
   ]
   const footer: Row | undefined = tb.data && {
     total: true,

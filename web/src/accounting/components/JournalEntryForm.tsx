@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api, unwrap, type JournalEntry, type JournalEntryLine } from '@/shared/api/accounting'
 import { useDocumentMutation } from '@/shared/document'
 import { formatNumber } from '@/shared/i18n'
+import { orgUnit, partner } from '@/shared/master'
 import {
   DateField,
   Form,
@@ -23,11 +24,13 @@ import {
   type ErrorFields,
   type LineColumn,
 } from '@/shared/ui/form'
-import { accountLabel, accountOptions, useAccounts } from '../hooks/useAccounting'
+import { amount } from '@/shared/value'
+import { accountOptions, legalEntityOf, useAccounts } from '../hooks/useAccounting'
 import { AccountingPartnerPicker } from './AccountingPartnerPicker'
 import { journalEntryDocType } from '../keys'
 import { savedPartner } from '../balance'
 import { keepUnitsIn, subtree } from '../tree'
+import { account, entrySide } from '../values'
 
 type LineValues = {
   account_id: string | null
@@ -147,20 +150,22 @@ export function JournalEntryForm({ doc, onCreated }: Props) {
     await onCreated?.(id)
   }
 
+  // Read-only, a column no line fills is left out.
   const lineColumns: LineColumn<Line>[] = [
     {
       key: 'account',
       header: t('accounting.line.account_col'),
+      names: true,
       required: true,
       width: 240,
-      value: (l) => accountLabel({ code: l.account_code, name: l.account_name }),
+      value: (l) => account.as('reference').render({ id: l.account_id, code: l.account_code, name: l.account_name }, 'cell'),
       cell: (i, bare) => <SelectField name={`lines.${i}.account_id`} label={t('accounting.line.account', { n: i + 1 })} bare={bare} required data={accountChoices} nothingFound={noAccounts} />,
     },
     {
       key: 'partner',
       header: t('accounting.line.partner_col'),
       width: 220,
-      value: (l) => l.partner_name ?? '',
+      value: doc?.lines.some((l) => l.partner_id) ? (l) => partner.as('reference').render({ id: l.partner_id, name: l.partner_name, code: l.partner_code }, 'cell') : undefined,
       cell: (i, bare) => {
         if (!tracked(form.watch(`lines.${i}.account_id`))) return null
         const current = savedPartner(doc?.lines[i], form.watch(`lines.${i}.partner_id`))
@@ -170,14 +175,14 @@ export function JournalEntryForm({ doc, onCreated }: Props) {
     {
       key: 'description',
       header: t('accounting.line.description_col'),
-      value: (l) => l.description ?? '',
+      value: doc?.lines.some((l) => l.description) ? (l) => l.description ?? '' : undefined,
       cell: (i, bare) => <TextField name={`lines.${i}.description`} label={t('accounting.line.description', { n: i + 1 })} bare={bare} maxLength={500} />,
     },
     {
       key: 'org_unit',
       header: t('accounting.line.org_unit_col'),
       width: 200,
-      value: (l) => units.find((u) => u.id === l.org_unit_id)?.name ?? '',
+      value: doc?.lines.some((l) => l.org_unit_id) ? (l) => orgUnit.as('reference').render(units.find((u) => u.id === l.org_unit_id) ?? null, 'cell') : undefined,
       cell: (i, bare) => <SelectField name={`lines.${i}.org_unit_id`} label={t('accounting.line.org_unit', { n: i + 1 })} bare={bare} clearable data={unitChoices} />,
     },
     {
@@ -185,7 +190,7 @@ export function JournalEntryForm({ doc, onCreated }: Props) {
       header: t('accounting.side.debit_money'),
       numeric: true,
       width: 160,
-      value: (l) => formatNumber(l.debit),
+      value: (l) => amount.render(entrySide(l.debit), 'cell'),
       cell: (i, bare) => <MoneyField name={`lines.${i}.debit`} label={t('accounting.line.debit', { n: i + 1 })} bare={bare} />,
     },
     {
@@ -193,7 +198,7 @@ export function JournalEntryForm({ doc, onCreated }: Props) {
       header: t('accounting.side.credit_money'),
       numeric: true,
       width: 160,
-      value: (l) => formatNumber(l.credit),
+      value: (l) => amount.render(entrySide(l.credit), 'cell'),
       cell: (i, bare) => <MoneyField name={`lines.${i}.credit`} label={t('accounting.line.credit', { n: i + 1 })} bare={bare} />,
     },
   ]
@@ -203,7 +208,7 @@ export function JournalEntryForm({ doc, onCreated }: Props) {
       <FormSection title={t('accounting.entry.section.general')} description={t('accounting.entry.section.general_hint')} icon={IconFileText}>
         <DateField name="date" label={t('accounting.entry.date')} required readOnly={ro} />
         {ro ? (
-          <SelectField name="legal_entity_id" label={t('accounting.common.legal_entity')} data={entities} readOnly />
+          <SelectField name="legal_entity_id" label={t('accounting.common.legal_entity')} data={entities} readOnly read={doc && orgUnit.as('reference').render(legalEntityOf(entities, doc.legal_entity_id), 'detail')} />
         ) : (
           <LegalEntityField name="legal_entity_id" label={t('accounting.common.legal_entity')} product="accounting" permission="accounting.entry.edit" required />
         )}

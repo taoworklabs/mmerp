@@ -6,15 +6,17 @@ import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Start } from '@/shared/api/accounting'
 import { useCan, useProductOn } from '@/shared/auth/me'
 import { formatDate } from '@/shared/i18n'
+import { orgUnit } from '@/shared/master'
 import { type Column } from '@/shared/ui/DataTable'
 import { DateField, Form, FormActions, useLegalEntities } from '@/shared/ui/form'
 import { ModalFooter } from '@/shared/ui/ModalFooter'
 import { Notice } from '@/shared/ui/Notice'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
-import { asList } from '../hooks/useAccounting'
+import { valueColumn } from '@/shared/value'
+import { asList, legalEntityOf } from '../hooks/useAccounting'
 import { accountingKeys } from '../keys'
+import { startState, startStateOf } from '../values'
 
 // StartsPage: the day each legal entity starts booking; fixed once it has entries.
 export function StartsPage() {
@@ -22,7 +24,6 @@ export function StartsPage() {
   const on = useProductOn('accounting')
   const writable = useCan('accounting.manage') && on
   const entities = useLegalEntities({}).options
-  const entityName = (id: number) => entities.find((o) => o.value === String(id))?.label ?? ''
   const [editing, setEditing] = useState<Start | null>(null)
   const starts = useQuery({
     queryKey: accountingKeys.starts(),
@@ -30,22 +31,9 @@ export function StartsPage() {
   })
 
   const columns: Column<Start>[] = [
-    { key: 'legal_entity', header: t('accounting.common.legal_entity'), role: 'title', render: (s) => entityName(s.legal_entity_id) },
+    valueColumn(orgUnit.as('primary'), { key: 'legal_entity', header: t('accounting.common.legal_entity'), role: 'title', value: (s) => legalEntityOf(entities, s.legal_entity_id) }),
     { key: 'start_date', header: t('accounting.start.date'), role: 'meta', kind: 'date', render: (s) => formatDate(s.start_date) },
-    {
-      key: 'fixed',
-      header: t('accounting.start.state'),
-      role: 'status',
-      kind: 'status',
-      render: (s) =>
-        s.fixed ? (
-          <StatusBadge tone="success">{t('accounting.start.fixed')}</StatusBadge>
-        ) : s.start_date ? (
-          <StatusBadge tone="neutral">{t('accounting.start.open')}</StatusBadge>
-        ) : (
-          <StatusBadge tone="neutral">{t('accounting.start.unset')}</StatusBadge>
-        ),
-    },
+    valueColumn(startState, { key: 'fixed', header: t('accounting.start.state'), role: 'status', value: (s) => ({ state: startStateOf(s) }) }),
   ]
 
   return (
@@ -64,7 +52,7 @@ export function StartsPage() {
         noResults: t('accounting.common.no_results'),
       }}
     >
-      {editing && <StartModal start={editing} writable={writable} title={entityName(editing.legal_entity_id)} onClose={() => setEditing(null)} />}
+      {editing && <StartModal start={editing} writable={writable} title={legalEntityOf(entities, editing.legal_entity_id)?.name ?? ''} onClose={() => setEditing(null)} />}
     </ListPage>
   )
 }

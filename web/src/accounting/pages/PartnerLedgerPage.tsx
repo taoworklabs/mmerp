@@ -1,20 +1,21 @@
-import { Anchor } from '@mmerp/ui'
 import { IconListNumbers, IconUsers } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
 import { api, unwrap, type LedgerLine } from '@/shared/api/accounting'
-import { useRecordLinks } from '@/shared/area'
-import { formatDate, formatMoney, formatNumber } from '@/shared/i18n'
+import { formatDate, formatMoney } from '@/shared/i18n'
 import { type Column } from '@/shared/ui/DataTable'
 import { DateFilter, FilterChip, LegalEntityFilter } from '@/shared/ui/form'
 import { ListPage } from '@/shared/ui/page'
 import { EmptyState } from '@/shared/ui/states'
+import { amount, code, valueColumn } from '@/shared/value'
 import { kindLabel, splitBalance } from '../balance'
+import { DocumentNumber } from '../components/DocumentNumber'
 import { accountOptions, asList, useAccounts, useReportParams } from '../hooks/useAccounting'
 import { accountingKeys } from '../keys'
+import { balanceSide, blankOn, entrySide } from '../values'
 
 type Row = LedgerLine & { key: string; edge?: 'opening' | 'closing' }
+const isEdge = (r: Row) => !!r.edge
 
 const edgeRow = (edge: 'opening' | 'closing', date: string, balance: number): Row => ({
   key: edge,
@@ -40,7 +41,6 @@ const edgeRow = (edge: 'opening' | 'closing', date: string, balance: number): Ro
 // over a range, with running balances. The partners to pick are those with a balance in the range.
 export function PartnerLedgerPage() {
   const { t } = useTranslation()
-  const links = useRecordLinks()
   const accounts = useAccounts()
   const { p, put, entities } = useReportParams()
   const ready = !!p.legal_entity_id && !!p.partner_id
@@ -64,25 +64,21 @@ export function PartnerLedgerPage() {
     placeholderData: keepPreviousData,
   })
 
-  const balance = (side: 'debit' | 'credit') => (r: Row) => formatNumber(splitBalance(r.balance)[side])
   const columns: Column<Row>[] = [
     { key: 'date', header: t('accounting.ledger.date'), role: 'title', kind: 'date', render: (r) => (r.edge ? t(`accounting.ledger.${r.edge}`) : formatDate(r.date)) },
-    {
+    blankOn(isEdge, {
       key: 'document',
       header: t('accounting.ledger.document'),
       role: 'meta',
       kind: 'code',
-      render: (r) => {
-        const link = r.doc_id ? links(r.doc_type, r.doc_id) : null
-        return link ? <Anchor render={<Link to={link} />}>{r.doc_number}</Anchor> : r.doc_number
-      },
-    },
+      render: (r) => <DocumentNumber docType={r.doc_type} id={r.doc_id} number={r.doc_number} />,
+    }),
     { key: 'description', header: t('accounting.ledger.description'), role: 'meta', render: (r) => r.description ?? (r.kind ? kindLabel(t, r.kind) : '') },
-    { key: 'account', header: t('accounting.ledger.account'), role: 'meta', kind: 'code', render: (r) => r.account_code },
-    { key: 'debit', header: t('accounting.side.debit_money'), band: t('accounting.ledger.movement'), role: 'meta', kind: 'number', render: (r) => formatNumber(r.debit) },
-    { key: 'credit', header: t('accounting.side.credit_money'), band: t('accounting.ledger.movement'), role: 'meta', kind: 'number', render: (r) => formatNumber(r.credit) },
-    { key: 'balance_debit', header: t('accounting.side.debit_money'), band: t('accounting.ledger.balance'), role: 'meta', kind: 'number', strong: true, render: balance('debit') },
-    { key: 'balance_credit', header: t('accounting.side.credit_money'), band: t('accounting.ledger.balance'), role: 'meta', kind: 'number', strong: true, render: balance('credit') },
+    blankOn(isEdge, valueColumn(code, { key: 'account', header: t('accounting.ledger.account'), role: 'meta', value: (r: Row) => r.account_code })),
+    valueColumn(amount, { key: 'debit', header: t('accounting.side.debit_money'), band: t('accounting.ledger.movement'), role: 'meta', value: (r) => entrySide(r.debit) }),
+    valueColumn(amount, { key: 'credit', header: t('accounting.side.credit_money'), band: t('accounting.ledger.movement'), role: 'meta', value: (r) => entrySide(r.credit) }),
+    valueColumn(amount, { key: 'balance_debit', header: t('accounting.side.debit_money'), band: t('accounting.ledger.balance'), role: 'meta', strong: true, value: (r) => balanceSide(r.balance, 'debit') }),
+    valueColumn(amount, { key: 'balance_credit', header: t('accounting.side.credit_money'), band: t('accounting.ledger.balance'), role: 'meta', strong: true, value: (r) => balanceSide(r.balance, 'credit') }),
   ]
   const lines = ledger.data?.lines ?? []
   const rows = ledger.data && (lines.length ? [edgeRow('opening', p.from, ledger.data.opening), ...lines.map((l, i) => ({ ...l, key: String(i) }))] : [])

@@ -1,4 +1,4 @@
-import { Group } from '@mmerp/ui'
+import { Group, Text } from '@mmerp/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -9,10 +9,11 @@ import { type Column } from '@/shared/ui/DataTable'
 import { Form, FormActions, SelectField } from '@/shared/ui/form'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { valueColumn } from '@/shared/value'
 import { kindLabel } from '../balance'
-import { accountLabel, accountOptions, asList, useAccounts } from '../hooks/useAccounting'
+import { accountOptions, asList, useAccounts } from '../hooks/useAccounting'
 import { accountingKeys } from '../keys'
+import { account as accountValue, ruleState, ruleStateOf } from '../values'
 
 // RulesPage: one row per kind of business line, booked to an account on a side; administrators set each in a modal.
 export function RulesPage() {
@@ -35,34 +36,17 @@ export function RulesPage() {
       render: (r) => (
         <Group gap="xs" wrap={false}>
           {kindLabel(t, r.kind)}
-          {r.by_partner && <StatusBadge tone="info">{t('accounting.rule.by_partner')}</StatusBadge>}
+          {r.by_partner && (
+            <Text render={<span />} size="sm" tone="dimmed" weight={400}>
+              · {t('accounting.rule.by_partner')}
+            </Text>
+          )}
         </Group>
       ),
     },
-    {
-      key: 'account',
-      header: t('accounting.rule.account'),
-      role: 'meta',
-      render: (r) => {
-        const a = accountOf(r.account_id ?? r.suggested?.account_id)
-        return a ? accountLabel(a) : ''
-      },
-    },
+    valueColumn(accountValue.as('reference'), { key: 'account', header: t('accounting.rule.account'), role: 'meta', value: (r) => accountOf(r.account_id ?? r.suggested?.account_id) ?? null }),
     { key: 'side', header: t('accounting.rule.side'), role: 'meta', render: (r) => (r.side ? t(`accounting.side.${r.side}`) : '') },
-    {
-      key: 'state',
-      header: t('accounting.rule.state'),
-      role: 'status',
-      kind: 'status',
-      render: (r) =>
-        r.account_id ? (
-          <StatusBadge tone="success">{t('accounting.rule.set')}</StatusBadge>
-        ) : r.suggested ? (
-          <StatusBadge tone="info">{t('accounting.rule.suggested')}</StatusBadge>
-        ) : (
-          <StatusBadge tone="neutral">{t('accounting.rule.unset')}</StatusBadge>
-        ),
-    },
+    valueColumn(ruleState, { key: 'state', header: t('accounting.rule.state'), role: 'status', value: (r) => ({ state: ruleStateOf(r) }) }),
   ]
 
   return (

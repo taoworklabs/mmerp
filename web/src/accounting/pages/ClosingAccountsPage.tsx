@@ -8,10 +8,13 @@ import { type Column } from '@/shared/ui/DataTable'
 import { Form, FormActions, SelectField } from '@/shared/ui/form'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
-import { accountLabel, accountOptions, asList, useAccounts } from '../hooks/useAccounting'
+import type { EntityData } from '@/shared/ui/value'
+import { valueColumn } from '@/shared/value'
+import { accountOptions, asList, useAccounts } from '../hooks/useAccounting'
 import { accountingKeys } from '../keys'
+import { account } from '../values'
 
-type Row = { key: 'result' | 'retained'; account: string }
+type Row = { key: 'result' | 'retained'; account: EntityData | null }
 
 // ClosingAccountsPage: the two accounts closing entries post to, the result account (911) and
 // retained earnings (4212); both are edited in one modal.
@@ -33,12 +36,12 @@ export function ClosingAccountsPage() {
     current.data === undefined
       ? undefined
       : [
-          { key: 'result', account: c ? accountLabel({ code: c.result_code, name: c.result_name }) : '' },
-          { key: 'retained', account: c ? accountLabel({ code: c.retained_code, name: c.retained_name }) : '' },
+          { key: 'result', account: c ? { id: c.result_account_id, code: c.result_code, name: c.result_name } : null },
+          { key: 'retained', account: c ? { id: c.retained_account_id, code: c.retained_code, name: c.retained_name } : null },
         ]
   const columns: Column<Row>[] = [
     { key: 'role', header: t('accounting.closing_accounts.role'), role: 'title', render: (r) => t(`accounting.closing_accounts.${r.key}`) },
-    { key: 'account', header: t('accounting.rule.account'), role: 'meta', render: (r) => r.account },
+    valueColumn(account.as('reference'), { key: 'account', header: t('accounting.rule.account'), role: 'meta', value: (r) => r.account }),
   ]
   return (
     <ListPage

@@ -97,7 +97,6 @@
   "accounting.entry.date": "Ngày hạch toán",
   "accounting.entry.description": "Diễn giải",
   "accounting.entry.total": "Số tiền (đ)",
-  "accounting.entry.status": "Trạng thái",
   "accounting.entry.created": "Đã tạo phiếu kế toán.",
   "accounting.entry.section.general": "Thông tin chung",
   "accounting.entry.section.general_hint": "Ngày, pháp nhân và nội dung của phiếu.",

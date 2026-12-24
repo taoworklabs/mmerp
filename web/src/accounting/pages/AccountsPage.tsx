@@ -19,6 +19,7 @@ import { ApplyTemplateModal } from '../components/ApplyTemplateModal'
 import { accountOptions, useAccounts } from '../hooks/useAccounting'
 import { hasLinesBelow, parentCandidates } from '../tree'
 import { accountingKeys } from '../keys'
+import { account, accountState } from '../values'
 
 const types = ['asset', 'liability', 'equity', 'revenue', 'expense'] as const satisfies readonly Account['type'][]
 
@@ -81,17 +82,15 @@ export function AccountsPage() {
         nodes={accountTree(accounts.data)}
         render={(a) => (
           <Group gap="xs" wrap={false}>
-            <Text size="sm" weight={500}>
-              {a.code}
-            </Text>
-            <Text size="sm" truncate>
-              {a.name}
+            <Text size="sm" truncate render={<div />}>
+              {account.as('primary').render(a, 'cell')}
             </Text>
             {a.by_partner && <StatusBadge tone="info">{t('accounting.account.tracked')}</StatusBadge>}
-            {!a.active && <StatusBadge tone="neutral">{t('accounting.account.retired')}</StatusBadge>}
+            {!a.active && accountState.render(false, 'cell')}
           </Group>
         )}
-        meta={(a) => t(`accounting.account.type_${a.type}`)}
+        // Set off by a dot: the account's name before it is as quiet.
+        meta={(a) => `· ${t(`accounting.account.type_${a.type}`)}`}
         menu={
           writable
             ? (a) => (
