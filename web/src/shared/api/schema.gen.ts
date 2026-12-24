@@ -1643,6 +1643,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/policy/legal-entities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what the policy asks about each legal entity
+         * @description The questions no data answers, such as which case of a decree a legal entity falls under, with every answer given, by whom and on what basis. Those of a new bundle show before it is in force. allowed_actions has answer. Needs hrm.policy.edit or hrm.policy.approve; lists the legal entities where the actor holds either.
+         */
+        get: operations["get-legal-entity-questions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/policy/legal-entities/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an answer for one or several legal entities
+         * @description Several at once take a usual answer only. An answer is never edited: a new one holds from its period on, never from a closed one. Needs hrm.policy.edit tenant-wide. Errors: invalid_request, legal_entity_history_unknown.
+         */
+        post: operations["answer-legal-entity-question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/policy/update/decision": {
         parameters: {
             query?: never;
@@ -5835,6 +5875,84 @@ export interface components {
             partner_id: number | null;
             partner_name: string | null;
         };
+        LegalEntityAnswer: {
+            basis: string;
+            /** Format: date-time */
+            confirmed_at: string;
+            confirmed_by: string;
+            /** Format: date */
+            date: string | null;
+            /** Format: date */
+            from: string;
+            option: string;
+            /**
+             * Format: date
+             * @description Payrolls are not sent from this day; null when all may be
+             */
+            unserved_from: string | null;
+            /**
+             * Format: date
+             * @description Through this day; null for no end
+             */
+            unserved_to: string | null;
+        };
+        LegalEntityAnswerInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/LegalEntityAnswerInput.json
+             */
+            readonly $schema?: string;
+            /** @description The document or fact it rests on */
+            basis: string;
+            /**
+             * Format: date
+             * @description Left out only on the usual answer, for legal entities known to have been there
+             */
+            date?: string | null;
+            /** @description The first pay period it holds for; left out: each one's first period still open */
+            from_month?: string | null;
+            key: string;
+            legal_entity_ids: number[];
+            option: string;
+        };
+        LegalEntityAnswers: {
+            /** @description The one that holds last first */
+            answers: components["schemas"]["LegalEntityAnswer"][];
+            /** Format: int64 */
+            id: number;
+            /** @description Its closed payrolls show it was there early enough for the usual answer */
+            known: boolean;
+            name: string;
+            /**
+             * Format: date
+             * @description The first day a new answer may hold from
+             */
+            open_from: string;
+        };
+        LegalEntityQuestion: {
+            basis: string;
+            /**
+             * Format: date
+             * @description Payrolls of periods from this day need an answer
+             */
+            from: string;
+            key: string;
+            legal_entities: components["schemas"]["LegalEntityAnswers"][];
+            options: components["schemas"]["QuestionOption"][];
+            /** @description The value that turns on the answer */
+            param: string;
+        };
+        LegalEntityQuestions: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/LegalEntityQuestions.json
+             */
+            readonly $schema?: string;
+            allowed_actions: string[];
+            questions: components["schemas"]["LegalEntityQuestion"][];
+        };
         LegalEntitySetting: {
             /** @description Translated as <key> and <key>.<value> */
             key: string;
@@ -6782,6 +6900,16 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["PurchaseAllocation"][];
         };
+        OpenQuestion: {
+            key: string;
+            /** @description The answer; null while unconfirmed */
+            option: string | null;
+            /**
+             * @description unserved: the answer calls for a value the policy does not hold yet
+             * @enum {string}
+             */
+            status: "unconfirmed" | "unserved";
+        };
         Option: {
             label: string;
             value: string;
@@ -7216,6 +7344,7 @@ export interface components {
             legal_entity_name: string;
             lines: components["schemas"]["PayrollLine"][] | null;
             number: string;
+            open_questions: components["schemas"]["OpenQuestion"][];
             paid_same_month: components["schemas"]["OtherPayroll"][];
             /** Format: date */
             pay_date: string;
@@ -7489,6 +7618,8 @@ export interface components {
             new?: components["schemas"]["PolicyContent"];
             /** @description Left out when the version is new, and for an element */
             old?: components["schemas"]["PolicyContent"];
+            /** @description A question about each legal entity, by its key; no value */
+            question?: boolean;
         };
         PolicyHistoryOutputBody: {
             /**
@@ -8523,6 +8654,36 @@ export interface components {
             id: number;
             is_default: boolean;
             name: string;
+        };
+        QuestionOption: {
+            /**
+             * @description The date given with it: formed or converted on, or holds until
+             * @enum {string}
+             */
+            date?: "formed" | "until";
+            /**
+             * Format: date
+             * @description The first day it may be formed on
+             */
+            from: string | null;
+            id: string;
+            /**
+             * Format: int64
+             * @description Months it lasts from the month formed in; 0 for good
+             */
+            months: number;
+            /**
+             * Format: date
+             * @description The last day it may be formed on
+             */
+            to: string | null;
+            /**
+             * Format: date
+             * @description Payrolls from this day are not sent while the answer lasts
+             */
+            unserved_from: string | null;
+            /** @description May be given for several legal entities at once, and without a date where known */
+            usual: boolean;
         };
         Rate: {
             /**
@@ -13946,6 +14107,66 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PolicyDecision"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-legal-entity-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalEntityQuestions"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "answer-legal-entity-question": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalEntityAnswerInput"];
             };
         };
         responses: {

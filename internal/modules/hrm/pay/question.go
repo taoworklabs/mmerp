@@ -1,0 +1,114 @@
+package pay
+
+import (
+	"slices"
+	"time"
+)
+
+// Question is what a param turns on for an employer and no data tells, such as a rate an
+// authority assigns to each: someone answers it, once for each legal entity. The param holds the
+// value of the usual answers; an option may be one it is not right for.
+type Question struct {
+	ID      string   `json:"id"`
+	Param   string   `json:"param"`
+	From    string   `json:"from"` // the first day it matters
+	Basis   string   `json:"basis,omitempty"`
+	Options []Option `json:"options"`
+}
+
+// Option is an answer, with the date that goes with it, if any.
+type Option struct {
+	ID   string     `json:"id"`
+	Date AnswerDate `json:"date,omitempty"`
+	// The first and last day the employer may have been formed on; empty for no bound.
+	From string `json:"from,omitempty"`
+	To   string `json:"to,omitempty"`
+	// Months it lasts, from the month the employer was formed in; 0 for good.
+	Months int `json:"months,omitempty"`
+	// UnservedFrom is the first day the param's value is not the one this answer calls for, while
+	// it lasts; empty when it always is.
+	UnservedFrom string `json:"unserved_from,omitempty"`
+	// Usual: most employers' answer, which may be given for several at once.
+	Usual bool `json:"usual,omitempty"`
+}
+
+type AnswerDate string
+
+const (
+	Formed AnswerDate = "formed" // the day the employer was formed or converted
+	Until  AnswerDate = "until"  // the last day the answer holds
+)
+
+// Option returns the option of an ID, nil without one.
+func (q Question) Option(id string) *Option {
+	i := slices.IndexFunc(q.Options, func(o Option) bool { return o.ID == id })
+	if i < 0 {
+		return nil
+	}
+	return &q.Options[i]
+}
+
+// Allows tells whether date goes with the option.
+func (o Option) Allows(date string) bool {
+	if o.Date == "" {
+		return date == ""
+	}
+	return isDate(date) && (o.From == "" || date >= o.From) && (o.To == "" || date <= o.To)
+}
+
+// Lasts is the last day the option holds with its date, empty for good.
+func (o Option) Lasts(date string) string {
+	switch {
+	case o.Date == Until:
+		return date
+	case o.Months > 0:
+		t, _ := time.Parse(time.DateOnly, date)
+		return time.Date(t.Year(), t.Month()+time.Month(o.Months), 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+	}
+	return ""
+}
+
+// Serves tells whether the param's value is right all through at for an employer who gave this
+// option with date.
+func (o Option) Serves(date string, at Period) bool {
+	last := o.Lasts(date)
+	return o.UnservedFrom == "" || at.End < o.UnservedFrom || last != "" && at.Start > last
+}
+
+func isDate(s string) bool {
+	_, err := time.Parse(time.DateOnly, s)
+	return err == nil
+}
+
+func (q Question) check(params map[string]ParamKind, p *problems) {
+	if _, ok := params[q.Param]; !ok {
+		p.add(q.ID, "is about unknown param %q", q.Param)
+	}
+	if len(q.Options) < 2 {
+		p.add(q.ID, "needs a choice of options")
+	}
+	ids := map[string]bool{}
+	for i, o := range q.Options {
+		if o.ID == "" || ids[o.ID] {
+			p.add(q.ID, "option %d needs an ID of its own", i+1)
+		}
+		ids[o.ID] = true
+		if o.Date != "" && o.Date != Formed && o.Date != Until {
+			p.add(q.ID, "option %s: unknown date %q", o.ID, o.Date)
+		}
+		for _, d := range []string{o.From, o.To, o.UnservedFrom} {
+			if d != "" && !isDate(d) {
+				p.add(q.ID, "option %s: %q is not a date", o.ID, d)
+			}
+		}
+		if o.Date != Formed && (o.From != "" || o.To != "" || o.Months != 0) {
+			p.add(q.ID, "option %s: only a day of forming has bounds and months", o.ID)
+		}
+		if o.Months < 0 || o.From != "" && o.To != "" && o.From > o.To {
+			p.add(q.ID, "option %s: its bounds or months fall", o.ID)
+		}
+		if o.Usual && o.UnservedFrom != "" {
+			p.add(q.ID, "option %s: a usual answer is one the param is right for", o.ID)
+		}
+	}
+}

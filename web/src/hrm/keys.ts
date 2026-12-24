@@ -103,6 +103,7 @@ export const hrmKeys = {
   policy: {
     all: () => ['hrm', 'policy'] as const,
     current: () => ['hrm', 'policy', 'current'] as const,
+    questions: () => ['hrm', 'policy', 'questions'] as const,
     history: (key: string) => ['hrm', 'policy', 'history', key] as const,
   },
   jobTitles: () => ['hrm', 'job-titles'] as const,

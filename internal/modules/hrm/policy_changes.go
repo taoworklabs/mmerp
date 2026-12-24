@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -557,6 +558,11 @@ func (r policyRules) compare(locale string) (changes, conflicts []PolicyDiff, er
 		}
 		if !slices.ContainsFunc(changes, func(c PolicyDiff) bool { return c.Key == e.ID && c.EffectiveFrom == e.From }) {
 			changes = append(changes, PolicyDiff{Key: e.ID, Name: new(nameIn(e.Names, locale)), EffectiveFrom: e.From})
+		}
+	}
+	for _, q := range r.update.Questions {
+		if !slices.ContainsFunc(r.bundle.Questions, func(o pay.Question) bool { return reflect.DeepEqual(o, q) }) {
+			changes = append(changes, PolicyDiff{Key: vn.LegalKey(q.ID, ""), Question: true, EffectiveFrom: q.From})
 		}
 	}
 	return changes, conflicts, nil

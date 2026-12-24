@@ -59,3 +59,23 @@ LOCK TABLE hrm.policy_reviews IN SHARE ROW EXCLUSIVE MODE;
 
 -- name: LegalEntities :many
 SELECT id FROM iam.org_units WHERE kind = 'company' ORDER BY id;
+
+-- name: PolicyEntities :many
+-- Every legal entity, with the first and last month of its closed payrolls.
+SELECT u.id, u.name, min(p.period_start)::date AS first_closed, max(p.period_end)::date AS last_closed
+FROM iam.org_units u LEFT JOIN hrm.payroll_periods p ON p.legal_entity_id = u.id AND p.posted_payroll_id IS NOT NULL
+WHERE u.kind = 'company' GROUP BY u.id, u.name ORDER BY lower(u.name), u.id;
+
+-- name: LegalEntityFacts :many
+-- Answers to a question, the one that holds first: the latest to start, then the latest given.
+SELECT f.legal_entity_id, f.value, f.from_date, f.basis, f.confirmed_at, u.name AS confirmed_by
+FROM hrm.legal_entity_facts f JOIN iam.users u ON u.id = f.confirmed_by
+WHERE f.key = @key ORDER BY f.legal_entity_id, f.from_date DESC, f.id DESC;
+
+-- name: LegalEntityFactOn :one
+SELECT value FROM hrm.legal_entity_facts WHERE legal_entity_id = @legal_entity_id AND key = @key AND from_date <= @on_date
+ORDER BY from_date DESC, id DESC LIMIT 1;
+
+-- name: SaveLegalEntityFact :one
+INSERT INTO hrm.legal_entity_facts (legal_entity_id, key, value, from_date, basis, confirmed_by)
+VALUES (@legal_entity_id, @key, @value, @from_date, @basis, @confirmed_by) RETURNING id;

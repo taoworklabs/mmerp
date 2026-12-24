@@ -108,6 +108,8 @@ func newFixture(t *testing.T) *fixture {
 			role, unit, _ := strings.Cut(g, "@")
 			var u *int64
 			switch unit {
+			case "C":
+				u = &f.c
 			case "A":
 				u = &f.a
 			case "B":

@@ -27,6 +27,8 @@ type Bundle struct {
 	Tags     []string  `json:"tags"`
 	Params   []Param   `json:"params"`
 	Elements []Element `json:"elements"`
+	// Questions someone answers for each legal entity before its payrolls count.
+	Questions []Question `json:"questions,omitempty"`
 }
 
 // Param is one version of a value the law sets. Value and Brackets exclude each other.

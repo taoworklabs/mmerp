@@ -121,7 +121,7 @@ func TestBundleMatchesSeeds(t *testing.T) {
 	p, err := f.hrm.Policy(f.admin)
 	f.check(err)
 	p.Values = slices.DeleteFunc(p.Values, func(v hrm.PolicyValue) bool {
-		return v.Key == "personal_deduction_months" || v.Key == "pit_authorisation_contract_months"
+		return v.Key == "personal_deduction_months" || v.Key == "pit_authorisation_contract_months" || v.Key == "si_employer" && v.EffectiveFrom > "2027"
 	})
 	if len(p.Values) != len(seeded) || len(seeded) == 0 {
 		t.Errorf("%d values, %d seeded", len(p.Values), len(seeded))
