@@ -27,7 +27,7 @@ type payment struct {
 	amount, insurable string
 	place             string // empty: the country
 	choices           map[string]string
-	chosen            map[string]pay.OverWithheld
+	chosen            map[string]pay.Chosen
 }
 
 var anna = pay.Account{Subject: "anna", Payer: "acme"}
@@ -210,7 +210,7 @@ func TestWithheldBeyondTheAmountDue(t *testing.T) {
 	} {
 		second := payment{on: "2027-05-15", amount: "-300000"}
 		if c.chosen != "" {
-			second.chosen = map[string]pay.OverWithheld{incomeTax: c.chosen}
+			second.chosen = map[string]pay.Chosen{incomeTax: {Way: c.chosen, Amount: 60_000, From: "2027-05-01"}}
 		}
 		got := ledger(t, taxland(t, progressiveIs(c.law, pay.Refuse)), payment{on: "2027-05-10", amount: "400000"}, second, payment{on: "2027-05-31", amount: "200000"})
 		for i, want := range c.want {
@@ -220,13 +220,24 @@ func TestWithheldBeyondTheAmountDue(t *testing.T) {
 			}
 		}
 	}
+	// A choice is about one amount of one window.
+	for name, chosen := range map[string]pay.Chosen{
+		"another amount": {Way: pay.Refund, Amount: 59_999, From: "2027-05-01"},
+		"another window": {Way: pay.Refund, Amount: 60_000, From: "2027-04-01"},
+	} {
+		got := ledger(t, taxland(t, progressiveIs(pay.ManualReview, pay.Refuse)), payment{on: "2027-05-10", amount: "400000"},
+			payment{on: "2027-05-15", amount: "-300000", chosen: map[string]pay.Chosen{incomeTax: chosen}})
+		if r := got[1][incomeTax]; r.Employee != 0 || r.Running.Employee.Carried != 60_000 || !r.Running.Review {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
 	decided := taxland(t, progressiveIs(pay.Refund, pay.Refuse))
 	for name, b := range map[string]pay.Bundle{"the law decided": decided, "no decision": taxland(t, nil)} {
 		way := pay.CarryForward
 		if name == "no decision" {
 			way = pay.ManualReview
 		}
-		if _, err := next(t, b, payment{on: "2027-05-10", amount: "1", chosen: map[string]pay.OverWithheld{incomeTax: way}}, new([]pay.Prior)); err == nil {
+		if _, err := next(t, b, payment{on: "2027-05-10", amount: "1", chosen: map[string]pay.Chosen{incomeTax: {Way: way, From: "2027-05-01"}}}, new([]pay.Prior)); err == nil {
 			t.Errorf("%s: a choice was accepted", name)
 		}
 	}
@@ -357,10 +368,10 @@ func TestWhoseTheAccumulationIs(t *testing.T) {
 			t.Errorf("%s was accepted", name)
 		}
 	}
-	// Two of one account side by side would each be computed as if alone.
+	// Two of one account under one number would each be computed as if alone.
 	side := payment{on: "2027-05-20", seq: 1, amount: "250000"}.asCase(prior)
 	other := side
-	other.Before = &pay.Before{Account: anna, Seq: 2, Prior: prior}
+	other.Before = &pay.Before{Account: anna, Seq: 1, Prior: prior}
 	if _, err := p.Compute(platform.RoundLine, []pay.Case{side, other}); !errors.As(err, &u) || u.Code != pay.AccumulationOrder {
 		t.Errorf("two payments at the same time: %v", err)
 	}

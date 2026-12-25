@@ -28,6 +28,10 @@ type Fact struct {
 	// Lasts is the window a statement ends with, counted from the day it holds from, such as a
 	// declaration made for one tax year; nil when it holds until another is made.
 	Lasts *Window `json:"lasts,omitempty"`
+	// Earlier makes it tell what the payments already made do: 1 when one of the window the day falls
+	// in was recognised in the pool, by whoever paid it. What is stated tells of those no payment
+	// here does.
+	Earlier *Earlier `json:"earlier,omitempty"`
 
 	// by: the only date of a period it says something of; empty for either.
 	by Recognition
@@ -35,6 +39,13 @@ type Fact struct {
 	// are may turn on it.
 	total bool
 	flag  bool // a number that is 1 or 0
+}
+
+// Earlier is the income a fact looks for among what was paid in a window.
+type Earlier struct {
+	Element string `json:"element"`
+	Pool    string `json:"pool"`
+	Window  Window `json:"window"`
 }
 
 // Statement is what someone said of a fact, as they were asked it: a later bundle may ask
@@ -73,7 +84,7 @@ func (f Fact) Allows(value string) bool {
 	if f.Kind == ChoiceFact {
 		return f.option(value)
 	}
-	if f.flag {
+	if f.Flag() {
 		return value == "0" || value == "1"
 	}
 	_, err := plain(value)
@@ -81,7 +92,7 @@ func (f Fact) Allows(value string) bool {
 }
 
 // Flag tells that f is a number that says yes, 1, or no, 0.
-func (f Fact) Flag() bool { return f.flag }
+func (f Fact) Flag() bool { return f.flag || f.Earlier != nil }
 
 // Fact returns a fact the bundle speaks of, with what every country says of it.
 func (b Bundle) Fact(id string) (Fact, bool) {
@@ -235,6 +246,21 @@ func (b Bundle) checkFacts(p *problems) {
 			}
 			if i >= 0 {
 				p.add(f.ID, "how long it lasts is not a bundle's to say")
+			}
+		}
+		if a := f.Earlier; a != nil {
+			if _, _, err := a.Window.Span("2000-01-01"); err != nil {
+				p.add(f.ID, "%v", err)
+			}
+			if i >= 0 || f.Kind != NumberFact || f.Owner != OfPerson {
+				p.add(f.ID, "what was paid before is a number of a person's own")
+			}
+			// A payment from before anything was added up tells nothing.
+			if f.Trial == "" {
+				p.add(f.ID, "needs a trial value for payments that do not tell")
+			}
+			if !(Resolved{Elements: b.Elements}).Adds(a.Element, a.Pool) {
+				p.add(f.ID, "%s has no pool %q", a.Element, a.Pool)
 			}
 		}
 		if f.Revision < 0 {

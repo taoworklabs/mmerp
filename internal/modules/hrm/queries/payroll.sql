@@ -51,7 +51,7 @@ JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id;
 
 -- name: SavePayrollResult :exec
-UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = @inputs_hash, policy = @policy, headcount = @headcount WHERE id = @id;
+UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = @inputs_hash, policy = @policy, headcount = @headcount, adds_up_to = @adds_up_to WHERE id = @id;
 
 -- name: ClearPayrollComputed :exec
 UPDATE hrm.payrolls SET computed_at = NULL WHERE id = $1;
@@ -247,3 +247,49 @@ WITH RECURSIVE up (profile, id, previous_id) AS (
     SELECT u.profile, e.id, e.previous_id FROM up u JOIN hrm.employees e ON e.id = u.previous_id
 )
 SELECT profile::bigint AS profile, id::bigint AS person FROM up WHERE previous_id IS NULL;
+
+-- name: ProfilesOf :many
+-- Every profile of each person, by the first of them, in the order they were hired.
+WITH RECURSIVE own (person, id, depth) AS (
+    SELECT e.id, e.id, 0 FROM hrm.employees e WHERE e.id = ANY(@people::bigint[])
+    UNION ALL
+    SELECT o.person, n.id, o.depth + 1 FROM own o JOIN hrm.employees n ON n.previous_id = o.id
+)
+SELECT person::bigint AS person, id::bigint AS profile FROM own ORDER BY person, depth;
+
+-- name: AddsUpFrom :one
+-- Whether a closed payroll of the legal entity added payments up in a window that ends on or after
+-- a day.
+SELECT EXISTS (SELECT 1 FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id
+               WHERE pp.legal_entity_id = @legal_entity_id AND p.adds_up_to >= @from_date::date);
+
+-- name: PaymentsBetween :many
+-- Payrolls paid, or of a period that ends, in [@from_date, @to_date], or that added up in a window
+-- that reaches it: the closed ones of every legal entity, and the open ones of others than
+-- @legal_entity_id. The rules only of one that added up.
+SELECT p.id, d.number, d.version, d.legal_entity_id, d.status, p.period_end, p.pay_date,
+       (CASE WHEN p.adds_up_to IS NOT NULL THEN p.policy END)::jsonb AS policy
+FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+WHERE p.id <> @payroll_id AND p.computed_at IS NOT NULL
+  AND (d.status = 'posted' OR d.status <> 'cancelled' AND d.legal_entity_id <> @legal_entity_id)
+  AND (p.adds_up_to >= @from_date::date AND p.period_start <= @to_date::date OR p.pay_date BETWEEN @from_date AND @to_date OR p.period_end BETWEEN @from_date AND @to_date)
+  AND EXISTS (SELECT 1 FROM hrm.payroll_lines l WHERE l.payroll_id = p.id AND l.employee_id = ANY(@ids::bigint[]))
+ORDER BY p.pay_date DESC, p.id DESC;
+
+-- name: PayrollPeople :many
+SELECT employee_id FROM hrm.payroll_lines WHERE payroll_id = $1 ORDER BY employee_id;
+
+-- name: PaymentLines :many
+SELECT payroll_id, employee_id, data FROM hrm.payroll_lines WHERE payroll_id = ANY(@payroll_ids::bigint[]) AND employee_id = ANY(@ids::bigint[]);
+
+-- name: AddedUpBy :many
+-- The closed payrolls computed on top of one.
+SELECT d.number FROM hrm.payroll_sources s JOIN hrm.payroll_periods pp ON pp.posted_payroll_id = s.payroll_id JOIN record.documents d ON d.id = s.payroll_id
+WHERE s.doc_type = 'hrm.payroll' AND s.doc_id = $1 ORDER BY d.number;
+
+-- name: OverWithheldChoices :many
+SELECT employee_id, element, data FROM hrm.payroll_over_withheld WHERE payroll_id = $1;
+
+-- name: SaveOverWithheldChoice :exec
+INSERT INTO hrm.payroll_over_withheld (payroll_id, employee_id, element, data, created_by) VALUES (@payroll_id, @employee_id, @element, @data, @created_by)
+ON CONFLICT (payroll_id, employee_id, element) DO UPDATE SET data = excluded.data, created_by = excluded.created_by, created_at = now();

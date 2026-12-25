@@ -27,9 +27,9 @@ const options = (t: TFunction, f: EmployeeFact) =>
         { value: '1', label: t('hrm.fact.yes') },
         { value: '0', label: t('hrm.fact.no') },
       ]
-    : f.options.map((o) => ({ value: o.id, label: o.name }))
+    : f.options.map((o) => ({ value: o.id, label: o.name || t(`hrm.fact.option.${o.id}`, { defaultValue: o.id }) }))
 
-const valueText = (t: TFunction, f: EmployeeFact, v: string) => options(t, f).find((o) => o.value === v)?.label ?? (f.kind === 'number' ? formatDecimal(v, 6) : v)
+const valueText = (t: TFunction, f: EmployeeFact, v: string) => options(t, f).find((o) => o.value === v)?.label ?? (f.kind === 'number' ? formatDecimal(v, 6) : t(`hrm.fact.option.${v}`, { defaultValue: v }))
 
 // The months a statement holds, the last one only when something ends it.
 const months = (s: EmployeeFact['statements'][number]) => {
@@ -90,7 +90,12 @@ function Facts({ employee }: { employee: Employee }) {
       key: 'by',
       header: t('hrm.fact.by'),
       role: 'meta',
-      render: (f) => (f.statements[0] ? t('hrm.fact.by_at', { name: f.statements[0].created_by, at: formatDateTime(f.statements[0].created_at, me.timezone) }) : null),
+      render: (f) => {
+        const s = f.statements[0]
+        if (!s) return null
+        const at = formatDateTime(s.created_at, me.timezone)
+        return s.created_by ? t('hrm.fact.by_at', { name: s.created_by, at }) : at
+      },
     },
   ]
   return (

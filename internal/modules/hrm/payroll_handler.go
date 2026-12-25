@@ -43,6 +43,11 @@ type adjustmentsInput struct {
 	Body PayrollAdjustments
 }
 
+type overWithheldInput struct {
+	ID   int64 `path:"id"`
+	Body OverWithheldChoice
+}
+
 func queued(id int64, err error) (*jobOutput, error) {
 	out := &jobOutput{}
 	out.Body.JobID = id
@@ -89,5 +94,10 @@ func registerPayrollHandlers(api huma.API, s *Service) {
 		Description: "Replaces every adjustment of a draft and queues a computation."},
 		func(ctx context.Context, in *adjustmentsInput) (*jobOutput, error) {
 			return queued(s.SavePayrollAdjustments(ctx, in.ID, in.Body))
+		})
+	huma.Register(api, huma.Operation{OperationID: "settle-over-withheld", Method: http.MethodPut, Path: "/hrm/payrolls/{id}/over-withheld", DefaultStatus: http.StatusAccepted,
+		Description: "Chooses what becomes of what was withheld from one employee beyond what is due, and queues a computation."},
+		func(ctx context.Context, in *overWithheldInput) (*jobOutput, error) {
+			return queued(s.SettleOverWithheld(ctx, in.ID, in.Body))
 		})
 }

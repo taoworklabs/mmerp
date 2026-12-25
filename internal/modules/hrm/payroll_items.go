@@ -22,6 +22,12 @@ type payrollLine struct {
 	Result vn.PayResult `json:"result"`
 	// Why each element is what it is; none on a line from before it was kept.
 	Why []decision `json:"why,omitempty"`
+	// Where the windows stand that its rules add payments up in: what later payrolls read.
+	Running []pay.Running `json:"running,omitempty"`
+	// The closed payrolls of such a window that kept nothing to add, by window.
+	Unadded map[string][]string `json:"unadded,omitempty"`
+	// What was paid before, as far as a rule may ask it.
+	Earlier map[string]string `json:"earlier,omitempty"`
 }
 
 // decodeLine reads a stored line of any format.

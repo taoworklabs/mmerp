@@ -43,6 +43,14 @@ func (r Resolved) asks(fact string) bool {
 	})
 }
 
+// Adds tells whether an element adds payments up in a pool: what it kept of one then says whether
+// that one belonged to it.
+func (r Resolved) Adds(element, pool string) bool {
+	return slices.ContainsFunc(r.Elements, func(e Element) bool {
+		return e.ID == element && slices.ContainsFunc(e.Who, func(w Rule) bool { return w.Accumulate != nil && w.Accumulate.Pool == pool })
+	})
+}
+
 // Owner is whose a fact is, by ID; one no bundle declares is what a legal entity answered.
 func (r Resolved) Owner(fact string) FactOwner {
 	for _, f := range slices.Concat(common, r.Facts) {

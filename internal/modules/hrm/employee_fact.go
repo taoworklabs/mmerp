@@ -1,14 +1,19 @@
 package hrm
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
+	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/taoworklabs/mmerp/internal/core/audit"
+	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
@@ -24,7 +29,9 @@ const factAAD = "hrm.employee_facts.data"
 var stated = []string{"insured_elsewhere"}
 
 // stateable tells a fact an employee states from one read elsewhere.
-func stateable(fact string) bool { return strings.Contains(fact, ".") || slices.Contains(stated, fact) }
+func stateable(fact string) bool {
+	return strings.Contains(fact, ".") || slices.Contains(stated, fact) || slices.Contains(placeKeys, fact)
+}
 
 // employeeFact is a statement as stored.
 type employeeFact struct {
@@ -35,10 +42,7 @@ type employeeFact struct {
 // statedFacts are what the newest bundle has an employee state, so it can be entered before the
 // bundle is in force: its own facts of a person or an employment, and those named above.
 func (r policyRules) statedFacts() []pay.Fact {
-	b := r.bundle
-	if r.update != nil {
-		b = *r.update
-	}
+	b := r.newest()
 	var out []pay.Fact
 	for _, f := range b.Facts {
 		f, _ := b.Fact(f.ID)
@@ -47,6 +51,75 @@ func (r policyRules) statedFacts() []pay.Fact {
 		}
 	}
 	return out
+}
+
+func (r policyRules) newest() pay.Bundle {
+	if r.update != nil {
+		return *r.update
+	}
+	return r.bundle
+}
+
+// anotherEntity stands for a legal entity the actor may not see employs the person.
+const anotherEntity = "another"
+
+var placeKeys = []string{personalPlace, dependentsPlace}
+
+// placeFacts are where a person's deductions may be registered: with a legal entity that employs or
+// employed them, as far as the actor may know, or a payer that is not here. None while the newest
+// rules take deductions payment by payment.
+func (s *Service) placeFacts(ctx context.Context, r policyRules, employee, unit int64) ([]pay.Fact, map[string]string, error) {
+	taken := map[string]bool{}
+	for _, e := range r.newest().Elements {
+		for _, w := range e.Who {
+			base := e.Base
+			if w.Base != nil {
+				base = *w.Base
+			}
+			for _, a := range base.Allowances {
+				taken[placeOf[a.Per]] = taken[placeOf[a.Per]] || w.Accumulate != nil
+			}
+		}
+	}
+	if !taken[personalPlace] && !taken[dependentsPlace] {
+		return nil, nil, nil
+	}
+	le, err := s.d.IAM.LegalEntityOf(ctx, unit)
+	if err != nil {
+		return nil, nil, err
+	}
+	names := map[string]string{}
+	own, err := store.OrgUnitNames.Run(ctx, []int64{le})
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, o := range own {
+		names[strconv.FormatInt(o.ID, 10)] = o.Name
+	}
+	rows, err := store.PersonLegalEntities.Run(ctx, employee)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, o := range rows {
+		if ok, err := s.d.Record.Can(ctx, employeeType, o.Profile, record.View); err != nil {
+			return nil, nil, err
+		} else if !ok {
+			continue
+		}
+		names[strconv.FormatInt(o.ID, 10)] = o.Name
+	}
+	options := []pay.Choice{}
+	for _, id := range slices.Sorted(maps.Keys(names)) {
+		options = append(options, pay.Choice{ID: id})
+	}
+	options = append(options, pay.Choice{ID: external})
+	var out []pay.Fact
+	for _, key := range placeKeys {
+		if taken[key] {
+			out = append(out, pay.Fact{ID: key, Kind: pay.ChoiceFact, Owner: pay.OfPerson, Options: options})
+		}
+	}
+	return out, names, nil
 }
 
 // EmployeeFacts lists what the policy has an employee state for insurance and tax, with every
@@ -83,7 +156,40 @@ func (s *Service) EmployeeFacts(ctx context.Context, employeeID int64) (Employee
 		if err != nil {
 			return err
 		}
-		for _, f := range r.statedFacts() {
+		places, entities, err := s.placeFacts(ctx, r, employeeID, e.OrgUnitID)
+		if err != nil {
+			return err
+		}
+		theirs, veiled := map[int64]bool{}, map[int64]bool{} // by profile, by statement
+		if len(places) > 0 {
+			said, err := store.PersonFacts.Run(ctx, store.PersonFactsParams{EmployeeID: employeeID, Keys: placeKeys})
+			if err != nil {
+				return err
+			}
+			rows = slices.DeleteFunc(rows, func(f store.EmployeeFactsRow) bool { return slices.Contains(placeKeys, f.Key) })
+			for _, f := range said {
+				rows = append(rows, store.EmployeeFactsRow{ID: f.ID, Key: f.Key, Data: f.Data, FromDate: f.FromDate, CreatedAt: f.CreatedAt, CreatedBy: f.CreatedBy})
+				if f.EmployeeID == employeeID {
+					continue
+				}
+				mine, seen := theirs[f.EmployeeID]
+				if !seen {
+					err := s.dependentAccess(ctx, f.EmployeeID, PermView)
+					if e, ok := errors.AsType[*platform.Error](err); err != nil && (!ok || e.Status == http.StatusInternalServerError) {
+						return err
+					}
+					mine = err == nil
+					theirs[f.EmployeeID] = mine
+					if err := s.d.Audit.RecordFor(ctx, "hrm.employee_facts_viewed", audit.Ref{Type: employeeType, ID: f.EmployeeID}, nil); err != nil {
+						return err
+					}
+				}
+				if !mine {
+					veiled[f.ID] = true
+				}
+			}
+		}
+		for _, f := range slices.Concat(r.statedFacts(), places) {
 			view := EmployeeFact{Key: f.ID, Name: platform.Optional(nameIn(f.Names, loc)), Kind: string(f.Kind), Options: []FactOption{},
 				Unstated: platform.Optional(f.Unstated), Trial: platform.Optional(f.Trial), Statements: []FactStatement{}}
 			if f.Flag() {
@@ -93,7 +199,7 @@ func (s *Service) EmployeeFacts(ctx context.Context, employeeID int64) (Employee
 				view.Lasts = new(string(f.Lasts.Every))
 			}
 			for _, o := range f.Options {
-				view.Options = append(view.Options, FactOption{ID: o.ID, Name: nameIn(o.Names, loc)})
+				view.Options = append(view.Options, FactOption{ID: o.ID, Name: cmp.Or(nameIn(o.Names, loc), entities[o.ID])})
 			}
 			for _, row := range rows {
 				if row.Key != f.ID {
@@ -103,10 +209,19 @@ func (s *Service) EmployeeFacts(ctx context.Context, employeeID int64) (Employee
 				if err != nil {
 					return err
 				}
+				outdated := !f.Standing(v.Statement)
+				if slices.Contains(placeKeys, f.ID) {
+					if !f.Allows(v.Value) {
+						v.Value, outdated = anotherEntity, false
+					}
+					if veiled[row.ID] {
+						v.Note, row.CreatedBy = "", ""
+					}
+				}
 				from := *platform.DatePtr(row.FromDate)
 				until := f.Until(from)
 				view.Statements = append(view.Statements, FactStatement{Value: v.Value, From: from, Until: platform.Optional(until), Note: platform.Optional(v.Note),
-					Outdated: !f.Standing(v.Statement), Expired: until != "" && until < *platform.DatePtr(today), CreatedBy: row.CreatedBy, CreatedAt: *platform.Instant(row.CreatedAt)})
+					Outdated: outdated, Expired: until != "" && until < *platform.DatePtr(today), CreatedBy: row.CreatedBy, CreatedAt: *platform.Instant(row.CreatedAt)})
 				view.Last = new(max(row.ID, deref(view.Last)))
 			}
 			out.Facts = append(out.Facts, view)
@@ -156,6 +271,10 @@ func (s *Service) StateEmployeeFact(ctx context.Context, employeeID int64, in Em
 		if err := sharePayrollLock(ctx, le); err != nil {
 			return err
 		}
+		// Where deductions are registered is of the person, whichever profile it is written on.
+		if err := store.LockPersonProfiles.Run(ctx, []int64{employeeID}); err != nil {
+			return err
+		}
 		if _, err := store.LockEmployee.Run(ctx, employeeID); err != nil {
 			return err
 		}
@@ -163,7 +282,11 @@ func (s *Service) StateEmployeeFact(ctx context.Context, employeeID int64, in Em
 		if err != nil {
 			return err
 		}
-		facts := r.statedFacts()
+		places, _, err := s.placeFacts(ctx, r, employeeID, e.OrgUnitID)
+		if err != nil {
+			return err
+		}
+		facts := slices.Concat(r.statedFacts(), places)
 		i := slices.IndexFunc(facts, func(f pay.Fact) bool { return f.ID == in.Key })
 		if i < 0 {
 			return platform.ErrNotFound
@@ -181,6 +304,16 @@ func (s *Service) StateEmployeeFact(ctx context.Context, employeeID int64, in Em
 		rows, err := store.EmployeeFacts.Run(ctx, employeeID)
 		if err != nil {
 			return err
+		}
+		if slices.Contains(placeKeys, in.Key) {
+			said, err := store.PersonFacts.Run(ctx, store.PersonFactsParams{EmployeeID: employeeID, Keys: placeKeys})
+			if err != nil {
+				return err
+			}
+			rows = rows[:0]
+			for _, f := range said {
+				rows = append(rows, store.EmployeeFactsRow{ID: f.ID, Key: f.Key})
+			}
 		}
 		var last int64
 		for _, row := range rows {
@@ -267,7 +400,7 @@ type EmployeeFact struct {
 
 type FactOption struct {
 	ID   string `json:"id"`
-	Name string `json:"name"`
+	Name string `json:"name" doc:"Empty for one the app names"`
 }
 
 type FactStatement struct {
@@ -277,7 +410,7 @@ type FactStatement struct {
 	Note      *string `json:"note"`
 	Outdated  bool    `json:"outdated" doc:"The policy has come to ask otherwise: it has to be stated again"`
 	Expired   bool    `json:"expired" doc:"Its last day is past"`
-	CreatedBy string  `json:"created_by"`
+	CreatedBy string  `json:"created_by" doc:"Empty when stated on a profile the actor may not read"`
 	CreatedAt string  `json:"created_at" format:"date-time"`
 }
 
