@@ -11,6 +11,51 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addedUpBy = `-- name: AddedUpBy :many
+SELECT d.number FROM hrm.payroll_sources s JOIN hrm.payroll_periods pp ON pp.posted_payroll_id = s.payroll_id JOIN record.documents d ON d.id = s.payroll_id
+WHERE s.doc_type = 'hrm.payroll' AND s.doc_id = $1 ORDER BY d.number
+`
+
+// The closed payrolls computed on top of one.
+func (q *Queries) AddedUpBy(ctx context.Context, docID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, addedUpBy, docID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var number string
+		if err := rows.Scan(&number); err != nil {
+			return nil, err
+		}
+		items = append(items, number)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const addsUpFrom = `-- name: AddsUpFrom :one
+SELECT EXISTS (SELECT 1 FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id
+               WHERE pp.legal_entity_id = $1 AND p.adds_up_to >= $2::date)
+`
+
+type AddsUpFromParams struct {
+	LegalEntityID int64
+	FromDate      pgtype.Date
+}
+
+// Whether a closed payroll of the legal entity added payments up in a window that ends on or after
+// a day.
+func (q *Queries) AddsUpFrom(ctx context.Context, arg AddsUpFromParams) (bool, error) {
+	row := q.db.QueryRow(ctx, addsUpFrom, arg.LegalEntityID, arg.FromDate)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const clearPayrollComputed = `-- name: ClearPayrollComputed :exec
 UPDATE hrm.payrolls SET computed_at = NULL WHERE id = $1
 `
@@ -222,7 +267,7 @@ func (q *Queries) EnsurePayrollPeriod(ctx context.Context, arg EnsurePayrollPeri
 }
 
 const getPayroll = `-- name: GetPayroll :one
-SELECT p.id, p.period_start, p.period_end, p.computed_at, p.inputs_hash, p.policy, p.pay_date, p.headcount, d.legal_entity_id, u.name AS legal_entity_name
+SELECT p.id, p.period_start, p.period_end, p.computed_at, p.inputs_hash, p.policy, p.pay_date, p.headcount, p.adds_up_to, d.legal_entity_id, u.name AS legal_entity_name
 FROM hrm.payrolls p
 JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id
@@ -238,6 +283,7 @@ type GetPayrollRow struct {
 	Policy          []byte
 	PayDate         pgtype.Date
 	Headcount       []byte
+	AddsUpTo        pgtype.Date
 	LegalEntityID   int64
 	LegalEntityName string
 }
@@ -254,6 +300,7 @@ func (q *Queries) GetPayroll(ctx context.Context, id int64) (GetPayrollRow, erro
 		&i.Policy,
 		&i.PayDate,
 		&i.Headcount,
+		&i.AddsUpTo,
 		&i.LegalEntityID,
 		&i.LegalEntityName,
 	)
@@ -425,6 +472,36 @@ func (q *Queries) OrgUnitParents(ctx context.Context, legalEntityID pgtype.Int8)
 	return items, nil
 }
 
+const overWithheldChoices = `-- name: OverWithheldChoices :many
+SELECT employee_id, element, data FROM hrm.payroll_over_withheld WHERE payroll_id = $1
+`
+
+type OverWithheldChoicesRow struct {
+	EmployeeID int64
+	Element    string
+	Data       []byte
+}
+
+func (q *Queries) OverWithheldChoices(ctx context.Context, payrollID int64) ([]OverWithheldChoicesRow, error) {
+	rows, err := q.db.Query(ctx, overWithheldChoices, payrollID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OverWithheldChoicesRow
+	for rows.Next() {
+		var i OverWithheldChoicesRow
+		if err := rows.Scan(&i.EmployeeID, &i.Element, &i.Data); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const paidSameMonth = `-- name: PaidSameMonth :many
 SELECT p.id, d.number, p.period_start FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
 WHERE d.legal_entity_id = $1 AND d.status <> 'cancelled' AND p.period_start <> $2
@@ -455,6 +532,109 @@ func (q *Queries) PaidSameMonth(ctx context.Context, arg PaidSameMonthParams) ([
 	for rows.Next() {
 		var i PaidSameMonthRow
 		if err := rows.Scan(&i.ID, &i.Number, &i.PeriodStart); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const paymentLines = `-- name: PaymentLines :many
+SELECT payroll_id, employee_id, data FROM hrm.payroll_lines WHERE payroll_id = ANY($1::bigint[]) AND employee_id = ANY($2::bigint[])
+`
+
+type PaymentLinesParams struct {
+	PayrollIds []int64
+	Ids        []int64
+}
+
+type PaymentLinesRow struct {
+	PayrollID  int64
+	EmployeeID int64
+	Data       []byte
+}
+
+func (q *Queries) PaymentLines(ctx context.Context, arg PaymentLinesParams) ([]PaymentLinesRow, error) {
+	rows, err := q.db.Query(ctx, paymentLines, arg.PayrollIds, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PaymentLinesRow
+	for rows.Next() {
+		var i PaymentLinesRow
+		if err := rows.Scan(&i.PayrollID, &i.EmployeeID, &i.Data); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const paymentsBetween = `-- name: PaymentsBetween :many
+SELECT p.id, d.number, d.version, d.legal_entity_id, d.status, p.period_end, p.pay_date,
+       (CASE WHEN p.adds_up_to IS NOT NULL THEN p.policy END)::jsonb AS policy
+FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+WHERE p.id <> $1 AND p.computed_at IS NOT NULL
+  AND (d.status = 'posted' OR d.status <> 'cancelled' AND d.legal_entity_id <> $2)
+  AND (p.adds_up_to >= $3::date AND p.period_start <= $4::date OR p.pay_date BETWEEN $3 AND $4 OR p.period_end BETWEEN $3 AND $4)
+  AND EXISTS (SELECT 1 FROM hrm.payroll_lines l WHERE l.payroll_id = p.id AND l.employee_id = ANY($5::bigint[]))
+ORDER BY p.pay_date DESC, p.id DESC
+`
+
+type PaymentsBetweenParams struct {
+	PayrollID     int64
+	LegalEntityID int64
+	FromDate      pgtype.Date
+	ToDate        pgtype.Date
+	Ids           []int64
+}
+
+type PaymentsBetweenRow struct {
+	ID            int64
+	Number        string
+	Version       int32
+	LegalEntityID int64
+	Status        string
+	PeriodEnd     pgtype.Date
+	PayDate       pgtype.Date
+	Policy        []byte
+}
+
+// Payrolls paid, or of a period that ends, in [@from_date, @to_date], or that added up in a window
+// that reaches it: the closed ones of every legal entity, and the open ones of others than
+// @legal_entity_id. The rules only of one that added up.
+func (q *Queries) PaymentsBetween(ctx context.Context, arg PaymentsBetweenParams) ([]PaymentsBetweenRow, error) {
+	rows, err := q.db.Query(ctx, paymentsBetween,
+		arg.PayrollID,
+		arg.LegalEntityID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.Ids,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PaymentsBetweenRow
+	for rows.Next() {
+		var i PaymentsBetweenRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.Version,
+			&i.LegalEntityID,
+			&i.Status,
+			&i.PeriodEnd,
+			&i.PayDate,
+			&i.Policy,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1009,6 +1189,30 @@ func (q *Queries) PayrollOvertime(ctx context.Context, arg PayrollOvertimeParams
 	return items, nil
 }
 
+const payrollPeople = `-- name: PayrollPeople :many
+SELECT employee_id FROM hrm.payroll_lines WHERE payroll_id = $1 ORDER BY employee_id
+`
+
+func (q *Queries) PayrollPeople(ctx context.Context, payrollID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, payrollPeople, payrollID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var employee_id int64
+		if err := rows.Scan(&employee_id); err != nil {
+			return nil, err
+		}
+		items = append(items, employee_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const payrollProfiles = `-- name: PayrollProfiles :many
 WITH RECURSIVE own (employee_id, id, depth) AS (
     SELECT e.id, e.id, 0 FROM hrm.employees e WHERE e.id = ANY($1::bigint[])
@@ -1232,14 +1436,74 @@ func (q *Queries) PostedTimesheetUnits(ctx context.Context, periodStart pgtype.D
 	return items, nil
 }
 
+const profilesOf = `-- name: ProfilesOf :many
+WITH RECURSIVE own (person, id, depth) AS (
+    SELECT e.id, e.id, 0 FROM hrm.employees e WHERE e.id = ANY($1::bigint[])
+    UNION ALL
+    SELECT o.person, n.id, o.depth + 1 FROM own o JOIN hrm.employees n ON n.previous_id = o.id
+)
+SELECT person::bigint AS person, id::bigint AS profile FROM own ORDER BY person, depth
+`
+
+type ProfilesOfRow struct {
+	Person  int64
+	Profile int64
+}
+
+// Every profile of each person, by the first of them, in the order they were hired.
+func (q *Queries) ProfilesOf(ctx context.Context, people []int64) ([]ProfilesOfRow, error) {
+	rows, err := q.db.Query(ctx, profilesOf, people)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProfilesOfRow
+	for rows.Next() {
+		var i ProfilesOfRow
+		if err := rows.Scan(&i.Person, &i.Profile); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const saveOverWithheldChoice = `-- name: SaveOverWithheldChoice :exec
+INSERT INTO hrm.payroll_over_withheld (payroll_id, employee_id, element, data, created_by) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (payroll_id, employee_id, element) DO UPDATE SET data = excluded.data, created_by = excluded.created_by, created_at = now()
+`
+
+type SaveOverWithheldChoiceParams struct {
+	PayrollID  int64
+	EmployeeID int64
+	Element    string
+	Data       []byte
+	CreatedBy  int64
+}
+
+func (q *Queries) SaveOverWithheldChoice(ctx context.Context, arg SaveOverWithheldChoiceParams) error {
+	_, err := q.db.Exec(ctx, saveOverWithheldChoice,
+		arg.PayrollID,
+		arg.EmployeeID,
+		arg.Element,
+		arg.Data,
+		arg.CreatedBy,
+	)
+	return err
+}
+
 const savePayrollResult = `-- name: SavePayrollResult :exec
-UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = $1, policy = $2, headcount = $3 WHERE id = $4
+UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = $1, policy = $2, headcount = $3, adds_up_to = $4 WHERE id = $5
 `
 
 type SavePayrollResultParams struct {
 	InputsHash []byte
 	Policy     []byte
 	Headcount  []byte
+	AddsUpTo   pgtype.Date
 	ID         int64
 }
 
@@ -1248,6 +1512,7 @@ func (q *Queries) SavePayrollResult(ctx context.Context, arg SavePayrollResultPa
 		arg.InputsHash,
 		arg.Policy,
 		arg.Headcount,
+		arg.AddsUpTo,
 		arg.ID,
 	)
 	return err

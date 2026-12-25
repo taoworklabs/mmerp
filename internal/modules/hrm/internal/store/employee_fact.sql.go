@@ -67,6 +67,108 @@ func (q *Queries) LastClosedDay(ctx context.Context, legalEntityID int64) (pgtyp
 	return column_1, err
 }
 
+const personFacts = `-- name: PersonFacts :many
+WITH RECURSIVE up (id, previous_id) AS (
+    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = $2
+    UNION ALL
+    SELECT e.id, e.previous_id FROM up u JOIN hrm.employees e ON e.id = u.previous_id
+), own (id) AS (
+    SELECT up.id FROM up
+    UNION
+    SELECT n.id FROM own o JOIN hrm.employees n ON n.previous_id = o.id
+)
+SELECT f.id, f.employee_id, f.key, f.data, f.from_date, f.created_at, u.name AS created_by
+FROM hrm.employee_facts f JOIN iam.users u ON u.id = f.created_by
+WHERE f.employee_id IN (SELECT own.id FROM own) AND f.key = ANY($1::text[]) ORDER BY f.key, f.from_date DESC, f.id DESC
+`
+
+type PersonFactsParams struct {
+	Keys       []string
+	EmployeeID int64
+}
+
+type PersonFactsRow struct {
+	ID         int64
+	EmployeeID int64
+	Key        string
+	Data       []byte
+	FromDate   pgtype.Date
+	CreatedAt  pgtype.Timestamptz
+	CreatedBy  string
+}
+
+// What was stated of the person an employee is, whichever profile it was written on, the statement
+// that holds first.
+func (q *Queries) PersonFacts(ctx context.Context, arg PersonFactsParams) ([]PersonFactsRow, error) {
+	rows, err := q.db.Query(ctx, personFacts, arg.Keys, arg.EmployeeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PersonFactsRow
+	for rows.Next() {
+		var i PersonFactsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EmployeeID,
+			&i.Key,
+			&i.Data,
+			&i.FromDate,
+			&i.CreatedAt,
+			&i.CreatedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const personLegalEntities = `-- name: PersonLegalEntities :many
+WITH RECURSIVE up (id, previous_id) AS (
+    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = $1
+    UNION ALL
+    SELECT e.id, e.previous_id FROM up u JOIN hrm.employees e ON e.id = u.previous_id
+), own (id) AS (
+    SELECT up.id FROM up
+    UNION
+    SELECT n.id FROM own o JOIN hrm.employees n ON n.previous_id = o.id
+)
+SELECT DISTINCT own.id AS profile, o.id, o.name FROM own JOIN hrm.contracts c ON c.employee_id = own.id JOIN record.documents d ON d.id = c.id
+  JOIN iam.org_units o ON o.id = d.legal_entity_id
+WHERE d.status = 'posted' ORDER BY own.id, o.id
+`
+
+type PersonLegalEntitiesRow struct {
+	Profile int64
+	ID      int64
+	Name    string
+}
+
+// The legal entities a person has been employed by, and under which profile.
+func (q *Queries) PersonLegalEntities(ctx context.Context, employeeID int64) ([]PersonLegalEntitiesRow, error) {
+	rows, err := q.db.Query(ctx, personLegalEntities, employeeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PersonLegalEntitiesRow
+	for rows.Next() {
+		var i PersonLegalEntitiesRow
+		if err := rows.Scan(&i.Profile, &i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const saveEmployeeFact = `-- name: SaveEmployeeFact :one
 INSERT INTO hrm.employee_facts (employee_id, key, data, from_date, created_by)
 VALUES ($1, $2, $3, $4, $5) RETURNING id

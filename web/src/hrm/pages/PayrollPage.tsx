@@ -16,6 +16,7 @@ import { icon } from '@/shared/ui/theme'
 import { AdjustmentsSection } from '../components/AdjustmentsSection'
 import { EntityStanding } from '../components/EntityStanding'
 import { OpenItems } from '../components/OpenItems'
+import { OverWithheld } from '../components/OverWithheld'
 import { PayDateModal } from '../components/PayDateModal'
 import { loaded } from '@/shared/ui/loaded'
 import { ModalFooter } from '@/shared/ui/ModalFooter'
@@ -75,7 +76,7 @@ export function PayrollPage() {
       printLabel={t('hrm.payroll.print_payslips')}
       printKind={payslipTemplate}
       facts={p.computed_at ? totals(p) : []}
-      notice={<PayrollState payroll={p} computing={computing} failed={status.data?.state === 'failed' ? jobError(t, status.data) : status.isError ? errorText(t, status.error) : null} />}
+      notice={<PayrollState payroll={p} computing={computing} onQueued={can('adjust') ? follow : undefined} failed={status.data?.state === 'failed' ? jobError(t, status.data) : status.isError ? errorText(t, status.error) : null} />}
       tabs={[
         {
           value: 'lines',
@@ -174,10 +175,12 @@ function ComputeButton({ payroll, busy, onQueued, onError }: { payroll: Payroll;
   )
 }
 
-// PayrollState says where the computation is: running, failed, not done, out of date, or
-// done with overtime past the tax-free limits.
-function PayrollState({ payroll: p, computing, failed }: { payroll: Payroll; computing: boolean; failed: string | null }) {
+// PayrollState says where the computation is: running, failed, not done or out of date, and what is
+// left to settle or check in its amounts.
+function PayrollState({ payroll: p, computing, failed, onQueued }: { payroll: Payroll; computing: boolean; failed: string | null; onQueued?: (job: number) => void }) {
   const { t } = useTranslation()
+  const [error, setError] = useState<string | null>(null)
+  const savedFirst = useSavedFirst(setError)
   const canPolicy = useCan(['hrm.policy.edit', 'hrm.policy.approve'])
   if (computing)
     return (
@@ -221,6 +224,16 @@ function PayrollState({ payroll: p, computing, failed }: { payroll: Payroll; com
       ))}
       {p.legal_entity && <EntityStanding payroll={p} standing={p.legal_entity} link={canPolicy} />}
       <OpenItems items={p.open_items} />
+      {(p.unadded ?? []).length > 0 && (
+        <Notice tone="warning" title={t('hrm.payroll.unadded')}>
+          {t('hrm.payroll.unadded_hint')}
+          {p.unadded?.map((u) => (
+            <div key={u.employee_id}>{t('hrm.payroll.unadded_item', { who: `${u.employee_code} · ${u.employee_name}`, payrolls: u.payrolls.join(', ') })}</div>
+          ))}
+        </Notice>
+      )}
+      {error && <Notice tone="danger">{error}</Notice>}
+      <OverWithheld payroll={p} savedFirst={savedFirst} onQueued={onQueued} />
       {p.paid_same_month.length > 0 && (
         <Notice tone="warning" title={t('hrm.payroll.paid_same_month', { month: formatMonth(p.pay_date.slice(0, 7)) })}>
           {t('hrm.payroll.paid_same_month_hint', { payrolls: p.paid_same_month.map((o) => `${o.number} (${formatMonth(o.period_start.slice(0, 7))})`).join(', ') })}

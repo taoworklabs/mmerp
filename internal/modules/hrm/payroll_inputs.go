@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"time"
@@ -203,6 +204,8 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 	if err != nil {
 		return b, err
 	}
+	// Rules that add payments up go by where the deductions are registered instead.
+	_, registered := deductionWindow(b.policy.Open())
 	balances, err := store.PayrollLeaveBalances.Run(ctx, store.PayrollLeaveBalancesParams{Ids: ids, Year: int32(start.Year())})
 	if err != nil {
 		return b, err
@@ -219,7 +222,7 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 				e.StatedOnPayDate = append(e.StatedOnPayDate, f.ID)
 			}
 		}
-		e.DeductedAtPrevious = slices.Contains(deducted, e.ID)
+		e.DeductedAtPrevious = !registered && slices.Contains(deducted, e.ID)
 		if e.Leave != nil && *e.Leave <= pe {
 			for _, bal := range balances {
 				if bal.EmployeeID == e.ID {
@@ -299,6 +302,30 @@ func missingTimesheets(ctx context.Context, units []int64, start pgtype.Date) er
 
 func pgDate(t time.Time) pgtype.Date { return pgtype.Date{Time: t, Valid: true} }
 
+// dependentsIn counts the dependents each employee deducts in a month. Whoever is in it had theirs
+// opened, a read of sensitive data like any other, for the caller to audit.
+func dependentsIn(ctx context.Context, ids []int64, month string) (map[int64]int, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	deps, err := store.PayrollDependents.Run(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64]int{}
+	for _, d := range deps {
+		out[d.EmployeeID] += 0
+		dep, err := openDependent(ctx, d.Data)
+		if err != nil {
+			return nil, err
+		}
+		if dep.DeductionFrom != nil && *dep.DeductionFrom <= month && (dep.DeductionTo == nil || month <= *dep.DeductionTo) {
+			out[d.EmployeeID]++
+		}
+	}
+	return out, nil
+}
+
 // payInputs decrypts what the basis cannot hold (contract terms, dependents, adjustments)
 // and builds each employee's input, in the basis's employee order, with the last day each was under
 // the kind of contract the month goes by. Each contract whose terms are read is audited.
@@ -325,27 +352,14 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		}
 	}
 
-	deps, err := store.PayrollDependents.Run(ctx, ids)
+	// Dependents are deducted from the income of the month it is paid in.
+	dependents, err := dependentsIn(ctx, ids, b.paid[:7])
 	if err != nil {
 		return nil, nil, err
 	}
-	// Dependents are deducted from the income of the month it is paid in.
-	month := b.paid[:7]
-	dependents := map[int64]int{}
-	for _, d := range deps {
-		// Opening them is a read of sensitive data like any other, audited once per employee.
-		if _, seen := dependents[d.EmployeeID]; !seen {
-			dependents[d.EmployeeID] = 0
-			if err := s.d.Audit.RecordFor(ctx, "hrm.dependents_viewed", audit.Ref{Type: employeeType, ID: d.EmployeeID}, nil); err != nil {
-				return nil, nil, err
-			}
-		}
-		dep, err := openDependent(ctx, d.Data)
-		if err != nil {
+	for _, id := range slices.Sorted(maps.Keys(dependents)) {
+		if err := s.d.Audit.RecordFor(ctx, "hrm.dependents_viewed", audit.Ref{Type: employeeType, ID: id}, nil); err != nil {
 			return nil, nil, err
-		}
-		if dep.DeductionFrom != nil && *dep.DeductionFrom <= month && (dep.DeductionTo == nil || month <= *dep.DeductionTo) {
-			dependents[d.EmployeeID]++
 		}
 	}
 	adjustments, err := s.adjustments(ctx, payrollID)

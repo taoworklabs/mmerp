@@ -50,6 +50,10 @@ type Result struct {
 	Amount     decimal.Decimal
 	Allowances []int64
 	Base       decimal.Decimal
+	// Taken and Given are this payment's part of them: the allowances by the fact each is per. Over
+	// the payments of a window they add up to the whole.
+	Taken map[string]int64
+	Given decimal.Decimal
 	// What each side pays, below zero when too much withheld earlier is handed back.
 	Employee int64
 	Employer int64
@@ -60,8 +64,88 @@ type Result struct {
 // Compute works out every element of every case, as [case][element]. Contributions come first,
 // then taxes; within a class elements keep the bundle's order and never read each other. In
 // line mode every share is rounded on its own; in total mode it is rounded once over all
-// cases and allocated back, so the cases and their order are part of the input.
+// cases and allocated back, so the cases and their order are part of the input. Payments of one
+// account are computed one after another, by their number, each round with its own total.
 func (p *Policy) Compute(mode platform.Rounding, cases []Case) ([][]Result, error) {
+	turns := inTurn(cases)
+	if len(turns) < 2 {
+		return p.compute(mode, cases)
+	}
+	out := make([][]Result, len(cases))
+	for n, turn := range turns {
+		now := make([]Case, len(turn))
+		for j, i := range turn {
+			if now[j] = cases[i]; n == 0 {
+				continue
+			}
+			b := *cases[i].Before
+			b.Prior = slices.Clone(b.Prior)
+			for k, done := range out {
+				if done == nil || cases[k].Before == nil || cases[k].Before.Account != b.Account {
+					continue
+				}
+				for _, r := range done {
+					if r.Running != nil {
+						b.Prior = append(b.Prior, r.Running.Kept)
+					}
+				}
+			}
+			now[j].Before = &b
+		}
+		res, err := p.compute(mode, now)
+		if err != nil {
+			if c, ok := errors.AsType[*CaseError](err); ok {
+				c.Case = turn[c.Case]
+			}
+			return nil, err
+		}
+		for j, i := range turn {
+			out[i] = res[j]
+		}
+	}
+	return out, nil
+}
+
+// inTurn splits cases into rounds: those of one account in the order of their numbers. Two under one
+// number stay together, for the elements to refuse.
+func inTurn(cases []Case) [][]int {
+	seqs := map[Account][]int{}
+	for _, c := range cases {
+		if c.Before != nil && !slices.Contains(seqs[c.Before.Account], c.Before.Seq) {
+			seqs[c.Before.Account] = append(seqs[c.Before.Account], c.Before.Seq)
+		}
+	}
+	var out [][]int
+	for i, c := range cases {
+		turn := 0
+		if c.Before != nil {
+			for _, seq := range seqs[c.Before.Account] {
+				if seq < c.Before.Seq {
+					turn++
+				}
+			}
+		}
+		for len(out) <= turn {
+			out = append(out, nil)
+		}
+		out[turn] = append(out[turn], i)
+	}
+	return out
+}
+
+// CaseError tells which case kept the rest from being computed.
+type CaseError struct {
+	Case    int
+	Element string
+	Err     error
+}
+
+func (e *CaseError) Error() string {
+	return fmt.Sprintf("pay: case %d, %s: %v", e.Case, e.Element, e.Err)
+}
+func (e *CaseError) Unwrap() error { return e.Err }
+
+func (p *Policy) compute(mode platform.Rounding, cases []Case) ([][]Result, error) {
 	out := make([][]Result, len(cases))
 	people := make([]asking, len(cases))
 	for i, c := range cases {
@@ -77,13 +161,13 @@ func (p *Policy) Compute(mode platform.Rounding, cases []Case) ([][]Result, erro
 		for i := range people {
 			r, o, err := e.apply(&people[i], out[i])
 			if err != nil {
-				return nil, fmt.Errorf("pay: case %d, %s: %w", i, e.id, err)
+				return nil, &CaseError{Case: i, Element: e.id, Err: err}
 			}
 			if r.Running != nil {
 				// Each would be computed as if the other did not exist.
 				of := inPool{r.Running.Kept.Account, r.Running.Kept.Pool}
 				if running[of] {
-					return nil, fmt.Errorf("pay: case %d: %w", i, &Unsupported{Code: AccumulationOrder, Object: e.id, From: e.on})
+					return nil, &CaseError{Case: i, Element: e.id, Err: &Unsupported{Code: AccumulationOrder, Object: e.id, From: e.on}}
 				}
 				running[of] = true
 			}
@@ -161,7 +245,7 @@ func (e *element) apply(x *asking, done []Result) (Result, owing, error) {
 		if out.held, err = e.before(a, by, x.c.Before); err != nil {
 			return r, owing{}, err
 		}
-		if out.way, err = a.way(e.id, x.c.Before); err != nil {
+		if out.way, out.only, err = a.way(e.id, x.c.Before); err != nil {
 			return r, owing{}, err
 		}
 		amount, off = amount.Add(out.held.Amount), off+out.held.Deducted
@@ -170,6 +254,19 @@ func (e *element) apply(x *asking, done []Result) (Result, owing, error) {
 	}
 	if r.Base, r.Allowances, err = is.base.left(x, amount.Sub(decimal.NewFromInt(off))); err != nil {
 		return r, owing{}, err
+	}
+	r.Given = r.Base.Sub(out.held.Given)
+	if len(is.base.allowances)+len(out.held.Taken) > 0 {
+		r.Taken = map[string]int64{}
+	}
+	for j, a := range is.base.allowances {
+		r.Taken[a.per] += r.Allowances[j]
+	}
+	for per, n := range out.held.Taken {
+		r.Taken[per] -= n
+	}
+	if r.Running != nil {
+		r.Running.Kept.Taken, r.Running.Kept.Given = r.Taken, r.Given
 	}
 	if by.calc != nil {
 		out.Shares = by.calc(r.Base)

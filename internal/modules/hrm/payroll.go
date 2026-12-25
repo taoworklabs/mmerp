@@ -35,6 +35,7 @@ var (
 const (
 	linesAAD       = "hrm.payroll_lines.data"
 	adjustmentsAAD = "hrm.payroll_adjustments.data"
+	overAAD        = "hrm.payroll_over_withheld.data"
 )
 
 // payrollComputeArgs computes a draft payroll at the version it was asked for, as its requester.
@@ -194,13 +195,17 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		if err != nil {
 			return err
 		}
+		entries, addsUpTo, err := s.tellEarlier(ctx, b, ref.ID, in)
+		if err != nil {
+			return err
+		}
 		count, err := tellEmployer(ctx, b, in, last)
 		if err != nil {
 			return err
 		}
 		res, why, err := vn.CalcWhy(b.policy, b.Rounding, in)
 		if err != nil {
-			return err
+			return explain(err, entries)
 		}
 		var cost int64
 		for i := range b.Employees {
@@ -212,8 +217,13 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		if err := store.DeletePayrollLines.Run(ctx, ref.ID); err != nil {
 			return err
 		}
+		lines := make([]payrollLine, len(in))
 		for i, e := range b.Employees {
-			raw, err := json.Marshal(payrollLine{Format: lineFormat, Input: in[i], Result: res[i], Why: decisions(why[i])})
+			lines[i] = payrollLine{Format: lineFormat, Input: in[i], Result: res[i], Why: decisions(why[i]), Running: runnings(why[i])}
+			if entries != nil {
+				lines[i].keep(entries[i])
+			}
+			raw, err := json.Marshal(lines[i])
 			if err != nil {
 				return err
 			}
@@ -223,7 +233,8 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 			}
 		}
 		src := store.InsertPayrollSourcesParams{PayrollID: ref.ID}
-		for _, x := range b.Sources {
+		// Those added up are no source to compare: only what they leave to these lines counts.
+		for _, x := range slices.Concat(b.Sources, used(entries, lines)) {
 			src.DocTypes, src.DocIds, src.Versions = append(src.DocTypes, x.DocType), append(src.DocIds, x.DocID), append(src.Versions, x.Version)
 		}
 		if err := store.DeletePayrollSources.Run(ctx, ref.ID); err != nil {
@@ -243,7 +254,7 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		if err != nil {
 			return err
 		}
-		if err := store.SavePayrollResult.Run(ctx, store.SavePayrollResultParams{ID: ref.ID, InputsHash: hash, Policy: policy, Headcount: count}); err != nil {
+		if err := store.SavePayrollResult.Run(ctx, store.SavePayrollResultParams{ID: ref.ID, InputsHash: hash, Policy: policy, Headcount: count, AddsUpTo: addsUpTo}); err != nil {
 			return err
 		}
 		if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_computed", audit.Ref(ref), map[string]any{"employees": len(b.Employees), "sources": len(b.Sources)}); err != nil {
@@ -265,7 +276,10 @@ func (s *Service) sourcesChanged(ctx context.Context, p store.GetPayrollRow) (bo
 		return false, err
 	}
 	hash, err := b.hash()
-	return !bytes.Equal(hash, p.InputsHash), err
+	if err != nil || !bytes.Equal(hash, p.InputsHash) {
+		return true, err
+	}
+	return ledgerMoved(ctx, b, p.ID)
 }
 
 // payrollBeforeSubmit sends only a payroll computed from its current sources.
@@ -304,7 +318,7 @@ func (s *Service) requireSettled(ctx context.Context, p store.GetPayrollRow) err
 	if err != nil {
 		return err
 	}
-	law := false
+	law, over, unadded := false, false, []string{}
 	for _, r := range rows {
 		l, err := openLine(ctx, r.Data)
 		if err != nil {
@@ -320,9 +334,18 @@ func (s *Service) requireSettled(ctx context.Context, p store.GetPayrollRow) err
 			}
 			law = true
 		}
+		over = over || slices.ContainsFunc(l.Running, func(r pay.Running) bool { return r.Review })
+		for _, numbers := range l.Unadded {
+			unadded = append(unadded, numbers...)
+		}
 	}
-	if law {
+	switch {
+	case law:
 		return ErrPolicyUnsettled
+	case len(unadded) > 0:
+		return ofPayrolls(ErrPaymentNotAdded, unadded)
+	case over:
+		return ErrOverWithheld
 	}
 	return nil
 }
@@ -361,6 +384,13 @@ func (s *Service) payrollTransition(ctx context.Context, d record.Doc, from reco
 		if holder.Int64 != d.ID {
 			return ErrPayrollNotHolding
 		}
+		later, err := store.AddedUpBy.Run(ctx, d.ID)
+		if err != nil {
+			return err
+		}
+		if len(later) > 0 {
+			return ofPayrolls(ErrAddedUp, later)
+		}
 		if err := set(pgtype.Int8{}); err != nil {
 			return err
 		}
@@ -371,6 +401,16 @@ func (s *Service) payrollTransition(ctx context.Context, d record.Doc, from reco
 	}
 	if !p.ComputedAt.Valid {
 		return ErrPayrollNotComputed
+	}
+	if p.AddsUpTo.Valid {
+		// Another legal entity may be closing a payroll of the same people, whose deductions count once.
+		people, err := store.PayrollPeople.Run(ctx, d.ID)
+		if err != nil {
+			return err
+		}
+		if err := store.LockPersonProfiles.Run(ctx, people); err != nil {
+			return err
+		}
 	}
 	if changed, err := s.sourcesChanged(ctx, p); err != nil || changed {
 		return platform.OrErr(err, ErrPayrollSourceChanged)
@@ -754,7 +794,8 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 			LegalEntityName: p.LegalEntityName, PeriodStart: *platform.DatePtr(p.PeriodStart), PeriodEnd: *platform.DatePtr(p.PeriodEnd),
 			PayDate: *platform.DatePtr(p.PayDate), ComputedAt: platform.Instant(p.ComputedAt), PolicyUpdates: []WaitingUpdate{},
 			PaidSameMonth: []OtherPayroll{}, OpenQuestions: []OpenQuestion{}, OpenItems: []OpenItem{}, AllowedActions: actions}
-		if d.Status == record.Draft || d.Status == record.PendingApproval {
+		// Where the rules add them up there is nothing to warn of.
+		if (d.Status == record.Draft || d.Status == record.PendingApproval) && !p.AddsUpTo.Valid {
 			others, err := store.PaidSameMonth.Run(ctx, store.PaidSameMonthParams{LegalEntityID: p.LegalEntityID, PeriodStart: p.PeriodStart, PayDate: p.PayDate})
 			if err != nil {
 				return err
@@ -818,6 +859,12 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 			return err
 		}
 		out.Lines = lines
+		if out.OverWithheld, err = overWithheldOf(ctx, id, why, rows, read); err != nil {
+			return err
+		}
+		if d.Status == record.Draft || d.Status == record.PendingApproval {
+			out.Unadded = unaddedOf(rows, read)
+		}
 		out.Adjustments, err = s.adjustments(ctx, id)
 		return err
 	})

@@ -51,6 +51,11 @@ type Asked struct {
 	Why    *Trace `json:"why,omitempty"` // of a classification
 }
 
+// Asks tells whether a fact was read to get there.
+func (t Trace) Asks(fact string) bool {
+	return slices.ContainsFunc(t.Asked, func(a Asked) bool { return a.What == fact || a.Why != nil && a.Why.Asks(fact) })
+}
+
 // Open lists what has to be settled before the amounts count: facts computed on trial, by ID,
 // and rules the law leaves open, as object/rule.
 func (t Trace) Open(object string) []string {

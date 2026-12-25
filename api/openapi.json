@@ -4991,6 +4991,7 @@
             "type": "string"
           },
           "name": {
+            "description": "Empty for one the app names",
             "type": "string"
           }
         },
@@ -5008,6 +5009,7 @@
             "type": "string"
           },
           "created_by": {
+            "description": "Empty when stated on a profile the actor may not read",
             "type": "string"
           },
           "expired": {
@@ -10940,6 +10942,108 @@
         ],
         "type": "object"
       },
+      "OverWithheld": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "element": {
+            "type": "string"
+          },
+          "employee_code": {
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "employee_name": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "way": {
+            "enum": [
+              "refund",
+              "carry_forward",
+              "annual_reconciliation"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "employee_id",
+          "employee_code",
+          "employee_name",
+          "element",
+          "name",
+          "amount",
+          "way",
+          "note"
+        ],
+        "type": "object"
+      },
+      "OverWithheldChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/OverWithheldChoice.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "element": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "description": "What the choice rests on",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "way": {
+            "description": "refund: handed back with this pay; carry_forward: used up by later payments of the window; annual_reconciliation: set aside for the settlement of the year",
+            "enum": [
+              "refund",
+              "carry_forward",
+              "annual_reconciliation"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "employee_id",
+          "element",
+          "way",
+          "note"
+        ],
+        "type": "object"
+      },
       "Overtime": {
         "additionalProperties": false,
         "properties": {
@@ -12119,6 +12223,15 @@
             },
             "type": "array"
           },
+          "over_withheld": {
+            "items": {
+              "$ref": "#/components/schemas/OverWithheld"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "paid_same_month": {
             "items": {
               "$ref": "#/components/schemas/OtherPayroll"
@@ -12161,6 +12274,15 @@
             },
             "type": "array"
           },
+          "unadded": {
+            "items": {
+              "$ref": "#/components/schemas/UnaddedPay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "version": {
             "format": "int32",
             "type": "integer"
@@ -12187,6 +12309,8 @@
           "totals",
           "lines",
           "adjustments",
+          "over_withheld",
+          "unadded",
           "allowed_actions"
         ],
         "type": "object"
@@ -19519,6 +19643,35 @@
         ],
         "type": "object"
       },
+      "UnaddedPay": {
+        "additionalProperties": false,
+        "properties": {
+          "employee_code": {
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "employee_name": {
+            "type": "string"
+          },
+          "payrolls": {
+            "description": "Their numbers",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "employee_id",
+          "employee_code",
+          "employee_name",
+          "payrolls"
+        ],
+        "type": "object"
+      },
       "UnreadOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -26146,6 +26299,59 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ComputeInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOutputBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/payrolls/{id}/over-withheld": {
+      "put": {
+        "description": "Chooses what becomes of what was withheld from one employee beyond what is due, and queues a computation.",
+        "operationId": "settle-over-withheld",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverWithheldChoice"
               }
             }
           },
