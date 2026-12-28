@@ -105,7 +105,7 @@ function EntriesForm({ payroll, current, onQueued }: { payroll: Payroll; current
                     key: 'component',
                     header: t('hrm.payroll.component'),
                     required: true,
-                    width: 220,
+                    width: 184,
                     cell: (i, bare) => <SelectField name={`items.${i}.component_id`} label={t('hrm.payroll.entry_component', { n: i + 1 })} bare={bare} required data={options} />,
                   },
                   {

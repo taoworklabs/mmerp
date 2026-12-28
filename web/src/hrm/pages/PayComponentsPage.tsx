@@ -1,4 +1,4 @@
-import { Button, Text } from '@mmerp/ui'
+import { Button, Stack, Text } from '@mmerp/ui'
 import { IconPlus } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { useProductOn } from '@/shared/auth/me'
 import { api, unwrap, type PayComponent } from '@/shared/api/hrm'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
-import { CheckboxField, Form, FormActions, RadioField, TextField } from '@/shared/ui/form'
+import { CheckboxField, Form, FormActions, RadioField, ReadValue, TextField } from '@/shared/ui/form'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
@@ -85,17 +85,23 @@ function PayComponentModal({ component, onClose }: { component: PayComponent | n
     <FormModal open title={t(component ? 'hrm.pay_component.edit' : 'hrm.pay_component.create')} onOpenChange={onClose}>
       <Form form={form} onSubmit={save} errorFields={{ pay_component_taken: 'name', pay_component_used: 'tax' }}>
         <TextField name="name" label={t('hrm.pay_component.name')} description={t('hrm.pay_component.name_hint')} required maxLength={100} />
-        <RadioField
-          name="tax"
-          label={t('hrm.pay_component.tax')}
-          required
-          readOnly={component?.used}
-          data={(['taxable', 'exempt'] as const).map((x) => ({ value: x, label: t(`hrm.pay_component.tax.${x}`), description: t(`hrm.pay_component.tax_hint.${x}`) }))}
-        />
-        {component?.used && (
-          <Text size="sm" tone="dimmed">
-            {t('hrm.pay_component.tax_fixed')}
-          </Text>
+        {component?.used ? (
+          // A payroll has it: only told, with why.
+          <Stack gap="xxs">
+            <ReadValue id="tax" label={t('hrm.pay_component.tax')}>
+              {t(`hrm.pay_component.tax.${component.taxable ? 'taxable' : 'exempt'}`)}
+            </ReadValue>
+            <Text size="sm" tone="dimmed">
+              {t('hrm.pay_component.tax_fixed')}
+            </Text>
+          </Stack>
+        ) : (
+          <RadioField
+            name="tax"
+            label={t('hrm.pay_component.tax')}
+            required
+            data={(['taxable', 'exempt'] as const).map((x) => ({ value: x, label: t(`hrm.pay_component.tax.${x}`), description: t(`hrm.pay_component.tax_hint.${x}`) }))}
+          />
         )}
         {tax === 'exempt' && <TextField name="basis" label={t('hrm.pay_component.basis')} description={t('hrm.pay_component.basis_hint')} required maxLength={500} />}
         <CheckboxField name="active" label={t('hrm.pay_component.active')} description={t('hrm.pay_component.active_hint')} />

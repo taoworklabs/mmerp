@@ -70,4 +70,5 @@ test('a bonus: added to the catalogue, entered on a payroll, its tax fixed from 
   await page.reload()
   await page.getByText(bonus, { exact: true }).click()
   await expect(form.getByText('Đã có trên bảng lương nên không đổi được.', { exact: false })).toBeVisible()
+  await expect(form.getByRole('radio')).toHaveCount(0)
 })
