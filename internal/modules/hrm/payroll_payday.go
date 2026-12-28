@@ -44,7 +44,7 @@ func readPayDays(ctx context.Context, p *pay.Policy, entity int64, ids []int64, 
 	if !asksPayDay(p) {
 		return nil, nil, nil
 	}
-	days, err := payDaysOf(ctx, entity, ids, period, "")
+	days, err := payDaysOf(ctx, entity, ids, period, nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -57,9 +57,9 @@ func readPayDays(ctx context.Context, p *pay.Policy, entity int64, ids []int64, 
 }
 
 // payDaysOf finds it for each profile of a payroll. Who left and was hired again by the legal entity
-// is no longer someone paid after leaving, though the pay is of the profile they left. A last day from
-// known on is left out, as if nobody had entered it; empty takes every one.
-func payDaysOf(ctx context.Context, entity int64, ids []int64, period pay.Period, known string) (map[int64]payDay, error) {
+// is no longer someone paid after leaving, though the pay is of the profile they left. leave
+// says what to take for a profile's last day; nil takes the one entered.
+func payDaysOf(ctx context.Context, entity int64, ids []int64, period pay.Period, leave func(profile int64, date *string) *string) (map[int64]payDay, error) {
 	rows, err := store.PayrollProfiles.Run(ctx, ids)
 	if err != nil {
 		return nil, err
@@ -78,11 +78,11 @@ func payDaysOf(ctx context.Context, entity int64, ids []int64, period pay.Period
 		var who []profile
 		for _, r := range rows {
 			if r.EmployeeID == id {
-				leave := platform.DatePtr(r.TerminationDate)
-				if leave != nil && known != "" && *leave >= known {
-					leave = nil
+				last := platform.DatePtr(r.TerminationDate)
+				if leave != nil {
+					last = leave(r.ID, last)
 				}
-				who = append(who, profile{id: r.ID, hire: *platform.DatePtr(r.HireDate), leave: leave, contracts: contracts[r.ID]})
+				who = append(who, profile{id: r.ID, hire: *platform.DatePtr(r.HireDate), leave: last, contracts: contracts[r.ID]})
 			}
 		}
 		out[id] = payDayOf(who, period)

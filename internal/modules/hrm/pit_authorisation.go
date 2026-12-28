@@ -141,8 +141,11 @@ func (s *Service) pitJudged(ctx context.Context, legalEntity int64, year int, on
 		return nil, err
 	}
 	// A line still to confirm counts as progressive here; the reports refuse it before anything else.
-	classes, _, err := s.readPITClasses(ctx, legalEntity, months, false)
+	classes, read, err := s.readPITClasses(ctx, legalEntity, months, false)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.auditFacts(ctx, read); err != nil {
 		return nil, err
 	}
 	return s.pitPeople(ctx, legalEntity, year, on, rules, months, classes)

@@ -179,6 +179,7 @@
   "hrm.error.accumulation_incomplete": "Các bảng lương trong cùng kỳ tính thuế chưa lưu số để cộng dồn: {{payrolls}}. Chuyển ngày trả lương sang tháng khác, hoặc hủy các bảng lương đó rồi tính lại.",
   "hrm.error.over_withheld_open": "Có người đã bị khấu trừ nhiều hơn số phải nộp. Chọn cách xử lý phần chênh lệch rồi gửi lại.",
   "hrm.error.payroll_added_up": "Các bảng lương đã chốt sau được tính cộng dồn với bảng lương này: {{payrolls}}. Hủy các bảng lương đó trước.",
+  "hrm.error.payroll_turns_on_leaving": "Các bảng lương đã chốt nhưng chưa đến ngày trả có thuế phụ thuộc vào ngày nghỉ này: {{payrolls}}. Hủy các bảng lương đó, chốt đơn thôi việc, rồi tính lại. Nếu đã trả lương rồi thì chốt đơn sau ngày trả.",
   "hrm.error.invalid_payroll_adjustment": "Khoản điều chỉnh không hợp lệ: số tiền khác 0, kỳ gốc trước kỳ lương, nhân viên thuộc pháp nhân của bảng lương.",
   "hrm.payslip.name": "Phiếu lương",
   "hrm.me.nav.group": "Cá nhân",

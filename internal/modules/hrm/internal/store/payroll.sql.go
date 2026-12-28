@@ -65,6 +65,67 @@ func (q *Queries) ClearPayrollComputed(ctx context.Context, id int64) error {
 	return err
 }
 
+const closedPayrollsPaying = `-- name: ClosedPayrollsPaying :many
+WITH RECURSIVE own (id, previous_id) AS (
+    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = $3
+    UNION ALL
+    SELECT e.id, e.previous_id FROM own o JOIN hrm.employees e ON e.id = o.previous_id
+)
+SELECT p.id, d.number, p.period_start, p.period_end, p.pay_date, p.policy, l.employee_id AS paid_id, l.data
+FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN record.documents d ON d.id = p.id
+  JOIN hrm.payroll_lines l ON l.payroll_id = p.id JOIN own ON own.id = l.employee_id
+WHERE pp.legal_entity_id = $1 AND p.pay_date >= $2::date
+ORDER BY p.pay_date, p.id, l.employee_id
+`
+
+type ClosedPayrollsPayingParams struct {
+	LegalEntityID int64
+	FromDate      pgtype.Date
+	EmployeeID    int64
+}
+
+type ClosedPayrollsPayingRow struct {
+	ID          int64
+	Number      string
+	PeriodStart pgtype.Date
+	PeriodEnd   pgtype.Date
+	PayDate     pgtype.Date
+	Policy      []byte
+	PaidID      int64
+	Data        []byte
+}
+
+// The closed payrolls of the legal entity paid from a day on with a line of the person an employee
+// is: of that profile, or of one before it, whose pay goes by the contract they are under now.
+func (q *Queries) ClosedPayrollsPaying(ctx context.Context, arg ClosedPayrollsPayingParams) ([]ClosedPayrollsPayingRow, error) {
+	rows, err := q.db.Query(ctx, closedPayrollsPaying, arg.LegalEntityID, arg.FromDate, arg.EmployeeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ClosedPayrollsPayingRow
+	for rows.Next() {
+		var i ClosedPayrollsPayingRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.PeriodStart,
+			&i.PeriodEnd,
+			&i.PayDate,
+			&i.Policy,
+			&i.PaidID,
+			&i.Data,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const closedPeriods = `-- name: ClosedPeriods :many
 SELECT period_start, period_end FROM hrm.payroll_periods
 WHERE legal_entity_id = $1 AND posted_payroll_id IS NOT NULL
@@ -1206,6 +1267,35 @@ func (q *Queries) PayrollPeople(ctx context.Context, payrollID int64) ([]int64, 
 			return nil, err
 		}
 		items = append(items, employee_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const payrollPolicies = `-- name: PayrollPolicies :many
+SELECT id, policy FROM hrm.payrolls WHERE id = ANY($1::bigint[]) AND policy IS NOT NULL
+`
+
+type PayrollPoliciesRow struct {
+	ID     int64
+	Policy []byte
+}
+
+func (q *Queries) PayrollPolicies(ctx context.Context, ids []int64) ([]PayrollPoliciesRow, error) {
+	rows, err := q.db.Query(ctx, payrollPolicies, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PayrollPoliciesRow
+	for rows.Next() {
+		var i PayrollPoliciesRow
+		if err := rows.Scan(&i.ID, &i.Policy); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

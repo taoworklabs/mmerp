@@ -114,6 +114,7 @@ function Lines({ entity, year, lines, inferred, edit }: { entity: number; year: 
       kind: 'text',
       render: (l) => (
         <Stack gap="xs">
+          {l.computed && <Text size="sm">{t('hrm.pit_classes.computed', { name: t(`hrm.pit_classes.class.${l.computed}`) })}</Text>}
           {taxClassState.render({ state: l.open ? (l.class ? 'changed' : 'open') : 'confirmed' }, 'cell')}
           {l.class && <Text size="sm">{t(`hrm.pit_classes.class.${l.class}`)}</Text>}
           {l.note && (

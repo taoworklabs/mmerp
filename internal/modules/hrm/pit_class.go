@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,7 +13,6 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/audit"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
-	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
@@ -34,7 +34,8 @@ type lineClass struct {
 	Class string
 	// Told: the rules it was computed by said so. Otherwise it is inferred, or confirmed.
 	Told bool
-	// Signs say why a class that was not told may not be the progressive one.
+	// Signs say why a class that was not told may not be the progressive one, or what has changed
+	// since one was told.
 	Signs     []string
 	Confirmed *pitClassChoice
 	By, At    string // who confirmed it, and when
@@ -51,9 +52,10 @@ func (c lineClass) open() bool {
 type pitClasses map[lineKey]lineClass
 
 // readPITClasses finds the class of every line. For those whose rules told none it looks at what
-// the contract and the statements say of the pay date, a last day still to come aside, since not
+// the contract and the statements say of the pay date, for the others at whether that has changed
+// since they were computed: a last day still to come aside, since not
 // everyone who reads the signs may know of it; read is whose statements it opened. Without signs it
-// opens none and tells only what was told or confirmed.
+// tells only what was told or confirmed, and opens none but to see if a confirmation still stands.
 func (s *Service) readPITClasses(ctx context.Context, entity int64, months []reportMonth, signs bool) (out pitClasses, read []int64, err error) {
 	out = pitClasses{}
 	today, err := s.d.Setting.Today(ctx)
@@ -68,33 +70,69 @@ func (s *Service) readPITClasses(ctx context.Context, entity int64, months []rep
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, m := range months {
-		var untold []int64
-		for id, l := range m.Lines {
-			if d := l.of(vn.IncomeTax); d != nil && vn.TaxClassOf(d.Why) != "" {
-				class := vn.TaxClassOf(d.Why)
-				if class != vn.Progressive && class != vn.Flat && class != vn.NonResident {
-					return nil, nil, fmt.Errorf("hrm: the tax returns have no place for class %q", class)
-				}
-				out[lineKey{m.ID, id}] = lineClass{Class: class, Told: true}
-				continue
-			}
-			if !signs {
-				out[lineKey{m.ID, id}] = lineClass{Class: vn.Progressive}
-				continue
-			}
-			untold = append(untold, id)
-		}
-		if len(untold) == 0 {
-			continue
-		}
-		slices.Sort(untold)
-		period := pay.Period{Start: m.Start.Format(time.DateOnly), End: m.Start.AddDate(0, 1, -1).Format(time.DateOnly), PayDate: m.Paid.Format(time.DateOnly)}
-		days, err := payDaysOf(ctx, entity, untold, period, *platform.DatePtr(today))
+	answered := map[lineKey]bool{}
+	for _, r := range confirmed {
+		answered[lineKey{r.PayrollID, r.EmployeeID}] = true
+	}
+	policies := map[int64][]byte{}
+	if signs || len(confirmed) > 0 {
+		rows, err := store.PayrollPolicies.Run(ctx, payrolls)
 		if err != nil {
 			return nil, nil, err
 		}
-		said, err := saidOnPayDate(ctx, days, period.PayDate)
+		for _, r := range rows {
+			policies[r.ID] = r.Policy
+		}
+	}
+	for _, m := range months {
+		told, untold := map[int64]payrollLine{}, []int64{}
+		for id, l := range m.Lines {
+			c := lineClass{Class: vn.Progressive}
+			if d := l.of(vn.IncomeTax); d != nil && vn.TaxClassOf(d.Why) != "" {
+				c = lineClass{Class: vn.TaxClassOf(d.Why), Told: true}
+				if c.Class != vn.Progressive && c.Class != vn.Flat && c.Class != vn.NonResident {
+					return nil, nil, fmt.Errorf("hrm: the tax returns have no place for class %q", c.Class)
+				}
+				// A confirmation stands in for what the rules said only while something speaks against it.
+				if signs || answered[lineKey{m.ID, id}] {
+					told[id] = l
+				}
+			} else {
+				untold = append(untold, id)
+			}
+			out[lineKey{m.ID, id}] = c
+		}
+		period, now := m.periodOf(), *platform.DatePtr(today)
+		// What a line was told holds as long as what it was told on does.
+		kept, err := keptRules(policies[m.ID])
+		if err != nil {
+			return nil, nil, err
+		}
+		changes, opened, err := closedChanges(ctx, entity, kept.Resolved, period, now, told)
+		if err != nil {
+			return nil, nil, err
+		}
+		read = append(read, opened...)
+		if len(changes) > 0 {
+			if _, err := s.taxedNow(ctx, entity, kept, period, slices.Sorted(maps.Keys(told)), told, changes); err != nil {
+				return nil, nil, err
+			}
+		}
+		for id, x := range changes {
+			c := out[lineKey{m.ID, id}]
+			c.Signs = append(pitSigns(x.day, x.said), x.what...)
+			slices.Sort(c.Signs)
+			out[lineKey{m.ID, id}] = c
+		}
+		if !signs || len(untold) == 0 {
+			continue
+		}
+		slices.Sort(untold)
+		days, err := payDaysOf(ctx, entity, untold, period, stillToCome(now))
+		if err != nil {
+			return nil, nil, err
+		}
+		said, err := saidOn(ctx, days, period.PayDate, func(key string) bool { return key == vn.Residence || key == vn.Nationality })
 		if err != nil {
 			return nil, nil, err
 		}
@@ -109,7 +147,8 @@ func (s *Service) readPITClasses(ctx context.Context, entity int64, months []rep
 	for _, r := range confirmed {
 		k := lineKey{r.PayrollID, r.EmployeeID}
 		c, ok := out[k]
-		if !ok || c.Told {
+		// What the rules said stands again once nothing speaks against it.
+		if !ok || c.Told && len(c.Signs) == 0 {
 			continue
 		}
 		raw, err := platform.Decrypt(ctx, pitClassAAD, r.Data)
@@ -127,35 +166,8 @@ func (s *Service) readPITClasses(ctx context.Context, entity int64, months []rep
 	return out, slices.Compact(read), nil
 }
 
-// saidOnPayDate is what the profiles the payments go by stated of their residence by then.
-func saidOnPayDate(ctx context.Context, days map[int64]payDay, day string) (map[int64]map[string]string, error) {
-	var of []int64
-	for _, d := range days {
-		of = append(of, d.Profile)
-	}
-	rows, err := store.PayrollFacts.Run(ctx, store.PayrollFactsParams{Ids: of, OnDate: platform.NullDate(&day)})
-	if err != nil {
-		return nil, err
-	}
-	out := map[int64]map[string]string{}
-	for _, r := range rows {
-		if r.Key != vn.Residence && r.Key != vn.Nationality {
-			continue
-		}
-		v, err := openFact(ctx, r.Data)
-		if err != nil {
-			return nil, err
-		}
-		if out[r.EmployeeID] == nil {
-			out[r.EmployeeID] = map[string]string{}
-		}
-		out[r.EmployeeID][r.Key] = v.Value
-	}
-	return out, nil
-}
-
 // pitSigns are what says that pay may not be of the progressive class, sorted; none decides it.
-func pitSigns(d payDay, said map[string]string) []string {
+func pitSigns(d payDay, said map[string]saidFact) []string {
 	out := []string{}
 	add := func(when bool, sign string) {
 		if when {
@@ -169,8 +181,8 @@ func pitSigns(d payDay, said map[string]string) []string {
 	add(d.Contract != 0 && d.Category != "service" && d.Months < vn.ShortContractMonths, "short_contract")
 	add(d.Contract != 0 && d.Category == "", "undeclared")
 	add(d.Mixed != nil && *d.Mixed || d.Months >= vn.ShortContractMonths && d.Shortest < vn.ShortContractMonths, "mixed")
-	add(said[vn.Residence] == "non_resident", "non_resident")
-	add(said[vn.Nationality] == "foreign" && said[vn.Residence] != "non_resident" && said[vn.Residence] != "resident", "residence_unknown")
+	add(said[vn.Residence].Value == "non_resident", "non_resident")
+	add(said[vn.Nationality].Value == "foreign" && said[vn.Residence].Value != "non_resident" && said[vn.Residence].Value != "resident", "residence_unknown")
 	slices.Sort(out)
 	return out
 }
@@ -230,7 +242,8 @@ type PITClassLine struct {
 	FullName      string   `json:"full_name"`
 	Income        int64    `json:"income" doc:"Taxable income before deductions"`
 	Tax           int64    `json:"tax" doc:"Tax withheld; confirming a class does not change it"`
-	Signs         []string `json:"signs" nullable:"false" enum:"after_leaving,last_day,no_contract,service,short_contract,undeclared,mixed,non_resident,residence_unknown" doc:"Why it may not be of the progressive class"`
+	Signs         []string `json:"signs" nullable:"false" enum:"after_leaving,last_day,no_contract,service,short_contract,undeclared,mixed,non_resident,residence_unknown,changed_standing,changed_contract,changed_statement" doc:"Why it may not be of the progressive class, or what has changed since the payroll closed"`
+	Computed      *string  `json:"computed" enum:"progressive,flat,non_resident" doc:"The class the payroll was computed under; null when its rules told none"`
 	Open          bool     `json:"open" doc:"To confirm before a tax return can be made: nobody did, or the signs changed since"`
 	Class         *string  `json:"class" enum:"progressive,flat,non_resident" doc:"As last confirmed"`
 	Note          *string  `json:"note"`
@@ -291,16 +304,18 @@ func (s *Service) PITClasses(ctx context.Context, entity int64, year int) (PITCl
 				continue
 			}
 			c := classes[lineKey{m.ID, e.ID}]
-			if c.Told {
-				continue
-			}
 			if c.Confirmed == nil && !c.open() {
-				out.Inferred++
+				if !c.Told {
+					out.Inferred++
+				}
 				continue
 			}
 			a := pitAmountsOf(l)
 			line := PITClassLine{PayrollID: m.ID, PayrollNumber: m.Number, PayDate: m.Paid.Format(time.DateOnly), EmployeeID: e.ID, Code: e.Code, FullName: e.FullName,
 				Income: a.TNCT, Tax: a.Tax, Signs: c.Signs, Open: c.open()}
+			if c.Told {
+				line.Computed = new(vn.TaxClassOf(l.of(vn.IncomeTax).Why))
+			}
 			if c.Confirmed != nil {
 				line.Class, line.Note, line.ConfirmedBy, line.ConfirmedAt = &c.Class, &c.Confirmed.Note, &c.By, &c.At
 			}
@@ -347,7 +362,7 @@ func (s *Service) ConfirmPITClasses(ctx context.Context, entity int64, year int,
 		actor, _ := platform.ActorFrom(ctx)
 		for _, k := range in.Lines {
 			c, ok := classes[lineKey{k.PayrollID, k.EmployeeID}]
-			if !ok || c.Told || c.Confirmed == nil && len(c.Signs) == 0 {
+			if !ok || c.Confirmed == nil && len(c.Signs) == 0 {
 				return invalid("lines")
 			}
 			was := ""
