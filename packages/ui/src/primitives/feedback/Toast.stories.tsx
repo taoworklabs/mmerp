@@ -4,8 +4,20 @@ import { Button } from '../input/Button.tsx'
 import { toast, Toaster } from './Toast.tsx'
 
 const meta: Meta<typeof Toaster> = {
-  title: 'Feedback/Toast',
+  title: 'Messaging/Toast',
   component: Toaster,
+  parameters: {
+    docs: {
+      description: {
+        component: [
+          'A short note that something is done, gone after a few seconds.',
+          '**Use when** a save succeeded, or can be undone.',
+          '**Avoid** for errors of the current action: they stay next to their cause.',
+          '**Accessibility:** Nothing in it may be the only way to do something.',
+        ].join('\n\n'),
+      },
+    },
+  },
   args: { closeLabel: 'Đóng' },
   decorators: [
     (Story, { args }) => (

@@ -3,7 +3,7 @@ import { expect, userEvent, within } from 'storybook/test'
 import { PasswordInput } from './PasswordInput.tsx'
 
 const meta: Meta<typeof PasswordInput> = {
-  title: 'Input/PasswordInput',
+  title: 'Forms and inputs/PasswordInput',
   component: PasswordInput,
   args: { label: 'Mật khẩu', visibilityLabels: { show: 'Hiện mật khẩu', hide: 'Ẩn mật khẩu' } },
 }

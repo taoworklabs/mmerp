@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test'
 import { UnstyledButton } from './UnstyledButton.tsx'
 
 const meta: Meta<typeof UnstyledButton> = {
-  title: 'Input/UnstyledButton',
+  title: 'Primitives/UnstyledButton',
   component: UnstyledButton,
 }
 

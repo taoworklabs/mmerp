@@ -13,7 +13,7 @@ const data: SelectItem[] = [
 const removeLabel = (itemLabel: string) => `Bỏ chọn ${itemLabel}`
 
 const meta: Meta<typeof MultiSelect> = {
-  title: 'Input/MultiSelect',
+  title: 'Forms and inputs/MultiSelect',
   component: MultiSelect,
   args: { label: 'Người duyệt', data, nothingFound: 'Không tìm thấy nhân viên', removeLabel, onChange: fn() },
 }

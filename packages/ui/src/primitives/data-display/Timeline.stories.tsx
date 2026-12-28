@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test'
 import { Timeline } from './Timeline.tsx'
 
 const meta: Meta<typeof Timeline> = {
-  title: 'Data display/Timeline',
+  title: 'Text and data/Timeline',
   component: Timeline,
 }
 

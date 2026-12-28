@@ -4,7 +4,7 @@ import { Group } from '../layout/Group.tsx'
 import { Avatar } from './Avatar.tsx'
 
 const meta: Meta<typeof Avatar> = {
-  title: 'Data display/Avatar',
+  title: 'Images and icons/Avatar',
   component: Avatar,
 }
 

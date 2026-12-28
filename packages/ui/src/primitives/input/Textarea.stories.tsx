@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test'
 import { Textarea } from './Textarea.tsx'
 
 const meta: Meta<typeof Textarea> = {
-  title: 'Input/Textarea',
+  title: 'Forms and inputs/Textarea',
   component: Textarea,
   args: { label: 'Ghi chú' },
 }

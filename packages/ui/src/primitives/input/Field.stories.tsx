@@ -4,7 +4,7 @@ import { expect, within } from 'storybook/test'
 import { Field } from './Field.tsx'
 
 const meta: Meta<typeof Field> = {
-  title: 'Input/Field',
+  title: 'Forms and inputs/Field',
   component: Field,
   args: { children: <Input type="text" /> },
 }

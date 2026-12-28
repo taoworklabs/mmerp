@@ -4,7 +4,7 @@ import { expect, fn, userEvent, within } from 'storybook/test'
 import { FileInput, type FileInputProps } from './FileInput.tsx'
 
 const meta: Meta<typeof FileInput> = {
-  title: 'Input/FileInput',
+  title: 'Forms and inputs/FileInput',
   component: FileInput,
   args: { label: 'Tệp đính kèm', clearLabel: 'Xóa tệp', onChange: fn() },
 }

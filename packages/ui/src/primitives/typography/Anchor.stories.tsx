@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test'
 import { Anchor } from './Anchor.tsx'
 
 const meta: Meta<typeof Anchor> = {
-  title: 'Typography/Anchor',
+  title: 'Navigation/Anchor',
   component: Anchor,
 }
 

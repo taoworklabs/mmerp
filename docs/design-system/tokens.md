@@ -12,15 +12,30 @@ How to reach a token:
 
 ## Colour
 
-Each colour is a ten-step scale, palest (0) to darkest (9). Components read it by role, so a screen names the colour (`tone="success"`), never the step.
+A colour is named by its role: `--mmerp-color-<property>-<tone>[-<emphasis>]`, after [Atlassian's](https://atlassian.design/foundations/color). The tones are `neutral`, `primary`, `info`, `success`, `warning`, `danger` and `discovery`; a screen names the tone (`tone="success"`), the component picks the role. Each role takes a step of its tone's ten-step scale (`toneRole` in `tokens.ts`); the scales themselves are not CSS variables, and lint refuses a step's name.
 
-| Step | Role | Why |
+| Role | Use for | Step (neutral) | Contrast |
+| --- | --- | --- | --- |
+| `background-<tone>-subtlest` | Tint behind alerts, lozenges, `variant="light"` buttons | 0 (1) | |
+| `background-<tone>-subtler` | Badges; hover of a `light` button; a grid cell to check | 1 (2) | |
+| `background-<tone>-bold`, `-bold-hovered` | Filled buttons, indicators, unread dots | 6, 7 | White on it ≥ 4.5:1 |
+| `text-<tone>` | Coloured text on white or on a tint | 7 | ≥ 4.5:1 on both tints |
+| `text-<tone>-bolder` | Lozenge and badge text | 8 | ≥ 7:1 on both tints |
+| `border-<tone>-subtle` | Edge of a lozenge, a tinted box | 2 (4) | |
+| `border-<tone>` | Edge of an outlined button, a timeline's bullet and line | 6 | |
+| `icon-<tone>` | An icon that means something | 6 | ≥ 3:1 on white |
+
+What the user does has roles of its own, so it can change apart from `primary`:
+
+| Role | Use for | Value |
 | --- | --- | --- |
-| 0 | Tint behind alerts, selected items, set filter chips (`variant="light"`), lozenges (neutral: step 1) | Palest step keeps large tinted areas quiet |
-| 2 | Edge of a lozenge (neutral: step 4) | Deep enough to hold the pale tint together, so a status reads at a glance in a column of rows |
-| 6 | Filled buttons and lozenges, links | ≥ 4.5:1 with white text on every scale |
-| 7 | Text on the tint; hover of a filled control | ≥ 5.5:1 on its own tint |
-| 8 | Lozenge text | ≥ 7:1 on the lozenge tint |
+| `background-selected`, `text-selected`, `border-selected` | A chosen row, option, tab, navigation item | `#E9F2FE`, `#1558BC`, `#1868DB` |
+| `background-selected-bold` | A ticked checkbox or radio, the chosen day, the current page number | `#1868DB` |
+| `border-focused` (`-quiet` on read-only fields) | The focus ring and a field being typed in; never what is chosen | `#1868DB` (`#7D818A`) |
+| `background-hovered` | Hover of menu items, options, navigation | `#F0F1F2` |
+| `link` | Links | `#1868DB` |
+| `track`, `skeleton` | The unfilled part of a spinner or timeline; a loading placeholder | `#DDDEE1`, `#F0F1F2` |
+| `background-tooltip`, `scrollbar`, `scrollbar-hovered` | A tooltip; scroll bars | `#292A2E`, `#B4B7BD`, `#6B6E76` |
 
 ### Neutrals and surfaces
 
@@ -31,9 +46,8 @@ Each colour is a ten-step scale, palest (0) to darkest (9). Components read it b
 | placeholder | automatic | `#6B6E76` | Input placeholders only (5.1:1) |
 | border | `withBorder`, `var(--mmerp-color-border)` | `#0000001A` (translucent) | Dividers, table rules, frames, outlined buttons. Translucent so it reads on white and on the sunken tone alike |
 | border subtle | `var(--mmerp-color-border-subtle)` | `#0000000F` (translucent) | Rules between the rows of a list page's table, a step lighter than `border` |
-| frame border | automatic on `Paper withBorder` and table rules (`gray-3`) | `#DDDEE1` | Same tone as `border`, drawn solid |
 | input border | automatic on fields, `var(--mmerp-color-input-border)` | `#00000026` (translucent) | Edges of text fields and inline edit, a step stronger than `border`; the filter bar's search box uses `border`, like the chips and tool buttons beside it (`tables.md`) |
-| control border | automatic (`gray-4`) | `#B4B7BD` | Edges of checkboxes and radios: small, so they keep the stronger edge |
+| control border | automatic, `var(--mmerp-color-border-control)` | `#B4B7BD` | Edges of checkboxes and radios: small, so they keep the stronger edge |
 | surface | `var(--mmerp-color-elevation-surface)`, default `Paper` background | `#FFFFFF` | Tables, forms, cards, the page |
 | card | `var(--mmerp-color-card)`, automatic on `Paper`, a framed `Panel`, `DataTable`, `DayGrid`, a framed feed | the surface | Every framed card; a theme fills them all here |
 | section | `var(--mmerp-color-section)`, automatic on `Panel plain`, `FormSection`, `Section`, the page header, a list page's table, the inbox | the page's colour | A page's flat sections; see [Filling cards and sections](#filling-cards-and-sections) |
@@ -45,7 +59,7 @@ Each colour is a ten-step scale, palest (0) to darkest (9). Components read it b
 
 ### Primary and semantic scales
 
-| Colour | `tone=` | Filled (6) | Tint (0) | Text on tint (7) | Means |
+| Colour | `tone=` | Bold background | Subtlest background | Text | Means |
 | --- | --- | --- | --- | --- | --- |
 | primary | default | `#1868DB` | `#E9F2FE` | `#1558BC` | The one primary action, links, focus, selected item |
 | success | `"success"` | `#5B7F24` | `#EFFFD6` | `#4C6B1F` | Posted, active, done |
@@ -56,7 +70,7 @@ Each colour is a ten-step scale, palest (0) to darkest (9). Components read it b
 
 Field errors and the required `*` use `var(--mmerp-color-error)` = `#AE2E24`.
 
-Selected state, everywhere (navigation, menus, dropdown options, inbox rows): tint `var(--mmerp-color-primary-light)` and text `var(--mmerp-color-primary-light-color)`. Nothing else marks selection.
+Selected state, everywhere (navigation, menus, dropdown options, inbox rows): tint `var(--mmerp-color-background-selected)` and text `var(--mmerp-color-text-selected)`. Nothing else marks selection.
 
 Colour that means something is `tone`, on every kit component (`Button`, `ActionIcon`, `Badge`, `Lozenge`, `ThemeIcon`, `Indicator`, `Timeline.Item`, `Alert`, toasts, `Menu.Item`, `Text`, `Anchor`); `Text` and `Anchor` also take `dimmed`, and without a tone show their own colour. An avatar's colour means nothing, so `Avatar` takes `accent` (a decorative hue) instead. Avatars take their colour from `PersonAvatar` (derived from the name); set no colour on a person yourself.
 

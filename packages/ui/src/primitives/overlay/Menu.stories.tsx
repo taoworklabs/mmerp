@@ -4,7 +4,7 @@ import { Button } from '../input/Button.tsx'
 import { Menu } from './Menu.tsx'
 
 const meta: Meta = {
-  title: 'Overlay/Menu',
+  title: 'Navigation/Menu',
 }
 
 export default meta

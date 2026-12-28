@@ -14,8 +14,20 @@ const longLabel =
 const longData: SelectItem[] = [{ value: 'long', label: longLabel }]
 
 const meta: Meta<typeof Select> = {
-  title: 'Input/Select',
+  title: 'Forms and inputs/Select',
   component: Select,
+  parameters: {
+    docs: {
+      description: {
+        component: [
+          'One of a list that opens.',
+          '**Use when** the choices are many, or need no explaining.',
+          '**Avoid** for a few choices that need explaining (Radio), or a list searched as one types (Combobox).',
+          '**Accessibility:** Always has a label, or an `aria-label` in a table cell.',
+        ].join('\n\n'),
+      },
+    },
+  },
   args: { label: 'Người phụ trách', data, onChange: fn() },
 }
 

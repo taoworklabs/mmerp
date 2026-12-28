@@ -38,7 +38,7 @@ Below 1024px, page templates switch layout on their own. Areas do not write thei
 | Success notification | Shown top centre, so it does not cover the action bar at the bottom |
 | Form | Every field in one column |
 
-No dark mode in the first release. The theme uses semantic tokens (below), so it can be added later without changing screens.
+No dark mode in the first release. Every colour is a role token (below), so it can be added later as a second set of values without changing screens or components.
 
 ## Tokens
 
@@ -67,7 +67,7 @@ All of them live in the `@mmerp/ui` tokens. Area code uses only token names or `
 | `info` | Blue, same as `primary` | Neutral information |
 | `discovery` | Purple `#964AC0` | Marks something new or in beta; nothing else |
 
-Each colour is a ten-step scale in the `@mmerp/ui` tokens. Alerts and selected items use its palest step behind and its step 7 for text; lozenges use step 0 behind (neutral: step 1), an edge at step 2 (neutral: step 4) and step 8 for text, so statuses stand out in a column of rows. The kit's components apply it.
+Every colour is a role, `--mmerp-color-<property>-<tone>[-<emphasis>]` (`background-danger-subtlest`, `text-danger`), never a step of a scale; what is chosen and what has the focus have roles of their own. The kit's components apply them; `design-system/tokens.md` lists them.
 
 Body text must have a contrast ratio of at least 4.5:1 against its background. Colour is never the only signal: a status always comes with text, an error always comes with text and an icon.
 
@@ -197,7 +197,7 @@ Use `<DataTable>` from `shared/ui`, not the kit's `Table` directly.
 
 Colours use the kit's `ColorName` tokens. Semantic colours retain their meaning; the primary tint remains the selection colour regardless of stripes or hover. Sticky cells use opaque matching backgrounds, and the overlay scrollbars remain above the table. These options style the desktop table; the responsive card list keeps its existing card presentation.
 
-Storybook includes individual variants and `Data display/Table/Appearance playground`, whose controls combine these options against 24 sample rows. `Blocks/DataTable/Styled overlay` demonstrates stripes, a tinted header and grid borders together with two-axis scrolling and sticky content.
+Storybook includes individual variants and `Text and data/Table/Appearance playground`, whose controls combine these options against 24 sample rows. `Blocks/DataTable/Styled overlay` demonstrates stripes, a tinted header and grid borders together with two-axis scrolling and sticky content.
 
 ## Forms
 
@@ -223,6 +223,7 @@ Use the fields of `shared/ui/form`, already wired to React Hook Form.
 | Money | `MoneyField` | Integer, with thousands separators, no decimals for VND |
 | Fractional quantity | `DecimalField` | Number of decimals declared by the field (e.g. workdays: 1) |
 | Pick one from a list | `SelectField` | Has a search box when there are more than 7 options. With nothing to pick, the list says so (`nothingFound`), never an empty box. Lists only valid options: what cannot be chosen is not shown. The selected option only gets a background, no check mark. The dropdown opens below the field's error message, never covering it |
+| Pick one of two to five fixed choices that need explaining | `RadioField` | Every choice in sight with what it leads to under it. Nothing is chosen for the user where money, tax or access follows from it |
 | Pick several from a list | `MultiSelectField` | Wired to a `string[]`; same look as `SelectField` (search past 7 options, no check mark); `max` caps the selection |
 | Org unit | `OrgUnitField` | Tree; shows only the units within the user's permission scope |
 | Legal entity | `LegalEntityField` | Only the legal entities within the user's permission scope; the only one is picked already |
@@ -246,7 +247,7 @@ What `shared/ui` already has (see also Storybook), to use before building your o
 - States (`states.tsx`): `EmptyState`, `ErrorState`, `ErrorPage`, `PageSkeleton`, `ContentSkeleton`, `ForbiddenPage`, `NotFoundPage`, `ReadOnlyBanner`; `QueryView` picks among them for a region fed by one query; `Notice` is a banner whose tone sets colour and icon.
 - Menus: `MoreActions` holds `MenuAction`s (icon at text size, `danger` for an action that loses something).
 - Display: `DataTable`, `StatusLozenge`, `CellGrid` (grid of inputs along two axes, like a timesheet), `DayGrid`/`PeriodNav` (calendar by day with a Month / Week switch), `TileGrid`/`LinkTile`, `CountList`/`CountRow`, `OrgUnitName`, `PersonName`/`PersonAvatar`.
-- Forms (`shared/ui/form`): `Form`, `FormSection`, `InputRow`, `FormActions`; fields `TextField`, `CodeField`, `PasswordField`, `CheckboxField`, `DateField`, `MonthField`, `FileField`, `SelectField`, `MultiSelectField`, `DecimalField`, `MoneyField`, `IntegerField`, `SensitiveField`, `SensitiveValue`, `OrgUnitField`, `LegalEntityField`, `RemoteSelectField`; filters `SearchInput`, `FilterChip`, `OrgUnitFilter`, `LegalEntityFilter`, `MonthFilter`, `DateFilter`, `YearFilter`, `RemoteFilter`.
+- Forms (`shared/ui/form`): `Form`, `FormSection`, `InputRow`, `FormActions`; fields `TextField`, `CodeField`, `PasswordField`, `CheckboxField`, `RadioField`, `DateField`, `MonthField`, `FileField`, `SelectField`, `MultiSelectField`, `DecimalField`, `MoneyField`, `IntegerField`, `SensitiveField`, `SensitiveValue`, `OrgUnitField`, `LegalEntityField`, `RemoteSelectField`; filters `SearchInput`, `FilterChip`, `OrgUnitFilter`, `LegalEntityFilter`, `MonthFilter`, `DateFilter`, `YearFilter`, `RemoteFilter`.
 - From the kit (`@mmerp/ui`, on the areas' allowlist): the look-only blocks `Panel`, `FieldList` (read-only label–value pairs, label on the left), `KeyFacts`, `RecordColumns`, `ActionBar`.
 - Outside `shared/ui`: `useListParams` (`shared/url`: filters, sort, page in the URL, and the `filterBar` a filter bar binds its chips to), `ExportButton`/`ImportDialog` (`shared/jobs`), `OrgTree` (`shared/org`).
 
@@ -326,7 +327,7 @@ The rules above are enforced by tools wherever tools can do it:
 
 | Rule | Enforced by |
 | --- | --- |
-| Areas take from `@mmerp/ui` only plain layout and text primitives (`Anchor`, `Button`, `Divider`, `Group`, `List`, `Loader`, `Skeleton`, `Stack`, `Text`, `Tooltip`) and the look-only blocks (`Panel`, `FieldList`, `KeyFacts`, `RecordColumns`, `ActionBar`); everything else comes from `shared/ui`. Only `@mmerp/ui` imports `@base-ui/react` | ESLint `no-restricted-imports` (`allowImportNames` option), with a message pointing to `shared/ui` |
+| Areas take from `@mmerp/ui` only plain layout and text primitives (`Anchor`, `Button`, `Divider`, `Group`, `InlineMessage`, `List`, `Loader`, `Skeleton`, `Stack`, `Text`, `Tooltip`) and the look-only blocks (`Panel`, `FieldList`, `KeyFacts`, `RecordColumns`, `ActionBar`); everything else comes from `shared/ui`. Only `@mmerp/ui` imports `@base-ui/react` | ESLint `no-restricted-imports` (`allowImportNames` option), with a message pointing to `shared/ui` |
 | No inline `style` and no CSS files in areas | ESLint `no-restricted-syntax` blocks the `style` attribute in JSX (outside `shared/ui`); dependency-cruiser blocks `*.css` imports from areas. CSS modules exist only in `shared` (`shared/ui`, `shared/document`, `shared/jobs`) and `app`, never in areas |
 | No colour codes in the app | `make lint` scans for hex codes (3, 6 and 8 digits), `rgb(` and `hsl(` in every file of `web/src`, `.css` files included; colours live only in the `@mmerp/ui` tokens |
 | No hard-coded text in JSX | ESLint `i18next/no-literal-string` |

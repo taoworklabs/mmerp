@@ -6,7 +6,7 @@ import { tableEmployees } from './tableSamples.ts'
 import { ScrollArea } from '../layout/ScrollArea.tsx'
 
 const meta: Meta<typeof Table> = {
-  title: 'Data display/Table',
+  title: 'Text and data/Table',
   component: Table,
 }
 

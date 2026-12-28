@@ -12,7 +12,7 @@ const data: SelectItem[] = [
 ]
 
 const meta: Meta<typeof ComboboxButton> = {
-  title: 'Input/ComboboxButton',
+  title: 'Forms and inputs/ComboboxButton',
   component: ComboboxButton,
   args: { data, nothingFound: 'Không tìm thấy nhân viên', onChange: fn() },
 }

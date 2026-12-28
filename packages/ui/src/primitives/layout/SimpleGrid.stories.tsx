@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { SimpleGrid } from './SimpleGrid.tsx'
 
 const meta: Meta<typeof SimpleGrid> = {
-  title: 'Layout/SimpleGrid',
+  title: 'Primitives/SimpleGrid',
   component: SimpleGrid,
   // React elements, not values to edit.
   argTypes: { children: { control: false } },

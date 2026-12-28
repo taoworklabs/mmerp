@@ -4,6 +4,11 @@ import '../src/styles/index.css'
 const preview: Preview = {
   tags: ['autodocs'],
   parameters: {
+    options: {
+      storySort: {
+        order: ['Foundations', 'Forms and inputs', 'Images and icons', 'Labels', 'Loading', 'Messaging', 'Navigation', 'Overlays', 'Text and data', 'Primitives', 'Blocks', 'Screens'],
+      },
+    },
     a11y: {
       test: 'error',
       config: {

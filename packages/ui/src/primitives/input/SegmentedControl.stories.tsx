@@ -10,8 +10,20 @@ const data = [
 ]
 
 const meta: Meta<typeof SegmentedControl> = {
-  title: 'Input/SegmentedControl',
+  title: 'Forms and inputs/SegmentedControl',
   component: SegmentedControl,
+  parameters: {
+    docs: {
+      description: {
+        component: [
+          'Switches the view or mode at once.',
+          '**Use when** two to four short names of ways to see the same thing.',
+          '**Avoid** for a value saved with a form (Radio or Select).',
+          '**Accessibility:** Needs an `aria-label`: nothing on screen names the group.',
+        ].join('\n\n'),
+      },
+    },
+  },
   args: { data, 'aria-label': 'Kỳ báo cáo', onChange: fn() },
 }
 

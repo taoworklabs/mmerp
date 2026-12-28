@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test'
 import { TextInput } from './TextInput.tsx'
 
 const meta: Meta<typeof TextInput> = {
-  title: 'Input/TextInput',
+  title: 'Forms and inputs/TextInput',
   component: TextInput,
 }
 

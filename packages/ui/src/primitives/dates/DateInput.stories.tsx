@@ -6,7 +6,7 @@ import { DateInput, type DateInputProps } from './DateInput.tsx'
 import { formatDate, monthLabels, parseDate, viLocale } from './storySamples.ts'
 
 const meta: Meta<typeof DateInput> = {
-  title: 'Dates/DateInput',
+  title: 'Forms and inputs/DateInput',
   component: DateInput,
   args: {
     label: 'Ngày hiệu lực',

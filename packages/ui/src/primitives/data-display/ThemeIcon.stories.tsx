@@ -4,7 +4,7 @@ import { icon } from '../../tokens/tokens.ts'
 import { ThemeIcon } from './ThemeIcon.tsx'
 
 const meta: Meta<typeof ThemeIcon> = {
-  title: 'Data display/ThemeIcon',
+  title: 'Images and icons/ThemeIcon',
   component: ThemeIcon,
 }
 
