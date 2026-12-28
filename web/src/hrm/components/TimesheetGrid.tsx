@@ -1,4 +1,4 @@
-import { List, Stack, Text } from '@mmerp/ui'
+import { InlineMessage, List, Stack, Text } from '@mmerp/ui'
 import { useController, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Timesheet } from '@/shared/api/hrm'
@@ -125,9 +125,9 @@ function Grid({ timesheet: ts, editable }: { timesheet: Timesheet; editable: boo
         }}
       />
       {fieldState.error && (
-        <Text id={errorId} size="sm" tone="danger">
+        <InlineMessage id={errorId} tone="danger" announce="alert">
           {fieldState.error.message}
-        </Text>
+        </InlineMessage>
       )}
     </Stack>
   )

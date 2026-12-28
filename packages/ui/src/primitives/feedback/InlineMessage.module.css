@@ -1,0 +1,24 @@
+.root {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mmerp-space-xxs);
+  font-size: var(--mmerp-font-size-sm);
+  line-height: var(--mmerp-line-height-sm);
+}
+
+.root[data-size='xs'] {
+  font-size: var(--mmerp-font-size-xs);
+  line-height: var(--mmerp-line-height-xs);
+}
+
+/* One line tall, so the icon stays level with the first line of a message that wraps. */
+.icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 1lh;
+}
+
+.body {
+  min-width: 0;
+}

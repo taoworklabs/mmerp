@@ -1,7 +1,7 @@
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type NewPolicyChange, type PolicyValue } from '@/shared/api/hrm'
-import { DateField, DecimalField, Form, FormActions, LinesTable, MoneyField, SelectField, TextField, type LineColumn } from '@/shared/ui/form'
+import { DateField, DecimalField, Form, FormActions, LinesTable, MoneyField, RadioField, TextField, type LineColumn } from '@/shared/ui/form'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal } from '@/shared/ui/page'
 import { usePolicyChanged } from '../hooks/usePolicy'
@@ -48,11 +48,11 @@ export function ProposeModal({ value, fixed, onClose }: { value: PolicyValue; fi
   return (
     <FormModal open wide={steps} title={t('hrm.policy.propose_for', { name: policyName(t, value.key) })} onOpenChange={onClose}>
       <Form form={form} onSubmit={save} errorFields={{ policy_change_waiting: 'effective_from', ...(steps ? {} : { invalid_policy_value: 'value' }) }}>
-        <SelectField
+        <RadioField
           name="kind"
           label={t('hrm.policy.kind')}
           required
-          data={(['statutory_update', 'bundle_correction'] as const).map((k) => ({ value: k, label: t(`hrm.policy.kind.${k}`) }))}
+          data={(['statutory_update', 'bundle_correction'] as const).map((k) => ({ value: k, label: t(`hrm.policy.kind.${k}`), description: t(`hrm.policy.kind_hint.${k}`) }))}
         />
         <DateField name="effective_from" label={t('hrm.policy.effective_from')} description={t('hrm.policy.effective_hint')} readOnly={fixed} required />
         <ValueField kind={value.kind} />

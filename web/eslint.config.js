@@ -114,7 +114,7 @@ export default tseslint.config(
             {
               // Areas compose screens from shared/ui; only these layout and text primitives and look-only blocks come from the kit directly.
               name: '@mmerp/ui',
-              allowImportNames: ['Anchor', 'Button', 'Divider', 'Group', 'List', 'Loader', 'Skeleton', 'Stack', 'Text', 'Tooltip', 'Panel', 'FieldList', 'KeyFacts', 'RecordColumns', 'ActionBar', 'RecordLink'],
+              allowImportNames: ['Anchor', 'Button', 'Divider', 'Group', 'InlineMessage', 'List', 'Loader', 'Skeleton', 'Stack', 'Text', 'Tooltip', 'Panel', 'FieldList', 'KeyFacts', 'RecordColumns', 'ActionBar', 'RecordLink'],
               message:
                 'Use the shared/ui component (DataTable, FormModal, Notice, MenuAction, QueryView, StatusLozenge, the form fields…); add one there if none fits.',
             },

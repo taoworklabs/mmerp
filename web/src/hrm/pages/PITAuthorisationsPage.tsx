@@ -1,4 +1,4 @@
-import { Button, Group, Stack, Text } from '@mmerp/ui'
+import { Button, Group, InlineMessage, Stack, Text } from '@mmerp/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -161,9 +161,9 @@ function Authorisations({
     return (
       <Stack gap="xs">
         {p.unsettled && (
-          <Text size="sm" tone="danger">
+          <InlineMessage tone="danger">
             {t('hrm.pit_authorisations.unsettled')}
-          </Text>
+          </InlineMessage>
         )}
         {reasons.map((r) => (
           <Text key={r} size="sm">

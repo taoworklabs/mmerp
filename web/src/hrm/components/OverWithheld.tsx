@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api, unwrap, type OverWithheld as Item, type OverWithheldChoice, type Payroll } from '@/shared/api/hrm'
 import { useDocumentMutation } from '@/shared/document'
 import { formatNumber } from '@/shared/i18n'
-import { Form, FormActions, SelectField, TextField } from '@/shared/ui/form'
+import { Form, FormActions, RadioField, TextField } from '@/shared/ui/form'
 import { Notice } from '@/shared/ui/Notice'
 import { FormModal } from '@/shared/ui/page'
 import { payrollDocType } from '../keys'
@@ -64,7 +64,7 @@ function ChooseModal({ payroll, item, onQueued, onClose }: { payroll: Payroll; i
       <FormModal open title={t('hrm.payroll.over.title')} onOpenChange={onClose}>
         <Form form={form} onSubmit={save}>
           <Text size="sm">{t('hrm.payroll.over.item', { who: person(item), name: item.name, amount: formatNumber(item.amount) })}</Text>
-          <SelectField name="way" label={t('hrm.payroll.over.way')} description={t('hrm.payroll.over.way_hint')} required data={ways.map((w) => ({ value: w, label: t(`hrm.payroll.over.way.${w}`) }))} />
+          <RadioField name="way" label={t('hrm.payroll.over.way')} required data={ways.map((w) => ({ value: w, label: t(`hrm.payroll.over.way.${w}`), description: t(`hrm.payroll.over.way_hint.${w}`) }))} />
           <TextField name="note" label={t('hrm.payroll.over.note')} description={t('hrm.payroll.over.note_hint')} multiline required maxLength={500} />
           <FormActions submitLabel={t('hrm.payroll.save_compute')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
         </Form>
