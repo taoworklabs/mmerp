@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
-	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 )
 
@@ -90,9 +89,8 @@ func TestPITYearOfHalfAYear(t *testing.T) {
 // force knew no annual rule: the one that does holds up no payroll, only the finalisation.
 func TestPITYearOfElevenPays(t *testing.T) {
 	f := newReportFixture(t)
-	now, err := vn.Bundle()
-	f.check(err)
-	f.hrm.Ship(next(t, func(b *pay.Bundle) {
+	now := releasedBundle(t, "2026-12.7")
+	f.hrm.Ship(before(t, func(b *pay.Bundle) {
 		b.Params = slices.DeleteFunc(b.Params, func(p pay.Param) bool { return p.Use == pay.Annual })
 	}))
 	k := f.hire("K", f.a, "2026-01-01", 30_000_000)

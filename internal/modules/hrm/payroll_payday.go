@@ -26,6 +26,8 @@ type payDay struct {
 	PartTime *bool  `json:"part_time,omitempty"`
 	// Of the shortest contract of that kind, those the work of the period was under included.
 	Shortest int `json:"shortest"`
+	// Of the longest one not for services, whatever its kind; 0 without any.
+	Longest int `json:"longest"`
 	// The period had work under a contract of another kind; null while that is not known.
 	Mixed *bool `json:"mixed,omitempty"`
 }
@@ -34,17 +36,17 @@ type payDay struct {
 // stated by then.
 func asksPayDay(p *pay.Policy) bool {
 	ask := func(f string) bool { return p.AsksBy(f, pay.ByPayDate) }
-	return slices.ContainsFunc([]string{"contract_standing", "mixed_relationships", "relationship", "contract_term", "contract_months", "part_time", "shortest_months"}, ask) ||
+	return slices.ContainsFunc([]string{"contract_standing", "mixed_relationships", "relationship", "contract_term", "contract_months", "part_time", "shortest_months", "longest_months"}, ask) ||
 		slices.ContainsFunc(stated, ask) || slices.ContainsFunc(p.Resolved().Facts, func(f pay.Fact) bool { return stateable(f.ID) && ask(f.ID) })
 }
 
 // readPayDays finds, for each profile of a payroll, what its pay date turns on, and what was stated
-// by the profile it goes by in force on a day. Nothing when the policy asks nothing of the pay date.
-func readPayDays(ctx context.Context, p *pay.Policy, entity int64, ids []int64, period pay.Period, day string) (map[int64]payDay, map[int64][]store.PayrollFactsRow, error) {
+// by the profile it goes by in force on a day. leave is as payDaysOf takes it. Nothing when the policy asks nothing of the pay date.
+func readPayDays(ctx context.Context, p *pay.Policy, entity int64, ids []int64, period pay.Period, day string, leave func(int64, *string) *string) (map[int64]payDay, map[int64][]store.PayrollFactsRow, error) {
 	if !asksPayDay(p) {
 		return nil, nil, nil
 	}
-	days, err := payDaysOf(ctx, entity, ids, period, nil)
+	days, err := payDaysOf(ctx, entity, ids, period, leave)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -113,7 +115,7 @@ func payDayOf(who []profile, period pay.Period) payDay {
 		day = max(day, now.contracts[i].Start)
 	}
 	by := originalAt(now.contracts, day)
-	out := payDay{Profile: now.id, Standing: "in_force", Months: endless, Shortest: endless}
+	out := payDay{Profile: now.id, Standing: "in_force", Months: endless, Shortest: endless, Longest: endless}
 	switch {
 	case now.leave != nil && *now.leave < day:
 		out.Standing = "ended"
@@ -130,6 +132,13 @@ func payDayOf(who []profile, period pay.Period) payDay {
 		return out
 	}
 	out.Contract, out.Months, out.Shortest = by.ID, termOf(by), termOf(by)
+	out.Longest = 0
+	reach := func(c *payContract) {
+		if c.Category == nil || *c.Category != "service" {
+			out.Longest = max(out.Longest, termOf(c))
+		}
+	}
+	reach(by)
 	out.PartTime = partTimeAt(now.contracts, by, day)
 	from, to := max(period.Start, paid.hire), period.End
 	if paid.leave != nil {
@@ -141,6 +150,7 @@ func payDayOf(who []profile, period pay.Period) payDay {
 			continue
 		}
 		told = told && c.Category != nil
+		reach(&c)
 		if labour(&c) != labour(by) || !labour(by) && *c.Category != *by.Category {
 			mixed = true
 			continue
@@ -173,6 +183,7 @@ func (d payDay) tell(said *vn.Stated) {
 		set("contract_months", d.Months)
 	}
 	set("shortest_months", d.Shortest)
+	set("longest_months", d.Longest)
 	if d.Category != "" {
 		said.Choices["relationship"] = d.Category
 	}

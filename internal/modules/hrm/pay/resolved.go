@@ -43,6 +43,20 @@ func (r Resolved) asks(fact string) bool {
 	})
 }
 
+// AsksAmount tells whether a rule in force turns on an amount, by its tag, or is computed on it.
+func (p *Policy) AsksAmount(tag string) bool {
+	in := func(when []Condition) bool {
+		return slices.ContainsFunc(when, func(c Condition) bool { return c.Amount == tag })
+	}
+	return slices.ContainsFunc(p.resolved.Classifications, func(c Classification) bool {
+		return slices.ContainsFunc(c.Rules, func(r ClassRule) bool { return in(r.When) })
+	}) || slices.ContainsFunc(p.resolved.Elements, func(e Element) bool {
+		return slices.Contains(e.Base.Include, tag) || slices.ContainsFunc(e.Who, func(r Rule) bool {
+			return in(r.When) || r.Base != nil && slices.Contains(r.Base.Include, tag)
+		})
+	})
+}
+
 // Adds tells whether an element adds payments up in a pool: what it kept of one then says whether
 // that one belonged to it.
 func (r Resolved) Adds(element, pool string) bool {

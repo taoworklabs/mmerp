@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/taoworklabs/mmerp/internal/core/printing"
@@ -164,6 +165,9 @@ type payslipPrint struct {
 	Coverage []payslipCoverage `json:"coverage,omitempty"`
 	// Amounts that something not settled yet may still move.
 	Trial bool `json:"trial,omitempty"`
+	// Withheld beyond what is due and kept for the settlement of the year, by element: no part of
+	// what this payment withholds.
+	SetAside map[string]int64 `json:"set_aside,omitempty"`
 }
 
 type payslipHeader struct {
@@ -240,6 +244,14 @@ func (s *Service) payslips(ctx context.Context, id int64) ([]printing.Part, erro
 			slip := payslipPrint{Names: names, Coverage: why.forPayslip(read[i]), Trial: trial, Amounts: l.Amounts, payslipHeader: payslipHeader{Number: d.Number, PeriodStart: *platform.DatePtr(p.PeriodStart), PayDate: *platform.DatePtr(p.PayDate), Employer: employer,
 				EmployeeCode: l.EmployeeCode, EmployeeName: l.EmployeeName, OrgUnit: units[l.OrgUnitID], StandardDays: l.StandardDays,
 				PaidDays: l.PaidDays, OvertimeHours: l.OvertimeHours, Adjustments: []PayrollAdjustmentInput{}}}
+			for _, r := range read[i].Running {
+				if n := r.Kept.Employee.SetAside; n > 0 {
+					if slip.SetAside == nil {
+						slip.SetAside = map[string]int64{}
+					}
+					slip.SetAside[r.Kept.Element] += n
+				}
+			}
 			for _, a := range adjustments {
 				if a.EmployeeID == l.EmployeeID {
 					slip.Adjustments = append(slip.Adjustments, a.PayrollAdjustmentInput)
@@ -363,6 +375,9 @@ func payslipLayout2(p *printing.Page, raw json.RawMessage) error {
 			}
 			p.Field(name(c.Element), v)
 		}
+	}
+	for _, code := range slices.Sorted(maps.Keys(s.SetAside)) {
+		p.Text(p.T("hrm.print.payslip.set_aside", map[string]any{"name": name(code), "amount": p.Money(s.SetAside[code])}))
 	}
 	if s.Trial {
 		p.Text(t("trial"))

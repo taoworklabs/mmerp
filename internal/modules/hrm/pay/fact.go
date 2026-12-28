@@ -140,6 +140,9 @@ var common = []Fact{
 	// Full months of the shortest contract of that relationship worked under in the period, or in
 	// force on the day of payment when it goes by that; 1200 without an end.
 	{ID: "shortest_months", Kind: NumberFact, Owner: OfEmployment},
+	// Full months of the longest contract other than for services, among those worked under in the
+	// period and the one of the day of payment; 0 when all are for services.
+	{ID: "longest_months", Kind: NumberFact, Owner: OfEmployment, by: ByPayDate},
 	// Where the day of payment stands to the employment with whoever pays: under a contract; on its
 	// last day; past the end of the last contract while still employed; or after the employment ended.
 	{ID: "contract_standing", Kind: ChoiceFact, Owner: OfEmployment, by: ByPayDate,

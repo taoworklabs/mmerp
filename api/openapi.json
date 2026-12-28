@@ -5452,6 +5452,20 @@
           "problem": {
             "$ref": "#/components/schemas/ImpactProblem",
             "description": "Set when the new rules cannot price them; no amounts then"
+          },
+          "tax_class": {
+            "description": "The class their income is newly taxed by; null when it stays, or may not be told",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unadded": {
+            "description": "Closed payrolls of the same window by rules that added nothing up: until they are computed again, a payroll with this person is not sent",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -5465,7 +5479,9 @@
           "items",
           "coverage",
           "problem",
-          "open"
+          "open",
+          "tax_class",
+          "unadded"
         ],
         "type": "object"
       },

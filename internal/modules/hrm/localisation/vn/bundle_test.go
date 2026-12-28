@@ -65,6 +65,7 @@ var released = map[string]string{
 	"2026-12.5": "cb72a0262a340e905e10be9f7e32401038204e531770a4843936f492b5364e22",
 	"2026-12.6": "b205823c09992ec71a68624852aa615c4ce3b294c01223d496c2de39b03ab5b2",
 	"2026-12.7": "c043bd03003fdced3c40b5b2d9b672dbccf21020b5da3f4e997255202bcf9e56",
+	"2026-12.8": "0d8f8f5967395ab0278cb85144d77dfd59da596dfc4098a9dfaf3e85de89e759",
 }
 
 func TestReleasedBundles(t *testing.T) {
@@ -130,13 +131,17 @@ func TestBundleTables(t *testing.T) {
 		}
 	}
 	want := map[string]string{
-		"vn.si":             "contract pension foreign_short foreign_exempt elsewhere absent allowance? changed? mixed? foreign_mixed? foreign_open? insured",
-		"vn.oa":             "contract pension foreign_short foreign_exempt absent allowance? changed? mixed? foreign_mixed? foreign_open? insured",
-		"vn.hi":             "contract pension foreign_short foreign_exempt elsewhere absent probation? changed? mixed? foreign_mixed? foreign_open? insured",
-		"vn.ui":             "contract foreign pension elsewhere absent allowance? changed? mixed? insured",
-		"vn.union":          "contract pension foreign_short foreign_exempt absent elsewhere? allowance? changed? mixed? foreign_mixed? foreign_open? insured",
-		"vn.pit":            "resident",
-		"vn.contract_class": "service short below_floor probation",
+		"vn.si":    "contract pension foreign_short foreign_exempt elsewhere absent allowance? changed? mixed? foreign_mixed? foreign_open? insured",
+		"vn.oa":    "contract pension foreign_short foreign_exempt absent allowance? changed? mixed? foreign_mixed? foreign_open? insured",
+		"vn.hi":    "contract pension foreign_short foreign_exempt elsewhere absent probation? changed? mixed? foreign_mixed? foreign_open? insured",
+		"vn.ui":    "contract foreign pension elsewhere absent allowance? changed? mixed? insured",
+		"vn.union": "contract pension foreign_short foreign_exempt absent elsewhere? allowance? changed? mixed? foreign_mixed? foreign_open? insured",
+		"vn.pit":   "resident",
+		// Decree 253/2026. What keeps anything from being withheld comes first, so that nobody waits
+		// for an answer their payment does not turn on.
+		"vn.tax_class 2026-07-01": "non_resident residence_open? left service_mixed? service lapsed? short_mixed? short last_day? mixed? mixed_short?",
+		"vn.pit 2026-07-01":       "committed small small_taxable? flat_leave? flat_insured? flat non_resident_leave? non_resident progressive_leave? progressive",
+		"vn.contract_class":       "service short below_floor probation",
 		// The Decree 424/2026 rates, then with the decisions that keep 0.3% once the ordinary is 0.5%.
 		"vn.oa 2027-02-01":       "contract pension foreign_short foreign_exempt absent allowance? changed? mixed? foreign_mixed? foreign_open? insured",
 		"vn.oa_class 2027-02-01": "new over fell? count?",

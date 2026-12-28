@@ -11,7 +11,7 @@ const groups: { group: string; keys: string[] }[] = [
     group: 'insurance',
     keys: ['si_employee', 'hi_employee', 'ui_employee', 'si_employer', 'oa_employer', 'oa_decided', 'oa_new', 'oa_new_months', 'oa_new_max_people', 'hi_employer', 'ui_employer', 'union_employer', 'insurance_cap_multiplier', 'insurance_skip_days', 'si_min_months', 'si_foreign_min_months'],
   },
-  { group: 'tax', keys: ['personal_deduction', 'personal_deduction_months', 'pit_authorisation_contract_months', 'dependent_deduction', 'pit_brackets'] },
+  { group: 'tax', keys: ['personal_deduction', 'personal_deduction_months', 'pit_authorisation_contract_months', 'dependent_deduction', 'pit_brackets', 'pit_flat_rate', 'pit_flat_threshold', 'pit_flat_contract_months', 'pit_non_resident_rate', 'meal_exempt'] },
   { group: 'overtime', keys: ['ot_exempt_hours_month', 'ot_exempt_hours_year', 'ot_hours_per_day'] },
 ]
 

@@ -105,7 +105,8 @@ type Base struct {
 	Cap        *Limit      `json:"cap,omitempty"`
 }
 
-// AllContributions in Base.Deduct is every contribution of the policy.
+// AllContributions in Base.Deduct is every contribution of the policy. As the amount a tax's
+// condition asks, it is what the employee pays of them with this payment.
 const AllContributions = "contributions"
 
 // Allowance is an amount taken off the base once per unit of a fact, each rounded on its own.
@@ -159,8 +160,8 @@ type Per struct {
 type Condition struct {
 	Fact   string   `json:"fact,omitempty"`
 	Class  string   `json:"class,omitempty"`
-	Amount string   `json:"amount,omitempty"`
-	Op     string   `json:"op,omitempty"` // <, <=, =, >=, >
+	Amount string   `json:"amount,omitempty"` // or AllContributions
+	Op     string   `json:"op,omitempty"`     // <, <=, =, >=, >
 	Value  Operand  `json:"value,omitempty"`
 	In     []string `json:"in,omitempty"`
 }

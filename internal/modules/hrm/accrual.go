@@ -360,3 +360,24 @@ func (s *Service) earnedNotCredited(ctx context.Context, legalEntity, employee i
 	}
 	return entitlementThrough(cal, hire, &termination, t.Year(), int(t.Month())).Sub(decimal.RequireFromString(credited)), nil
 }
+
+// leaveBeyond is how much of a leaver's unused leave is not sure to be what the law gives: the days
+// over those of the year they left in, less those taken in it. Days given on top or carried over
+// count, and leave taken is counted against the year's own, since the balance does not say which
+// went first. The law's days are those of normal working conditions.
+func leaveBeyond(ctx context.Context, legalEntity, employee int64, hire, termination string, balance decimal.Decimal) (decimal.Decimal, error) {
+	t := dayOf(termination)
+	cal, err := workCalendar(ctx, legalEntity, fmt.Sprintf("%d-01-01", t.Year()), fmt.Sprintf("%d-12-31", t.Year()))
+	if err != nil {
+		return decimal.Zero, err
+	}
+	rows, err := store.PayrollLeaveTaken.Run(ctx, store.PayrollLeaveTakenParams{Ids: []int64{employee}, Year: int32(t.Year())})
+	if err != nil {
+		return decimal.Zero, err
+	}
+	left := entitlementThrough(cal, hire, &termination, t.Year(), int(t.Month()))
+	for _, r := range rows {
+		left = left.Sub(decimal.RequireFromString(r.Days))
+	}
+	return decimal.Max(decimal.Zero, balance.Sub(decimal.Max(decimal.Zero, left))), nil
+}

@@ -182,6 +182,7 @@ var PayrollFacts = data.ManyArg("hrm.PayrollFacts", newQ, (*Queries).PayrollFact
 var PayrollProfiles = data.ManyArg("hrm.PayrollProfiles", newQ, (*Queries).PayrollProfiles)
 var PayrollDependents = data.ManyArg("hrm.PayrollDependents", newQ, (*Queries).PayrollDependents)
 var DeductedAtPrevious = data.ManyArg("hrm.DeductedAtPrevious", newQ, (*Queries).DeductedAtPrevious)
+var PayrollLeaveTaken = data.ManyArg("hrm.PayrollLeaveTaken", newQ, (*Queries).PayrollLeaveTaken)
 var PayrollLeaveBalances = data.ManyArg("hrm.PayrollLeaveBalances", newQ, (*Queries).PayrollLeaveBalances)
 var OrgUnitParents = data.ManyArg("hrm.OrgUnitParents", newQ, (*Queries).OrgUnitParents)
 var LatestPostedPayroll = data.OneArg("hrm.LatestPostedPayroll", newQ, (*Queries).LatestPostedPayroll)

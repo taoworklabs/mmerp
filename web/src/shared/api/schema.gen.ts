@@ -5535,6 +5535,10 @@ export interface components {
             open: boolean;
             /** @description Set when the new rules cannot price them; no amounts then */
             problem: components["schemas"]["ImpactProblem"];
+            /** @description The class their income is newly taxed by; null when it stays, or may not be told */
+            tax_class: string | null;
+            /** @description Closed payrolls of the same window by rules that added nothing up: until they are computed again, a payroll with this person is not sent */
+            unadded: string[];
         };
         ImpactProblem: {
             code: string;
