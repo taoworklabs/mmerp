@@ -46,6 +46,8 @@ A single module `internal/modules/hrm`, schema `hrm`, belonging to the `hrm` pro
 | `hrm.payroll_periods` | Pay periods per legal entity, with `posted_payroll_id`: the payroll currently in effect for the period |
 | `hrm.payrolls`, `hrm.payroll_lines`, `hrm.payroll_sources` | Payrolls per period and legal entity, with `pay_date` (see [Pay date](#pay-date)), `inputs_hash` (see [Input snapshot](#input-snapshot)), `policy`, the rules it was computed with, and `headcount`, how many people it counted and what that made of the legal entity (encrypted); captured inputs; list of source documents with their versions |
 | `hrm.payroll_adjustments` | Back-pay and clawback amounts on a draft payroll; amount and reason encrypted |
+| `hrm.pay_components` | What the company pays beside contract and attendance (bonuses…): taxable or exempt, with the ground |
+| `hrm.payroll_entries` | What an employee gets of a pay component on a payroll; amount and note encrypted |
 | `hrm.policy_bundles` | The policy bundles payrolls were computed with, as shipped; never edited |
 | `hrm.policy_changes` | A customer's own values of policy params, by date, over the bundle's ([Statutory policy](#statutory-policy)), with their basis, who proposed and who decided each. `hrm.legal_params`, which they replace, is no longer read |
 | `hrm.legal_entity_facts` | What someone answered to a policy bundle's question about a legal entity, from a period on; never edited |
@@ -190,7 +192,7 @@ Shifts and punches are plain data, not documents: payroll never reads them, so t
 
 ### Which data it takes
 
-- A payroll covers every employee with a `posted` original contract with that legal entity that is in effect during the period and who is employed during the period; plus everyone with an adjustment on that payroll.
+- A payroll covers every employee with a `posted` original contract with that legal entity that is in effect during the period and who is employed during the period; plus everyone with an adjustment or an entry on that payroll.
 - A payroll can only be created once every org unit with employees on the list has a `posted` timesheet for that period.
 
 ### Pay date
@@ -352,6 +354,20 @@ How the first release calculates. Every figure below is checked by the **payroll
 - Errors in a closed period are corrected with an addition (back pay, truy lĩnh) or a deduction (clawback, truy thu) on the payroll of the open period, with a reason and a reference to the original period. The closed period's payroll is not cancelled, and the old period's insurance and tax are not recalculated.
 - An adjustment increases or decreases the taxable income of the open period.
 - Because a clawback can make an aggregated line negative (e.g. a group of people whose recovered money exceeds their pay), amounts in `posting.lines` are **signed**; a negative amount is a reduction.
+
+### Bonuses and other pay
+
+What the company pays beside the contract and the attendance is entered on a draft payroll, person by person, from a catalogue of **pay components**.
+
+- **Catalogue** (`/hrm/pay-components`, permission `hrm.pay_component.manage` of the role `payroll`, tenant-wide): name, taxable or exempt, active or not. The form chooses neither; an exempt one states its ground.
+- Once a payroll has a component, whether it is taxable no longer changes (`pay_component_used`): another one is added instead. Its name and ground may change; a computed payroll and its payslips keep the name they were computed with, and need no computing again.
+- A retired component stays on the drafts that have it and goes on no others (`pay_component_inactive`).
+- **Entries** (`PUT /hrm/payrolls/{id}/entries`) replace each other as a whole, like adjustments: `hrm.salary.view` is needed, the change is audited as sensitive, and the payroll is computed again. Each has a positive amount, since taking money back is a [clawback](#back-pay-and-clawback), one per person and component (`payroll_entry_twice`), and an optional note, which no payslip shows.
+- Anyone of the legal entity may get one, also someone who left: their line then has the entry only, since leave left over is paid by the payroll of the period they left in.
+- Someone paid without a contract in the month is not one of its staff for D02-LT.
+- An entry adds to gross income and is never insured. A taxable one is taxed with the rest of the payment, by the class of the pay date.
+- An amount named in the contract and paid regularly each month belongs in the contract, since it may be insured. The catalogue says so; nothing checks it.
+- Each component is an item of its own (`entry.<id>`) on the payroll, the payslip and the export. The ledger has them in the salary expense.
 
 ### Rounding
 
@@ -663,12 +679,12 @@ Excel files of the statutory filings, one legal entity and one period each, thro
 
 | Level | Fields | Storage |
 | --- | --- | --- |
-| Sensitive | ID card (CCCD) or passport number, social insurance book number, personal tax code, bank account, salary and allowances, every per-person amount in `payroll_lines` (including captured inputs) and `payroll_adjustments`, dependant information, tax and insurance statements | Column encryption; viewing needs a dedicated permission; every read is audited |
+| Sensitive | ID card (CCCD) or passport number, social insurance book number, personal tax code, bank account, salary and allowances, every per-person amount in `payroll_lines` (including captured inputs) `payroll_adjustments` and `payroll_entries`, dependant information, tax and insurance statements | Column encryption; viewing needs a dedicated permission; every read is audited |
 | Ordinary personal | Full name, date of birth, gender, address, phone, email; an ID's issue date, issuer and expiry date; the bank's name; the emergency contact's name, relation and phone; punches with the client address and user agent of a web clock-in | Not encrypted; viewed per `Can(view)` (punches: `hrm.timesheet.view`, and the employee their own) |
 
 The system does not collect health information. A leave request's `reason` is plain text, not encrypted, so it must not contain a diagnosis; the leave request form reminds users of this. A medical certificate attached to a leave request is an attachment: not encrypted, anyone who can view the request can download it, and every download is audited.
 
-Dedicated view permissions: `hrm.employee.sensitive` (role `sensitive_viewer`) for sensitive fields of profiles, dependants and tax and insurance statements; `hrm.salary.view` (role `payroll`) for every per-person amount: contract amounts, payroll lines and adjustments; calculating and exporting payrolls also need this permission. The `payroll_viewer` role only sees payroll totals by department, not anyone's amounts. An employee reads their own payslips (posted payrolls only) without these permissions; every such read is audited, and amounts never enter the audit data.
+Dedicated view permissions: `hrm.employee.sensitive` (role `sensitive_viewer`) for sensitive fields of profiles, dependants and tax and insurance statements; `hrm.salary.view` (role `payroll`) for every per-person amount: contract amounts, payroll lines, adjustments and entries; calculating and exporting payrolls also need this permission. The `payroll_viewer` role only sees payroll totals by department, not anyone's amounts; what the income and the taxable income are made of is left out of them, since in a small department one item is one person's. Gross, net, cost, contributions and tax stay, so what a department of one or two people is paid can still be worked out from its totals. An employee reads their own payslips (posted payrolls only) without these permissions; every such read is audited, and amounts never enter the audit data.
 
 Who is about to leave is known only with `hrm.termination.view` at the employee's unit. Without it, a last day still to come is left out of the employee list and profile, the work history, the profile's history (a termination since cancelled included) and the Excel export; the status stays "active" as for anyone else. [Who may authorise](#reports) a finalisation counts them as staying until that day has passed, so the authorisations page, saving and the yearly reports refuse them only then: run the yearly reports again on the day of finalisation. A last day already past shows to whoever may view the employee. An export file holding such a date downloads only while the actor may still know it.
 
@@ -676,7 +692,7 @@ Who is about to leave is known only with `hrm.termination.view` at the employee'
 
 | Where | Protection |
 | --- | --- |
-| `hrm.contracts`, `hrm.payroll_lines`, `hrm.payroll_adjustments`, captured inputs | Column encryption |
+| `hrm.contracts`, `hrm.payroll_lines`, `hrm.payroll_adjustments`, `hrm.payroll_entries`, captured inputs | Column encryption |
 | `posting.lines`, ledger | Only amounts aggregated over at least 3 paid people by org unit (a smaller unit rolls up to its parent, up to the legal entity), or by legal entity |
 | `record.documents.amount` of a payroll | Only the total cost of the whole legal entity |
 | Audit log | Sensitive field values are stored encrypted ([documents.md](../docs/documents.md#permissions)) |
@@ -690,7 +706,7 @@ Because salaries are encrypted, SQL cannot sum them. Every aggregation (payroll 
 
 The `web/src/hrm` area follows the pattern in [frontend.md](../docs/frontend.md). The manifest declares `recordTypes` for leave requests, overtime requests, contracts, timesheets, payrolls, employee transfers and terminations. When a leave request changes, including when it is approved from the `core` approval inbox, `invalidate` refreshes the request detail, the request list and the leave balance.
 
-- The menu is in HR's words and grouped: overview; Nhân sự (employee records, org chart, employment contracts, employee transfers (điều chuyển), terminations (nghỉ việc)); Chấm công & nghỉ phép (timesheets (bảng chấm công), attendance (chấm công), leave requests, overtime requests); Tiền lương (payrolls); Thiết lập (collapsible, folded by default: contract types, leave types, shifts (with the clock-in networks), work calendar & holidays, statutory policy (quy định & mức đóng), approval rules (quy trình duyệt)). The home tile is "Nhân sự".
+- The menu is in HR's words and grouped: overview; Nhân sự (employee records, org chart, employment contracts, employee transfers (điều chuyển), terminations (nghỉ việc)); Chấm công & nghỉ phép (timesheets (bảng chấm công), attendance (chấm công), leave requests, overtime requests); Tiền lương (payrolls); Thiết lập (collapsible, folded by default: contract types, pay components, leave types, shifts (with the clock-in networks), work calendar & holidays, statutory policy (quy định & mức đóng), approval rules (quy trình duyệt)). The home tile is "Nhân sự".
 - The overview page is the area's entry page. Its description counts the active employees. "Cần xử lý" lists, each hidden when zero or not permitted: requests waiting for the user's approval (links to the approval inbox), and leave requests, overtime requests and contracts awaiting approval. Under it, the five contracts ending first within 30 days, in `warning` from 7 days left. Beside them: last month's closing (org units without a closed timesheet, legal entities without a closed payroll, "Đã chốt" at zero) and who is on approved leave today. Each part follows the user's permissions and scope.
 - The HRM area is for people with an HRM role; anyone else who opens it is sent home. The org chart is open to every signed-in user, inside HRM and in the personal space.
 - Everyone else, direct managers included, uses the personal space (`web/src/hrm/me`, home tile "Cá nhân"): own timekeeping, payslips, leave and overtime requests, profile and org chart. A direct manager also sees "Nhóm của tôi": their reports' leave and overtime requests, past ones included (`GET /hrm/leaves?reports=true`, `GET /hrm/overtimes?reports=true`; shown when the self-service actions say `has_reports`). Their requests, and links to them from notifications and the approval inbox, open in the personal space, where the approver approves.

@@ -230,7 +230,7 @@ func (s *Service) MyPayslip(ctx context.Context, payrollID, employee int64) (MyP
 		if err != nil {
 			return err
 		}
-		out.Columns = payColumns(names, loc, out.Amounts)
+		out.Columns = payColumns(withEntryNames(names, l), loc, out.Amounts)
 		why, err := s.reasonsOf(ctx, r.Policy)
 		if err != nil {
 			return err

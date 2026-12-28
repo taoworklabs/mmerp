@@ -156,7 +156,11 @@ test('months before mmerp are stated for an enterprise at 0%', async ({ browser 
   await expect(row).toContainText('D02-LT tháng 02/2027')
 
   await page.goto(`/hrm/payrolls/${late}`)
+  const { version } = await (await api.get(`/api/hrm/payrolls/${late}`)).json()
   await page.getByRole('button', { name: 'Tính lại' }).click()
+  // Computed, and read again: the version on screen is the one sent.
+  await expect.poll(async () => (await (await api.get(`/api/hrm/payrolls/${late}`)).json()).version, { timeout: 30_000 }).toBeGreaterThan(version)
+  await page.goto(`/hrm/payrolls/${late}`)
   await expect(page.getByText('Chưa biết số người tham gia BHXH của các tháng trước')).toHaveCount(0)
   await expect(page.getByText(`Mức riêng của ${names.late}`, { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Chốt', exact: true }).click()

@@ -50,7 +50,7 @@ Done: the engine, Vietnam's bundle, items, approval by two people, the pay date 
 | | What | Needs |
 | --- | --- | --- |
 | N3 | A bundle that settles what `2026-12.8` leaves open. Not to be released to companies before K11 and K23 are answered | An accountant's answers, [below](#open-questions) |
-| N8 | Several payments of one period: pay outside the regular run, bonuses | |
+| N8 | Several payments of one period: pay outside the regular run, bonuses. Done: bonuses on the monthly payroll. Left: a locked period told apart from a closed payroll, payrolls of their own for bonuses, entries from Excel | |
 | N4 | Several jobs of one person: a `Person` above the profiles, which contract is insured, pay in lieu of insurance | |
 | N10 | Opening balances of payroll, for a company that starts within a year: income, tax and contributions so far, each earlier payment, what is still owed. Not a payroll: it locks no period and writes no business lines, since the ledger's own opening balance has them | N8 |
 | N11 | A payroll calendar as the source of periods and pay dates | |
@@ -123,6 +123,8 @@ For an accountant. None is answered by a default: what the law leaves open is co
 | K20 | Which rule holds for pay on the very last day of the contract? | `unsettled` |
 | K21 | One payment for a separate probation contract and a contract of three months or more | `unsettled` |
 | K26 | How is someone taxed who is still employed on the pay date with every contract run out and no other entered? | `unsettled`, computed by the schedule |
+| K27 | A bonus for a year with contracts both under and over three months: by which class is it taxed? | By the contract of the pay date, like the salary |
+| K28 | Is any bonus insured? The law insures what is agreed and paid regularly each pay period, and does not name bonuses | None is; what is paid regularly each month belongs in the contract |
 | K15 | What becomes of tax withheld in excess between two payments of a month? | Someone chooses |
 | K22 | How is tax put right that was withheld wrongly and paid? | Shown, never left to the settlement of the year by itself |
 | K24 | Which form do the commitment not to have tax withheld and the year-end list use? | Listed on 05-2/BK |

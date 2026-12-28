@@ -848,7 +848,12 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		if err != nil {
 			return err
 		}
-		out.Columns = payColumns(names, loc, amountsOf(out.Totals)...)
+		if !salary {
+			for i := range out.Totals {
+				out.Totals[i].Amounts = withoutPay(out.Totals[i].Amounts)
+			}
+		}
+		out.Columns = payColumns(withEntryNames(names, read...), loc, amountsOf(out.Totals)...)
 		if !salary {
 			return nil
 		}
@@ -870,8 +875,20 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 				return err
 			}
 		}
-		out.Adjustments, err = s.adjustments(ctx, id)
-		return err
+		if out.Adjustments, err = s.adjustments(ctx, id); err != nil {
+			return err
+		}
+		if out.Entries, err = s.entries(ctx, id); err != nil {
+			return err
+		}
+		// Under the name it was computed with, like the lines.
+		computed := withEntryNames(map[string]map[string]string{}, read...)
+		for i, x := range out.Entries {
+			if n := computed[vn.EntryCode(x.ComponentID)]; n != nil && p.ComputedAt.Valid {
+				out.Entries[i].ComponentName = nameIn(n, loc)
+			}
+		}
+		return nil
 	})
 	return out, err
 }
@@ -971,7 +988,7 @@ func (s *Service) exportPayroll(ctx context.Context, params json.RawMessage) (da
 	if err != nil {
 		return dataio.Sheet{}, err
 	}
-	titles, cells := exportColumns(payColumns(names, loc, amountsOf(totals)...), tr)
+	titles, cells := exportColumns(payColumns(withEntryNames(names, read...), loc, amountsOf(totals)...), tr)
 	header := append([]string{tr("code", nil), tr("name", nil), tr("org_unit", nil), tr("standard_days", nil), tr("paid_days", nil), tr("overtime_hours", nil)}, titles...)
 	// A column of its own for contributions not simply paid, when anyone has one. A file goes from
 	// hand to hand: it never tells what an employee stated, whoever made it.

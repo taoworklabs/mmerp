@@ -34,6 +34,8 @@ const (
 	PermCalendarManage = "hrm.calendar.manage"
 	PermShiftManage    = "hrm.shift.manage"
 	PermJobTitleManage = "hrm.job_title.manage"
+	// Pay components are tenant-wide; entering them on a payroll needs PermPayrollEdit.
+	PermPayComponentManage = "hrm.pay_component.manage"
 	// Statutory values are tenant-wide: one person proposes a change, another approves it.
 	PermPolicyEdit    = "hrm.policy.edit"
 	PermPolicyApprove = "hrm.policy.approve"

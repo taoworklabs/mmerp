@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -82,6 +83,8 @@ func TestMyPayslipMatchesPrint(t *testing.T) {
 		Items: []hrm.PayrollAdjustmentInput{{EmployeeID: f.emp, Amount: -500_000, SourcePeriod: "2026-03", Reason: "Trả thừa"}}})
 	f.check(err)
 	f.wantJob(job, "completed")
+	bonus := f.component("Thưởng quý", "")
+	f.enter(id, hrm.PayrollEntryInput{EmployeeID: f.emp, ComponentID: bonus, Amount: 700_000})
 	f.check(f.send(id))
 	got, err := f.hrm.MyPayslip(f.e, id, 0)
 	f.check(err)
@@ -93,7 +96,8 @@ func TestMyPayslipMatchesPrint(t *testing.T) {
 	}
 	f.check(json.Unmarshal(parts[0].Data, &want))
 	want.PayrollID, want.EmployeeID, want.Employer, want.Columns, want.Coverage = id, f.emp, "C", got.Columns, []hrm.LineCoverage{}
-	if !reflect.DeepEqual(got, want) || len(got.Adjustments) != 1 {
+	named := func(c hrm.PayColumn) bool { return c.Name != nil && *c.Name == "Thưởng quý" }
+	if !reflect.DeepEqual(got, want) || len(got.Adjustments) != 1 || !slices.ContainsFunc(got.Columns, named) {
 		t.Fatalf("payslip %+v, printed %+v", got, want)
 	}
 }

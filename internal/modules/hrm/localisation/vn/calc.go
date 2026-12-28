@@ -41,6 +41,14 @@ type UnusedLeave struct {
 	Beyond decimal.Decimal `json:"beyond,omitzero"`
 }
 
+// Entry is what someone entered for an employee of a pay component: income, never insured.
+type Entry struct {
+	Component int64  `json:"component"`
+	Name      string `json:"name"`
+	Exempt    bool   `json:"exempt,omitempty"`
+	Amount    int64  `json:"amount"`
+}
+
 // PayInput is everything one employee's pay is computed from; it is kept, encrypted, with the result.
 type PayInput struct {
 	StandardDays int          `json:"standard_days"`
@@ -54,6 +62,7 @@ type PayInput struct {
 	UnusedLeave         *UnusedLeave    `json:"unused_leave"`
 	Severance           *Severance      `json:"severance,omitempty"`
 	Adjustment          int64           `json:"adjustment"`
+	Entries             []Entry         `json:"entries,omitempty"`
 	Dependents          int             `json:"dependents"`
 	// Days with both work and approved leave: the leave takes the balance, the work earns nothing.
 	WorkOnLeaveDays int `json:"work_on_leave_days,omitempty"`
@@ -263,6 +272,12 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 	for i, x := range in {
 		gross[i] = earned[i] + ot[i] + leave[i] + x.Adjustment + sev[i]
 		exempt[i] = exemptOT[i] + leave[i] + taxFree[i] + sev[i]
+		for _, e := range x.Entries {
+			gross[i] += e.Amount
+			if e.Exempt {
+				exempt[i] += e.Amount
+			}
+		}
 		for _, s := range x.Segments {
 			out[i].PaidDays = out[i].PaidDays.Add(s.PaidDays)
 		}
@@ -298,8 +313,11 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 			}
 		}
 		items := []pay.PayItem{{Code: Earned, Class: pay.EarningItem, Amount: earned[i]}, {Code: Overtime, Class: pay.EarningItem, Amount: ot[i]},
-			{Code: UnusedLeavePay, Class: pay.EarningItem, Amount: leave[i]}, {Code: Adjustment, Class: pay.EarningItem, Amount: x.Adjustment},
-			{Code: Exempt, Class: pay.TaxBaseItem, Amount: exempt[i]}}
+			{Code: UnusedLeavePay, Class: pay.EarningItem, Amount: leave[i]}, {Code: Adjustment, Class: pay.EarningItem, Amount: x.Adjustment}}
+		for _, e := range x.Entries {
+			items = append(items, pay.PayItem{Code: EntryCode(e.Component), Class: pay.EarningItem, Amount: e.Amount})
+		}
+		items = append(items, pay.PayItem{Code: Exempt, Class: pay.TaxBaseItem, Amount: exempt[i]})
 		var employer []pay.PayItem
 		for _, r := range results[i] {
 			items, employer = append(items, withheld(r)...), append(employer, onTop(r)...)

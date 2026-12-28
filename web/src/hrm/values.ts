@@ -32,6 +32,7 @@ export const contractTypeState = defineActive({ on: 'hrm.contract_type.in_use', 
 export const missingCategory = defineState<'none'>({
   none: { label: 'hrm.contract_type.category.none', tone: 'warning' },
 })
+export const payComponentState = defineActive({ on: 'hrm.pay_component.in_use', off: 'hrm.pay_component.retired' })
 export const leaveTypeState = defineActive({ on: 'hrm.leave_type.in_use', off: 'hrm.leave_type.retired' })
 export const shiftTypeState = defineActive({ on: 'hrm.shift_type.in_use', off: 'hrm.shift_type.retired' })
 
