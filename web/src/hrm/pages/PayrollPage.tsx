@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api, unwrap, type Payroll, type PayrollLine } from '@/shared/api/hrm'
 import { DocumentScreen, useDocumentMutation } from '@/shared/document'
-import { errorText, formatDate, formatDateTime, formatMonth, formatNumber } from '@/shared/i18n'
+import { errorText, formatDate, formatDateTime, formatMonth, formatNumber, today } from '@/shared/i18n'
 import { ExportButton, finished, jobError, useJobStatus } from '@/shared/jobs'
 import { useCan, useMe } from '@/shared/auth/me'
 import { Notice } from '@/shared/ui/Notice'
@@ -181,6 +181,7 @@ function PayrollState({ payroll: p, computing, failed, onQueued }: { payroll: Pa
   const { t } = useTranslation()
   const [error, setError] = useState<string | null>(null)
   const savedFirst = useSavedFirst(setError)
+  const me = useMe()
   const canPolicy = useCan(['hrm.policy.edit', 'hrm.policy.approve'])
   if (computing)
     return (
@@ -237,6 +238,21 @@ function PayrollState({ payroll: p, computing, failed, onQueued }: { payroll: Pa
       {p.paid_same_month.length > 0 && (
         <Notice tone="warning" title={t('hrm.payroll.paid_same_month', { month: formatMonth(p.pay_date.slice(0, 7)) })}>
           {t('hrm.payroll.paid_same_month_hint', { payrolls: p.paid_same_month.map((o) => `${o.number} (${formatMonth(o.period_start.slice(0, 7))})`).join(', ') })}
+        </Notice>
+      )}
+      {(p.paid_on_other_facts ?? []).length > 0 && (
+        <Notice tone="warning" title={t('hrm.payroll.since')}>
+          {t(p.pay_date < today(me.timezone) ? 'hrm.payroll.since_paid' : 'hrm.payroll.since_unpaid')}
+          {p.paid_on_other_facts?.map((x) => (
+            <div key={x.employee_id}>
+              {t('hrm.payroll.since_item', {
+                who: `${x.employee_code} · ${x.employee_name}`,
+                what: x.changed.map((c) => t(`hrm.payroll.since.${c}`)).join(', '),
+                withheld: formatNumber(x.withheld),
+              })}
+              {x.now != null && ` ${t('hrm.payroll.since_now', { now: formatNumber(x.now) })}`}
+            </div>
+          ))}
         </Notice>
       )}
       {warned.length > 0 && (

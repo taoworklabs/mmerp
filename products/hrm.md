@@ -202,7 +202,7 @@ Every payroll has a pay date (`pay_date`): the day its pay is handed over, enter
 - Which one an element goes by is part of the policy bundle (`recognition`: `period_end`, the default, or `pay_date`).
 - **So do the facts a rule asks.** What goes by the pay period reads statements of its first day and the contract the period goes by; what goes by the pay date reads those of that day, and never falls back on the period's.
 - The contract of the pay date is the one in force that day, or the last one. A rule may ask where the day stands (`contract_standing`): under a contract (`in_force`), on the last day employed (`last_day`), with every contract run out before the employment is over (`lapsed`), or after it ended (`ended`). Someone hired again by the same legal entity and under contract by then goes by the new contract and by the statements of the new profile; hired by another one, they left. Paid before their first contract starts, someone goes by that contract. It may also ask whether the period had work under a contract of another category (`mixed_relationships`).
-- Such a payroll is out of date when any of that moves, though its period did not: a contract that starts, a statement made, someone leaving before the pay date. Posted, it stays as it is. The bundle for Vietnam asks none of it yet.
+- Such a payroll is out of date when any of that moves, though its period did not: a contract that starts, a statement made, someone leaving before the pay date. Posted, it stays as it is ([Changed after closing](#changed-after-closing)). The bundle for Vietnam asks none of it yet.
 - Under a policy that taxes payment by payment, two periods paid in one calendar month each take the month's full personal and dependent deductions, so too little may be withheld; until they are posted, such payrolls show a warning (`paid_same_month`). One whose rules accumulate adds them up instead ([Payments that add up](#payments-that-add-up)).
 - Payrolls from before there was a pay date have the last day of their period: they were taxed and reported in it.
 
@@ -221,6 +221,18 @@ Sources can change while the payroll is still `draft` or pending approval: cance
 - If sources change while the payroll is pending approval, the final approval step detects it (see below) and fails to complete. The approval instance stays open; the submitter withdraws, recalculates, then resubmits.
 - **Recalculate** can only be done while the payroll is `draft`, and is an explicit user action. Every recalculation is audited. Never recalculate automatically.
 - Payroll calculation and recalculation run as a **job on behalf of the user**, because they must decrypt and compute for each employee. The screen tracks progress with `useJobStatus` ([frontend.md](../docs/frontend.md#refreshing-after-writes)).
+
+### Changed after closing
+
+Income tax goes by the pay date, so what it turns on may still change between closing a payroll and paying it: the period is closed, the month it is paid in is not. mmerp takes pay as handed over on the pay date; it knows of no payment. The released bundle asks nothing of the pay date, so nothing here applies until one does.
+
+- **A last day.** Posting a termination, or cancelling one, is refused while a closed payroll still to be paid (its pay date today or later) was taxed on another standing (`payroll_turns_on_leaving`, naming the payrolls): cancel them, post the termination, compute them again. Closed, such a payroll would knowingly withhold the wrong tax. The draft termination warns of it before (`payroll_to_recompute`).
+  - Only if the rules asked where the pay date stands to the contract, and it comes to other rules: someone paid for services is taxed alike before and after leaving. For a line whose own rules did not ask, the rules in force now decide.
+  - Once the pay date has passed it is let through, and the termination says which payroll was paid on another standing (`paid_on_other_standing`).
+- **Anything else**, a contract or a statement, is not refused. The closed payroll keeps its amounts and lists who it was computed for on something that changed since (`paid_on_other_facts`): what changed, what was withheld, and what its own rules would withhold now, as long as those are still in force. While they are, a change that comes to the same rules is not listed.
+- **The tax returns** ask for the class of such a line ("Diện tính thuế", `changed_standing`, `changed_contract`, `changed_statement`), though its rules told one.
+- How tax withheld wrongly is put right after the pay date is for the accountant; mmerp does not leave it to the year's settlement by itself.
+- A last day still to come is not told to who may not know of it: the payroll and the returns leave it out until it has passed. A change of a statement is told only to who may read statements.
 
 ### Payments that add up
 
@@ -408,9 +420,10 @@ Two legal entities are two employers, so moving between them is a termination at
 A termination (`hrm.termination`) records that an employee leaves. Only posting one sets the employee's `termination_date`: editing a profile or importing profiles refuses a changed date (`termination_via_document`); creating a profile may still carry one, for former employees loaded without documents, and such legacy dates stay until a termination replaces them. Cancelling restores the date a termination replaced (`previous_date`).
 
 - One termination per employee that is not cancelled (`termination_exists`). Its legal entity and org unit are the employee's when drafted; posting or cancelling after the employee moved to another legal entity is refused (`termination_legal_entity_changed`).
+- A closed payroll still to be paid may have to be computed again first ([Changed after closing](#changed-after-closing)).
 - Lock order: record row → `hrm.payroll_locks` `FOR SHARE` with the payroll period check from the earlier of the new and the replaced date, to infinity → employee row `FOR NO KEY UPDATE`.
 - **Late entry.** An employee leaves 31/03, March's payroll closes, then HR enters the termination: posting is refused (`payroll_period_closed`, naming March). While March's pay is not paid out and not filed, HR cancels March's payroll, posts the termination, recalculates and closes again. Once paid out, the allowance does not go through mmerp yet (Still open).
-- Warnings on the termination, refusing nothing: `contract_in_force_after`, `leave_after_termination`, `overtime_after_termination`, `leave_balance_to_pay`. Posted contracts are not changed.
+- Warnings on the termination, refusing nothing: `contract_in_force_after`, `leave_after_termination`, `overtime_after_termination`, `leave_balance_to_pay`, `payroll_to_recompute`, `paid_on_other_standing`. Posted contracts are not changed.
 - The profile's "Cho nghỉ việc" opens a new termination (`create_termination` in the employee's actions); the profile links to the termination that stands.
 
 ### Reasons
@@ -585,7 +598,7 @@ Excel files of the statutory filings, one legal entity and one period each, thro
   - 05-1/BK has the progressive lines, 05-2/BK the other two, a row for each person and class; [15] is the insurance the calculation took off, none at 10%. Someone with nothing withheld (a commitment, or under the threshold) is on 05-2/BK with no tax.
   - 05/KK and 05/QTT split amounts between residents and non-residents by line. A person is counted once, by their latest pay of the period. [16] counts residents under a labour contract at some time of the period.
   - 05-3/BK lists what the progressive lines deducted, for who the company does not finalise for.
-- **Where the class comes from.** Rules that ask the classification `vn.tax_class` leave it in the line. The released bundle has none and taxes everyone by the schedule, which proves nothing of their class. Such a line is taken as progressive unless something says otherwise as of its pay date: paid after leaving or on the last day, no contract, a contract for services or under 3 months, a contract type nobody declared, two kinds of contract in the period, stated as a non-resident, or a foreigner whose residence is not stated.
+- **Where the class comes from.** Rules that ask the classification `vn.tax_class` leave it in the line, and it holds unless what they asked has changed since the payroll closed ([Changed after closing](#changed-after-closing)). The released bundle has none and taxes everyone by the schedule, which proves nothing of their class. Such a line is taken as progressive unless something says otherwise as of its pay date: paid after leaving or on the last day, no contract, a contract for services or under 3 months, a contract type nobody declared, two kinds of contract in the period, stated as a non-resident, or a foreigner whose residence is not stated.
   - A line with such a sign has to be confirmed under a class, with a note, on "Diện tính thuế" (`/hrm/pit-classes`); until then the PIT returns of its period refuse (`pit_class_unconfirmed`, naming the people). mmerp suggests none. A confirmation is good for the signs it was given on and is asked again when they change.
   - Confirming changes no amount: a line reported as flat shows the tax that was withheld, not 10%.
   - Needs what the returns need, and `hrm.payroll.edit` to confirm. The class, the signs and the note are encrypted (`hrm.pit_line_classes`) and audited as sensitive. A last day still to come counts as not entered.

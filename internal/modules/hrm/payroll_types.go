@@ -126,6 +126,9 @@ type Payroll struct {
 	// without hrm.salary.view.
 	OverWithheld []OverWithheld `json:"over_withheld"`
 	Unadded      []UnaddedPay   `json:"unadded"`
+	// Who a closed payroll was computed for on facts that have changed since; null without
+	// hrm.salary.view.
+	PaidOnOtherFacts []PaidOnOtherFacts `json:"paid_on_other_facts"`
 	// edit, delete, submit, withdraw, cancel, compute, adjust, export.
 	AllowedActions []string `json:"allowed_actions" nullable:"false"`
 }

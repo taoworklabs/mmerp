@@ -1,7 +1,7 @@
 -- name: GetTermination :one
 SELECT t.id, t.employee_id, t.reason, t.decision_date, t.pension_eligible, t.insured_months, t.paid_months,
        t.handover, t.note, t.previous_date, d.date AS termination_date, d.org_unit_id,
-       e.code AS employee_code, e.full_name AS employee_name, e.user_id AS employee_user_id, e.hire_date
+       e.code AS employee_code, e.full_name AS employee_name, e.user_id AS employee_user_id, e.hire_date, e.termination_date AS employee_termination_date
 FROM hrm.terminations t
 JOIN record.documents d ON d.id = t.id
 JOIN hrm.employees e ON e.id = t.employee_id

@@ -93,7 +93,8 @@ type TerminationFilter struct {
 }
 
 // TerminationWarning is one thing still open past the termination date: contract_in_force_after,
-// leave_after_termination, overtime_after_termination, leave_balance_to_pay.
+// leave_after_termination, overtime_after_termination, leave_balance_to_pay; or a closed payroll taxed
+// on another standing: payroll_to_recompute before posting it, paid_on_other_standing once paid.
 type TerminationWarning struct {
 	Code   string         `json:"code"`
 	Params map[string]any `json:"params"`

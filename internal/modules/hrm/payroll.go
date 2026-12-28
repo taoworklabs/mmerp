@@ -865,6 +865,11 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		if d.Status == record.Draft || d.Status == record.PendingApproval {
 			out.Unadded = unaddedOf(rows, read)
 		}
+		if d.Status == record.Posted {
+			if out.PaidOnOtherFacts, err = s.paidOnOtherFacts(ctx, p, rows, read, sensitive); err != nil {
+				return err
+			}
+		}
 		out.Adjustments, err = s.adjustments(ctx, id)
 		return err
 	})
