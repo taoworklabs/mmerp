@@ -115,7 +115,7 @@ func readLedger(ctx context.Context, p *pay.Policy, entity, payroll int64, at pa
 	from, to := min(at.End, at.PayDate), max(at.End, at.PayDate)
 	facts := earlierFacts(p)
 	if len(l.open)+len(facts) == 0 {
-		some, err := store.AddsUpFrom.Run(ctx, store.AddsUpFromParams{LegalEntityID: entity, FromDate: platform.NullDate(&from)})
+		some, err := store.AddsUpFrom.Run(ctx, store.AddsUpFromParams{LegalEntityID: entity, PayrollID: payroll, FromDate: platform.NullDate(&from)})
 		if err != nil || !some {
 			return nil, err
 		}

@@ -34,6 +34,7 @@ By that test tax brackets, a new fund and who joins it are data. The severance f
 | A released method never changes its meaning; another way to compute is another name | Versions of a method | Closed payrolls refer to it |
 | A result is a list of items with a class | A field per fund | A country or a fund adds no column |
 | Coverage is a reason, not a yes or no | A flag | Paid elsewhere and not due are both zero and owe the employee different things |
+| A contribution is owed once for the period unless its bundle says on every payment; a tax always on every payment | Each element saying so | It is how Vietnam and most funds work, so released bundles need no new version. Singapore's fund, in the tests, says otherwise |
 | The pay date is on the payroll, and required | A setting | It decides the tax, so it belongs on what is approved |
 | A closed payroll keeps the policy it was computed with | Time travel over all configuration | It is explained without reading any setting |
 | One payroll is one legal entity, one country, one currency | Payrolls over several countries | It is how the duties, the locks and the ledger work |
@@ -50,7 +51,7 @@ Done: the engine, Vietnam's bundle, items, approval by two people, the pay date 
 | | What | Needs |
 | --- | --- | --- |
 | N3 | A bundle that settles what `2026-12.8` leaves open. Not to be released to companies before K11 and K23 are answered | An accountant's answers, [below](#open-questions) |
-| N8 | Several payments of one period: pay outside the regular run, bonuses. Done: bonuses on the monthly payroll. Left: a locked period told apart from a closed payroll, payrolls of their own for bonuses, entries from Excel | |
+| N8 | Several payments of one period: pay outside the regular run, bonuses. Done: bonuses on the monthly payroll, a locked period told apart from a closed payroll, elements that know a payment apart from the period's own payroll. Left: payrolls of their own for bonuses, entries from Excel | |
 | N4 | Several jobs of one person: a `Person` above the profiles, which contract is insured, pay in lieu of insurance | |
 | N10 | Opening balances of payroll, for a company that starts within a year: income, tax and contributions so far, each earlier payment, what is still owed. Not a payroll: it locks no period and writes no business lines, since the ledger's own opening balance has them | N8 |
 | N11 | A payroll calendar as the source of periods and pay dates | |

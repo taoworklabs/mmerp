@@ -12,9 +12,10 @@ import (
 )
 
 const anyPostedPayroll = `-- name: AnyPostedPayroll :one
-SELECT EXISTS (SELECT 1 FROM hrm.payroll_periods WHERE posted_payroll_id IS NOT NULL)
+SELECT EXISTS (SELECT 1 FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id WHERE d.status = 'posted')
 `
 
+// One being closed counts itself; by then its computing has put a bundle in force, so nobody asks.
 func (q *Queries) AnyPostedPayroll(ctx context.Context) (bool, error) {
 	row := q.db.QueryRow(ctx, anyPostedPayroll)
 	var exists bool

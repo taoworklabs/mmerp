@@ -138,6 +138,7 @@ Product description: [products/hrm.md](./products/hrm.md).
 - **Deferral** (vi: "Hoãn"): a decision to send payrolls without a waiting policy change or a new bundle through a day, with a reason. After that day it holds payrolls up again.
 - **Recognition** (`recognition`, vi: "Mốc ghi nhận"): the date an element goes by, which picks its version and its params': the pay period (`period_end`) or the pay date (`pay_date`). It is also the date of the contract and the statements it reads.
 - **Coverage** (vi: "Diện tham gia"): why an element is or is not paid for someone: `covered`, `covered_elsewhere` (with who covers), `not_covered` or `suspended`.
+- **Due** (`due`, vi: "Lần trả phải tính"): which payments an element is owed on. A tax is owed on every payment. A contribution is owed once for the period, on its own payroll, unless the policy bundle says `every_payment`.
 - **Unsettled rule** (`unsettled`, vi: "Luật chưa rõ"): a rule of a policy bundle the law leaves open, with the question it leaves. Amounts under it are a trial; a payroll with one is not sent.
 - **Open item** (`open_items`, vi: "Còn thông tin chưa khai", "Luật chưa quy định rõ"): what a payroll's amounts only assume: a fact nobody stated, or an unsettled rule.
 - **Accumulation window** (`accumulate`, vi: "Cửa sổ lũy kế"): the month, quarter or year over which a policy rule adds up what one payer pays one person. **Pool** (vi: "nhóm thu nhập"): the kind of income that adds up within it.

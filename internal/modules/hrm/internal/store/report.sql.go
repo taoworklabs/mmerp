@@ -129,9 +129,9 @@ func (q *Queries) PITLineClasses(ctx context.Context, payrollIds []int64) ([]PIT
 
 const pITPeople = `-- name: PITPeople :many
 WITH RECURSIVE pays AS (
-    SELECT l.employee_id, pp.legal_entity_id, p.pay_date FROM hrm.payroll_periods pp
-      JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
-    WHERE p.pay_date BETWEEN make_date($2::int, 1, 1) AND make_date($2::int, 12, 31)
+    SELECT l.employee_id, d.legal_entity_id, p.pay_date FROM hrm.payrolls p
+      JOIN record.documents d ON d.id = p.id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
+    WHERE d.status = 'posted' AND p.pay_date BETWEEN make_date($2::int, 1, 1) AND make_date($2::int, 12, 31)
 ), up (paid, id, previous_id) AS (
     SELECT e.id, e.id, e.previous_id FROM hrm.employees e
     WHERE e.id IN (SELECT y.employee_id FROM pays y WHERE y.legal_entity_id = $1::bigint)
@@ -272,7 +272,8 @@ func (q *Queries) PITPeople(ctx context.Context, arg PITPeopleParams) ([]PITPeop
 }
 
 const payDates = `-- name: PayDates :many
-SELECT p.id, d.number, p.period_start, p.pay_date, coalesce(pp.posted_payroll_id = p.id, false)::bool AS posted
+SELECT p.id, d.number, p.period_start, p.pay_date, (d.status = 'posted')::bool AS posted,
+  coalesce(pp.posted_payroll_id = p.id, false)::bool AS locks
 FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
   LEFT JOIN hrm.payroll_periods pp ON pp.legal_entity_id = d.legal_entity_id AND pp.period_start = p.period_start
 WHERE d.legal_entity_id = $1 AND d.status <> 'cancelled'
@@ -285,10 +286,11 @@ type PayDatesRow struct {
 	PeriodStart pgtype.Date
 	PayDate     pgtype.Date
 	Posted      bool
+	Locks       bool
 }
 
-// Every payroll of the legal entity not cancelled, by period, with when it pays; posted is the
-// one that closed its period.
+// Every payroll of the legal entity not cancelled, by period, with when it pays; locks is
+// the one that closed its period, without which the period is missing whatever else was paid.
 func (q *Queries) PayDates(ctx context.Context, legalEntityID int64) ([]PayDatesRow, error) {
 	rows, err := q.db.Query(ctx, payDates, legalEntityID)
 	if err != nil {
@@ -304,6 +306,7 @@ func (q *Queries) PayDates(ctx context.Context, legalEntityID int64) ([]PayDates
 			&i.PeriodStart,
 			&i.PayDate,
 			&i.Posted,
+			&i.Locks,
 		); err != nil {
 			return nil, err
 		}

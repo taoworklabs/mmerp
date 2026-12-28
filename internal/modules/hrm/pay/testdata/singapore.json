@@ -28,6 +28,7 @@
       "id": "sg.cpf",
       "names": {"en": "Central Provident Fund"},
       "class": "contribution",
+      "due": "every_payment",
       "from": "2026-01-01",
       "base": {"include": ["sg.ordinary_wages"], "cap": {"of": "$sg.ordinary_wage_ceiling"}},
       "who": [

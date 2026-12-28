@@ -139,34 +139,37 @@ func yearPaid(ctx context.Context, entityID int64, year int) ([]reportMonth, err
 const maxPayDelay = 12
 
 // paidIn picks the posted payrolls paid in months months from first, and the periods without
-// one that belong there: with a draft, by its pay date; without, as long after the period as
-// the nearest posted payroll pays, the next one before the last. all is sorted by period.
+// one of their own that belong there: with a draft, by its pay date; without, as long after the
+// period as the nearest payroll that closed one pays, the next one before the last. all is sorted
+// by period.
 func paidIn(all []store.PayDatesRow, first time.Time, months int) (paid []store.PayDatesRow, missing []time.Time) {
 	end := first.AddDate(0, months, 0)
 	in := func(d time.Time) bool { return !d.Before(first) && d.Before(end) }
-	var posted []store.PayDatesRow
+	var locking []store.PayDatesRow
 	drafts := map[time.Time][]time.Time{}
 	for _, p := range all {
 		if !p.Posted {
 			drafts[p.PeriodStart.Time] = append(drafts[p.PeriodStart.Time], p.PayDate.Time)
 			continue
 		}
-		posted = append(posted, p)
+		if p.Locks {
+			locking = append(locking, p)
+		}
 		if in(p.PayDate.Time) {
 			paid = append(paid, p)
 		}
 	}
 	slices.SortStableFunc(paid, func(a, b store.PayDatesRow) int { return a.PayDate.Time.Compare(b.PayDate.Time) })
 	for m := first.AddDate(0, -maxPayDelay, 0); m.Before(end); m = m.AddDate(0, 1, 0) {
-		i, found := slices.BinarySearchFunc(posted, m, func(p store.PayDatesRow, m time.Time) int { return p.PeriodStart.Time.Compare(m) })
+		i, found := slices.BinarySearchFunc(locking, m, func(p store.PayDatesRow, m time.Time) int { return p.PeriodStart.Time.Compare(m) })
 		if found {
 			continue
 		}
 		expected := drafts[m]
 		if expected == nil {
 			delay := 0
-			if len(posted) > 0 {
-				near := posted[min(i, len(posted)-1)]
+			if len(locking) > 0 {
+				near := locking[min(i, len(locking)-1)]
 				from, to := near.PeriodStart.Time, near.PayDate.Time
 				delay = 12*(to.Year()-from.Year()) + int(to.Month()) - int(from.Month())
 			}

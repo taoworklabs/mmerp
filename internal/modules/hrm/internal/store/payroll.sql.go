@@ -12,8 +12,8 @@ import (
 )
 
 const addedUpBy = `-- name: AddedUpBy :many
-SELECT d.number FROM hrm.payroll_sources s JOIN hrm.payroll_periods pp ON pp.posted_payroll_id = s.payroll_id JOIN record.documents d ON d.id = s.payroll_id
-WHERE s.doc_type = 'hrm.payroll' AND s.doc_id = $1 ORDER BY d.number
+SELECT d.number FROM hrm.payroll_sources s JOIN record.documents d ON d.id = s.payroll_id
+WHERE s.doc_type = 'hrm.payroll' AND s.doc_id = $1 AND d.status = 'posted' ORDER BY d.number
 `
 
 // The closed payrolls computed on top of one.
@@ -38,19 +38,20 @@ func (q *Queries) AddedUpBy(ctx context.Context, docID int64) ([]string, error) 
 }
 
 const addsUpFrom = `-- name: AddsUpFrom :one
-SELECT EXISTS (SELECT 1 FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id
-               WHERE pp.legal_entity_id = $1 AND p.adds_up_to >= $2::date)
+SELECT EXISTS (SELECT 1 FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+               WHERE d.legal_entity_id = $1 AND d.status = 'posted' AND p.id <> $2 AND p.adds_up_to >= $3::date)
 `
 
 type AddsUpFromParams struct {
 	LegalEntityID int64
+	PayrollID     int64
 	FromDate      pgtype.Date
 }
 
-// Whether a closed payroll of the legal entity added payments up in a window that ends on or after
-// a day.
+// Whether another closed payroll of the legal entity added payments up in a window that ends on or
+// after a day.
 func (q *Queries) AddsUpFrom(ctx context.Context, arg AddsUpFromParams) (bool, error) {
-	row := q.db.QueryRow(ctx, addsUpFrom, arg.LegalEntityID, arg.FromDate)
+	row := q.db.QueryRow(ctx, addsUpFrom, arg.LegalEntityID, arg.PayrollID, arg.FromDate)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -72,9 +73,9 @@ WITH RECURSIVE own (id, previous_id) AS (
     SELECT e.id, e.previous_id FROM own o JOIN hrm.employees e ON e.id = o.previous_id
 )
 SELECT p.id, d.number, p.period_start, p.period_end, p.pay_date, p.policy, l.employee_id AS paid_id, l.data
-FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN record.documents d ON d.id = p.id
+FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
   JOIN hrm.payroll_lines l ON l.payroll_id = p.id JOIN own ON own.id = l.employee_id
-WHERE pp.legal_entity_id = $1 AND p.pay_date >= $2::date
+WHERE d.legal_entity_id = $1 AND d.status = 'posted' AND p.pay_date >= $2::date
 ORDER BY p.pay_date, p.id, l.employee_id
 `
 
@@ -166,10 +167,10 @@ func (q *Queries) ClosedPeriods(ctx context.Context, arg ClosedPeriodsParams) ([
 }
 
 const closedPeriodsPaid = `-- name: ClosedPeriodsPaid :many
-SELECT pp.period_start, pp.period_end FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id
-WHERE pp.legal_entity_id = $1
+SELECT DISTINCT p.period_start, p.period_end FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+WHERE d.legal_entity_id = $1 AND d.status = 'posted'
   AND p.pay_date >= $2::date AND ($3::date IS NULL OR p.pay_date <= $3)
-ORDER BY pp.period_start
+ORDER BY p.period_start
 `
 
 type ClosedPeriodsPaidParams struct {
@@ -183,7 +184,8 @@ type ClosedPeriodsPaidRow struct {
 	PeriodEnd   pgtype.Date
 }
 
-// Closed periods of the legal entity paid in [@from_date, @to_date]; a null @to_date is open-ended.
+// Periods of the legal entity's closed payrolls paid in [@from_date, @to_date]; a null @to_date is
+// open-ended.
 func (q *Queries) ClosedPeriodsPaid(ctx context.Context, arg ClosedPeriodsPaidParams) ([]ClosedPeriodsPaidRow, error) {
 	rows, err := q.db.Query(ctx, closedPeriodsPaid, arg.LegalEntityID, arg.FromDate, arg.ToDate)
 	if err != nil {

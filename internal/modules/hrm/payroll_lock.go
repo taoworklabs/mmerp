@@ -28,7 +28,7 @@ func checkPayrollPeriods(ctx context.Context, legalEntity int64, from string, to
 }
 
 // checkPaidPeriods is checkPayrollPeriods for what goes by the pay date: it refuses while a
-// closed period was paid within [from, to].
+// closed payroll was paid within [from, to], whether or not it is the one that closed its period.
 func checkPaidPeriods(ctx context.Context, legalEntity int64, from string, to *string) error {
 	if err := sharePayrollLock(ctx, legalEntity); err != nil {
 		return err
