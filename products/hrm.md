@@ -517,7 +517,7 @@ The general rules are in [backend.md](../docs/backend.md#localisation). In HRM:
 - **Policy data:** who pays the three insurances, the trade union fee and PIT, on what, by which method: `localisation/vn/bundle.json`, read by the `pay` engine ([Payroll engine](#payroll-engine)).
 - **Code:** pay for the days worked, overtime, unused leave and the termination allowance (`localisation/vn`); leave accrual, the statutory reports and the PIT authorisation (still in `hrm`).
 - **Still tied to Vietnam:** the reports, the business line types for the funds (`fundKind`), and the names and groups of the statutory values on screen.
-- **Next:** the rules Vietnamese payroll gets wrong today ([Still open](#still-open)), then a full comparison between bundles. Design, order of work and open questions, in Vietnamese: [payroll-localisation.md](../docs/payroll-localisation.md).
+- **Next:** the rules Vietnamese payroll gets wrong today ([Still open](#still-open)), then a full comparison between bundles. Decisions, order of work and open questions: [payroll-localisation.md](../docs/payroll-localisation.md).
 
 ### Payroll engine
 
