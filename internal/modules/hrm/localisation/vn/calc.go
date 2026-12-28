@@ -56,11 +56,46 @@ type PayInput struct {
 	// An earlier profile of the same person is paid for the month too and takes the personal
 	// and dependent deductions; Dependents is then 0.
 	DeductedAtPrevious bool `json:"deducted_at_previous,omitempty"`
+	// Where the person's deductions are taken, when the policy adds payments up: it then decides
+	// alone, whatever DeductedAtPrevious says.
+	Registered *Registered `json:"registered,omitempty"`
+	// What was recognised for them earlier, when the policy adds payments up.
+	Before *pay.Before `json:"before,omitempty"`
 	// What the contract is and what the employee stated, as far as the policy asked.
 	Stated *Stated `json:"stated,omitempty"`
 	// The same as of the day of payment, for what goes by that day; nil when the policy asked
 	// nothing that way.
 	StatedOnPayDate *Stated `json:"stated_on_pay_date,omitempty"`
+}
+
+// Registered says of each deduction whether it is taken from the pay of this legal entity. The law
+// lets a person choose one place for their own, and one for that of their dependants.
+type Registered struct {
+	Personal   Place `json:"personal"`
+	Dependents Place `json:"dependents"`
+}
+
+// Place is whether a deduction is taken here, and how that is known.
+type Place struct {
+	Here bool  `json:"here"`
+	By   Known `json:"by"`
+}
+
+type Known string
+
+const (
+	Used      Known = "used"      // a closed payroll of the window already took it, here or elsewhere
+	Told      Known = "stated"    // the person registered it
+	OnlyPayer Known = "only"      // nobody else here pays them in the window
+	Suggested Known = "suggested" // two pay them and nobody said: a trial
+)
+
+// Deducts tells whether the personal and the dependent deductions are taken from this pay.
+func (x PayInput) Deducts() (personal, dependents bool) {
+	if x.Registered != nil {
+		return x.Registered.Personal.Here, x.Registered.Dependents.Here
+	}
+	return !x.DeductedAtPrevious, !x.DeductedAtPrevious
 }
 
 // Stated are the facts of a case that come from no calculation.
@@ -81,6 +116,7 @@ type PayResult struct {
 	// overtime_month_limit, overtime_year_limit: hours past the tax-free limits;
 	// work_on_leave_day: a day both worked and on approved leave; deducted_at_previous: the
 	// personal and dependent deductions of the month are on the person's earlier profile;
+	// deducted_elsewhere: a deduction of theirs is registered with another payer;
 	// insurance_in_lieu: outside an insurance here, so what the employer would pay may be owed
 	// to them with their pay.
 	Warnings []string `json:"warnings"`
@@ -185,6 +221,9 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 		if x.DeductedAtPrevious {
 			out[i].Warnings = append(out[i].Warnings, "deducted_at_previous")
 		}
+		if r := x.Registered; r != nil && (!r.Personal.Here || !r.Dependents.Here && x.Dependents > 0) {
+			out[i].Warnings = append(out[i].Warnings, DeductedElsewhere)
+		}
 	}
 	ot := col(func(i int) decimal.Decimal { return otPay[i] })
 	exemptOT := col(func(i int) decimal.Decimal { return otExempt[i] })
@@ -212,9 +251,13 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 		for _, s := range x.Segments {
 			out[i].PaidDays = out[i].PaidDays.Add(s.PaidDays)
 		}
-		personal := decimal.NewFromInt(1)
-		if x.DeductedAtPrevious {
-			personal = decimal.Zero
+		personal, dependents := decimal.Zero, decimal.Zero
+		own, others := x.Deducts()
+		if own {
+			personal = decimal.NewFromInt(1)
+		}
+		if others || x.Registered == nil { // none are given then
+			dependents = decimal.NewFromInt(int64(x.Dependents))
 		}
 		cases[i] = caseOf(policy, x)
 		cases[i].Amounts["vn.taxable"] = decimal.NewFromInt(gross - exempt[i])
@@ -223,7 +266,7 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 			all = append(all, on.Facts)
 		}
 		for _, facts := range all {
-			facts["personal_allowances"], facts["dependents"] = personal, decimal.NewFromInt(int64(x.Dependents))
+			facts[PersonalAllowances], facts[Dependants] = personal, dependents
 		}
 	}
 	results, err := policy.Compute(mode, cases)
@@ -249,7 +292,7 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 
 // caseOf is what a policy may ask of an employee before anything of their pay is computed.
 func caseOf(policy *pay.Policy, x PayInput) pay.Case {
-	c := pay.Case{Jurisdiction: policy.Jurisdiction(), Facts: map[string]decimal.Decimal{},
+	c := pay.Case{Jurisdiction: policy.Jurisdiction(), Facts: map[string]decimal.Decimal{}, Before: x.Before,
 		Amounts: map[string]decimal.Decimal{"vn.insured": Insured(x.InsuredTerms), "vn.insurable": Insurable(x.InsuredTerms)}}
 	if x.Stated != nil {
 		maps.Copy(c.Facts, x.Stated.Facts)
@@ -312,10 +355,20 @@ func inLieu(x PayInput, results []pay.Result) bool {
 // InLieu is the warning that pay may be owed in place of an insurance.
 const InLieu = "insurance_in_lieu"
 
+// DeductedElsewhere warns that another payer takes a deduction of theirs.
+const DeductedElsewhere = "deducted_elsewhere"
+
 // otherEmployer is who covers someone insured under another contract.
 const otherEmployer = "vn.other_employer"
 
-// withheld is what the employee pays of an element, after what explains it.
+// The facts what a tax takes off is per.
+const (
+	PersonalAllowances = "personal_allowances"
+	Dependants         = "dependents"
+)
+
+// withheld is what the employee pays of an element, after what explains it: this payment's part,
+// so that the payments of a month add up to it.
 func withheld(r pay.Result) []pay.PayItem {
 	own := pay.PayItem{Code: r.Element, Class: pay.ContributionItem, Amount: r.Employee}
 	switch {
@@ -329,9 +382,9 @@ func withheld(r pay.Result) []pay.PayItem {
 	case r.Element == UnionFee, r.Element == AccidentInsurance:
 		return nil // the employer's alone
 	case r.Element == IncomeTax:
-		return []pay.PayItem{{Code: PersonalDeduction, Class: pay.TaxBaseItem, Amount: r.Allowances[0]},
-			{Code: DependentDeduction, Class: pay.TaxBaseItem, Amount: r.Allowances[1]},
-			{Code: Taxable, Class: pay.TaxBaseItem, Amount: platform.Round(r.Base)},
+		return []pay.PayItem{{Code: PersonalDeduction, Class: pay.TaxBaseItem, Amount: r.Taken[PersonalAllowances]},
+			{Code: DependentDeduction, Class: pay.TaxBaseItem, Amount: r.Taken[Dependants]},
+			{Code: Taxable, Class: pay.TaxBaseItem, Amount: platform.Round(r.Given)},
 			{Code: r.Element, Class: pay.TaxItem, Amount: r.Employee}}
 	case r.Class == pay.Tax:
 		own.Class = pay.TaxItem

@@ -1,6 +1,7 @@
 package hrm
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -73,7 +74,7 @@ type impactMonth struct {
 	people []impactPerson
 	// What keeps the new rules from giving a payroll at all; no people then.
 	problem *ImpactProblem
-	read    map[int64]bool // whose statements it opened
+	read    map[sensitiveRead]bool // what it opened
 }
 
 type impactPerson struct {
@@ -118,7 +119,7 @@ func (s *Service) impact(ctx context.Context, x proposal, entity int64) (store.L
 	var out []impactMonth
 	for _, later := range monthsLater(p, x.dates) {
 		at := shifted(p, later)
-		m := impactMonth{month: at.Start[:7], read: map[int64]bool{}}
+		m := impactMonth{month: at.Start[:7], read: map[sensitiveRead]bool{}}
 		for _, d := range x.dates {
 			if d <= max(at.End, at.PayDate) && (m.since == nil || d > *m.since) {
 				m.since = &d
@@ -143,11 +144,11 @@ func (s *Service) impact(ctx context.Context, x proposal, entity int64) (store.L
 			continue
 		}
 		period := shifted(p, 0)
-		was, err := s.restated(ctx, before, entity, period, at, rows, in, m.read)
+		was, err := s.restated(ctx, before, entity, p.ID, period, at, rows, in, m.read)
 		if err != nil {
 			return p, nil, err
 		}
-		is, err := s.restated(ctx, then, entity, period, at, rows, in, m.read)
+		is, err := s.restated(ctx, then, entity, p.ID, period, at, rows, in, m.read)
 		if err != nil {
 			return p, nil, err
 		}
@@ -252,7 +253,8 @@ func compared(before, after *pay.Policy, mode platform.Rounding, rows []store.Pa
 				slices.ContainsFunc(now, func(d decision) bool { return of(d) && has.personal(d) })
 		}
 		entity := slices.ContainsFunc(now, has.opensForAll)
-		p.open = entity || slices.ContainsFunc(now, func(d decision) bool { return has.opens(d, true) })
+		p.open = entity || slices.ContainsFunc(now, func(d decision) bool { return has.opens(d, true) }) ||
+			len(payrollLine{Input: in[j], Result: is[j], Running: runnings(isWhy[j])}.unplaced()) > 0
 		p.openTold = entity || slices.ContainsFunc(now, func(d decision) bool { return has.opens(d, false) })
 		p.isAffected = p.affected()
 	}
@@ -448,8 +450,10 @@ func (s *Service) PolicyImpactPeople(ctx context.Context, change, entity int64, 
 		if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_lines_viewed", audit.Ref{Type: payrollType, ID: p.ID}, nil); err != nil {
 			return err
 		}
-		for _, id := range slices.Sorted(maps.Keys(months[i].read)) {
-			if err := s.d.Audit.RecordFor(ctx, "hrm.employee_facts_viewed", audit.Ref{Type: employeeType, ID: id}, nil); err != nil {
+		for _, r := range slices.SortedFunc(maps.Keys(months[i].read), func(a, b sensitiveRead) int {
+			return cmp.Or(cmp.Compare(a.action, b.action), cmp.Compare(a.employee, b.employee))
+		}) {
+			if err := s.d.Audit.RecordFor(ctx, r.action, audit.Ref{Type: employeeType, ID: r.employee}, nil); err != nil {
 				return err
 			}
 		}

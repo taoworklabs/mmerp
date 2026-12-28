@@ -163,11 +163,18 @@ func partTimeAt(contracts []payContract, original *payContract, day string) *boo
 // labour tells a labour contract; one whose kind nobody stated counts as one, on trial.
 func labour(c *payContract) bool { return c.Category == nil || *c.Category == "employment" }
 
+// sensitiveRead is sensitive data of an employee that was read, by the action it is audited as.
+type sensitiveRead struct {
+	action   string
+	employee int64
+}
+
 // restated is the inputs of a payroll as a policy asks them in a month: contracts and people as they
 // were in the payroll's own and on its pay date, statements and the legal entity's answers as they
 // stand in that month and on its pay date.
-// Whose statements it opens goes in read.
-func (s *Service) restated(ctx context.Context, p *pay.Policy, entity int64, period, at pay.Period, rows []store.PayrollLinesRow, in []vn.PayInput, read map[int64]bool) ([]vn.PayInput, error) {
+// What it opens goes in read, for the caller to audit. In its own month it stands after the payments it did; in a
+// later one, after the payroll itself where a window reaches that far.
+func (s *Service) restated(ctx context.Context, p *pay.Policy, entity, payroll int64, period, at pay.Period, rows []store.PayrollLinesRow, in []vn.PayInput, read map[sensitiveRead]bool) ([]vn.PayInput, error) {
 	ids := make([]int64, len(rows))
 	for i, r := range rows {
 		ids[i] = r.EmployeeID
@@ -184,10 +191,38 @@ func (s *Service) restated(ctx context.Context, p *pay.Policy, entity int64, per
 	if err != nil {
 		return nil, err
 	}
+	except := payroll
+	if at != period {
+		except = 0
+	}
+	others, err := readLedger(ctx, p, entity, except, at, ids)
+	if err != nil {
+		return nil, err
+	}
+	if others != nil {
+		others.past = true
+		for _, id := range others.stated {
+			read[sensitiveRead{"hrm.employee_facts_viewed", id}] = true
+		}
+	}
 	out, last := slices.Clone(in), make([]string, len(in))
+	// Rules that go payment by payment kept none for who was deducted on an earlier profile.
+	var untold []int64
+	for i, x := range in {
+		if others != nil && x.DeductedAtPrevious {
+			untold = append(untold, ids[i])
+		}
+	}
+	dependents, err := dependentsIn(ctx, untold, at.PayDate[:7])
+	if err != nil {
+		return nil, err
+	}
+	for id := range dependents {
+		read[sensitiveRead{"hrm.dependents_viewed", id}] = true
+	}
 	for i := range out {
 		if len(statements[ids[i]]) > 0 {
-			read[ids[i]] = true
+			read[sensitiveRead{"hrm.employee_facts_viewed", ids[i]}] = true
 		}
 		out[i].Stated = nil
 		if last[i], err = state(ctx, p, &out[i], contracts[ids[i]], statements[ids[i]]); err != nil {
@@ -197,11 +232,24 @@ func (s *Service) restated(ctx context.Context, p *pay.Policy, entity int64, per
 		if d, ok := paid[ids[i]]; ok {
 			on = &d
 			if len(onPayDate[d.Profile]) > 0 {
-				read[d.Profile] = true
+				read[sensitiveRead{"hrm.employee_facts_viewed", d.Profile}] = true
 			}
 		}
 		if err := stateOnPayDate(ctx, p, &out[i], on, onPayDate[deref(on).Profile]); err != nil {
 			return nil, err
+		}
+		before := out[i].Before
+		out[i].Before, out[i].Registered = nil, nil
+		if others == nil {
+			continue
+		}
+		e, err := others.entry(ctx, ids[i])
+		if err != nil {
+			return nil, err
+		}
+		e.tell(p, &out[i], deref(before).Chosen)
+		if out[i].Registered != nil && out[i].DeductedAtPrevious {
+			out[i].Dependents = dependents[ids[i]]
 		}
 	}
 	if !asksEmployer(p) {
@@ -266,6 +314,7 @@ func (l payrollLine) open() []string {
 	for _, d := range l.Why {
 		out = append(out, d.Why.Open(d.Element)...)
 	}
+	out = append(out, l.unplaced()...)
 	slices.Sort(out)
 	return slices.Compact(out)
 }
@@ -506,15 +555,19 @@ func (r reasons) openItem(key string) (OpenItem, bool) {
 	return item, r.personal(d)
 }
 
-// warnings are a line's as the actor may read them: that pay is owed in lieu of an insurance tells
-// what an employee stated when nothing else is why.
+// warnings are a line's as the actor may read them: that another payer takes a deduction tells what
+// an employee stated, as does pay owed in lieu of an insurance when nothing else is why.
 func (r reasons) warnings(l payrollLine, all []string, sensitive bool) []string {
-	if sensitive || slices.ContainsFunc(l.Why, func(d decision) bool {
+	if sensitive {
+		return all
+	}
+	all = slices.DeleteFunc(slices.Clone(all), func(w string) bool { return w == vn.DeductedElsewhere })
+	if slices.ContainsFunc(l.Why, func(d decision) bool {
 		return (d.Coverage == pay.NotCovered || d.Coverage == pay.CoveredElsewhere) && !r.personal(d)
 	}) {
 		return all
 	}
-	return slices.DeleteFunc(slices.Clone(all), func(w string) bool { return w == vn.InLieu })
+	return slices.DeleteFunc(all, func(w string) bool { return w == vn.InLieu })
 }
 
 // LineCoverage is an element an employee does not simply pay or have paid for them.

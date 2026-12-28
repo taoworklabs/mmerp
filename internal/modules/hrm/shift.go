@@ -153,8 +153,10 @@ func (s *Service) SetDefaultShift(ctx context.Context, employeeIDs []int64, shif
 				return err
 			}
 		}
-		ids := slices.Sorted(slices.Values(employeeIDs))
-		for _, id := range slices.Compact(ids) {
+		// The newest first, as whoever locks several profiles does.
+		ids := slices.Compact(slices.Sorted(slices.Values(employeeIDs)))
+		slices.Reverse(ids)
+		for _, id := range ids {
 			if err := s.requireShiftEdit(ctx, id); err != nil {
 				return err
 			}

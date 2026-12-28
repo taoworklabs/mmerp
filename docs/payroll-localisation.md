@@ -192,7 +192,7 @@ Không cấu hình nào tắt được các điều sau; chúng nằm trong engi
 | Số cố định, phần trăm, bậc lũy tiến, trần, sàn, prorate | Đã có, gom lại | Primitive trong `pay` |
 | Làm tròn theo dòng/tổng | Đã có | Chỉ áp dụng cho khoản doanh nghiệp trả ở nước có luật làm tròn riêng |
 | Trace, kiểm bất biến | **Ngay** | [F.4](#f4-trace-và-ảnh-chụp) |
-| Lũy kế theo tháng, quý, năm | Engine **đã có**; bảng lương chưa dùng (N3) | `Rule.Accumulate` và `Case.Before`, xem [products/hrm.md](../products/hrm.md#payroll-engine). Không có bảng lũy kế riêng để phải đồng bộ |
+| Lũy kế theo tháng, quý, năm | **Đã có** ở engine và bảng lương; bundle Việt Nam chưa dùng (N3) | `Rule.Accumulate` và `Case.Before`, xem [products/hrm.md](../products/hrm.md#payments-that-add-up). Không có bảng lũy kế riêng để phải đồng bộ |
 | Bảng điều kiện | **Ngay**: VN cần cho bảo hiểm và thuế | [D.3](#d3-policy-có-kiểu) |
 | Bảng tra tỷ lệ theo khoảng | Đợt 2; trước đó bằng nhiều dòng điều kiện | Phương pháp `table_rate` |
 | Làm tròn theo bước, theo hướng | Nước thứ hai | `Element.Rounding` |
@@ -1336,8 +1336,8 @@ Mỗi dòng một PR.
 | --- | --- | --- |
 | N1 | **Đã xây**, xem [products/hrm.md](../products/hrm.md#pay-date). Ngày trả lương `pay_date`, `Recognition`; quý kê khai theo ngày ghi nhận. Dòng cũ nhận `period_end` | V1 |
 | N2 | **Diện tham gia và căn cứ đóng**: tính chất hợp đồng, điều kiện bảo hiểm, tách TNLĐ-BNN **đã xây**, xem [products/hrm.md](../products/hrm.md#who-joins-which-fund). Còn lại: mức TNLĐ-BNN theo pháp nhân (N2e), sàn căn cứ (N2f) | V3, V4, V6 |
-| N3 | **Phân loại thuế và cách khấu trừ**: `employee_facts`, khấu trừ 10% và 20%, trả sau nghỉ việc. Cần N1. Phần engine và dữ kiện theo ngày trả **đã xây**, xem [products/hrm.md](../products/hrm.md#pay-date); bundle Việt Nam chưa dùng tới | V2, V3 |
-| N8 | **Lũy kế thuế và nhiều lần trả**: đợt trả ngoài kỳ, cộng dồn thu nhập và giảm trừ theo kỳ tính thuế | V2, thưởng, [giới hạn của N1](#giới-hạn-còn-lại-sau-n1) |
+| N3 | **Phân loại thuế và cách khấu trừ**: `employee_facts`, khấu trừ 10% và 20%, trả sau nghỉ việc. Cần N1. Phần engine, dữ kiện theo ngày trả, cộng dồn giữa các lần trả và nơi tính giảm trừ **đã xây**, xem [products/hrm.md](../products/hrm.md#payments-that-add-up); bundle Việt Nam chưa dùng tới | V2, V3 |
+| N8 | **Nhiều lần trả**: đợt trả ngoài kỳ. Cộng dồn thu nhập và giảm trừ theo kỳ tính thuế đã xây trong N3 | V2, thưởng, [giới hạn của N1](#giới-hạn-còn-lại-sau-n1) |
 | N4 | **Nhiều việc làm**: `persons`, việc làm song song, ưu tiên hợp đồng, trả thay bảo hiểm | V5 |
 | N10 | **Số dư đầu kỳ của lương** ([dưới đây](#n10-số-dư-đầu-kỳ-của-lương)). Cần N8 | Bắt đầu dùng giữa năm |
 | N11 | **Lịch trả lương**: nguồn xác định kỳ và ngày trả dự kiến; suy từ kỳ trước chỉ còn là phương án dự phòng | N1 |
@@ -1377,7 +1377,7 @@ Công thức, quy tắc nhiều tầng, marketplace và chữ ký bundle, dimens
 
 | Giới hạn | Hiện nay | Xử lý ở |
 | --- | --- | --- |
-| Hai kỳ trả trong một tháng: mỗi bảng lương trừ đủ giảm trừ, thuế có thể khấu trừ thiếu | Cảnh báo `paid_same_month` | N8 |
+| Hai kỳ trả trong một tháng: mỗi bảng lương trừ đủ giảm trừ, thuế có thể khấu trừ thiếu | Cảnh báo `paid_same_month`; hết khi bundle có quy tắc cộng dồn | N3 |
 | Bắt đầu dùng giữa chừng và trả vào tháng sau: không lập được tờ khai quý đầu | Từ chối, nêu tháng thiếu | N10 |
 | Ngày trả gợi ý theo bảng lương trước | Người dùng sửa được | N11 |
 

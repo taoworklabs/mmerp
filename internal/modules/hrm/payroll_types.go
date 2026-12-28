@@ -62,7 +62,7 @@ type PayrollLine struct {
 	PaidDays      string `json:"paid_days"`
 	OvertimeHours string `json:"overtime_hours"`
 	// overtime_month_limit, overtime_year_limit, work_on_leave_day, deducted_at_previous,
-	// insurance_in_lieu.
+	// deducted_elsewhere, insurance_in_lieu.
 	Warnings []string `json:"warnings" nullable:"false"`
 	// Contributions not simply paid: not due, paid elsewhere, skipped this month, or only assumed.
 	Coverage []LineCoverage `json:"coverage" nullable:"false"`
@@ -122,6 +122,10 @@ type Payroll struct {
 	// Each employee's pay and the adjustments; null without hrm.salary.view, each read audited.
 	Lines       []PayrollLine       `json:"lines"`
 	Adjustments []PayrollAdjustment `json:"adjustments"`
+	// Who had more withheld than is due, and whose earlier payments could not be added up; null
+	// without hrm.salary.view.
+	OverWithheld []OverWithheld `json:"over_withheld"`
+	Unadded      []UnaddedPay   `json:"unadded"`
 	// edit, delete, submit, withdraw, cancel, compute, adjust, export.
 	AllowedActions []string `json:"allowed_actions" nullable:"false"`
 }

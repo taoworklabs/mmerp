@@ -1546,6 +1546,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/payrolls/{id}/over-withheld": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Chooses what becomes of what was withheld from one employee beyond what is due, and queues a computation. */
+        put: operations["settle-over-withheld"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/payrolls/{id}/pay-date": {
         parameters: {
             query?: never;
@@ -5340,11 +5357,13 @@ export interface components {
         };
         FactOption: {
             id: string;
+            /** @description Empty for one the app names */
             name: string;
         };
         FactStatement: {
             /** Format: date-time */
             created_at: string;
+            /** @description Empty when stated on a profile the actor may not read */
             created_by: string;
             /** @description Its last day is past */
             expired: boolean;
@@ -7377,6 +7396,39 @@ export interface components {
             /** Format: date */
             period_start: string;
         };
+        OverWithheld: {
+            /** Format: int64 */
+            amount: number;
+            element: string;
+            employee_code: string;
+            /** Format: int64 */
+            employee_id: number;
+            employee_name: string;
+            name: string;
+            note: string | null;
+            /** @enum {string|null} */
+            way: "refund" | "carry_forward" | "annual_reconciliation" | null;
+        };
+        OverWithheldChoice: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/OverWithheldChoice.json
+             */
+            readonly $schema?: string;
+            element: string;
+            /** Format: int64 */
+            employee_id: number;
+            /** @description What the choice rests on */
+            note: string;
+            /** Format: int32 */
+            version: number;
+            /**
+             * @description refund: handed back with this pay; carry_forward: used up by later payments of the window; annual_reconciliation: set aside for the settlement of the year
+             * @enum {string}
+             */
+            way: "refund" | "carry_forward" | "annual_reconciliation";
+        };
         Overtime: {
             /**
              * Format: uri
@@ -7764,6 +7816,7 @@ export interface components {
             number: string;
             open_items: components["schemas"]["OpenItem"][];
             open_questions: components["schemas"]["OpenQuestion"][];
+            over_withheld: components["schemas"]["OverWithheld"][] | null;
             paid_same_month: components["schemas"]["OtherPayroll"][];
             /** Format: date */
             pay_date: string;
@@ -7776,6 +7829,7 @@ export interface components {
             /** @enum {string} */
             status: "draft" | "pending_approval" | "posted" | "cancelled";
             totals: components["schemas"]["PayrollTotal"][];
+            unadded: components["schemas"]["UnaddedPay"][] | null;
             /** Format: int32 */
             version: number;
         };
@@ -10203,6 +10257,14 @@ export interface components {
             module_approvers: boolean;
             product: string;
             rule?: components["schemas"]["RuleInput"];
+        };
+        UnaddedPay: {
+            employee_code: string;
+            /** Format: int64 */
+            employee_id: number;
+            employee_name: string;
+            /** @description Their numbers */
+            payrolls: string[];
         };
         UnreadOutputBody: {
             /**
@@ -14373,6 +14435,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ComputeInputBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "settle-over-withheld": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverWithheldChoice"];
             };
         };
         responses: {

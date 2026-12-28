@@ -66,63 +66,87 @@ const (
 )
 
 // Account is whose payments add up: what one payer pays one person.
-type Account struct{ Subject, Payer string }
+type Account struct {
+	Subject string `json:"subject"`
+	Payer   string `json:"payer"`
+}
 
 // Before is what was recognised before a case. The caller gives every payment it knows of the
 // account; which of them count is for the policy to say.
 type Before struct {
-	Account Account
+	Account Account `json:"account"`
 	// Seq orders the payments recognised on one day.
-	Seq   int
-	Prior []Prior
+	Seq   int     `json:"seq"`
+	Prior []Prior `json:"prior,omitempty"`
 	// Chosen is what a person decided, by element, where the policy leaves it to one.
-	Chosen map[string]OverWithheld
+	Chosen map[string]Chosen `json:"chosen,omitempty"`
+}
+
+// Chosen is what a person decided becomes of an amount withheld beyond the one due, in the window
+// that starts on From. It is about that amount: another one is theirs to decide again.
+type Chosen struct {
+	Way    OverWithheld `json:"way"`
+	Amount int64        `json:"amount"`
+	From   string       `json:"from"`
 }
 
 // Prior is what a payment leaves to the later ones. The engine writes it in a result and reads it
 // back; nothing else makes one.
 type Prior struct {
-	Account Account
-	Element string
+	Account Account `json:"account"`
+	Element string  `json:"element"`
 	// Scope is the jurisdiction the element was declared for: two side by side are apart. Place is
 	// the narrowest whose values priced it: within one scope, another place is another law.
-	Scope, Place string
-	Pool         string
-	From, To     string // the window
-	On           string // the day it was recognised
-	Seq          int
+	Scope string `json:"scope,omitempty"`
+	Place string `json:"place,omitempty"`
+	Pool  string `json:"pool"`
+	From  string `json:"from"` // the window
+	To    string `json:"to"`
+	On    string `json:"on"` // the day it was recognised
+	Seq   int    `json:"seq"`
 	// Shape and Price are digests of what the amount is made of and of what it was priced by.
-	Shape, Price string
-	Amount       decimal.Decimal
-	Deducted     int64
-	Employee     Paid
-	Employer     Paid
+	Shape    string          `json:"shape"`
+	Price    string          `json:"price"`
+	Amount   decimal.Decimal `json:"amount"`
+	Deducted int64           `json:"deducted"`
+	// Taken and Given are this payment's part of the window's allowances and base: see Result.
+	Taken    map[string]int64 `json:"taken,omitempty"`
+	Given    decimal.Decimal  `json:"given"`
+	Employee Paid             `json:"employee"`
+	Employer Paid             `json:"employer"`
 }
 
 // Paid is what one payment did for one side.
-type Paid struct{ Withheld, Returned, SetAside int64 }
+type Paid struct {
+	Withheld int64 `json:"withheld"`
+	Returned int64 `json:"returned,omitempty"`
+	SetAside int64 `json:"set_aside,omitempty"`
+}
 
 func (p Paid) held() int64 { return p.Withheld - p.Returned - p.SetAside }
 
 // Running is where the window of a rule that accumulates stands after a payment. On each side
 // what was withheld, less what was returned and set aside, is Due and Carried.
 type Running struct {
-	Amount   decimal.Decimal // recognised in the window, this payment included
-	Employee Standing
-	Employer Standing
+	Amount   decimal.Decimal `json:"amount"` // recognised in the window, this payment included
+	Employee Standing        `json:"employee"`
+	Employer Standing        `json:"employer"`
 	// Review: too much was withheld and nobody chose yet what becomes of it.
-	Review bool
-	Kept   Prior
+	Review bool  `json:"review,omitempty"`
+	Kept   Prior `json:"kept"`
 }
 
 // Standing is what the window owes and what was withheld beyond it.
-type Standing struct{ Due, Carried int64 }
+type Standing struct {
+	Due     int64 `json:"due"`
+	Carried int64 `json:"carried,omitempty"`
+}
 
 const (
 	// AccumulationMissing: the case does not say what was recognised before it, not even nothing.
 	AccumulationMissing = "accumulation_missing"
 	// AccumulationOrder: a payment recognised later in the window is already there, or another one
-	// of the account is computed at the same time.
+	// of the account is computed at the same time under the same number.
 	AccumulationOrder = "accumulation_order"
 	// PolicyChangesWithinWindow: earlier payments of the window were computed by another law.
 	PolicyChangesWithinWindow = "policy_changes_within_window"
@@ -233,6 +257,64 @@ func accumulate(a Accumulation, b Base, scope, on string) (*running, error) {
 	return out, err
 }
 
+// Open is a window that is open on the day an element of a policy goes by, for one pool.
+type Open struct {
+	Element, Pool string
+	By            Recognition
+	On, From, To  string
+	OverWithheld  OverWithheld
+	Allowances    []string // the facts what it takes off is per
+}
+
+// Open lists the windows a policy adds payments up in; none when it goes payment by payment.
+func (p *Policy) Open() []Open {
+	var out []Open
+	for _, e := range p.elements {
+		for _, r := range e.rules {
+			a := r.running
+			if a == nil {
+				continue
+			}
+			i := slices.IndexFunc(out, func(o Open) bool { return o.Element == e.id && o.Pool == a.Pool })
+			if i < 0 {
+				i = len(out)
+				out = append(out, Open{Element: e.id, Pool: a.Pool, By: e.by, On: e.on, From: a.from, To: a.to, OverWithheld: a.OverWithheld})
+			}
+			for _, x := range r.base.allowances {
+				if !slices.Contains(out[i].Allowances, x.per) {
+					out[i].Allowances = append(out[i].Allowances, x.per)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// Recognition is the date an element in force goes by.
+func (p *Policy) Recognition(element string) Recognition {
+	for _, e := range p.elements {
+		if e.id == element {
+			return e.by
+		}
+	}
+	return ByPeriod
+}
+
+// Counts tells whether an earlier payment may be added up in the window.
+func (o Open) Counts(k Prior) bool {
+	return k.Element == o.Element && k.Pool == o.Pool && k.From <= o.To && o.From <= k.To
+}
+
+// Forgets tells of an earlier payment that the policy no longer has the pool of, though its window
+// is still open: nothing is computed after it.
+func (p *Policy) Forgets(k Prior) bool {
+	return slices.ContainsFunc(p.elements, func(e element) bool { return e.forgets(p.jurisdiction, k) })
+}
+
+func (e *element) forgets(jurisdiction string, k Prior) bool {
+	return k.Element == e.id && k.From <= e.on && e.on <= k.To && within(jurisdiction, k.Scope) && !e.pools[k.Pool]
+}
+
 // abandons refuses a case with a payment in a window still open, of a pool the element no longer
 // has: whether the rule that applies accumulates or not, that payment would be forgotten.
 func (e *element) abandons(jurisdiction string, b *Before) error {
@@ -240,7 +322,7 @@ func (e *element) abandons(jurisdiction string, b *Before) error {
 		return nil
 	}
 	for _, p := range b.Prior {
-		if p.Element == e.id && p.From <= e.on && e.on <= p.To && within(jurisdiction, p.Scope) && !e.pools[p.Pool] {
+		if e.forgets(jurisdiction, p) {
 			return &Unsupported{Code: PolicyChangesWithinWindow, Object: e.id, Jurisdiction: p.Scope, From: e.on}
 		}
 	}
@@ -282,7 +364,13 @@ func (e *element) before(a *running, by price, b *Before) (sum Prior, err error)
 		if p.Shape != a.shape || p.Scope != a.scope || p.Place != by.place || p.Price != by.key && a.PolicyChange != Restate {
 			return sum, &Unsupported{Code: PolicyChangesWithinWindow, Object: element, Jurisdiction: by.place, From: e.on}
 		}
-		sum.Amount, sum.Deducted = sum.Amount.Add(p.Amount), sum.Deducted+p.Deducted
+		sum.Amount, sum.Deducted, sum.Given = sum.Amount.Add(p.Amount), sum.Deducted+p.Deducted, sum.Given.Add(p.Given)
+		for per, n := range p.Taken {
+			if sum.Taken == nil {
+				sum.Taken = map[string]int64{}
+			}
+			sum.Taken[per] += n
+		}
 		sum.Employee, sum.Employer = sum.Employee.plus(p.Employee), sum.Employer.plus(p.Employer)
 	}
 	return sum, nil
@@ -293,18 +381,20 @@ func (p Paid) plus(o Paid) Paid {
 }
 
 // way is what becomes of what was withheld beyond the amount due: the policy's word, or a
-// person's where it leaves it to one.
-func (a *running) way(element string, b *Before) (OverWithheld, error) {
-	chosen, ok := b.Chosen[element]
-	switch {
+// person's where it leaves it to one, which is good for only that amount.
+func (a *running) way(element string, b *Before) (way OverWithheld, only *int64, err error) {
+	c, ok := b.Chosen[element]
+	switch chosen := c.Way; {
 	case !ok:
-		return a.OverWithheld, nil
+		return a.OverWithheld, nil, nil
 	case a.OverWithheld != ManualReview:
-		return "", fmt.Errorf("pay: %s: the law already says what becomes of what was withheld beyond the amount due", element)
+		return "", nil, fmt.Errorf("pay: %s: the law already says what becomes of what was withheld beyond the amount due", element)
 	case chosen != Refund && chosen != CarryForward && chosen != SettleAnnually:
-		return "", fmt.Errorf("pay: %s: %q settles nothing", element, chosen)
+		return "", nil, fmt.Errorf("pay: %s: %q settles nothing", element, chosen)
+	case c.From != a.from:
+		return ManualReview, nil, nil
 	}
-	return chosen, nil
+	return c.Way, &c.Amount, nil
 }
 
 // settle turns what the window owes on one side into what this payment does, given what the
@@ -337,6 +427,7 @@ type owing struct {
 	Shares
 	held Prior
 	way  OverWithheld
+	only *int64 // the amount a person chose the way for
 }
 
 // close turns what the window owes, once rounded, into what this payment withholds.
@@ -345,6 +436,10 @@ func (o owing) close(mode platform.Rounding, r *Result) {
 		return
 	}
 	k := &r.Running.Kept
+	held, heldToo := o.held.Employee.held(), o.held.Employer.held()
+	if o.only != nil && *o.only != max(held-r.Employee, 0)+max(heldToo-r.Employer, 0) {
+		o.way = ManualReview
+	}
 	side := func(paid *Paid, raw decimal.Decimal, due, held int64) (Standing, int64) {
 		var carried int64
 		var review bool
@@ -352,6 +447,6 @@ func (o owing) close(mode platform.Rounding, r *Result) {
 		r.Running.Review = r.Running.Review || review
 		return Standing{Due: due, Carried: carried}, paid.Withheld - paid.Returned
 	}
-	r.Running.Employee, r.Employee = side(&k.Employee, o.Employee, r.Employee, o.held.Employee.held())
-	r.Running.Employer, r.Employer = side(&k.Employer, o.Employer, r.Employer, o.held.Employer.held())
+	r.Running.Employee, r.Employee = side(&k.Employee, o.Employee, r.Employee, held)
+	r.Running.Employer, r.Employer = side(&k.Employer, o.Employer, r.Employer, heldToo)
 }

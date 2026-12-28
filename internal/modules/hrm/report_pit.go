@@ -470,7 +470,8 @@ func (s *Service) exportPIT05_3BK(ctx context.Context, params json.RawMessage) (
 			var paid []string
 			for _, m := range y.Months {
 				for _, profile := range y.profiles[e.ID] {
-					if l, ok := m.Lines[profile]; ok && !l.Input.DeductedAtPrevious {
+					l, ok := m.Lines[profile]
+					if _, deducts := l.Input.Deducts(); ok && deducts {
 						paid = append(paid, m.Paid.Format("2006-01"))
 					}
 				}

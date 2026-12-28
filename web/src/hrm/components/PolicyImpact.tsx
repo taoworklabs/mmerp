@@ -19,9 +19,12 @@ import { employee } from '../values'
 // A change of an amount keeps its sign, so more and less never look alike.
 const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : formatNumber(n))
 
+// The problems with words of their own.
+const told = new Set(['fact_missing', 'policy_changes_within_period', 'policy_changes_within_window', 'accumulation_order'])
+
 function problemText(t: TFunction, p: ImpactProblem) {
   const name = p.name ?? t(`hrm.legal_param.${p.key}`, { defaultValue: t(`hrm.fact.${p.key}`, { defaultValue: p.key }) })
-  return p.code === 'fact_missing' || p.code === 'policy_changes_within_period' ? t(`hrm.impact.what.${p.code}`, { name }) : t('hrm.impact.what.other', { name })
+  return told.has(p.code) ? t(`hrm.impact.what.${p.code}`, { name }) : t('hrm.impact.what.other', { name })
 }
 
 type Row = { entity: EntityImpact; month?: ImpactMonth }
