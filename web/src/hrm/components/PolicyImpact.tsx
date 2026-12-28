@@ -146,9 +146,9 @@ function PeopleTable({ people, columns: items }: { people: ImpactPerson[]; colum
           </Text>
         )}
         {p.unadded.length > 0 && (
-          <Text size="sm" tone="warning">
+          <InlineMessage tone="warning">
             {t('hrm.impact.unadded', { numbers: p.unadded.join(', ') })}
-          </Text>
+          </InlineMessage>
         )}
         {p.open && (
           <InlineMessage tone="warning">
