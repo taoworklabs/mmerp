@@ -104,7 +104,8 @@ export function ComboboxButton({
               <BaseCombobox.Input style={hiddenInputStyle} aria-labelledby={triggerId} />
             )}
             <BaseCombobox.Empty className={optionStyles.empty}>{nothingFound}</BaseCombobox.Empty>
-            <BaseCombobox.List className={optionStyles.list}>
+            {/* Named itself: while the popup closes, no combobox points at the list any more. */}
+            <BaseCombobox.List className={optionStyles.list} aria-labelledby={triggerId}>
               {(item: SelectItem) => (
                 <BaseCombobox.Item key={item.value} value={item.value} disabled={item.disabled} className={optionStyles.option}>
                   {renderOption ? renderOption(item) : item.label}

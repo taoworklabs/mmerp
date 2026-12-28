@@ -77,8 +77,7 @@ test.describe('contract kinds', () => {
       // What it is by law is asked, not read from the name.
       await dialog.getByRole('button', { name: 'Lưu' }).click()
       await expect(dialog.getByText('Chưa nhập.')).toBeVisible()
-      await dialog.getByRole('combobox', { name: /^Tính chất/ }).click()
-      await page.getByRole('option', { name: nature }).click()
+      await dialog.getByRole('radio', { name: nature }).click()
       if (fixed) await dialog.getByRole('checkbox', { name: 'Có thời hạn' }).check()
       await dialog.getByRole('button', { name: 'Lưu' }).click()
       await expect(dialog).toBeHidden()

@@ -2,7 +2,7 @@
   box-sizing: border-box;
   padding: var(--mmerp-space-xxs) var(--mmerp-space-xs);
   border-radius: var(--mmerp-radius-sm);
-  background: var(--mmerp-color-gray-9);
+  background: var(--mmerp-color-background-tooltip);
   color: var(--mmerp-color-on-fill);
   font-size: var(--mmerp-font-size-xs);
   outline: 0;

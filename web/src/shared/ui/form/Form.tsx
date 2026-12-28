@@ -1,5 +1,5 @@
-import { Anchor, Badge, Button, FormBar, FormSection as KitFormSection, Group, Stack, Text } from '@mmerp/ui'
-import { IconAlertCircle, type Icon as TablerIcon } from '@tabler/icons-react'
+import { Anchor, Badge, Button, FormBar, FormSection as KitFormSection, Group, InlineMessage, Stack, Text } from '@mmerp/ui'
+import type { Icon as TablerIcon } from '@tabler/icons-react'
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { FormProvider, useFormContext, useFormState, type FieldErrors, type FieldValues, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -13,7 +13,6 @@ import { icon } from '../theme'
 import { CreateSendContext } from './createSend'
 import { useDocumentForms, useLockedForm } from './DocumentForms'
 import { fieldOfError, type ErrorFields } from './errorFields'
-import classes from './Form.module.css'
 
 export const fieldId = (name: string) => `field-${name.replaceAll('.', '-')}`
 
@@ -267,15 +266,17 @@ export function FormActions({ submitLabel, onCancel, cancelLabel, cancelTo, noSe
   )
   // Cancel is quiet beside the primary button; the buttons keep together, the error line wraps first.
   const alert = invalid > 0 && (
-    <Group gap="xxs" role="alert" wrap={false} className={classes.alert}>
-      <IconAlertCircle {...icon.text} aria-hidden />
-      <Text size="sm" tone="danger">
-        {t('shared.form.invalid', { count: invalid })} ·
-      </Text>
-      <Anchor render={<button />} type="button" size="sm" onClick={() => (last.current = focusInvalid(errors, last.current) ?? null)}>
-        {t('shared.form.next_invalid')}
-      </Anchor>
-    </Group>
+    <InlineMessage
+      tone="danger"
+      announce="alert"
+      action={
+        <Anchor render={<button />} type="button" size="sm" onClick={() => (last.current = focusInvalid(errors, last.current) ?? null)}>
+          {t('shared.form.next_invalid')}
+        </Anchor>
+      }
+    >
+      {t('shared.form.invalid', { count: invalid })} ·
+    </InlineMessage>
   )
   const actions = (
     <Group gap="sm" justify="end" wrap={!!send}>

@@ -12,7 +12,7 @@
 
 .wrapper:focus-within,
 .wrapper:has(> button[aria-expanded='true']) {
-  border-color: var(--mmerp-color-primary-6);
+  border-color: var(--mmerp-color-border-focused);
 }
 
 .wrapper[data-error] {
@@ -68,7 +68,7 @@
    between viewing and editing, with nothing that invites typing. Shared by every boxed input. */
 [data-read-only] .wrapper {
   border-color: transparent;
-  background: var(--mmerp-color-gray-0);
+  background: var(--mmerp-color-elevation-surface-sunken);
 }
 
 [data-read-only] .input {

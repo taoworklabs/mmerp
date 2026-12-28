@@ -16,5 +16,5 @@
 }
 
 .mention[aria-selected='true'] {
-  background: var(--mmerp-color-gray-light);
+  background: var(--mmerp-color-background-hovered);
 }

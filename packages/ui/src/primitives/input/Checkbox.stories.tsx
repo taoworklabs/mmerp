@@ -4,8 +4,20 @@ import { expect, fn, userEvent, within } from 'storybook/test'
 import { Checkbox, type CheckboxProps } from './Checkbox.tsx'
 
 const meta: Meta<typeof Checkbox> = {
-  title: 'Input/Checkbox',
+  title: 'Forms and inputs/Checkbox',
   component: Checkbox,
+  parameters: {
+    docs: {
+      description: {
+        component: [
+          'Yes or no, saved with its form.',
+          '**Use when** one thing to agree to, or several of a short list.',
+          '**Avoid** for one of several choices (Radio).',
+          '**Accessibility:** The label says what a tick means, never "on / off".',
+        ].join('\n\n'),
+      },
+    },
+  },
   args: { label: 'Đồng ý với điều khoản sử dụng', onChange: fn() },
 }
 

@@ -4,7 +4,7 @@ import { Button } from '../input/Button.tsx'
 import { Tooltip } from './Tooltip.tsx'
 
 const meta: Meta<typeof Tooltip> = {
-  title: 'Overlay/Tooltip',
+  title: 'Overlays/Tooltip',
   component: Tooltip,
 }
 

@@ -108,6 +108,7 @@ The page keys the form on the version (`<DocForm key={d.version} … />`), so a 
 | Whole number (port, year, count) | `IntegerField` (no digit grouping) |
 | Fractional quantity, percent | `DecimalField` with its `scale` |
 | Money | `MoneyField` (minor units, grouped, right-aligned) |
+| One of two to five fixed choices to read about first | `RadioField` (each with a `description`; nothing chosen beforehand where money, tax or access follows) |
 | One of a list | `SelectField` (search past 7 options; server search with `onSearch`) |
 | Several of a list | `MultiSelectField` (wired to a `string[]`; `max` caps the selection) |
 | A business record (customer, item, employee) | The owning area's picker (`EmployeeField`, `CustomerField`, `ItemField`), built on `RemoteSelectField`, label `code · name` |

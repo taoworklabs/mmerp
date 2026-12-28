@@ -5,8 +5,20 @@ import { icon } from '../../tokens/tokens.ts'
 import { Alert } from './Alert.tsx'
 
 const meta: Meta<typeof Alert> = {
-  title: 'Feedback/Alert',
+  title: 'Messaging/Alert',
   component: Alert,
+  parameters: {
+    docs: {
+      description: {
+        component: [
+          'A message about a whole region, at its top.',
+          '**Use when** the data on screen needs attention, or an action on the region failed.',
+          '**Avoid** for one value or cell (InlineMessage), something just done (Toast), a field (its `error`).',
+          '**Accessibility:** `danger` is read out at once; say in words that it is a warning or an error.',
+        ].join('\n\n'),
+      },
+    },
+  },
   // React elements, not values to edit.
   argTypes: { icon: { control: false } },
 }

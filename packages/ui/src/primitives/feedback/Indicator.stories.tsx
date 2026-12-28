@@ -4,8 +4,20 @@ import { Avatar } from '../data-display/Avatar.tsx'
 import { Indicator } from './Indicator.tsx'
 
 const meta: Meta<typeof Indicator> = {
-  title: 'Feedback/Indicator',
+  title: 'Labels/Indicator',
   component: Indicator,
+  parameters: {
+    docs: {
+      description: {
+        component: [
+          'A count or a dot on the corner of an icon or button.',
+          '**Use when** an icon in the header has something waiting.',
+          '**Avoid** for a count that stands alone (Badge).',
+          '**Accessibility:** The button under it names the count; the mark alone is not read as one.',
+        ].join('\n\n'),
+      },
+    },
+  },
 }
 
 export default meta

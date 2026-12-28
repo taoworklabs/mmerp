@@ -7,7 +7,7 @@ import { Text } from '../typography/Text.tsx'
 import { Button, type ButtonTone, type ButtonVariant } from './Button.tsx'
 
 const meta: Meta<typeof Button> = {
-  title: 'Input/Button',
+  title: 'Forms and inputs/Button',
   component: Button,
   args: { onClick: fn() },
   // React elements, not values to edit.

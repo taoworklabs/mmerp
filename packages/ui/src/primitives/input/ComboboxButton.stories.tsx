@@ -12,7 +12,7 @@ const data: SelectItem[] = [
 ]
 
 const meta: Meta<typeof ComboboxButton> = {
-  title: 'Input/ComboboxButton',
+  title: 'Forms and inputs/ComboboxButton',
   component: ComboboxButton,
   args: { data, nothingFound: 'Không tìm thấy nhân viên', onChange: fn() },
 }
@@ -76,6 +76,8 @@ export const KeyboardOpen: Story = {
     // Focus moves into the popup a frame after it opens.
     await waitFor(() => expect(document.activeElement).not.toBe(trigger))
     expect(document.activeElement).toHaveAccessibleName('Chọn nhân viên')
+    // axe skips a list its combobox points at, so only this catches a missing name.
+    expect(body.getByRole('listbox')).toHaveAccessibleName('Chọn nhân viên')
   },
 }
 

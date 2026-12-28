@@ -78,4 +78,4 @@ Not doing: microservices or an event bus, one frontend per product, runtime plug
 
 ## License
 
-[Apache License 2.0](./LICENSE).
+[Apache License 2.0](./LICENSE). Third-party material is listed in [NOTICE](./NOTICE).

@@ -3,8 +3,20 @@ import { expect, within } from 'storybook/test'
 import { Lozenge } from './Lozenge.tsx'
 
 const meta: Meta<typeof Lozenge> = {
-  title: 'Feedback/Lozenge',
+  title: 'Labels/Lozenge',
   component: Lozenge,
+  parameters: {
+    docs: {
+      description: {
+        component: [
+          'A state in one to three words.',
+          '**Use when** it changes what someone does or how they read the record.',
+          '**Avoid** for a count (Badge) or what only sorts a record, which is quiet text.',
+          '**Accessibility:** The words carry the meaning; the colour only repeats it.',
+        ].join('\n\n'),
+      },
+    },
+  },
 }
 
 export default meta

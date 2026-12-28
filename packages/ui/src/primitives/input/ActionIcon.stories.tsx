@@ -5,7 +5,7 @@ import { icon } from '../../tokens/tokens.ts'
 import { ActionIcon } from './ActionIcon.tsx'
 
 const meta: Meta<typeof ActionIcon> = {
-  title: 'Input/ActionIcon',
+  title: 'Forms and inputs/ActionIcon',
   component: ActionIcon,
 }
 

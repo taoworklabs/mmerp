@@ -20,7 +20,7 @@
 }
 
 .link[data-active] {
-  color: var(--mmerp-color-primary-6);
+  color: var(--mmerp-color-link);
   font-weight: var(--mmerp-font-weight-medium);
 }
 

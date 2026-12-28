@@ -32,7 +32,7 @@
   width: 18px;
   height: 18px;
   border-radius: var(--mmerp-radius-xs);
-  border: 1px solid var(--mmerp-color-gray-4);
+  border: 1px solid var(--mmerp-color-border-control);
   background: var(--mmerp-color-elevation-surface);
   transition:
     background-color var(--mmerp-motion-duration) ease,
@@ -41,8 +41,8 @@
 
 .box[data-checked],
 .box[data-indeterminate] {
-  background: var(--mmerp-color-primary-6);
-  border-color: var(--mmerp-color-primary-6);
+  background: var(--mmerp-color-background-selected-bold);
+  border-color: var(--mmerp-color-border-selected);
 }
 
 .box[data-invalid] {

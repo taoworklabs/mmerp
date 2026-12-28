@@ -11,6 +11,7 @@ How a screen tells the user what is happening: loading, empty, errors, results. 
 | An action on the page failed (lifecycle, delete, compute, bulk start, optimistic undo) | The page's banner: `DocumentPage`'s `error` prop; on a list, an `ErrorState` as the first child of `ListPage` | Until the next action |
 | A region failed to load | `ErrorState` in place of the region, with Retry | Until retried |
 | The data on screen needs attention (sources changed since compute, overtime over the limit) | `Notice tone="warning"` at the top of the region it is about | While true |
+| One value, cell or button needs a word (a figure leaves people out, the button beside it failed) | `InlineMessage` right by it; `announce="alert"` when it just happened | While true |
 | The whole area cannot be changed (product off) | `ReadOnlyBanner`, shown by the app shell | While true |
 | A save or action succeeded | `notifySuccess`: toast top centre under the header, 3 seconds | 3 s |
 | A reversible action took effect (a line's item changed over typed values) | `notifyUndo`: toast with Undo, 5 seconds | 5 s |

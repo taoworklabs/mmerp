@@ -67,7 +67,7 @@
 
 @media (hover: hover) {
   .row:hover {
-    background: var(--mmerp-color-gray-0);
+    background: var(--mmerp-color-elevation-surface-sunken);
   }
 }
 
@@ -83,7 +83,7 @@
 }
 
 .toggle:hover {
-  background: var(--mmerp-color-gray-0);
+  background: var(--mmerp-color-elevation-surface-sunken);
 }
 
 /* The name shrinks and truncates instead of pushing the menu out of the row. */

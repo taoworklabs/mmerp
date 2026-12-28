@@ -38,7 +38,7 @@
 }
 
 .fact[data-link]:hover {
-  background: var(--mmerp-color-gray-1);
+  background: var(--mmerp-color-background-hovered);
 }
 
 .link {
@@ -58,7 +58,7 @@
 }
 
 .link:focus-visible::after {
-  outline: 2px solid var(--mmerp-color-primary-6);
+  outline: 2px solid var(--mmerp-color-border-focused);
   outline-offset: 2px;
 }
 

@@ -5,7 +5,7 @@ import { MonthPicker, type MonthPickerProps } from './MonthPicker.tsx'
 import { viLocale, yearLabels } from './storySamples.ts'
 
 const meta: Meta<typeof MonthPicker> = {
-  title: 'Dates/MonthPicker',
+  title: 'Forms and inputs/MonthPicker',
   component: MonthPicker,
   args: { locale: viLocale, labels: yearLabels, onChange: fn() },
 }

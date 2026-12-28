@@ -47,7 +47,7 @@ export const Default: Story = {
     // control itself for a FilterChip, on its bordered box for a Select (whose own trigger is a
     // plain child button with no border of its own).
     const probe = document.createElement('div')
-    probe.style.borderColor = 'var(--mmerp-color-primary-6)'
+    probe.style.borderColor = 'var(--mmerp-color-border-focused)'
     canvasElement.appendChild(probe)
     const primaryEdge = getComputedStyle(probe).borderColor
 

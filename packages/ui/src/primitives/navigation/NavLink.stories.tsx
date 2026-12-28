@@ -22,7 +22,7 @@ export const Active: Story = {
   play: async ({ canvasElement }) => {
     const link = within(canvasElement).getByRole('link', { name: 'Tổng quan' })
     const probe = document.createElement('div')
-    probe.style.backgroundColor = 'var(--mmerp-color-primary-light)'
+    probe.style.backgroundColor = 'var(--mmerp-color-background-selected)'
     canvasElement.appendChild(probe)
     expect(getComputedStyle(link).backgroundColor).toBe(getComputedStyle(probe).backgroundColor)
     probe.remove()

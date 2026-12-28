@@ -7,7 +7,7 @@ import { Group } from './Group.tsx'
 import { VisuallyHidden } from './VisuallyHidden.tsx'
 
 const meta: Meta<typeof AppShell> = {
-  title: 'Layout/AppShell',
+  title: 'Navigation/AppShell',
   component: AppShell,
 }
 

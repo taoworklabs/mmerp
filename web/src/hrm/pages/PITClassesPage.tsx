@@ -8,7 +8,7 @@ import { api, unwrap, type PITClassLine } from '@/shared/api/hrm'
 import { useMe } from '@/shared/auth/me'
 import { currentYear, formatDate } from '@/shared/i18n'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
-import { Form, FormActions, LegalEntityFilter, SelectField, TextField, useLegalEntities, YearFilter } from '@/shared/ui/form'
+import { Form, FormActions, LegalEntityFilter, RadioField, TextField, useLegalEntities, YearFilter } from '@/shared/ui/form'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
@@ -180,12 +180,12 @@ function ConfirmModal({ entity, year, lines, onClose }: { entity: number; year: 
     <FormModal open title={t('hrm.pit_classes.confirm')} onOpenChange={onClose}>
       <Form form={form} onSubmit={save}>
         <Text size="sm">{t('hrm.pit_classes.confirming', { count: lines.length })}</Text>
-        <SelectField
+        <RadioField
           name="class"
           label={t('hrm.pit_classes.class')}
           description={t('hrm.pit_classes.class_hint')}
           required
-          data={classes.map((c) => ({ value: c, label: t(`hrm.pit_classes.class.${c}`) }))}
+          data={classes.map((c) => ({ value: c, label: t(`hrm.pit_classes.class.${c}`), description: t(`hrm.pit_classes.class_hint.${c}`) }))}
         />
         <TextField name="note" label={t('hrm.pit_classes.note')} description={t('hrm.pit_classes.note_hint')} multiline required maxLength={500} />
         <FormActions submitLabel={t('hrm.pit_classes.confirm')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />

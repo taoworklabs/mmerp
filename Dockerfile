@@ -22,6 +22,7 @@ RUN CGO_ENABLED=0 go build -tags embedweb \
 
 FROM debian:trixie-slim
 COPY --from=server /out/mmerp /usr/local/bin/mmerp
+COPY LICENSE NOTICE /usr/share/doc/mmerp/
 # A new named volume copies this directory's owner, so the app can write to it.
 RUN mkdir -p /data/files && chown 10001 /data/files
 USER 10001

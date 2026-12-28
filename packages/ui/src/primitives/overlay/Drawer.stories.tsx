@@ -5,8 +5,20 @@ import { Button } from '../input/Button.tsx'
 import { Drawer, type DrawerProps } from './Drawer.tsx'
 
 const meta: Meta<typeof Drawer> = {
-  title: 'Overlay/Drawer',
+  title: 'Overlays/Drawer',
   component: Drawer,
+  parameters: {
+    docs: {
+      description: {
+        component: [
+          'A panel from the edge of the screen.',
+          '**Use when** previewing a record beside its list, or the navigation on a small screen.',
+          '**Avoid** for a decision that must be made now (Dialog).',
+          '**Accessibility:** With `modal={false}` the page behind stays usable.',
+        ].join('\n\n'),
+      },
+    },
+  },
   args: { closeLabel: 'Đóng', onOpenChange: fn() },
 }
 

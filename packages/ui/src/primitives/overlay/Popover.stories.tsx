@@ -6,7 +6,19 @@ import { TextInput } from '../input/TextInput.tsx'
 import { Popover } from './Popover.tsx'
 
 const meta: Meta = {
-  title: 'Overlay/Popover',
+  title: 'Overlays/Popover',
+  parameters: {
+    docs: {
+      description: {
+        component: [
+          'A small surface at the control that opened it.',
+          '**Use when** editing one value, or a few settings of that control.',
+          '**Avoid** for a list of actions (Menu), a hint in words (Tooltip), a longer form (Dialog).',
+          '**Accessibility:** Escape closes it and focus goes back to its control.',
+        ].join('\n\n'),
+      },
+    },
+  },
 }
 
 export default meta

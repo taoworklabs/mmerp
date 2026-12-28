@@ -1,4 +1,4 @@
-import { ActionIcon, Anchor, Button, Group, Loader, Paper, Stack, Text, ThemeIcon, type ThemeIconProps, UnstyledButton } from '@mmerp/ui'
+import { ActionIcon, Anchor, Button, Group, InlineMessage, Loader, Paper, Stack, Text, ThemeIcon, type ThemeIconProps, UnstyledButton } from '@mmerp/ui'
 import {
   IconFile,
   IconFileTypeDocx,
@@ -188,9 +188,9 @@ function AttachmentPanel({ docType, id, latest }: { docType: string; id: number;
     <Stack gap="sm" {...drop}>
       {confirm}
       {error && (
-        <Text size="xs" tone="danger" role="alert">
+        <InlineMessage tone="danger" size="xs" announce="alert">
           {error}
-        </Text>
+        </InlineMessage>
       )}
       {empty && canAttach ? (
         // The empty list is where files go: click it to pick them, or drop them on it.

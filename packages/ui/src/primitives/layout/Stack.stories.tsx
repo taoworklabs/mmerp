@@ -6,7 +6,7 @@ import { Group } from './Group.tsx'
 import { Stack } from './Stack.tsx'
 
 const meta: Meta<typeof Stack> = {
-  title: 'Layout/Stack',
+  title: 'Primitives/Stack',
   component: Stack,
   // React elements, not values to edit.
   argTypes: { children: { control: false } },

@@ -1,4 +1,4 @@
-import { ActionIcon, Anchor, Field, Group, Text, TextInput, Tooltip, VisuallyHidden } from '@mmerp/ui'
+import { ActionIcon, Anchor, Field, Group, InlineMessage, Text, TextInput, Tooltip, VisuallyHidden } from '@mmerp/ui'
 import { IconEye, IconEyeOff } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useController, useFormContext } from 'react-hook-form'
@@ -157,9 +157,9 @@ export function SensitiveValue({ label, present, canView, reveal, tail, revealAl
         )}
       </Group>
       {error && (
-        <Text size="xs" tone="danger" role="alert">
+        <InlineMessage tone="danger" size="xs" announce="alert">
           {error}
-        </Text>
+        </InlineMessage>
       )}
     </>
   )

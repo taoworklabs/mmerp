@@ -1,4 +1,4 @@
-import { Anchor, Button, Group, Page as KitPage, Paper, Skeleton, Stack, Text, ThemeIcon } from '@mmerp/ui'
+import { Anchor, Button, EmptyState as KitEmptyState, Group, InlineMessage, Page as KitPage, Paper, Skeleton, Stack, Text, ThemeIcon } from '@mmerp/ui'
 import { IconAlertCircle, IconInbox, type Icon as TablerIcon } from '@tabler/icons-react'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
@@ -13,22 +13,7 @@ import { icon } from './theme'
 
 // EmptyState explains why a region is empty and offers the next step.
 export function EmptyState({ title, description, action, icon: Icon = IconInbox }: { title: string; description?: string; action?: ReactNode; icon?: TablerIcon }) {
-  return (
-    <Paper withBorder padding="xl" className={classes.empty}>
-      <Stack align="center" gap="xs">
-        <ThemeIcon variant="light" tone="neutral" size={48} circle aria-hidden>
-          <Icon {...icon.empty} />
-        </ThemeIcon>
-        <Text weight={600}>{title}</Text>
-        {description && (
-          <Text tone="dimmed" size="sm" align="center" className={classes.hint}>
-            {description}
-          </Text>
-        )}
-        {action}
-      </Stack>
-    </Paper>
-  )
+  return <KitEmptyState title={title} description={description} action={action} icon={<Icon {...icon.empty} />} />
 }
 
 type Failure = { message: string; onRetry?: () => void } | { queries: Retryable[] }
@@ -95,14 +80,17 @@ function LoadError({ message, onRetry, back }: { message: string; onRetry: () =>
 export function LoadFailed({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation()
   return (
-    <Group gap="xs" render={<span />} role="alert">
-      <Text render={<span />} size="sm" tone="danger">
-        {t('shared.state.load_failed')}
-      </Text>
-      <Anchor render={<button />} type="button" size="sm" onClick={onRetry}>
-        {t('shared.state.retry')}
-      </Anchor>
-    </Group>
+    <InlineMessage
+      tone="danger"
+      announce="alert"
+      action={
+        <Anchor render={<button />} type="button" size="sm" onClick={onRetry}>
+          {t('shared.state.retry')}
+        </Anchor>
+      }
+    >
+      {t('shared.state.load_failed')}
+    </InlineMessage>
   )
 }
 

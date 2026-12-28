@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Divider } from './Divider.tsx'
 
 const meta: Meta<typeof Divider> = {
-  title: 'Layout/Divider',
+  title: 'Primitives/Divider',
   component: Divider,
 }
 

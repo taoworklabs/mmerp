@@ -29,6 +29,8 @@ interface FieldComponentProps extends FieldProps, Omit<React.ComponentPropsWithR
   errorId?: string
   labelId?: string
   controlId?: string
+  // The label names a set of controls (radios) rather than one, so clicking it chooses nothing.
+  group?: boolean
 }
 
 export function Field({
@@ -44,6 +46,7 @@ export function Field({
   errorId,
   labelId,
   controlId,
+  group,
   onPointerDown,
   onBlur,
   ...props
@@ -69,7 +72,7 @@ export function Field({
       {...props}
     >
       {label !== undefined && (
-        <BaseField.Label id={labelId} htmlFor={controlId} className={styles.label}>
+        <BaseField.Label id={labelId} {...(group ? { nativeLabel: false, render: <div /> } : { htmlFor: controlId })} className={styles.label}>
           {label}
           {required && (
             <span aria-hidden="true" className={styles.required}>

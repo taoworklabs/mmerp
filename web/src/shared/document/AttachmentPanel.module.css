@@ -5,8 +5,8 @@
 
 .list[data-active],
 .drop[data-active] {
-  border-color: var(--mmerp-color-primary-6);
-  background: var(--mmerp-color-primary-light);
+  border-color: var(--mmerp-color-border-primary);
+  background: var(--mmerp-color-background-primary-subtlest);
 }
 
 .row + .row {
@@ -26,7 +26,7 @@
 }
 
 .drop:hover {
-  background: var(--mmerp-color-gray-0);
+  background: var(--mmerp-color-elevation-surface-sunken);
 }
 
 .row {

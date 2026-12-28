@@ -41,13 +41,13 @@
 }
 
 .item[data-highlighted] {
-  background: var(--mmerp-color-gray-light);
+  background: var(--mmerp-color-background-hovered);
 }
 
 /* The chosen entry (e.g. the saved view now shown) is tinted, like any selected item. */
 .item[data-active] {
-  background: var(--mmerp-color-primary-light);
-  color: var(--mmerp-color-primary-light-color);
+  background: var(--mmerp-color-background-selected);
+  color: var(--mmerp-color-text-selected);
 }
 
 .item[data-disabled] {
@@ -56,7 +56,7 @@
 }
 
 .item[data-tone='danger'] {
-  color: var(--mmerp-color-danger-light-color);
+  color: var(--mmerp-color-text-danger);
 }
 
 .section {
