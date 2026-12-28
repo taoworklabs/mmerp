@@ -14,6 +14,7 @@ import { FormModal } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
 import { icon } from '@/shared/ui/theme'
 import { AdjustmentsSection } from '../components/AdjustmentsSection'
+import { EntriesSection } from '../components/EntriesSection'
 import { EntityStanding } from '../components/EntityStanding'
 import { OpenItems } from '../components/OpenItems'
 import { OverWithheld } from '../components/OverWithheld'
@@ -47,6 +48,7 @@ export function PayrollPage() {
   const p = state.data
   const can = (a: string) => p.allowed_actions.includes(a)
   const adjustments = p.adjustments?.length ?? 0
+  const entries = p.entries?.length ?? 0
   const computing = job !== null && !finished(status.data) && !status.isError
   // What an approver reads first: what is paid out, what it costs, and for how many.
   const totals = (x: Payroll): Facts => {
@@ -87,6 +89,15 @@ export function PayrollPage() {
             </Section>
           ),
         },
+        ...(can('adjust') || entries > 0
+          ? [
+              {
+                value: 'entries',
+                label: entries ? `${t('hrm.payroll.entries')} (${entries})` : t('hrm.payroll.entries'),
+                content: <EntriesSection payroll={p} editable={can('adjust') && !computing} onQueued={follow} />,
+              },
+            ]
+          : []),
         ...(can('adjust') || adjustments > 0
           ? [
               {
@@ -146,7 +157,7 @@ function PayDateButton({ payroll, busy, onQueued, onError }: { payroll: Payroll;
 }
 
 // ComputeButton queues a computation from the current sources, at the version on screen. It reloads
-// the payroll, so adjustments not yet saved must be saved first.
+// the payroll, so edits not yet saved must be saved first.
 function ComputeButton({ payroll, busy, onQueued, onError }: { payroll: Payroll; busy: boolean; onQueued: (job: number) => void; onError: (e: string | null) => void }) {
   const { t } = useTranslation()
   const mutation = useDocumentMutation(payrollDocType, payroll.id, payroll.version)

@@ -899,6 +899,7 @@ WHERE (e.hire_date <= $1::date AND (e.termination_date IS NULL OR e.termination_
                    WHERE c.employee_id = e.id AND c.parent_id IS NULL AND d.status = 'posted' AND d.legal_entity_id = $3
                      AND c.start_date <= $1 AND (c.end_date IS NULL OR c.end_date >= $2)))
    OR e.id IN (SELECT a.employee_id FROM hrm.payroll_adjustments a WHERE a.payroll_id = $4)
+   OR e.id IN (SELECT x.employee_id FROM hrm.payroll_entries x WHERE x.payroll_id = $4)
 ORDER BY lower(e.code)
 `
 
@@ -919,7 +920,7 @@ type PayrollEmployeesRow struct {
 }
 
 // Employees of the period: a posted original contract with the legal entity overlapping it,
-// employed during it; and anyone with an adjustment on the payroll. The org unit is the one
+// employed during it; and anyone with an adjustment or an entry on the payroll. The org unit is the one
 // they were in at the end of the period, which carries the whole period.
 func (q *Queries) PayrollEmployees(ctx context.Context, arg PayrollEmployeesParams) ([]PayrollEmployeesRow, error) {
 	rows, err := q.db.Query(ctx, payrollEmployees,

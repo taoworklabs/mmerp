@@ -12394,6 +12394,84 @@
         ],
         "type": "object"
       },
+      "PayComponent": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "basis": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "taxable": {
+            "type": "boolean"
+          },
+          "used": {
+            "description": "On a payroll: whether it is taxable cannot change",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "taxable",
+          "basis",
+          "active",
+          "used"
+        ],
+        "type": "object"
+      },
+      "PayComponentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PayComponentInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "basis": {
+            "description": "On what ground it is exempt: required then, dropped from a taxable one",
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "taxable": {
+            "description": "Part of the taxable income; fixed once a payroll has it",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "taxable",
+          "basis",
+          "active"
+        ],
+        "type": "object"
+      },
       "PayDateUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -12491,6 +12569,15 @@
             "format": "date-time",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/PayrollEntry"
+            },
+            "type": [
+              "array",
               "null"
             ]
           },
@@ -12627,6 +12714,7 @@
           "totals",
           "lines",
           "adjustments",
+          "entries",
           "over_withheld",
           "unadded",
           "paid_on_other_facts",
@@ -12731,6 +12819,116 @@
         "required": [
           "version",
           "items"
+        ],
+        "type": "object"
+      },
+      "PayrollEntries": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PayrollEntries.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PayrollEntryInput"
+            },
+            "maxItems": 5000,
+            "type": "array"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "items"
+        ],
+        "type": "object"
+      },
+      "PayrollEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Đồng",
+            "format": "int64",
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "component_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "component_name": {
+            "type": "string"
+          },
+          "employee_code": {
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "employee_name": {
+            "type": "string"
+          },
+          "note": {
+            "description": "For who works on the payroll; not on the payslip",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "taxable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "employee_code",
+          "employee_name",
+          "component_name",
+          "taxable",
+          "employee_id",
+          "component_id",
+          "amount",
+          "note"
+        ],
+        "type": "object"
+      },
+      "PayrollEntryInput": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Đồng",
+            "format": "int64",
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "component_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "description": "For who works on the payroll; not on the payslip",
+            "maxLength": 1000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "employee_id",
+          "component_id",
+          "amount",
+          "note"
         ],
         "type": "object"
       },
@@ -26331,6 +26529,128 @@
         ]
       }
     },
+    "/hrm/pay-components": {
+      "get": {
+        "operationId": "list-pay-components",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PayComponent"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      },
+      "post": {
+        "operationId": "create-pay-component",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayComponentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedOutputBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/pay-components/{id}": {
+      "put": {
+        "description": "Errors: pay_component_used when a payroll has it and taxable would change.",
+        "operationId": "update-pay-component",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayComponentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
     "/hrm/payrolls": {
       "get": {
         "operationId": "list-payrolls",
@@ -26618,6 +26938,59 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ComputeInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOutputBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/payrolls/{id}/entries": {
+      "put": {
+        "description": "Replaces every entry of a draft (what is paid beside the contract and the attendance) and queues a computation. Errors: invalid_payroll_entry, payroll_entry_twice, pay_component_inactive.",
+        "operationId": "save-payroll-entries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayrollEntries"
               }
             }
           },

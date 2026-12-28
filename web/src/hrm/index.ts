@@ -1,4 +1,4 @@
-import { IconUsersGroup, IconLayoutDashboard, IconCalendarCog, IconCash, IconCalendarEvent, IconCategory, IconScale, IconSitemap, IconClockHour4, IconFileCertificate, IconFileText, IconGitBranch, IconId, IconTable, IconArrowsExchange, IconUserOff, IconUsers, IconReportAnalytics, IconFingerprint, IconClockCog } from '@tabler/icons-react'
+import { IconUsersGroup, IconLayoutDashboard, IconCalendarCog, IconCash, IconCalendarEvent, IconCategory, IconScale, IconSitemap, IconClockHour4, IconFileCertificate, IconFileText, IconGitBranch, IconId, IconTable, IconArrowsExchange, IconUserOff, IconUsers, IconReportAnalytics, IconFingerprint, IconClockCog, IconGift } from '@tabler/icons-react'
 import type { AreaManifest } from '@/shared/area'
 import { useCan } from '@/shared/auth/me'
 import { leaveRecord, overtimeRecord } from './records'
@@ -29,6 +29,7 @@ export const hrm: AreaManifest = {
     { label: 'hrm.nav.reports', path: 'reports', icon: IconReportAnalytics, permission: 'hrm.salary.view', useShown: () => useCan('hrm.employee.sensitive'), group: 'hrm.nav.group_reports' },
     { label: 'hrm.nav.job_titles', path: 'job-titles', icon: IconId, permission: 'hrm.job_title.manage', group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.contract_types', path: 'contract-types', icon: IconFileCertificate, permission: 'hrm.contract_type.manage', group: 'hrm.nav.group_config' },
+    { label: 'hrm.nav.pay_components', path: 'pay-components', icon: IconGift, permission: 'hrm.pay_component.manage', group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.leave_types', path: 'leave-types', icon: IconCategory, permission: 'hrm.leave_type.manage', group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.shift_types', path: 'shift-types', icon: IconClockCog, permission: 'hrm.shift.manage', group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.work_calendar', path: 'work-calendar', icon: IconCalendarCog, permission: 'hrm.calendar.manage', group: 'hrm.nav.group_config' },

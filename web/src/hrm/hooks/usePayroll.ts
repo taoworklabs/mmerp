@@ -10,6 +10,10 @@ export function usePayrollActions() {
   })
 }
 
+export function usePayComponents() {
+  return useQuery({ queryKey: hrmKeys.payComponents(), queryFn: async () => (await unwrap(api.GET('/hrm/pay-components'))) ?? [] })
+}
+
 // usePayroll reads a payroll; amounts of a person are never kept once the screen is left.
 export function usePayroll(id: number) {
   return useQuery({ queryKey: hrmKeys.payrolls.detail(id), queryFn: () => unwrap(api.GET('/hrm/payrolls/{id}', { params: { path: { id } } })), gcTime: 0 })

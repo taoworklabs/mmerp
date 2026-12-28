@@ -241,7 +241,7 @@ func (s *Service) payslips(ctx context.Context, id int64) ([]printing.Part, erro
 			if l.OrgUnitID != t.OrgUnitID {
 				continue
 			}
-			slip := payslipPrint{Names: names, Coverage: why.forPayslip(read[i]), Trial: trial, Amounts: l.Amounts, payslipHeader: payslipHeader{Number: d.Number, PeriodStart: *platform.DatePtr(p.PeriodStart), PayDate: *platform.DatePtr(p.PayDate), Employer: employer,
+			slip := payslipPrint{Names: withEntryNames(names, read[i]), Coverage: why.forPayslip(read[i]), Trial: trial, Amounts: l.Amounts, payslipHeader: payslipHeader{Number: d.Number, PeriodStart: *platform.DatePtr(p.PeriodStart), PayDate: *platform.DatePtr(p.PayDate), Employer: employer,
 				EmployeeCode: l.EmployeeCode, EmployeeName: l.EmployeeName, OrgUnit: units[l.OrgUnitID], StandardDays: l.StandardDays,
 				PaidDays: l.PaidDays, OvertimeHours: l.OvertimeHours, Adjustments: []PayrollAdjustmentInput{}}}
 			for _, r := range read[i].Running {

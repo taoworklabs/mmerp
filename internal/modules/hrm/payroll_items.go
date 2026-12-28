@@ -57,7 +57,8 @@ func decodeLine(raw []byte) (payrollLine, error) {
 }
 
 // payColumns are the items of a payroll, each once, in the order the calculation gives them;
-// names in locale for those the app has no word of its own for.
+// names in locale for those the app has no word of its own for. What was entered follows the
+// adjustments, whoever has it: most lines have none.
 func payColumns(names map[string]map[string]string, locale string, amounts ...pay.Amounts) []PayColumn {
 	out := []PayColumn{}
 	for _, a := range amounts {
@@ -69,7 +70,15 @@ func payColumns(names map[string]map[string]string, locale string, amounts ...pa
 			if n := names[i.Code]; n != nil {
 				c.Name = new(nameIn(n, locale))
 			}
-			out = append(out, c)
+			at := len(out)
+			if vn.IsEntry(i.Code) {
+				for j, o := range out {
+					if o.Code == vn.Adjustment || vn.IsEntry(o.Code) {
+						at = j + 1
+					}
+				}
+			}
+			out = slices.Insert(out, at, c)
 		}
 	}
 	return out

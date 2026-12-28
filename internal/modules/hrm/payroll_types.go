@@ -119,9 +119,11 @@ type Payroll struct {
 	// The items of the totals and lines, in the order to show them.
 	Columns []PayColumn    `json:"columns" nullable:"false"`
 	Totals  []PayrollTotal `json:"totals" nullable:"false"`
-	// Each employee's pay and the adjustments; null without hrm.salary.view, each read audited.
+	// Each employee's pay, the adjustments and the entries; null without hrm.salary.view, each read
+	// audited. The totals then leave out what the income and the tax are made of.
 	Lines       []PayrollLine       `json:"lines"`
 	Adjustments []PayrollAdjustment `json:"adjustments"`
+	Entries     []PayrollEntry      `json:"entries"`
 	// Who had more withheld than is due, and whose earlier payments could not be added up; null
 	// without hrm.salary.view.
 	OverWithheld []OverWithheld `json:"over_withheld"`

@@ -113,4 +113,5 @@ export const hrmKeys = {
   },
   jobTitles: () => ['hrm', 'job-titles'] as const,
   contractTypes: () => ['hrm', 'contract-types'] as const,
+  payComponents: () => ['hrm', 'pay-components'] as const,
 }

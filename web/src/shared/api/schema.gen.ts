@@ -1461,6 +1461,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/pay-components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list-pay-components"];
+        put?: never;
+        post: operations["create-pay-component"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/pay-components/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Errors: pay_component_used when a payroll has it and taxable would change. */
+        put: operations["update-pay-component"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/payrolls": {
         parameters: {
             query?: never;
@@ -1540,6 +1573,23 @@ export interface paths {
         put?: never;
         /** @description Queues a computation of a draft from the current sources. */
         post: operations["compute-payroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/payrolls/{id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Replaces every entry of a draft (what is paid beside the contract and the attendance) and queues a computation. Errors: invalid_payroll_entry, payroll_entry_twice, pay_component_inactive. */
+        put: operations["save-payroll-entries"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7889,6 +7939,30 @@ export interface components {
             /** @description A contribution's or tax's name in the actor's language; null for an item the app names itself */
             name: string | null;
         };
+        PayComponent: {
+            active: boolean;
+            basis: string | null;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            taxable: boolean;
+            /** @description On a payroll: whether it is taxable cannot change */
+            used: boolean;
+        };
+        PayComponentInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PayComponentInput.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            /** @description On what ground it is exempt: required then, dropped from a taxable one */
+            basis: string | null;
+            name: string;
+            /** @description Part of the taxable income; fixed once a payroll has it */
+            taxable: boolean;
+        };
         PayDateUpdate: {
             /**
              * Format: uri
@@ -7930,6 +8004,7 @@ export interface components {
             columns: components["schemas"]["PayColumn"][];
             /** Format: date-time */
             computed_at: string | null;
+            entries: components["schemas"]["PayrollEntry"][] | null;
             /** Format: int64 */
             id: number;
             legal_entity: components["schemas"]["EntityStanding"];
@@ -7994,6 +8069,47 @@ export interface components {
             items: components["schemas"]["PayrollAdjustmentInput"][];
             /** Format: int32 */
             version: number;
+        };
+        PayrollEntries: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PayrollEntries.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PayrollEntryInput"][];
+            /** Format: int32 */
+            version: number;
+        };
+        PayrollEntry: {
+            /**
+             * Format: int64
+             * @description Đồng
+             */
+            amount: number;
+            /** Format: int64 */
+            component_id: number;
+            component_name: string;
+            employee_code: string;
+            /** Format: int64 */
+            employee_id: number;
+            employee_name: string;
+            /** @description For who works on the payroll; not on the payslip */
+            note: string;
+            taxable: boolean;
+        };
+        PayrollEntryInput: {
+            /**
+             * Format: int64
+             * @description Đồng
+             */
+            amount: number;
+            /** Format: int64 */
+            component_id: number;
+            /** Format: int64 */
+            employee_id: number;
+            /** @description For who works on the payroll; not on the payslip */
+            note: string;
         };
         PayrollJob: {
             /**
@@ -14384,6 +14500,101 @@ export interface operations {
             };
         };
     };
+    "list-pay-components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayComponent"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-pay-component": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayComponentInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-pay-component": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayComponentInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "list-payrolls": {
         parameters: {
             query?: {
@@ -14560,6 +14771,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ComputeInputBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "save-payroll-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayrollEntries"];
             };
         };
         responses: {

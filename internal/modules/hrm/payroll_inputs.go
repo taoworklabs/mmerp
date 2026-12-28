@@ -126,7 +126,7 @@ func dayOf(s string) time.Time {
 }
 
 // readBasis gathers a payroll's non-sensitive inputs; payrollID adds the employees of its
-// adjustments (0 for none). Every org unit of the employees needs a posted timesheet.
+// adjustments and entries (0 for none). Every org unit of the employees needs a posted timesheet.
 func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, start, end, payDate time.Time) (payrollBasis, error) {
 	ps, pe := start.Format(time.DateOnly), end.Format(time.DateOnly)
 	prevStart := start.AddDate(0, -1, 0)
@@ -228,7 +228,8 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 			}
 		}
 		e.DeductedAtPrevious = !registered && slices.Contains(deducted, e.ID)
-		if e.Leave != nil && *e.Leave <= pe {
+		// Who left before the period was paid for their leave then; they are here for something else.
+		if e.Leave != nil && ps <= *e.Leave && *e.Leave <= pe {
 			for _, bal := range balances {
 				if bal.EmployeeID == e.ID {
 					e.LeaveBalance = bal.Days
@@ -340,7 +341,7 @@ func dependentsIn(ctx context.Context, ids []int64, month string) (map[int64]int
 	return out, nil
 }
 
-// payInputs decrypts what the basis cannot hold (contract terms, dependents, adjustments)
+// payInputs decrypts what the basis cannot hold (contract terms, dependents, adjustments, entries)
 // and builds each employee's input, in the basis's employee order, with the last day each was under
 // the kind of contract the month goes by. Each contract whose terms are read is audited.
 func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64) ([]vn.PayInput, []string, error) {
@@ -381,6 +382,11 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		return nil, nil, err
 	}
 
+	entries, err := s.entries(ctx, payrollID)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	cal := b.Calendar
 	std := cal.standardDays(start, end)
 	out, last := make([]vn.PayInput, len(b.Employees)), make([]string, len(b.Employees))
@@ -392,6 +398,11 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		for _, a := range adjustments {
 			if a.EmployeeID == e.ID {
 				x.Adjustment += a.Amount
+			}
+		}
+		for _, a := range entries {
+			if a.EmployeeID == e.ID {
+				x.Entries = append(x.Entries, vn.Entry{Component: a.ComponentID, Name: a.ComponentName, Exempt: !a.Taxable, Amount: a.Amount})
 			}
 		}
 		cs := contracts[e.ID]
