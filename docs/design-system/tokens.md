@@ -37,7 +37,7 @@ What the user does has roles of its own, so it can change apart from `primary`:
 | `track`, `skeleton` | The unfilled part of a spinner or timeline; a loading placeholder | `#DDDEE1`, `#F0F1F2` |
 | `background-tooltip`, `scrollbar`, `scrollbar-hovered` | A tooltip; scroll bars | `#292A2E`, `#B4B7BD`, `#6B6E76` |
 
-The scales take their values from Atlassian's `@atlaskit/tokens` (Apache-2.0), credited in [`NOTICE`](../../NOTICE); copy nothing else of Atlassian's (text, icons, illustrations, logo), whose design system has a licence of its own.
+`palette.ts` holds the whole palette of Atlassian's `@atlaskit/tokens` (nine hues, the neutrals of a light and a dark theme), shown in Storybook under `Foundations/Tokens/Palette`. It is what the scales are made of, not something to style with: a colour a new screen needs gets a role in `tokens.ts` first, pointing at a step of the palette. The values are Apache-2.0, credited in [`NOTICE`](../../NOTICE); copy nothing else of Atlassian's (text, icons, illustrations, logo), whose design system has a licence of its own.
 
 ### Neutrals and surfaces
 

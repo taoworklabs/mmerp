@@ -6,8 +6,8 @@ Atlassian Design Tokens (@atlaskit/tokens)
   Copyright 2019 Atlassian Pty Ltd
   Licensed under the Apache License, Version 2.0; the text is in LICENSE.
   Source: https://www.npmjs.com/package/@atlaskit/tokens
-  Used in: packages/ui/src/tokens/tokens.ts and the tokens.css generated from it
-  Changes: only colour values are taken, arranged into mmerp's own ten-step scales and named by
-  mmerp's own roles; some neutral, translucent and decorative colours are mmerp's own.
+  Used in: packages/ui/src/tokens/palette.ts, and through it tokens.ts and the generated tokens.css
+  Changes: only the colour values of the palette are taken, rewritten as a TypeScript object;
+  tokens.ts arranges some of them into mmerp's own scales and roles, beside colours of its own.
 
 mmerp is not affiliated with, sponsored by or endorsed by Atlassian. Atlassian is a trademark of its owner.

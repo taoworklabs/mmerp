@@ -1,15 +1,24 @@
+import { palette } from './palette.ts'
+
 // Every colour, size and spacing of the app; gen-tokens turns these into the --mmerp-* CSS variables.
-// The ramps take their values from @atlaskit/tokens, Copyright 2019 Atlassian Pty Ltd, Apache-2.0.
+
+type Step = 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 1000
+
+function scale(hue: Record<Step, string>) {
+  return [hue[100], hue[200], hue[300], hue[400], hue[500], hue[600], hue[700], hue[800], hue[900], hue[1000]] as const
+}
+
 // Ramps run from palest (0) to darkest (9). Only the roles below read a step, so CSS never names one.
-const primary = ['#E9F2FE', '#CFE1FD', '#8FB8F6', '#669DF1', '#4688EC', '#357DE8', '#1868DB', '#1558BC', '#123263', '#1C2B42'] as const
-const success = ['#EFFFD6', '#D3F1A7', '#B3DF72', '#94C748', '#82B536', '#6A9A23', '#5B7F24', '#4C6B1F', '#37471F', '#28311B'] as const
-const warning = ['#FFF5DB', '#FCE4A6', '#FBC828', '#FCA700', '#F68909', '#E06C00', '#BD5B00', '#9E4C00', '#693200', '#3A2C1F'] as const
-const danger = ['#FFECEB', '#FFD5D2', '#FD9891', '#F87168', '#F15B50', '#E2483D', '#C9372C', '#AE2E24', '#5D1F1A', '#42221F'] as const
+const primary = scale(palette.blue)
+const success = scale(palette.lime)
+const warning = scale(palette.orange)
+const danger = scale(palette.red)
 const info = primary
 // Discovery marks what is new or in beta, nothing else.
-const discovery = ['#F8EEFE', '#EED7FC', '#D8A0F7', '#C97CF4', '#BF63F3', '#AF59E1', '#964AC0', '#803FA5', '#48245D', '#35243F'] as const
+const discovery = scale(palette.purple)
+const n = palette.neutral
 // The one neutral ramp; its first two steps double as borders, so tints start one step darker.
-const gray = ['#F8F8F8', '#F0F1F2', '#DDDEE1', '#DDDEE1', '#B4B7BD', '#7D818A', '#6B6E76', '#505258', '#3B3D42', '#292A2E'] as const
+const gray = [n[100], n[200], n[300], n[300], '#B4B7BD', n[600], n[700], n[800], n[900], n[1000]] as const
 
 export type ColorName = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'discovery' | 'gray'
 

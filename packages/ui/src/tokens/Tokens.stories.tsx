@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { toneVar, type Tone } from '../internal/tone'
+import { palette } from './palette'
 import { tokens } from './tokens'
 
 type ToneRole = keyof typeof tokens.color.toneRole
@@ -45,6 +46,21 @@ export const Colours: Story = {
           <Swatch key={name} name={`--mmerp-color-${name}`} value={value} />
         ))}
       </div>
+    </div>
+  ),
+}
+
+// Every colour there is to pick from when a new role is needed; components read roles, never these.
+export const Palette: Story = {
+  render: () => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: tokens.space.lg }}>
+      {Object.entries(palette).map(([hue, steps]) => (
+        <div key={hue} style={{ display: 'flex', flexWrap: 'wrap', gap: tokens.space.xs }}>
+          {Object.entries(steps).map(([step, value]) => (
+            <Swatch key={step} name={`${hue} ${step} ${value}`} value={value} />
+          ))}
+        </div>
+      ))}
     </div>
   ),
 }
