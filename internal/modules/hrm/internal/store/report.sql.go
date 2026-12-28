@@ -88,6 +88,45 @@ func (q *Queries) PITFinalisedOn(ctx context.Context, arg PITFinalisedOnParams) 
 	return items, nil
 }
 
+const pITLineClasses = `-- name: PITLineClasses :many
+SELECT c.payroll_id, c.employee_id, c.data, u.name AS created_by, c.created_at
+FROM hrm.pit_line_classes c JOIN iam.users u ON u.id = c.created_by WHERE c.payroll_id = ANY($1::bigint[])
+`
+
+type PITLineClassesRow struct {
+	PayrollID  int64
+	EmployeeID int64
+	Data       []byte
+	CreatedBy  string
+	CreatedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) PITLineClasses(ctx context.Context, payrollIds []int64) ([]PITLineClassesRow, error) {
+	rows, err := q.db.Query(ctx, pITLineClasses, payrollIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PITLineClassesRow
+	for rows.Next() {
+		var i PITLineClassesRow
+		if err := rows.Scan(
+			&i.PayrollID,
+			&i.EmployeeID,
+			&i.Data,
+			&i.CreatedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pITPeople = `-- name: PITPeople :many
 WITH RECURSIVE pays AS (
     SELECT l.employee_id, pp.legal_entity_id, p.pay_date FROM hrm.payroll_periods pp
@@ -233,7 +272,7 @@ func (q *Queries) PITPeople(ctx context.Context, arg PITPeopleParams) ([]PITPeop
 }
 
 const payDates = `-- name: PayDates :many
-SELECT p.id, p.period_start, p.pay_date, coalesce(pp.posted_payroll_id = p.id, false)::bool AS posted
+SELECT p.id, d.number, p.period_start, p.pay_date, coalesce(pp.posted_payroll_id = p.id, false)::bool AS posted
 FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
   LEFT JOIN hrm.payroll_periods pp ON pp.legal_entity_id = d.legal_entity_id AND pp.period_start = p.period_start
 WHERE d.legal_entity_id = $1 AND d.status <> 'cancelled'
@@ -242,6 +281,7 @@ ORDER BY p.period_start, p.id
 
 type PayDatesRow struct {
 	ID          int64
+	Number      string
 	PeriodStart pgtype.Date
 	PayDate     pgtype.Date
 	Posted      bool
@@ -260,6 +300,7 @@ func (q *Queries) PayDates(ctx context.Context, legalEntityID int64) ([]PayDates
 		var i PayDatesRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Number,
 			&i.PeriodStart,
 			&i.PayDate,
 			&i.Posted,
@@ -373,4 +414,26 @@ func (q *Queries) ReportEmployees(ctx context.Context, ids []int64) ([]ReportEmp
 		return nil, err
 	}
 	return items, nil
+}
+
+const savePITLineClass = `-- name: SavePITLineClass :exec
+INSERT INTO hrm.pit_line_classes (payroll_id, employee_id, data, created_by) VALUES ($1, $2, $3, $4)
+ON CONFLICT (payroll_id, employee_id) DO UPDATE SET data = excluded.data, created_by = excluded.created_by, created_at = now()
+`
+
+type SavePITLineClassParams struct {
+	PayrollID  int64
+	EmployeeID int64
+	Data       []byte
+	CreatedBy  int64
+}
+
+func (q *Queries) SavePITLineClass(ctx context.Context, arg SavePITLineClassParams) error {
+	_, err := q.db.Exec(ctx, savePITLineClass,
+		arg.PayrollID,
+		arg.EmployeeID,
+		arg.Data,
+		arg.CreatedBy,
+	)
+	return err
 }

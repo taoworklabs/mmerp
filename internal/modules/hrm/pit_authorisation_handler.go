@@ -21,7 +21,31 @@ type savePITAuthorisationsInput struct {
 	Body        PITAuthorisationsInput
 }
 
+type pitClassesInput struct {
+	LegalEntity int64 `path:"legal_entity"`
+	Year        int   `path:"year" minimum:"2000" maximum:"2100"`
+}
+
+type pitClassesOutput struct{ Body PITClasses }
+
+type confirmPITClassesInput struct {
+	LegalEntity int64 `path:"legal_entity"`
+	Year        int   `path:"year" minimum:"2000" maximum:"2100"`
+	Body        PITClassesInput
+}
+
 func registerPITAuthorisationHandlers(api huma.API, s *Service) {
+	huma.Register(api, huma.Operation{OperationID: "get-pit-classes", Method: http.MethodGet, Path: "/hrm/pit-classes/{legal_entity}/{year}",
+		Description: "The payroll lines paid in the year whose class for the tax returns has to be confirmed, or was."},
+		func(ctx context.Context, in *pitClassesInput) (*pitClassesOutput, error) {
+			c, err := s.PITClasses(ctx, in.LegalEntity, in.Year)
+			return &pitClassesOutput{Body: c}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "confirm-pit-classes", Method: http.MethodPut, Path: "/hrm/pit-classes/{legal_entity}/{year}", DefaultStatus: http.StatusNoContent,
+		Description: "Confirms the class of payroll lines for the tax returns. No amount changes."},
+		func(ctx context.Context, in *confirmPITClassesInput) (*struct{}, error) {
+			return nil, s.ConfirmPITClasses(ctx, in.LegalEntity, in.Year, in.Body)
+		})
 	huma.Register(api, huma.Operation{OperationID: "get-pit-authorisations", Method: http.MethodGet, Path: "/hrm/pit-authorisations/{legal_entity}/{year}",
 		Description: "Everyone on a posted payroll of the legal entity in the year, and who authorised it to finalise their PIT, and whether they may on the day it does; allowed_actions has edit."},
 		func(ctx context.Context, in *pitAuthorisationsInput) (*pitAuthorisationsOutput, error) {

@@ -1598,6 +1598,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/pit-classes/{legal_entity}/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The payroll lines paid in the year whose class for the tax returns has to be confirmed, or was. */
+        get: operations["get-pit-classes"];
+        /** @description Confirms the class of payroll lines for the tax returns. No amount changes. */
+        put: operations["confirm-pit-classes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/policy": {
         parameters: {
             query?: never;
@@ -7581,7 +7599,7 @@ export interface components {
              */
             other_income: "none" | "withheld_10" | null;
             /** @description Why not eligible */
-            reasons: ("left" | "short_contract" | "other_legal_entity" | "moved" | "contract_in_year" | "contract_now")[];
+            reasons: ("left" | "short_contract" | "other_legal_entity" | "moved" | "not_progressive" | "contract_in_year" | "contract_now" | "flat_income")[];
             review_note: string | null;
             /** @description Recorded, but the yearly reports refuse it as things now stand */
             unsettled: boolean;
@@ -7619,6 +7637,85 @@ export interface components {
              * @description After the year
              */
             finalised_on: string;
+        };
+        PITClassKey: {
+            /** Format: int64 */
+            employee_id: number;
+            /** Format: int64 */
+            payroll_id: number;
+            /** @description As its author saw them */
+            signs: string[];
+            /**
+             * @description The class its author saw confirmed, null for none
+             * @enum {string|null}
+             */
+            was: "progressive" | "flat" | "non_resident" | null;
+        };
+        PITClassLine: {
+            /**
+             * @description As last confirmed
+             * @enum {string|null}
+             */
+            class: "progressive" | "flat" | "non_resident" | null;
+            code: string;
+            /** Format: date-time */
+            confirmed_at: string | null;
+            confirmed_by: string | null;
+            /** Format: int64 */
+            employee_id: number;
+            full_name: string;
+            /**
+             * Format: int64
+             * @description Taxable income before deductions
+             */
+            income: number;
+            note: string | null;
+            /** @description To confirm before a tax return can be made: nobody did, or the signs changed since */
+            open: boolean;
+            /** Format: date */
+            pay_date: string;
+            /** Format: int64 */
+            payroll_id: number;
+            payroll_number: string;
+            /** @description Why it may not be of the progressive class */
+            signs: ("after_leaving" | "last_day" | "no_contract" | "service" | "short_contract" | "undeclared" | "mixed" | "non_resident" | "residence_unknown")[];
+            /**
+             * Format: int64
+             * @description Tax withheld; confirming a class does not change it
+             */
+            tax: number;
+        };
+        PITClasses: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PITClasses.json
+             */
+            readonly $schema?: string;
+            /** @description edit: may confirm */
+            allowed_actions: string[];
+            /**
+             * Format: int64
+             * @description Lines computed by rules that told no class, with nothing against the progressive one, which the returns take them for
+             */
+            inferred: number;
+            lines: components["schemas"]["PITClassLine"][];
+        };
+        PITClassesInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PITClassesInput.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description progressive: by the schedule; flat: at 10% whole (Decree 253/2026, Article 50.2); non_resident
+             * @enum {string}
+             */
+            class: "progressive" | "flat" | "non_resident";
+            lines: components["schemas"]["PITClassKey"][];
+            /** @description What it rests on */
+            note: string;
         };
         Page: {
             /**
@@ -14576,6 +14673,72 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PITAuthorisationsInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-pit-classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legal_entity: number;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PITClasses"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "confirm-pit-classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legal_entity: number;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PITClassesInput"];
             };
         };
         responses: {

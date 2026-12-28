@@ -24,6 +24,7 @@ const reports: Report[] = [
   { kind: 'hrm.report.pit_05kk', form: '05/KK-TNCN', period: 'quarter' },
   { kind: 'hrm.report.pit_05qtt', form: '05/QTT-TNCN', period: 'year' },
   { kind: 'hrm.report.pit_05_1bk', form: '05-1/BK-QTT-TNCN', period: 'year' },
+  { kind: 'hrm.report.pit_05_2bk', form: '05-2/BK-QTT-TNCN', period: 'year' },
   { kind: 'hrm.report.pit_05_3bk', form: '05-3/BK-QTT-TNCN', period: 'year' },
 ]
 
@@ -61,6 +62,8 @@ export function ReportsPage() {
     setParams(next, { replace: true })
   }
 
+  const of = new URLSearchParams({ ...(entities.chosen ? { legal_entity_id: String(entities.chosen) } : {}), year: String(year) }).toString()
+
   const periodParam = (p: Period) => (p === 'month' ? { month } : p === 'quarter' ? { quarter } : { year })
   const periodText = (p: Period) =>
     p === 'month' ? formatMonthShort(month) : p === 'quarter' ? t('hrm.reports.quarter', { n: quarter.slice(6), year: quarter.slice(0, 4) }) : String(year)
@@ -90,12 +93,14 @@ export function ReportsPage() {
       title={t('hrm.reports.title')}
       description={t('hrm.reports.description')}
       action={
-        <Button
-          variant="default"
-          render={<Link to={`/hrm/reports/pit-authorisations?${new URLSearchParams({ ...(entities.chosen ? { legal_entity_id: String(entities.chosen) } : {}), year: String(year) })}`} />}
-        >
-          {t('hrm.reports.authorisations')}
-        </Button>
+        <>
+          <Button variant="default" render={<Link to={`/hrm/reports/pit-classes?${of}`} />}>
+            {t('hrm.reports.classes')}
+          </Button>
+          <Button variant="default" render={<Link to={`/hrm/reports/pit-authorisations?${of}`} />}>
+            {t('hrm.reports.authorisations')}
+          </Button>
+        </>
       }
       filters={
         <>

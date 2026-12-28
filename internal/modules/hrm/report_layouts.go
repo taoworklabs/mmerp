@@ -65,6 +65,19 @@ var layout05_1BK_TT89_2026 = []string{
 	"[25] Cá nhân có số thuế được miễn do có số thuế còn phải nộp từ 50.000 đồng trở xuống",
 }
 
+// layout05_2BK_TT89_2026 is 05-2/BK-QTT-TNCN of Thông tư 89/2026/TT-BTC.
+var layout05_2BK_TT89_2026 = []string{
+	"[06] STT", "[07] Họ và tên", "[08] Mã số thuế", "[09] Số ĐDCN/ Hộ chiếu", "[10] Cá nhân không cư trú",
+	"[11] Thu nhập chịu thuế: Tổng số", "[12] Trong đó: TNCT từ phí mua BH nhân thọ, BH không bắt buộc khác của DN BH không thành lập tại Việt Nam cho người lao động",
+	"[13] Số thuế TNCN được miễn trong kỳ: Cá nhân là nhân lực công nghiệp công nghệ số chất lượng cao",
+	"[14] Số thuế TNCN được miễn trong kỳ: Cá nhân là nhân lực công nghệ cao", "[15] Các khoản bảo hiểm được trừ",
+	"[16] Thu nhập miễn thuế: Theo Hiệp định", "[17] Thu nhập miễn thuế: Theo quy định của Hợp đồng dầu khí",
+	"[18] Thu nhập miễn thuế: Từ thực hiện nhiệm vụ khoa học, công nghệ và đổi mới sáng tạo.",
+	"[19] Thu nhập miễn thuế: Thu nhập của cá nhân là chuyên gia hỗ trợ khởi nghiệp sáng tạo theo quy định",
+	"[20] Số thuế TNCN đã khấu trừ: Tổng số",
+	"[21] Trong đó: Số thuế từ phí mua BH nhân thọ, BH không bắt buộc khác của DN BH không thành lập tại Việt Nam cho người lao động",
+}
+
 // layout05QTT_TT89_2026 is 05/QTT-TNCN of Thông tư 89/2026/TT-BTC; the form's numbering skips 7.
 var layout05QTT_TT89_2026 = []indicator{
 	{"I", "NGHĨA VỤ KHẤU TRỪ THUẾ CỦA TỔ CHỨC, CÁ NHÂN TRẢ THU NHẬP", ""},

@@ -101,6 +101,7 @@ export const hrmKeys = {
   calendars: () => ['hrm', 'calendar'] as const,
   // day is the finalisation day judged on; left out it matches every one.
   pitAuthorisations: (legalEntity: number, year: number, day?: string) => [...['hrm', 'pit-authorisations', legalEntity, year], ...(day === undefined ? [] : [day])],
+  pitClasses: (legalEntity: number, year: number) => ['hrm', 'pit-classes', legalEntity, year] as const,
   policy: {
     all: () => ['hrm', 'policy'] as const,
     current: () => ['hrm', 'policy', 'current'] as const,

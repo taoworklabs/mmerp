@@ -83,11 +83,19 @@ ORDER BY lower(e.code);
 -- name: PayDates :many
 -- Every payroll of the legal entity not cancelled, by period, with when it pays; posted is the
 -- one that closed its period.
-SELECT p.id, p.period_start, p.pay_date, coalesce(pp.posted_payroll_id = p.id, false)::bool AS posted
+SELECT p.id, d.number, p.period_start, p.pay_date, coalesce(pp.posted_payroll_id = p.id, false)::bool AS posted
 FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
   LEFT JOIN hrm.payroll_periods pp ON pp.legal_entity_id = d.legal_entity_id AND pp.period_start = p.period_start
 WHERE d.legal_entity_id = @legal_entity_id AND d.status <> 'cancelled'
 ORDER BY p.period_start, p.id;
+
+-- name: PITLineClasses :many
+SELECT c.payroll_id, c.employee_id, c.data, u.name AS created_by, c.created_at
+FROM hrm.pit_line_classes c JOIN iam.users u ON u.id = c.created_by WHERE c.payroll_id = ANY(@payroll_ids::bigint[]);
+
+-- name: SavePITLineClass :exec
+INSERT INTO hrm.pit_line_classes (payroll_id, employee_id, data, created_by) VALUES (@payroll_id, @employee_id, @data, @created_by)
+ON CONFLICT (payroll_id, employee_id) DO UPDATE SET data = excluded.data, created_by = excluded.created_by, created_at = now();
 
 -- name: DeletePITAuthorisations :exec
 DELETE FROM hrm.pit_authorisations WHERE legal_entity_id = $1 AND year = $2;

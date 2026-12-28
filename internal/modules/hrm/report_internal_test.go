@@ -10,7 +10,7 @@ func TestFinaliseUsesYearSchedule(t *testing.T) {
 	}
 	b := policyRules{bundle: bundle, merged: bundle}.valueAt("pit_brackets", "2026-12-31").Brackets
 	// 120M × 5% + 240M × 10% + 140M × 20%.
-	p := pitPerson{TNCT: 700_000_000, Deductions: 15_500_000, Insurance: 14_000_000}
+	p := pitAmounts{TNCT: 700_000_000, Deductions: 15_500_000, Insurance: 14_000_000}
 	year := annualDeduction{Amount: 186_000_000} // not what the payrolls took
 	for _, c := range []struct {
 		tax         int64
@@ -33,7 +33,7 @@ func TestFinaliseUsesUpToIncome(t *testing.T) {
 		100_000_000: {Used: 90_000_000},
 		5_000_000:   {},
 	} {
-		got := finalise(pitPerson{TNCT: income, Insurance: 10_000_000}, annualDeduction{Amount: 186_000_000}, nil)
+		got := finalise(pitAmounts{TNCT: income, Insurance: 10_000_000}, annualDeduction{Amount: 186_000_000}, nil)
 		if got.Used != want.Used || got.Assessable != want.Assessable || got.Deduction.Amount != 186_000_000 {
 			t.Errorf("%d: %+v", income, got)
 		}

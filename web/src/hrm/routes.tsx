@@ -32,6 +32,7 @@ import { PolicyValuePage } from './pages/PolicyValuePage'
 import { PayrollPage } from './pages/PayrollPage'
 import { PayrollsPage } from './pages/PayrollsPage'
 import { PITAuthorisationsPage } from './pages/PITAuthorisationsPage'
+import { PITClassesPage } from './pages/PITClassesPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { WorkCalendarPage } from './pages/WorkCalendarPage'
 import { AttendancePage } from './pages/AttendancePage'
@@ -89,6 +90,7 @@ export default function HrmRoutes() {
       <Route path="payrolls/:id" element={canPayrolls ? <PayrollPage /> : <ForbiddenPage />} />
       <Route path="reports" element={canSalary && canSensitive ? <ReportsPage /> : <ForbiddenPage />} />
       <Route path="reports/pit-authorisations" element={canSalary ? <PITAuthorisationsPage /> : <ForbiddenPage />} />
+      <Route path="reports/pit-classes" element={canSalary && canSensitive ? <PITClassesPage /> : <ForbiddenPage />} />
       <Route path="work-calendar" element={canCalendar ? <WorkCalendarPage /> : <ForbiddenPage />} />
       <Route path="policy" element={canPolicy ? <PolicyPage /> : <ForbiddenPage />} />
       <Route path="policy/:key" element={canPolicy ? <PolicyValuePage /> : <ForbiddenPage />} />

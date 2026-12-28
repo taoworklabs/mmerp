@@ -223,6 +223,8 @@
   "hrm.termination.reason.probation_failed": "Probation not passed (Art 34.13)",
   "hrm.error.report_payroll_missing": "No posted payroll for: {{months}}. Post those payrolls before running the report.",
   "hrm.error.pit_authorised_elsewhere": "Already authorised another legal entity for the year: {{employees}}.",
+  "hrm.error.pit_class_unconfirmed": "The tax class is still to confirm for: {{employees}}. Open Tax classes on the reports page, confirm it, then make the report again.",
+  "hrm.error.pit_class_changed": "The contract or statements of someone picked changed since the page was loaded. Reload it and check again.",
   "hrm.error.pit_authorisation_ineligible": "The law does not allow finalising for: {{employees}}. See why on the PIT finalisation authorisations page and clear them there; they finalise for themselves.",
   "hrm.error.pit_authorisation_unsupported": "mmerp cannot finalise yet for: {{employees}}. See why on the PIT finalisation authorisations page and clear them there.",
   "hrm.error.pit_authorisation_review": "To review before finalising for: {{employees}}. Open the PIT finalisation authorisations page, pick the finalisation day, note what was checked for each and save again.",

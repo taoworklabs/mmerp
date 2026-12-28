@@ -40,6 +40,7 @@ func (f *reportFixture) closeYear(december string, days func(m int, month string
 		}
 		f.close(f.c, month, map[int64]map[int64][]string{f.a: days(m, month)})
 	}
+	f.classed(f.c, "progressive")
 }
 
 // Hired in July on 30,000,000, G had six months deducted from six pays. The year gives them

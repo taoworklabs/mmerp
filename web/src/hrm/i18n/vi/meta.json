@@ -223,6 +223,8 @@
   "hrm.termination.reason.probation_failed": "Thử việc không đạt (khoản 13 Điều 34)",
   "hrm.error.report_payroll_missing": "Chưa có bảng lương đã chốt của: {{months}}. Chốt bảng lương các tháng đó trước khi lập báo cáo.",
   "hrm.error.pit_authorised_elsewhere": "Đã ủy quyền cho pháp nhân khác trong năm: {{employees}}.",
+  "hrm.error.pit_class_unconfirmed": "Chưa xác nhận diện tính thuế của: {{employees}}. Mở Diện tính thuế ở trang báo cáo, xác nhận rồi lập lại báo cáo.",
+  "hrm.error.pit_class_changed": "Hợp đồng hoặc khai báo của người đã chọn vừa thay đổi. Tải lại trang và xem lại.",
   "hrm.error.pit_authorisation_ineligible": "Luật không cho ủy quyền quyết toán: {{employees}}. Xem lý do ở trang Ủy quyền quyết toán và bỏ chọn những người này; họ tự quyết toán.",
   "hrm.error.pit_authorisation_unsupported": "mmerp chưa hỗ trợ quyết toán thay cho: {{employees}}. Xem lý do ở trang Ủy quyền quyết toán và bỏ chọn những người này.",
   "hrm.error.pit_authorisation_review": "Cần xem xét trước khi quyết toán thay: {{employees}}. Mở trang Ủy quyền quyết toán, chọn ngày quyết toán, điền ghi chú cho từng người rồi lưu lại.",
