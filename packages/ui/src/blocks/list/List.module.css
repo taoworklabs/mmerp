@@ -46,7 +46,7 @@
 
 .filters [data-mmerp-control]:hover,
 .filters [data-mmerp-control]:is([data-quiet], [aria-pressed='false']):hover {
-  background: var(--mmerp-color-gray-light);
+  background: var(--mmerp-color-background-hovered);
 }
 
 /* Base UI sets data-popup-open on the trigger itself (FilterChip's own Button) or on a child of
@@ -56,7 +56,7 @@
 .filters [data-mmerp-control]:focus-within,
 .filters [data-mmerp-control][data-popup-open],
 .filters [data-mmerp-control]:has([data-popup-open]) {
-  border-color: var(--mmerp-color-primary-6);
+  border-color: var(--mmerp-color-border-focused);
 }
 
 /* FilterBar.Search: full width below 64em (its own line); from there it shares the row within its
@@ -136,7 +136,7 @@
 }
 
 .pageSize [data-mmerp-control]:hover {
-  background: var(--mmerp-color-gray-light);
+  background: var(--mmerp-color-background-hovered);
 }
 
 /* BulkBar takes the filter bar's place while rows are selected. */

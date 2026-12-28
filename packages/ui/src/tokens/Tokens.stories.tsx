@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { toneVar, type Tone } from '../internal/tone'
 import { tokens } from './tokens'
+
+type ToneRole = keyof typeof tokens.color.toneRole
+
+const tones: Tone[] = ['neutral', 'primary', 'info', 'success', 'warning', 'danger', 'discovery']
 
 const meta: Meta = {
   title: 'Foundations/Tokens',
@@ -24,7 +29,14 @@ export const Colours: Story = {
       {Object.entries(tokens.color.ramp).map(([ramp, steps]) => (
         <div key={ramp} style={{ display: 'flex', flexWrap: 'wrap', gap: tokens.space.xs }}>
           {steps.map((value, step) => (
-            <Swatch key={step} name={`--mmerp-color-${ramp}-${step}`} value={value} />
+            <Swatch key={step} name={`${ramp} ${step}`} value={value} />
+          ))}
+        </div>
+      ))}
+      {tones.map((tone) => (
+        <div key={tone} style={{ display: 'flex', flexWrap: 'wrap', gap: tokens.space.xs }}>
+          {(Object.keys(tokens.color.toneRole) as ToneRole[]).map((role) => (
+            <Swatch key={role} name={toneVar(role, tone).slice(4, -1)} value={toneVar(role, tone)} />
           ))}
         </div>
       ))}

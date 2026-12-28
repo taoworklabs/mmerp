@@ -50,12 +50,12 @@
 .thumb {
   flex: 1;
   border-radius: var(--mmerp-radius-sm);
-  background: var(--mmerp-color-gray-4);
+  background: var(--mmerp-color-scrollbar);
 }
 
 .scrollbar:hover .thumb,
 .thumb:active {
-  background: var(--mmerp-color-gray-6);
+  background: var(--mmerp-color-scrollbar-hovered);
 }
 
 .corner {

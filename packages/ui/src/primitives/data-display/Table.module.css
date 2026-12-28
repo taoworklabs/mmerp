@@ -33,7 +33,7 @@
 }
 
 .tr[aria-selected='true'] {
-  background: var(--mmerp-color-primary-light);
+  background: var(--mmerp-color-background-selected);
 }
 
 /* 8px at the sides, as dense as the rest of the app: wider cells squeeze text columns into
@@ -100,7 +100,7 @@
 
 /* Over the shared sticky background: a selected row's sticky cell still reads as selected. */
 .tr[aria-selected='true'] .td[data-sticky] {
-  background: var(--mmerp-color-primary-light);
+  background: var(--mmerp-color-background-selected);
 }
 
 /* Its edge shows only while columns slide under it. */
@@ -166,7 +166,7 @@
 /* Selection stays recognizable while a striped or tinted row is hovered. */
 .root .tbody .tr[aria-selected='true'],
 .root .tbody .tr[aria-selected='true'] .td[data-sticky] {
-  background: var(--mmerp-color-primary-light);
+  background: var(--mmerp-color-background-selected);
 }
 
 .root .thead .th {

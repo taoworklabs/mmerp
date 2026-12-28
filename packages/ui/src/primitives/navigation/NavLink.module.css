@@ -25,7 +25,7 @@
 }
 
 .root:hover {
-  background: var(--mmerp-color-gray-light);
+  background: var(--mmerp-color-background-hovered);
 }
 
 /* A row fills its list, which usually scrolls and so clips whatever runs past it: the ring goes
@@ -35,8 +35,8 @@
 }
 
 .root[data-active] {
-  background: var(--mmerp-color-primary-light);
-  color: var(--mmerp-color-primary-light-color);
+  background: var(--mmerp-color-background-selected);
+  color: var(--mmerp-color-text-selected);
 }
 
 /* An area's menu is a quiet list: 32px rows set close, label and icon in the dimmed

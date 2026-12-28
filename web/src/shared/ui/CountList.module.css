@@ -20,7 +20,7 @@
 }
 
 a.row:hover {
-  color: var(--mmerp-color-primary-light-color);
+  color: var(--mmerp-color-text-primary);
 }
 
 .end {

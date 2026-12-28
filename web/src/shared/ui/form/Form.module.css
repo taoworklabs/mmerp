@@ -5,7 +5,7 @@
 }
 
 .alert {
-  color: var(--mmerp-color-danger-light-color);
+  color: var(--mmerp-color-text-danger);
 }
 
 /* A read-only value in a form's grid: a list of one, without the list's own margins, its value

@@ -7,7 +7,7 @@
   border: 1px solid var(--mmerp-color-border);
   border-radius: var(--mmerp-radius-md);
   background-color: var(--mmerp-color-elevation-surface-sunken);
-  background-image: radial-gradient(var(--mmerp-color-gray-3) 1px, transparent 1px);
+  background-image: radial-gradient(var(--mmerp-color-track) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
@@ -28,23 +28,23 @@
 .line {
   width: 2px;
   height: 10px;
-  background: var(--mmerp-color-gray-4);
+  background: var(--mmerp-color-border-neutral-subtle);
 }
 
 .fill {
   flex: 1;
   width: 2px;
   min-height: 10px;
-  background: var(--mmerp-color-gray-4);
+  background: var(--mmerp-color-border-neutral-subtle);
 }
 
 .plus {
   width: 30px;
   height: 30px;
   border-radius: var(--mmerp-radius-full);
-  border: 1px solid var(--mmerp-color-primary-3);
+  border: 1px solid var(--mmerp-color-border-primary-subtle);
   background: var(--mmerp-color-elevation-surface);
-  color: var(--mmerp-color-primary-6);
+  color: var(--mmerp-color-icon-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -55,7 +55,7 @@
 .plus:focus-visible,
 .plus[data-expanded] {
   opacity: 1;
-  background: var(--mmerp-color-primary-0);
+  background: var(--mmerp-color-background-primary-subtlest);
 }
 
 .plus[data-big] {
@@ -76,7 +76,7 @@
 }
 
 .node:hover {
-  border-color: var(--mmerp-color-primary-4);
+  border-color: var(--mmerp-color-border-primary);
 }
 
 
@@ -87,14 +87,14 @@
 
 .start {
   composes: terminal;
-  background: var(--mmerp-color-primary-0);
-  border-color: var(--mmerp-color-primary-2);
+  background: var(--mmerp-color-background-primary-subtlest);
+  border-color: var(--mmerp-color-border-primary-subtle);
 }
 
 .end {
   composes: terminal;
-  background: var(--mmerp-color-success-0);
-  border-color: var(--mmerp-color-success-2);
+  background: var(--mmerp-color-background-success-subtlest);
+  border-color: var(--mmerp-color-border-success-subtle);
 }
 
 .skip {
@@ -110,13 +110,13 @@
   min-width: 140px;
   border-radius: var(--mmerp-radius-full);
   font-weight: var(--mmerp-font-weight-semibold);
-  background: var(--mmerp-color-warning-0);
-  border-color: var(--mmerp-color-warning-3);
+  background: var(--mmerp-color-background-warning-subtlest);
+  border-color: var(--mmerp-color-border-warning-subtle);
 }
 
 .pill[data-mode='all'] {
-  background: var(--mmerp-color-discovery-0);
-  border-color: var(--mmerp-color-discovery-3);
+  background: var(--mmerp-color-background-discovery-subtlest);
+  border-color: var(--mmerp-color-border-discovery-subtle);
 }
 
 .split {
@@ -149,7 +149,7 @@
   position: absolute;
   left: calc(-1 * var(--mmerp-space-sm));
   right: calc(-1 * var(--mmerp-space-sm));
-  border-top: 2px solid var(--mmerp-color-gray-4);
+  border-top: 2px solid var(--mmerp-color-border-neutral-subtle);
 }
 
 .join[data-at='top']::before {
@@ -178,7 +178,7 @@
   left: calc(50% - 1px);
   top: 0;
   bottom: 0;
-  border-left: 2px solid var(--mmerp-color-gray-4);
+  border-left: 2px solid var(--mmerp-color-border-neutral-subtle);
 }
 
 .cond {
@@ -187,26 +187,26 @@
   max-width: 220px;
   padding: 2px var(--mmerp-space-xs);
   font-size: var(--mmerp-font-size-xs);
-  background: var(--mmerp-color-warning-0);
-  border-color: var(--mmerp-color-warning-2);
-  color: var(--mmerp-color-warning-9);
+  background: var(--mmerp-color-background-warning-subtlest);
+  border-color: var(--mmerp-color-border-warning-subtle);
+  color: var(--mmerp-color-text-warning-bolder);
 }
 
 .cond[data-quiet] {
-  background: var(--mmerp-color-gray-1);
-  border-color: var(--mmerp-color-gray-3);
-  color: var(--mmerp-color-gray-7);
+  background: var(--mmerp-color-background-neutral-subtlest);
+  border-color: var(--mmerp-color-border-neutral-subtle);
+  color: var(--mmerp-color-text-neutral);
 }
 
 /* Selected and invalid come last, so they win over a box's own tone (split kinds, quiet chips). */
 .node[aria-pressed='true'] {
-  background: var(--mmerp-color-primary-0);
-  border-color: var(--mmerp-color-primary-6);
+  background: var(--mmerp-color-background-selected);
+  border-color: var(--mmerp-color-border-selected);
 }
 
 .node[aria-invalid='true'] {
-  border-color: var(--mmerp-color-danger-5);
-  background: var(--mmerp-color-danger-0);
+  border-color: var(--mmerp-color-border-danger);
+  background: var(--mmerp-color-background-danger-subtlest);
 }
 
 /* The editor: the diagram, and beside it from lg up the panel of what is selected. */

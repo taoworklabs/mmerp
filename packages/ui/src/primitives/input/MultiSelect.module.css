@@ -17,8 +17,8 @@
   max-width: 100%;
   padding-inline: var(--mmerp-space-xs) var(--mmerp-space-xxs);
   border-radius: var(--mmerp-radius-sm);
-  background: var(--mmerp-color-gray-light);
-  color: var(--mmerp-color-gray-light-color);
+  background: var(--mmerp-color-background-neutral-subtlest);
+  color: var(--mmerp-color-text-neutral);
   font-size: var(--mmerp-font-size-xs);
   min-height: 20px;
 }
@@ -47,7 +47,7 @@
 }
 
 .remove:hover {
-  background: var(--mmerp-color-gray-2);
+  background: var(--mmerp-color-background-neutral-subtler);
 }
 
 .input {

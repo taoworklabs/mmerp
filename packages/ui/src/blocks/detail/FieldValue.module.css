@@ -15,7 +15,7 @@
 }
 
 .note {
-  color: var(--mmerp-color-success-light-color);
+  color: var(--mmerp-color-text-success);
 }
 
 /* One height whether read, hovered or being edited, so opening an editor moves nothing. */

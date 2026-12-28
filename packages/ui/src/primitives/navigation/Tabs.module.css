@@ -51,7 +51,7 @@
 
 .tab[data-active] {
   color: var(--mmerp-color-text);
-  border-bottom-color: var(--mmerp-color-primary-6);
+  border-bottom-color: var(--mmerp-color-border-selected);
 }
 
 .tab[data-disabled] {

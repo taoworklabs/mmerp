@@ -54,7 +54,7 @@ export const Cards: Story = {
 }
 
 const filled = {
-  '--mmerp-color-section': 'var(--mmerp-color-gray-0)',
+  '--mmerp-color-section': 'var(--mmerp-color-elevation-surface-sunken)',
   '--mmerp-section-padding': 'var(--mmerp-space-md)',
   '--mmerp-section-gap': 'var(--mmerp-space-md)',
   '--mmerp-section-radius': 'var(--mmerp-radius-md)',

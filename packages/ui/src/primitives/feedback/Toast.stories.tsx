@@ -105,7 +105,7 @@ export const Colours: Story = {
 
     for (const color of ['success', 'danger', 'info', 'warning'] as const) {
       const probe = document.createElement('div')
-      probe.style.color = `var(--mmerp-color-${color}-light-color)`
+      probe.style.color = `var(--mmerp-color-text-${color})`
       canvasElement.appendChild(probe)
 
       const item = items.find((el) => el.textContent?.includes(colourMessages[color]))

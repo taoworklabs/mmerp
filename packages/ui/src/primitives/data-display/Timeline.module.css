@@ -20,7 +20,7 @@
   bottom: 0;
   left: 11px;
   width: 2px;
-  background: var(--mmerp-color-gray-2);
+  background: var(--mmerp-color-track);
 }
 
 .item:last-child::before {
@@ -28,16 +28,16 @@
 }
 
 .item[data-active]::before {
-  background: var(--mmerp-timeline-color, var(--mmerp-color-primary-6));
+  background: var(--mmerp-timeline-color, var(--mmerp-color-border-primary));
 }
 
 .item[data-line='dashed']::before {
   background: none;
-  border-left: 2px dashed var(--mmerp-color-gray-2);
+  border-left: 2px dashed var(--mmerp-color-track);
 }
 
 .item[data-active][data-line='dashed']::before {
-  border-left-color: var(--mmerp-timeline-color, var(--mmerp-color-primary-6));
+  border-left-color: var(--mmerp-timeline-color, var(--mmerp-color-border-primary));
 }
 
 .bullet {
@@ -49,7 +49,7 @@
   justify-content: center;
   width: 24px;
   height: 24px;
-  border: 2px solid var(--mmerp-color-gray-2);
+  border: 2px solid var(--mmerp-color-track);
   border-radius: var(--mmerp-radius-full);
   background: var(--mmerp-surface);
   color: var(--mmerp-color-dimmed);
@@ -57,8 +57,8 @@
 }
 
 .item[data-active] .bullet {
-  border-color: var(--mmerp-timeline-color, var(--mmerp-color-primary-6));
-  color: var(--mmerp-timeline-color, var(--mmerp-color-primary-6));
+  border-color: var(--mmerp-timeline-color, var(--mmerp-color-border-primary));
+  color: var(--mmerp-timeline-color, var(--mmerp-color-icon-primary));
 }
 
 .title {

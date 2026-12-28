@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { cx } from '../../internal/cx.ts'
 import type { StyleVars } from '../../internal/style.ts'
-import { ramp, type Tone } from '../../internal/tone.ts'
+import { toneVar, type Tone } from '../../internal/tone.ts'
 import styles from './Indicator.module.css'
 
 export interface IndicatorProps extends Omit<React.ComponentPropsWithRef<'div'>, 'color'> {
@@ -13,7 +13,7 @@ export interface IndicatorProps extends Omit<React.ComponentPropsWithRef<'div'>,
 }
 
 export function Indicator({ label, tone = 'primary', disabled, offset = 0, className, style, children, ...props }: IndicatorProps) {
-  const vars: StyleVars = { ...style, '--mmerp-indicator-bg': `var(--mmerp-color-${ramp(tone)}-6)`, '--mmerp-indicator-offset': `${offset}px` }
+  const vars: StyleVars = { ...style, '--mmerp-indicator-bg': toneVar('background-bold', tone), '--mmerp-indicator-offset': `${offset}px` }
   return (
     <div className={cx(styles.root, className)} style={vars} {...props}>
       {children}

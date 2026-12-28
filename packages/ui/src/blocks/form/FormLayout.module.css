@@ -145,5 +145,5 @@
   width: 8px;
   height: 8px;
   border-radius: var(--mmerp-radius-full);
-  background: var(--mmerp-color-primary-6);
+  background: var(--mmerp-color-background-primary-bold);
 }

@@ -21,7 +21,7 @@ const weightName = { 400: 'regular', 500: 'medium', 600: 'semibold', 650: 'headi
 export function Anchor({ size, tone, weight, underline = 'hover', className, style, render, ...props }: AnchorProps) {
   const vars: StyleVars = {
     ...style,
-    color: toneColor(tone, 'var(--mmerp-color-primary-6)'),
+    color: toneColor(tone, 'var(--mmerp-color-link)'),
     fontWeight: weight && `var(--mmerp-font-weight-${weightName[weight]})`,
     fontSize: size && `var(--mmerp-font-size-${size})`,
     lineHeight: size && `var(--mmerp-line-height-${size})`,

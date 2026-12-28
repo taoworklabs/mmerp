@@ -1,6 +1,5 @@
 // Every colour, size and spacing of the app; gen-tokens turns these into the --mmerp-* CSS variables.
-// Ramps run from palest (0) to darkest (9). Index 6 is the shade filled components use,
-// 7 the text on a tinted background, 0 the tint itself.
+// Ramps run from palest (0) to darkest (9). Only the roles below read a step, so CSS never names one.
 const primary = ['#E9F2FE', '#CFE1FD', '#8FB8F6', '#669DF1', '#4688EC', '#357DE8', '#1868DB', '#1558BC', '#123263', '#1C2B42'] as const
 const success = ['#EFFFD6', '#D3F1A7', '#B3DF72', '#94C748', '#82B536', '#6A9A23', '#5B7F24', '#4C6B1F', '#37471F', '#28311B'] as const
 const warning = ['#FFF5DB', '#FCE4A6', '#FBC828', '#FCA700', '#F68909', '#E06C00', '#BD5B00', '#9E4C00', '#693200', '#3A2C1F'] as const
@@ -13,11 +12,24 @@ const gray = ['#F8F8F8', '#F0F1F2', '#DDDEE1', '#DDDEE1', '#B4B7BD', '#7D818A', 
 
 export type ColorName = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'discovery' | 'gray'
 
+// The step each role takes from its tone's ramp. Gray's palest step vanishes on white, so the neutral
+// tone's tints and edge sit deeper.
+const toneRole = {
+  'background-subtlest': { step: 0, neutral: 1 },
+  'background-subtler': { step: 1, neutral: 2 },
+  'background-bold': { step: 6 },
+  'background-bold-hovered': { step: 7 },
+  text: { step: 7 },
+  'text-bolder': { step: 8 },
+  'border-subtle': { step: 2, neutral: 4 },
+  border: { step: 6 },
+  icon: { step: 6 },
+} as const satisfies Record<string, { step: number; neutral?: number }>
+
 export const tokens = {
   color: {
     ramp: { primary, success, warning, danger, info, discovery, gray },
-    // Offset of the tinted ("light") variant within its ramp; gray's palest step vanishes on white.
-    tint: { primary: 0, success: 0, warning: 0, danger: 0, info: 0, discovery: 0, gray: 1 },
+    toneRole,
     semantic: {
       text: gray[9],
       dimmed: gray[7],
@@ -37,6 +49,24 @@ export const tokens = {
       'table-header': '#F4F5F6',
       'input-border': '#00000026',
       'overlay-backdrop': '#1E1F2166',
+      link: primary[6],
+      // What is chosen (a row, a day, a tab), apart from primary so either can change alone.
+      'background-selected': primary[0],
+      'background-selected-bold': primary[6],
+      'text-selected': primary[7],
+      'border-selected': primary[6],
+      // Where the keyboard or an open list is, never what is chosen.
+      'border-focused': primary[6],
+      'border-focused-quiet': gray[5],
+      'background-hovered': gray[1],
+      // Checkboxes and radios are small, so their edge is stronger than an input's.
+      'border-control': gray[4],
+      // The unfilled part of a line or ring: a spinner, a timeline.
+      track: gray[2],
+      skeleton: gray[1],
+      'background-tooltip': gray[9],
+      scrollbar: gray[4],
+      'scrollbar-hovered': gray[6],
     },
     // Decorative: picked for distinctness in avatars/tags, never meaning. Each pair is tuned for AA text contrast.
     decorative: {
