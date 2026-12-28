@@ -4,6 +4,7 @@ import { useId, useState } from 'react'
 import { cx } from '../../internal/cx.ts'
 import { useControllable } from '../../internal/useControllable.ts'
 import { CloseIcon } from '../../internal/icons.tsx'
+import { listName } from '../../internal/listName.ts'
 import { Field, type FieldProps } from './Field.tsx'
 import { matchesQuery } from './matchesQuery.ts'
 import optionStyles from './options.module.css'
@@ -45,6 +46,7 @@ export function MultiSelect({
 }: MultiSelectProps) {
   const [value, onChange] = useControllable(valueProp, defaultValue, onChangeProp)
   const [open, setOpen] = useState(false)
+  const labelId = useId()
   const descriptionId = useId()
   const errorId = useId()
   const describedBy = cx(description !== undefined && descriptionId, error !== undefined && errorId) || undefined
@@ -58,6 +60,7 @@ export function MultiSelect({
       disabled={disabled}
       readOnly={readOnly}
       className={className}
+      labelId={labelId}
       descriptionId={descriptionId}
       errorId={errorId}
     >
@@ -114,7 +117,7 @@ export function MultiSelect({
           <BaseCombobox.Positioner sideOffset={4} className={optionStyles.positioner}>
             <BaseCombobox.Popup className={optionStyles.popup}>
               <BaseCombobox.Empty className={optionStyles.empty}>{nothingFound}</BaseCombobox.Empty>
-              <BaseCombobox.List className={optionStyles.list}>
+              <BaseCombobox.List className={optionStyles.list} {...listName(label, labelId, props)}>
                 {(item: SelectItem) => (
                   <BaseCombobox.Item key={item.value} value={item.value} disabled={item.disabled} className={optionStyles.option}>
                     {item.label}
