@@ -66,6 +66,7 @@ func TestPITYear(t *testing.T) {
 	e, fl := sums[f.emp], sums[gone]
 	params := `{"legal_entity_id":` + itoa(f.c) + `,"year":2026}`
 	f.renew(f.emp)
+	f.classed(f.c, "progressive") // F was paid on their last day
 	f.check(f.hrm.SavePITAuthorisations(f.rep, f.c, 2026, authorise(f.emp)))
 
 	rows, name := f.exportReport(f.rep, "hrm.report.pit_05_1bk", params)

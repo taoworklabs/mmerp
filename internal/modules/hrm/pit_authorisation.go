@@ -1,6 +1,7 @@
 package hrm
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
@@ -55,7 +57,7 @@ func (s *Service) PITAuthorisations(ctx context.Context, legalEntity int64, year
 			return out, err
 		}
 	}
-	people, err := s.pitPeople(ctx, legalEntity, year, on, rules)
+	people, err := s.pitJudged(ctx, legalEntity, year, on, rules)
 	if err != nil {
 		return out, err
 	}
@@ -114,9 +116,68 @@ func pitFinalisedOn(ctx context.Context, legalEntity int64, year int) (on pgtype
 	return days[0], true, nil
 }
 
+// pitPersonRow is a person with what their pay of the year says of authorising.
+type pitPersonRow struct {
+	store.PITPeopleRow
+	// Taxed is empty when all of it went by the schedule.
+	Taxed string
+}
+
+const (
+	// flatIncome: part of the pay had 10% withheld, so it may stay out of the finalisation.
+	flatIncome = "flat_income"
+	// notProgressive: part of it was a non-resident's, or had less than 10% withheld, or none went
+	// by the schedule. One word for all, since who reads it may not see what a person stated.
+	notProgressive = "not_progressive"
+)
+
+// pitJudged reads the people with the pay they are judged by; none of it while there is no day.
+func (s *Service) pitJudged(ctx context.Context, legalEntity int64, year int, on pgtype.Date, rules annualRules) ([]pitPersonRow, error) {
+	if !on.Valid {
+		return s.pitPeople(ctx, legalEntity, year, on, rules, nil, nil)
+	}
+	months, err := yearPaid(ctx, legalEntity, year)
+	if err != nil {
+		return nil, err
+	}
+	// A line still to confirm counts as progressive here; the reports refuse it before anything else.
+	classes, _, err := s.readPITClasses(ctx, legalEntity, months, false)
+	if err != nil {
+		return nil, err
+	}
+	return s.pitPeople(ctx, legalEntity, year, on, rules, months, classes)
+}
+
+// howTaxed reads it from the lines of a person's profiles.
+func howTaxed(months []reportMonth, classes pitClasses, profiles []int64) string {
+	out, progressive, any := "", false, false
+	for _, m := range months {
+		for _, id := range profiles {
+			l, ok := m.Lines[id]
+			if !ok {
+				continue
+			}
+			any = true
+			a := pitAmountsOf(l)
+			switch class := classes[lineKey{m.ID, id}].Class; {
+			case class == vn.Progressive:
+				progressive = true
+			case class == vn.Flat && vn.WithheldFlat(a.TNCT, a.Tax):
+				out = cmp.Or(out, flatIncome)
+			default:
+				out = notProgressive
+			}
+		}
+	}
+	if any && !progressive {
+		return notProgressive
+	}
+	return out
+}
+
 // pitPeople reads the people as the actor may know them: whose last day is still to come and not
 // theirs to see is still employed, until it has passed.
-func (s *Service) pitPeople(ctx context.Context, legalEntity int64, year int, on pgtype.Date, rules annualRules) ([]store.PITPeopleRow, error) {
+func (s *Service) pitPeople(ctx context.Context, legalEntity int64, year int, on pgtype.Date, rules annualRules, months []reportMonth, classes pitClasses) ([]pitPersonRow, error) {
 	if !on.Valid { // nobody is judged by it
 		on = pgDate(time.Date(year+1, 1, 1, 0, 0, 0, 0, time.UTC))
 	}
@@ -124,13 +185,18 @@ func (s *Service) pitPeople(ctx context.Context, legalEntity int64, year int, on
 	if err != nil {
 		return nil, err
 	}
-	return store.PITPeople.Run(ctx, store.PITPeopleParams{LegalEntityID: legalEntity, Year: int32(year), FinalisedOn: on,
+	rows, err := store.PITPeople.Run(ctx, store.PITPeopleParams{LegalEntityID: legalEntity, Year: int32(year), FinalisedOn: on,
 		ContractMonths: int32(rules.contractMonths.IntPart()), Today: l.today, AllUnits: l.sc.All, Units: l.sc.Units})
+	out := make([]pitPersonRow, len(rows))
+	for i, r := range rows {
+		out[i] = pitPersonRow{PITPeopleRow: r, Taxed: howTaxed(months, classes, r.Profiles)}
+	}
+	return out, err
 }
 
 // eligibility tells whether a person may authorise the legal entity on the day it finalises, and
 // why not. What they were paid outside mmerp is theirs to declare.
-func eligibility(r store.PITPeopleRow) (string, []string) {
+func eligibility(r pitPersonRow) (string, []string) {
 	switch {
 	case !r.Employed:
 		return pitIneligible, []string{"left"}
@@ -140,6 +206,8 @@ func eligibility(r store.PITPeopleRow) (string, []string) {
 		return pitUnsupported, []string{"moved"}
 	case r.Contracted && !r.LongInYear && !r.LongNow:
 		return pitIneligible, []string{"short_contract"}
+	case r.Taxed == notProgressive:
+		return pitUnsupported, []string{notProgressive}
 	}
 	reasons := []string{}
 	if !r.LongInYear {
@@ -147,6 +215,9 @@ func eligibility(r store.PITPeopleRow) (string, []string) {
 	}
 	if !r.LongNow {
 		reasons = append(reasons, "contract_now")
+	}
+	if r.Taxed != "" {
+		reasons = append(reasons, r.Taxed)
 	}
 	if len(reasons) > 0 {
 		return pitReview, reasons
@@ -156,7 +227,7 @@ func eligibility(r store.PITPeopleRow) (string, []string) {
 
 // unsettled is what keeps a recorded authorisation from being finalised as things now stand:
 // a status of eligibility, empty when nothing does.
-func unsettled(r store.PITPeopleRow) string {
+func unsettled(r pitPersonRow) string {
 	if !r.FinalisedOn.Valid {
 		return pitReview
 	}
@@ -234,16 +305,16 @@ func (s *Service) SavePITAuthorisations(ctx context.Context, legalEntity int64, 
 				return err
 			}
 		}
-		people, err := s.pitPeople(ctx, legalEntity, year, on, rules)
+		people, err := s.pitJudged(ctx, legalEntity, year, on, rules)
 		if err != nil {
 			return err
 		}
 		// By person: whichever of their profiles is named, one authorisation is kept.
-		taken := map[int64]store.PITPeopleRow{}
+		taken := map[int64]pitPersonRow{}
 		var elsewhere []string
 		var refused refusals
 		for _, a := range in.Authorised {
-			i := slices.IndexFunc(people, func(r store.PITPeopleRow) bool { return slices.Contains(r.Profiles, a.EmployeeID) })
+			i := slices.IndexFunc(people, func(r pitPersonRow) bool { return slices.Contains(r.Profiles, a.EmployeeID) })
 			if i < 0 {
 				return &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Params: map[string]any{"fields": []string{"authorised"}}}
 			}
@@ -334,7 +405,7 @@ type PITAuthorisationPerson struct {
 	Authorised   bool     `json:"authorised"`
 	Elsewhere    bool     `json:"elsewhere" doc:"Authorised another legal entity for the year"`
 	Eligibility  string   `json:"eligibility,omitempty" enum:"eligible,review,ineligible,unsupported" doc:"On the day it finalises; ineligible by law, unsupported by mmerp"`
-	Reasons      []string `json:"reasons" nullable:"false" enum:"left,short_contract,other_legal_entity,moved,contract_in_year,contract_now" doc:"Why not eligible"`
+	Reasons      []string `json:"reasons" nullable:"false" enum:"left,short_contract,other_legal_entity,moved,not_progressive,contract_in_year,contract_now,flat_income" doc:"Why not eligible"`
 	Unsettled    bool     `json:"unsettled" doc:"Recorded, but the yearly reports refuse it as things now stand"`
 	OtherIncome  *string  `json:"other_income" enum:"none,withheld_10" doc:"What they declared from elsewhere; none before it was asked"`
 	ArrivedMonth *int     `json:"arrived_month" doc:"Month a foreigner first came to Vietnam, when in the year"`

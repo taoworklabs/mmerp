@@ -574,12 +574,21 @@ Excel files of the statutory filings, one legal entity and one period each, thro
 | `hrm.report.pit_05kk` | 05/KK-TNCN, Thông tư 89/2026/TT-BTC (from Q3/2026; every employer files quarterly) | Quarter |
 | `hrm.report.pit_05qtt` | 05/QTT-TNCN, Thông tư 89/2026/TT-BTC (from tax year 2026) | Year |
 | `hrm.report.pit_05_1bk` | 05-1/BK-QTT-TNCN, table 1 | Year |
+| `hrm.report.pit_05_2bk` | 05-2/BK-QTT-TNCN | Year |
 | `hrm.report.pit_05_3bk` | 05-3/BK-QTT-TNCN | Year |
 
 - Figures come only from posted payrolls and the employee profiles; nothing is stored. D02-LT takes the pay periods of the month and the one before. The PIT forms take the payrolls whose [pay date](#pay-date) falls in the quarter or year: a March payroll paid on 5 April is in the second quarter.
 - A period without a posted payroll that belongs in the report refuses it (`report_payroll_missing`, naming the months). For the PIT forms, where a missing period belongs is told by its draft's pay date, else by the delay of the nearest posted payroll (the next one, else the last): a company paying on the 5th of the next month needs June to August for the third quarter.
 - Flat sheets: list forms have the official column headings, with their codes, as the first row; declaration forms are rows of indicator, code and value under the header fields. Each form version is its own layout in code; earlier periods are refused (`report_form_not_supported`).
 - D02-LT: insured salary positive now and not before is an increase ("Đi làm lại" only for who was insured on an earlier posted payroll of the legal entity), the reverse a decrease (the termination date, a move to another legal entity, the 14-day rule, or still working and no longer in BHXH, with the reason), a changed amount an adjustment.
+- **Tax classes.** The returns have each payroll line under one class: progressive (a resident's, by the schedule), flat (a resident's, 10% of the whole: Decree 253/2026, Article 50.2) or non-resident. They go by line, not by person: who was paid at 10% on trial and by the schedule later is in both.
+  - 05-1/BK has the progressive lines, 05-2/BK the other two, a row for each person and class; [15] is the insurance the calculation took off, none at 10%. Someone with nothing withheld (a commitment, or under the threshold) is on 05-2/BK with no tax.
+  - 05/KK and 05/QTT split amounts between residents and non-residents by line. A person is counted once, by their latest pay of the period. [16] counts residents under a labour contract at some time of the period.
+  - 05-3/BK lists what the progressive lines deducted, for who the company does not finalise for.
+- **Where the class comes from.** Rules that ask the classification `vn.tax_class` leave it in the line. The released bundle has none and taxes everyone by the schedule, which proves nothing of their class. Such a line is taken as progressive unless something says otherwise as of its pay date: paid after leaving or on the last day, no contract, a contract for services or under 3 months, a contract type nobody declared, two kinds of contract in the period, stated as a non-resident, or a foreigner whose residence is not stated.
+  - A line with such a sign has to be confirmed under a class, with a note, on "Diện tính thuế" (`/hrm/pit-classes`); until then the PIT returns of its period refuse (`pit_class_unconfirmed`, naming the people). mmerp suggests none. A confirmation is good for the signs it was given on and is asked again when they change.
+  - Confirming changes no amount: a line reported as flat shows the tax that was withheld, not 10%.
+  - Needs what the returns need, and `hrm.payroll.edit` to confirm. The class, the signs and the note are encrypted (`hrm.pit_line_classes`) and audited as sensitive. A last day still to come counts as not entered.
 - Finalisation: the authorising employees are those HR recorded for the legal entity and year (`hrm.pit_authorisations`, one legal entity per person per year, all their profiles counted, chosen among those on its posted payrolls paid in the year; the signed 08/UQ-QTT-TNCN is attached to the employee profile); the year's tax uses the schedule in force on 31/12 with its monthly bounds × 12; at most 50,000 đồng still due is waived.
 - **What a year deducts is not what its payrolls did.** The monthly deductions only set the tax withheld on account; for who the company finalises for, the year gives its own, however many times they were paid (Decree 253/2026, Article 48):
   - their own for the months of `personal_deduction_months` (12), at the amount in force on 31/12, also when they worked part of the year or the year had eleven pays;
@@ -591,9 +600,9 @@ Excel files of the statutory filings, one legal entity and one period each, thro
   | `eligibility` | When | HR |
   | --- | --- | --- |
   | `eligible` | Employed that day, under a contract with the legal entity of at least `pit_authorisation_contract_months` (3) by its own term, and another or the same one in the year | Records what the person declared |
-  | `review` | Only shorter contracts in the year (`contract_in_year`), none long enough on the day (`contract_now`), or a foreigner who arrived in the year, whose residency mmerp does not know | Records it with a note of what was checked, kept with the reasons it answers |
+  | `review` | Only shorter contracts in the year (`contract_in_year`), none long enough on the day (`contract_now`), pay with 10% withheld (`flat_income`), which stays out of the finalisation (Article 51.1.b) if HR confirms it averages no more than 15 million a month, or a foreigner who arrived in the year, whose residency mmerp does not know | Records it with a note of what was checked, kept with the reasons it answers |
   | `ineligible`: the law says no | Not employed on the day (`left`), or never under a contract long enough (`short_contract`) | Cannot; the person finalises for themselves |
-  | `unsupported`: the law may allow it, mmerp cannot work it out | Another legal entity paid them too in the year (`other_legal_entity`) or employs them on the day (`moved`) | Cannot, from mmerp |
+  | `unsupported`: the law may allow it, mmerp cannot work it out | Another legal entity paid them too in the year (`other_legal_entity`) or employs them on the day (`moved`), or part of their pay was a non-resident's or flat without 10% withheld, or none was progressive (`not_progressive`) | Cannot, from mmerp |
 
   - Terms of contracts that follow one another are never added up. A contract long enough counts however little of it was worked. All profiles of a person count, so who left and came back is judged on the profile they are back on.
   - `other_income` is what the person declared on 08/UQ-QTT-TNCN: `none` (51.2.a) or `withheld_10` (51.2.b: averaging no more than 15 million a month, with 10% withheld). It has no default. Anyone with other salary, or claiming the deductions of Article 49 or a reduction, finalises for themselves (51.3) and is not recorded.
@@ -607,6 +616,9 @@ Excel files of the statutory filings, one legal entity and one period each, thro
 - Whether the BHXH office takes D02-LT as the QĐ 366 PDF layout or the eBHXH xlsx (with unit details), and the wording of its column 18.
 - Someone away for a whole month, then out of the fund the next while still at work: the first month lists them as away, and no row says they left.
 - Whether a termination mid-month is a decrease from that month or the next.
+- Whether pay with 10% withheld by the legal entity that finalises, not by another one, stays out of the finalisation: Article 51.1.b speaks of income elsewhere. HR confirms each.
+- The form of the commitment not to have tax withheld and of the year-end list of who gave one (Article 50.2): Appendix I of Thông tư 89/2026 has neither, only 05-2/BK.
+- Whether [32] of 05/KK is the whole income for a line confirmed as flat that was computed by the schedule: it has what the calculation taxed.
 - Whether [16] of 05-1/BK includes the personal deduction (assumed yes), and the formula of [36] of 05/KK.
 - The employer's finalisation deadline for 2026 under Law 108/2025/QH15.
 - The TT 89 forms were read from form files and secondary sources; the accountant checks the mapping against the official text.
@@ -615,7 +627,7 @@ Excel files of the statutory filings, one legal entity and one period each, thro
 - A foreigner under 183 days in the calendar year whose first tax period is the 12 months from their arrival (Article 66.1), or who leaves Vietnam before the year ends: not supported.
 - A legal entity that finalises before its year ends (dissolved, converted): not supported.
 - Whether a dependant was registered with the tax office by 31/12 (Article 48.2.a) is not recorded.
-- Service contracts are not told from labour contracts, so 51.2 is judged on both alike.
+- Article 51.2 is judged on the length of a contract alone, whether for services or labour.
 
 ## Personal data
 

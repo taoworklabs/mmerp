@@ -197,6 +197,15 @@ func TestPITEligibilityHidesLeaving(t *testing.T) {
 	})
 	f.exec(`UPDATE hrm.employees SET termination_date = $2 WHERE id = $1`, soon, day(10))
 	f.exec(`UPDATE hrm.employees SET termination_date = $2 WHERE id = $1`, gone, day(-1))
+	// GONE's last day is known by now to be before the December pay; SOON's is told to nobody.
+	all, err := f.hrm.PITClasses(f.rep, f.c, 2026)
+	f.check(err)
+	for _, l := range all.Lines {
+		if l.Code == "SOON" {
+			t.Errorf("tells of SOON: %+v", l)
+		}
+	}
+	f.classed(f.c, "progressive")
 	on := day(30)
 	save := func(ctx context.Context, id int64) error {
 		return f.hrm.SavePITAuthorisations(ctx, f.c, 2026, hrm.PITAuthorisationsInput{FinalisedOn: on, Authorised: []hrm.PITAuthorisation{{EmployeeID: id, OtherIncome: "none"}}})
@@ -228,5 +237,6 @@ func TestPITEligibilityHidesLeaving(t *testing.T) {
 	}
 	// Once the day has passed anyone may know, and an authorisation taken before is refused.
 	f.exec(`UPDATE hrm.employees SET termination_date = $2 WHERE id = $1`, soon, day(-1))
+	f.classed(f.c, "progressive")
 	f.reportJob(f.rep, "hrm.report.pit_05qtt", f.yearParams(f.c), "pit_authorisation_ineligible")
 }

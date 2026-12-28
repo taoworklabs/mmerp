@@ -27,6 +27,10 @@ var (
 	ErrPITUnsupported = &platform.Error{Status: http.StatusConflict, Code: "pit_authorisation_unsupported"}
 	// What is known does not settle whether they may, and nobody confirmed it; params: employees, their codes.
 	ErrPITReview = &platform.Error{Status: http.StatusConflict, Code: "pit_authorisation_review"}
+	// A line may not be of the progressive class, and nobody confirmed which; params: employees, their codes.
+	ErrPITClassOpen = &platform.Error{Status: http.StatusConflict, Code: "pit_class_unconfirmed"}
+	// What a line's class was confirmed on has changed since it was read.
+	ErrPITClassChanged = &platform.Error{Status: http.StatusConflict, Code: "pit_class_changed"}
 	// The rules in force do not say what a year gives, a waiting update does; params: revision.
 	ErrReportPolicyWaiting = &platform.Error{Status: http.StatusConflict, Code: "report_policy_waiting"}
 )

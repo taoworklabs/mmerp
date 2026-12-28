@@ -26,59 +26,141 @@ import (
 // pitFrom is the first period of the Thông tư 89/2026 forms.
 var pitFrom = time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
 
-// pitPerson sums one employee's taxable pay over the payrolls they have a line on. Deductions are
-// what those payrolls took off to withhold on account, not what a year gives (annualDeduction).
-type pitPerson struct {
+// pitAmounts sums taxable pay of one tax class. Deductions are what the payrolls took off to
+// withhold on account, not what a year gives (annualDeduction).
+type pitAmounts struct {
 	TNCT, Exempt, Insurance, Deductions, Assessable, Tax int64
-	Dependents                                           int // on their last line
-	DependentDeduction                                   int64
+	// InsuranceOff is how much of Insurance the calculation took off before the tax.
+	InsuranceOff       int64
+	Dependents         int // deducted on the last payroll
+	DependentDeduction int64
 }
 
-// sumPIT adds up each employee's pay over the payrolls; taxable income (TNCT) is what was
-// paid less the tax-free part, recognised when it was paid. person names the profile a person's
-// other profiles count under; nil counts each on its own.
-func sumPIT(months []reportMonth, person map[int64]int64) map[int64]*pitPerson {
+func (a *pitAmounts) add(b pitAmounts) {
+	a.TNCT, a.Exempt, a.Insurance, a.Deductions = a.TNCT+b.TNCT, a.Exempt+b.Exempt, a.Insurance+b.Insurance, a.Deductions+b.Deductions
+	a.Assessable, a.Tax, a.InsuranceOff, a.DependentDeduction = a.Assessable+b.Assessable, a.Tax+b.Tax, a.InsuranceOff+b.InsuranceOff, a.DependentDeduction+b.DependentDeduction
+}
+
+// pitAmountsOf reads one line; taxable income (TNCT) is what was paid less the tax-free part.
+func pitAmountsOf(l payrollLine) pitAmounts {
+	a := l.Result.Amounts
+	base := func(code string) int64 { return a.Of(code, pay.TaxBaseItem) }
+	out := pitAmounts{TNCT: a.Gross - base(vn.Exempt), Exempt: base(vn.Exempt), Insurance: a.Sum(pay.ContributionItem),
+		Deductions: base(vn.PersonalDeduction) + base(vn.DependentDeduction), DependentDeduction: base(vn.DependentDeduction),
+		Assessable: base(vn.Taxable), Tax: a.Of(vn.IncomeTax, pay.TaxItem)}
+	if d := l.of(vn.IncomeTax); d == nil || d.Coverage == pay.Covered {
+		out.InsuranceOff = min(out.Insurance, max(0, out.TNCT-out.Deductions-out.Assessable))
+	}
+	return out
+}
+
+// pitPerson is what one person was paid, by tax class.
+type pitPerson struct {
+	Of     map[string]*pitAmounts
+	Latest string // the class of their latest pay
+	Labour bool   // under a labour contract at some time of the report's period
+}
+
+// of is what they were paid under a class, zero when nothing.
+func (p *pitPerson) of(class string) pitAmounts {
+	if a := p.Of[class]; a != nil {
+		return *a
+	}
+	return pitAmounts{}
+}
+
+// sumPIT adds up each employee's pay over the payrolls, recognised when it was paid, line by line
+// under its own class. person names what a person's profiles count under, itself for those not in it.
+func sumPIT(months []reportMonth, classes pitClasses, person map[int64]int64) map[int64]*pitPerson {
 	out := map[int64]*pitPerson{}
 	for _, m := range months {
-		for profile, l := range m.Lines {
+		now := map[*pitAmounts]bool{} // those this payroll added to
+		for _, profile := range slices.Sorted(maps.Keys(m.Lines)) {
 			id := cmp.Or(person[profile], profile)
 			p := out[id]
 			if p == nil {
-				p = &pitPerson{}
+				p = &pitPerson{Of: map[string]*pitAmounts{}}
 				out[id] = p
 			}
-			a := l.Result.Amounts
-			base := func(code string) int64 { return a.Of(code, pay.TaxBaseItem) }
-			p.TNCT += a.Gross - base(vn.Exempt)
-			p.Exempt += base(vn.Exempt)
-			p.Insurance += a.Sum(pay.ContributionItem)
-			p.Deductions += base(vn.PersonalDeduction) + base(vn.DependentDeduction)
-			p.DependentDeduction += base(vn.DependentDeduction)
-			p.Assessable += base(vn.Taxable)
-			p.Tax += a.Of(vn.IncomeTax, pay.TaxItem)
-			if profile == id {
-				p.Dependents = l.Input.Dependents
+			p.Latest = classes[lineKey{m.ID, profile}].Class
+			a := p.Of[p.Latest]
+			if a == nil {
+				a = &pitAmounts{}
+				p.Of[p.Latest] = a
 			}
+			a.add(pitAmountsOf(m.Lines[profile]))
+			// Of two profiles on one payroll, one deducts them.
+			n := 0
+			if _, deducts := m.Lines[profile].Input.Deducts(); deducts {
+				n = m.Lines[profile].Input.Dependents
+			}
+			if now[a] {
+				n = max(n, a.Dependents)
+			}
+			a.Dependents, now[a] = n, true
 		}
 	}
 	return out
 }
 
-// withholding is the part of 05/KK and of section I of 05/QTT the two forms share, by code
-// of 05/KK; every employee is a resident with a labour contract.
-func withholding(people map[int64]*pitPerson) map[string]int64 {
-	v := map[string]int64{"[15]": int64(len(people)), "[16]": int64(len(people))}
-	for _, p := range people {
-		v["[20]"] += p.TNCT
-		v["[24]"] += p.Exempt
-		v["[32]"] += p.Assessable
-		v["[35]"] += p.Tax
-		if p.Tax > 0 {
-			v["[17]"]++
-			v["[29]"] += p.TNCT
+// withLabour marks who was under a labour contract with the legal entity in the months from first,
+// and had not left before them.
+func withLabour(ctx context.Context, entity int64, first time.Time, months int, emps []store.ReportEmployeesRow, person map[int64]int64, people map[int64]*pitPerson) error {
+	ids := make([]int64, len(emps))
+	for i, e := range emps {
+		ids[i] = e.ID
+	}
+	contracts, err := contractsOf(ctx, entity, ids, first, first.AddDate(0, months, -1).Format(time.DateOnly))
+	if err != nil {
+		return err
+	}
+	for _, e := range emps {
+		if e.TerminationDate.Valid && e.TerminationDate.Time.Before(first) {
+			continue
+		}
+		if slices.ContainsFunc(contracts[e.ID], func(c payContract) bool { return c.Original && labour(&c) }) {
+			people[cmp.Or(person[e.ID], e.ID)].Labour = true
 		}
 	}
-	v["[18]"], v["[21]"], v["[28]"], v["[30]"], v["[33]"], v["[42]"], v["[43]"] = v["[17]"], v["[20]"], v["[24]"], v["[29]"], v["[32]"], v["[35]"], v["[35]"]
+	return nil
+}
+
+// withholding is the part of 05/KK and of section I of 05/QTT the two forms share, by code of
+// 05/KK. Amounts go by the class of each line; a person is counted once, as resident or not by
+// their latest pay.
+func withholding(people map[int64]*pitPerson) map[string]int64 {
+	v := map[string]int64{"[15]": int64(len(people))}
+	for _, p := range people {
+		taxed := int64(0)
+		for class, a := range p.Of {
+			income, due, base, tax := "[21]", "[30]", "[33]", "[43]"
+			if class == vn.NonResident {
+				income, due, base, tax = "[22]", "[31]", "[34]", "[44]"
+			}
+			v["[24]"] += a.Exempt
+			v[income] += a.TNCT
+			v[base] += a.Assessable
+			v[tax] += a.Tax
+			if a.Tax > 0 {
+				v[due] += a.TNCT
+			}
+			taxed += a.Tax
+		}
+		resident := p.Latest != vn.NonResident
+		if resident && p.Labour {
+			v["[16]"]++
+		}
+		switch {
+		case taxed > 0 && resident:
+			v["[18]"]++
+		case taxed > 0:
+			v["[19]"]++
+		}
+	}
+	for total, of := range map[string][2]string{"[17]": {"[18]", "[19]"}, "[20]": {"[21]", "[22]"}, "[29]": {"[30]", "[31]"}, "[32]": {"[33]", "[34]"}, "[42]": {"[43]", "[44]"}} {
+		v[total] = v[of[0]] + v[of[1]]
+	}
+	v["[28]"], v["[35]"] = v["[24]"], v["[42]"]
 	return v
 }
 
@@ -104,17 +186,33 @@ func indicatorRows(entity iam.OrgUnit, period string, layout []indicator, values
 var indicatorHeader = []string{"STT", "Chỉ tiêu", "Mã", "Giá trị"}
 
 // pitBasis reads the payrolls paid in the months and checks the actor may see every employee
-// they add up.
+// they add up and that the class of each line is known.
 func (s *Service) pitBasis(ctx context.Context, entity int64, first time.Time, months int) (reportBasis, map[int64]*pitPerson, error) {
 	b, err := s.paidBasis(ctx, entity, first, months)
 	if err != nil {
 		return b, nil, err
 	}
 	emps, err := reportEmployees(ctx, b.employeeIDs())
-	if err == nil {
-		err = s.requireReportSensitive(ctx, emps)
+	if err != nil {
+		return b, nil, err
 	}
-	return b, sumPIT(b.Months, nil), err
+	if err := s.requireReportSensitive(ctx, emps); err != nil {
+		return b, nil, err
+	}
+	classes, err := s.reportClasses(ctx, b, emps)
+	if err != nil {
+		return b, nil, err
+	}
+	rows, err := store.PeopleOf.Run(ctx, b.employeeIDs())
+	if err != nil {
+		return b, nil, err
+	}
+	person := map[int64]int64{}
+	for _, r := range rows {
+		person[r.Profile] = r.Person
+	}
+	people := sumPIT(b.Months, classes, person)
+	return b, people, withLabour(ctx, entity, first, months, emps, person, people)
 }
 
 // exportPIT05KK is the quarterly PIT return of a legal entity.
@@ -229,7 +327,7 @@ type finalised struct {
 }
 
 // finalise settles a year with the deduction it gives; no more of it is used than there is income.
-func finalise(p pitPerson, d annualDeduction, monthly []pay.Bracket) finalised {
+func finalise(p pitAmounts, d annualDeduction, monthly []pay.Bracket) finalised {
 	income := max(0, p.TNCT-p.Insurance)
 	f := finalised{Deduction: d, Used: min(d.Amount, income)}
 	f.Assessable = income - f.Used
@@ -248,6 +346,7 @@ type pitYear struct {
 	emps       []store.ReportEmployeesRow // one a person
 	profiles   map[int64][]int64          // of each of them, those paid
 	people     map[int64]*pitPerson
+	classes    pitClasses
 	authorised map[int64]finalised
 	dependents map[int64][]DependentInput
 }
@@ -271,6 +370,9 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 	if err := s.requireReportSensitive(ctx, emps); err != nil {
 		return y, err
 	}
+	if y.classes, err = s.reportClasses(ctx, y.reportBasis, emps); err != nil {
+		return y, err
+	}
 	on, authorised, err := pitFinalisedOn(ctx, p.LegalEntityID, p.Year)
 	if err != nil {
 		return y, err
@@ -286,7 +388,7 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 			return y, err
 		}
 	}
-	rows, err := s.pitPeople(ctx, p.LegalEntityID, p.Year, on, rules)
+	rows, err := s.pitPeople(ctx, p.LegalEntityID, p.Year, on, rules, y.Months, y.classes)
 	if err != nil {
 		return y, err
 	}
@@ -310,7 +412,10 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 			y.emps = append(y.emps, e)
 		}
 	}
-	y.people = sumPIT(y.Months, person)
+	y.people = sumPIT(y.Months, y.classes, person)
+	if err := withLabour(ctx, p.LegalEntityID, time.Date(p.Year, 1, 1, 0, 0, 0, 0, time.UTC), 12, emps, person, y.people); err != nil {
+		return y, err
+	}
 	deps, err := store.PayrollDependents.Run(ctx, slices.Sorted(maps.Keys(y.profiles)))
 	if err != nil {
 		return y, err
@@ -328,7 +433,7 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 	}
 	for _, r := range rows {
 		if sums := y.people[r.ID]; r.Authorised && sums != nil {
-			f := finalise(*sums, rules.deduction(r.ArrivedMonth.Int32, deductedDependents(y.dependents[r.ID], all)), rules.brackets)
+			f := finalise(sums.of(vn.Progressive), rules.deduction(r.ArrivedMonth.Int32, deductedDependents(y.dependents[r.ID], all)), rules.brackets)
 			f.PartYear = r.ArrivedMonth.Valid
 			y.authorised[r.ID] = f
 		}
@@ -336,14 +441,14 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 	return y, nil
 }
 
-// exportPIT05_1BK lists every employee paid in the year, with the result of the finalisation
-// for those the company finalises for, then the totals.
+// exportPIT05_1BK lists what every employee was paid in the year under the progressive schedule,
+// with the result of the finalisation for those the company finalises for, then the totals.
 func (s *Service) exportPIT05_1BK(ctx context.Context, params json.RawMessage) (dataio.Sheet, error) {
 	y, err := s.pitYear(ctx, params)
 	if err != nil {
 		return dataio.Sheet{}, err
 	}
-	people, err := s.reportPeople(ctx, y.emps, "tax_code", "national_id")
+	people, err := s.reportPeople(ctx, y.paidUnder(vn.Progressive), "tax_code", "national_id")
 	if err != nil {
 		return dataio.Sheet{}, err
 	}
@@ -358,7 +463,7 @@ func (s *Service) exportPIT05_1BK(ctx context.Context, params json.RawMessage) (
 		total[col] = n + v
 	}
 	for i, e := range people {
-		p := y.people[e.ID]
+		p := y.people[e.ID].of(vn.Progressive)
 		row := make([]any, len(layout05_1BK_TT89_2026))
 		for j := range row {
 			row[j] = ""
@@ -369,7 +474,7 @@ func (s *Service) exportPIT05_1BK(ctx context.Context, params json.RawMessage) (
 		}
 		f, authorised := y.authorised[e.ID]
 		if !authorised {
-			f = finalise(*p, annualDeduction{Amount: p.Deductions}, nil)
+			f = finalise(p, annualDeduction{Amount: p.Deductions}, nil)
 		}
 		dependents := p.Dependents
 		if authorised {
@@ -397,6 +502,57 @@ func (s *Service) exportPIT05_1BK(ctx context.Context, params json.RawMessage) (
 	return reportSheet(name, layout05_1BK_TT89_2026, rows, []int{2, 3}, y.Entity.ID, y.employeeIDs())
 }
 
+// paidUnder is who was paid something under one of the classes.
+func (y pitYear) paidUnder(classes ...string) []store.ReportEmployeesRow {
+	return slices.DeleteFunc(slices.Clone(y.emps), func(e store.ReportEmployeesRow) bool {
+		return !slices.ContainsFunc(classes, func(c string) bool { return y.people[e.ID].Of[c] != nil })
+	})
+}
+
+// exportPIT05_2BK lists what was paid in the year to be taxed at a rate on the whole: to
+// non-residents, and to residents at 10%, those nothing was withheld from included. Who was paid
+// under both has a row for each.
+func (s *Service) exportPIT05_2BK(ctx context.Context, params json.RawMessage) (dataio.Sheet, error) {
+	y, err := s.pitYear(ctx, params)
+	if err != nil {
+		return dataio.Sheet{}, err
+	}
+	// The form asks the ID of everyone, with a tax code or not: it is read before one is known.
+	people, err := s.reportPeople(ctx, y.paidUnder(vn.Flat, vn.NonResident), "national_id", "tax_code")
+	if err != nil {
+		return dataio.Sheet{}, err
+	}
+	var rows [][]any
+	total := make([]any, len(layout05_2BK_TT89_2026))
+	for i := range total {
+		total[i] = ""
+		if i >= 5 {
+			total[i] = int64(0)
+		}
+	}
+	total[1] = "Tổng"
+	for _, e := range people {
+		for _, class := range []string{vn.Flat, vn.NonResident} {
+			a := y.people[e.ID].Of[class]
+			if a == nil {
+				continue
+			}
+			row := []any{int64(len(rows) + 1), e.FullName, e.TaxCode, e.NationalID, "",
+				a.TNCT, int64(0), int64(0), int64(0), a.InsuranceOff, int64(0), int64(0), int64(0), int64(0), a.Tax, int64(0)}
+			if class == vn.NonResident {
+				row[4] = "x"
+			}
+			for i := 5; i < len(row); i++ {
+				total[i] = total[i].(int64) + row[i].(int64)
+			}
+			rows = append(rows, row)
+		}
+	}
+	rows = append(rows, total)
+	name := fmt.Sprintf("05-2BK-QTT-TNCN %s %d", y.Entity.Name, y.year)
+	return reportSheet(name, layout05_2BK_TT89_2026, rows, []int{2, 3}, y.Entity.ID, y.employeeIDs())
+}
+
 // exportPIT05QTT is the year's finalisation return: what was withheld, then what the
 // finalisation for the authorising employees comes to.
 func (s *Service) exportPIT05QTT(ctx context.Context, params json.RawMessage) (dataio.Sheet, error) {
@@ -406,15 +562,16 @@ func (s *Service) exportPIT05QTT(ctx context.Context, params json.RawMessage) (d
 	}
 	w := withholding(y.people)
 	v := map[string]int64{"[15]": w["[15]"], "[16]": w["[16]"], "[17]": w["[17]"], "[18]": w["[18]"],
-		"[22]": w["[20]"], "[23]": w["[20]"], "[30]": w["[29]"], "[31]": w["[29]"], "[33]": w["[35]"], "[34]": w["[35]"]}
+		"[19]": w["[19]"],
+		"[22]": w["[20]"], "[23]": w["[21]"], "[24]": w["[22]"], "[30]": w["[29]"], "[31]": w["[30]"], "[32]": w["[31]"], "[33]": w["[42]"], "[34]": w["[43]"], "[35]": w["[44]"]}
 	for id, p := range y.people {
-		if f, ok := y.authorised[id]; ok && len(f.Deduction.Dependents) > 0 || !ok && p.DependentDeduction > 0 {
+		if f, ok := y.authorised[id]; ok && len(f.Deduction.Dependents) > 0 || !ok && p.of(vn.Progressive).DependentDeduction > 0 {
 			v["[21]"]++
 		}
 	}
 	for id, f := range y.authorised {
 		v["[37]"]++
-		v["[38]"] += y.people[id].Tax
+		v["[38]"] += y.people[id].of(vn.Progressive).Tax
 		v["[40]"] += f.Due
 		if f.Waived {
 			v["[41]"] += f.Under
@@ -471,7 +628,7 @@ func (s *Service) exportPIT05_3BK(ctx context.Context, params json.RawMessage) (
 			for _, m := range y.Months {
 				for _, profile := range y.profiles[e.ID] {
 					l, ok := m.Lines[profile]
-					if _, deducts := l.Input.Deducts(); ok && deducts {
+					if _, deducts := l.Input.Deducts(); ok && deducts && y.classes[lineKey{m.ID, profile}].Class == vn.Progressive {
 						paid = append(paid, m.Paid.Format("2006-01"))
 					}
 				}

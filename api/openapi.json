@@ -11457,8 +11457,10 @@
                 "short_contract",
                 "other_legal_entity",
                 "moved",
+                "not_progressive",
                 "contract_in_year",
-                "contract_now"
+                "contract_now",
+                "flat_income"
               ],
               "type": "string"
             },
@@ -11568,6 +11570,232 @@
         "required": [
           "finalised_on",
           "authorised"
+        ],
+        "type": "object"
+      },
+      "PITClassKey": {
+        "additionalProperties": false,
+        "properties": {
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "payroll_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "signs": {
+            "description": "As its author saw them",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "was": {
+            "description": "The class its author saw confirmed, null for none",
+            "enum": [
+              "progressive",
+              "flat",
+              "non_resident"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "payroll_id",
+          "employee_id",
+          "signs",
+          "was"
+        ],
+        "type": "object"
+      },
+      "PITClassLine": {
+        "additionalProperties": false,
+        "properties": {
+          "class": {
+            "description": "As last confirmed",
+            "enum": [
+              "progressive",
+              "flat",
+              "non_resident"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "confirmed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirmed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "income": {
+            "description": "Taxable income before deductions",
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open": {
+            "description": "To confirm before a tax return can be made: nobody did, or the signs changed since",
+            "type": "boolean"
+          },
+          "pay_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "payroll_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "payroll_number": {
+            "type": "string"
+          },
+          "signs": {
+            "description": "Why it may not be of the progressive class",
+            "items": {
+              "enum": [
+                "after_leaving",
+                "last_day",
+                "no_contract",
+                "service",
+                "short_contract",
+                "undeclared",
+                "mixed",
+                "non_resident",
+                "residence_unknown"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tax": {
+            "description": "Tax withheld; confirming a class does not change it",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payroll_id",
+          "payroll_number",
+          "pay_date",
+          "employee_id",
+          "code",
+          "full_name",
+          "income",
+          "tax",
+          "signs",
+          "open",
+          "class",
+          "note",
+          "confirmed_by",
+          "confirmed_at"
+        ],
+        "type": "object"
+      },
+      "PITClasses": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PITClasses.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "allowed_actions": {
+            "description": "edit: may confirm",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "inferred": {
+            "description": "Lines computed by rules that told no class, with nothing against the progressive one, which the returns take them for",
+            "format": "int64",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PITClassLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines",
+          "inferred",
+          "allowed_actions"
+        ],
+        "type": "object"
+      },
+      "PITClassesInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PITClassesInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "class": {
+            "description": "progressive: by the schedule; flat: at 10% whole (Decree 253/2026, Article 50.2); non_resident",
+            "enum": [
+              "progressive",
+              "flat",
+              "non_resident"
+            ],
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PITClassKey"
+            },
+            "maxItems": 50000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "note": {
+            "description": "What it rests on",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "class",
+          "note",
+          "lines"
         ],
         "type": "object"
       },
@@ -26532,6 +26760,115 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PITAuthorisationsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/pit-classes/{legal_entity}/{year}": {
+      "get": {
+        "description": "The payroll lines paid in the year whose class for the tax returns has to be confirmed, or was.",
+        "operationId": "get-pit-classes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "legal_entity",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 2100,
+              "minimum": 2000,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PITClasses"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      },
+      "put": {
+        "description": "Confirms the class of payroll lines for the tax returns. No amount changes.",
+        "operationId": "confirm-pit-classes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "legal_entity",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 2100,
+              "minimum": 2000,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PITClassesInput"
               }
             }
           },

@@ -87,6 +87,13 @@ export const factState = defineState<'outdated' | 'expired'>({
   expired: { label: 'hrm.fact.expired', tone: 'warning' },
 })
 
+// Whether someone confirmed under which class the tax returns have a payroll line.
+export const taxClassState = defineState<'open' | 'changed' | 'confirmed'>({
+  open: { label: 'hrm.pit_classes.state.open', tone: 'warning' },
+  changed: { label: 'hrm.pit_classes.state.changed', tone: 'warning' },
+  confirmed: { label: 'hrm.pit_classes.state.confirmed', tone: 'success' },
+})
+
 type Eligibility = NonNullable<PITAuthorisationPerson['eligibility']>
 
 // Whether someone lets the legal entity finalise their tax, or why they cannot.

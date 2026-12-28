@@ -28,6 +28,7 @@ func (s *Service) registerReports() {
 		"hrm.report.pit_05kk":   s.exportPIT05KK,
 		"hrm.report.pit_05qtt":  s.exportPIT05QTT,
 		"hrm.report.pit_05_1bk": s.exportPIT05_1BK,
+		"hrm.report.pit_05_2bk": s.exportPIT05_2BK,
 		"hrm.report.pit_05_3bk": s.exportPIT05_3BK,
 	} {
 		s.d.DataIO.RegisterExport(dataio.Export{Kind: kind, Product: "hrm", Run: run, Check: s.checkReportFile})
@@ -38,6 +39,8 @@ func (s *Service) registerReports() {
 type reportMonth struct {
 	ID    int64
 	Start time.Time
+	// Number names it; like Paid, only for the reports by pay date.
+	Number string
 	// Paid is its pay date; only the reports by pay date have it.
 	Paid  time.Time
 	Lines map[int64]payrollLine
@@ -106,14 +109,30 @@ func (s *Service) paidBasis(ctx context.Context, entityID int64, first time.Time
 	if missing != nil {
 		return b, payrollsMissing(missing)
 	}
-	for _, p := range paid {
-		rm := reportMonth{ID: p.ID, Start: p.PeriodStart.Time, Paid: p.PayDate.Time}
-		if rm.Lines, err = reportLines(ctx, p.ID); err != nil {
-			return b, err
+	b.Months, err = paidMonths(ctx, paid)
+	return b, err
+}
+
+func paidMonths(ctx context.Context, paid []store.PayDatesRow) ([]reportMonth, error) {
+	out := make([]reportMonth, len(paid))
+	for i, p := range paid {
+		lines, err := reportLines(ctx, p.ID)
+		if err != nil {
+			return nil, err
 		}
-		b.Months = append(b.Months, rm)
+		out[i] = reportMonth{ID: p.ID, Number: p.Number, Start: p.PeriodStart.Time, Paid: p.PayDate.Time, Lines: lines}
 	}
-	return b, nil
+	return out, nil
+}
+
+// yearPaid reads the posted payrolls paid in a year, whether or not all of it is there.
+func yearPaid(ctx context.Context, entityID int64, year int) ([]reportMonth, error) {
+	all, err := store.PayDates.Run(ctx, entityID)
+	if err != nil {
+		return nil, err
+	}
+	paid, _ := paidIn(all, time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC), 12)
+	return paidMonths(ctx, paid)
 }
 
 // maxPayDelay is how many months after its period a payroll may pay at most, as payDate allows.
