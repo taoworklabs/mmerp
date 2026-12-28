@@ -62,7 +62,7 @@ function EntriesForm({ payroll, current, onQueued }: { payroll: Payroll; current
     <Section
       description={
         <>
-          {t('hrm.payroll.entries_hint')} {manage}
+          {t(payroll.kind === 'separate' ? 'hrm.payroll.separate_entries_hint' : 'hrm.payroll.entries_hint')} {manage}
         </>
       }
     >

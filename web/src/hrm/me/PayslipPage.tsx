@@ -28,6 +28,7 @@ export function PayslipPage() {
   if (!state.ok) return state.fallback
   const s = state.data
   const a = s.amounts
+  const separate = s.kind === 'separate'
   const p = (k: string) => t(`hrm.print.payslip.${k}`)
   const of = (...classes: PayColumn['class'][]) =>
     classes.flatMap((k) =>
@@ -39,9 +40,9 @@ export function PayslipPage() {
     <Page
       centered
       withBack
-      title={t('hrm.me.payslip.title', { month: formatMonthShort(s.period_start.slice(0, 7)) })}
+      title={separate ? t('hrm.me.payslip.separate_title', { date: formatDate(s.pay_date) }) : t('hrm.me.payslip.title', { month: formatMonthShort(s.period_start.slice(0, 7)) })}
       breadcrumbs={[list]}
-      description={`${s.employer_name} · ${t('hrm.print.payslip.payroll', { number: s.number })}`}
+      description={`${s.employer_name} · ${t(separate ? 'hrm.me.payslip.separate_payroll' : 'hrm.print.payslip.payroll', { number: s.number })}`}
       actions={<ExportButton kind="printing.hrm.payslip" params={{ id, parts: [s.employee_id] }} label={t('hrm.me.payslips.print')} icon={IconPrinter} />}
     >
       <Stack gap="lg">
@@ -49,8 +50,12 @@ export function PayslipPage() {
           <FieldList
             rows={[
               [p('pay_date'), formatDate(s.pay_date)],
-              [p('paid_days'), t('hrm.print.payslip.days_of', { paid: formatDecimal(s.paid_days), standard: s.standard_days })],
-              [p('overtime_hours'), figure.render({ value: s.overtime_hours }, 'detail')],
+              ...(separate
+                ? []
+                : ([
+                    [p('paid_days'), t('hrm.print.payslip.days_of', { paid: formatDecimal(s.paid_days), standard: s.standard_days })],
+                    [p('overtime_hours'), figure.render({ value: s.overtime_hours }, 'detail')],
+                  ] as [string, ReactNode][])),
             ]}
           />
         </Section>

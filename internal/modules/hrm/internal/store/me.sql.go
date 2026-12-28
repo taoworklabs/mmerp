@@ -99,7 +99,7 @@ func (q *Queries) MyOvertime(ctx context.Context, arg MyOvertimeParams) ([]MyOve
 }
 
 const myPayrollLine = `-- name: MyPayrollLine :one
-SELECT p.id, l.employee_id, u.name AS employer, d.number, p.period_start, p.pay_date, l.data, p.policy
+SELECT p.id, l.employee_id, u.name AS employer, d.number, p.kind, p.period_start, p.pay_date, l.data, p.policy
 FROM hrm.payroll_lines l JOIN hrm.payrolls p ON p.id = l.payroll_id JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id
 WHERE l.employee_id = ANY($1::bigint[]) AND p.id = $2 AND d.status = 'posted'
@@ -116,6 +116,7 @@ type MyPayrollLineRow struct {
 	EmployeeID  int64
 	Employer    string
 	Number      string
+	Kind        string
 	PeriodStart pgtype.Date
 	PayDate     pgtype.Date
 	Data        []byte
@@ -131,6 +132,7 @@ func (q *Queries) MyPayrollLine(ctx context.Context, arg MyPayrollLineParams) (M
 		&i.EmployeeID,
 		&i.Employer,
 		&i.Number,
+		&i.Kind,
 		&i.PeriodStart,
 		&i.PayDate,
 		&i.Data,
@@ -140,22 +142,24 @@ func (q *Queries) MyPayrollLine(ctx context.Context, arg MyPayrollLineParams) (M
 }
 
 const myPostedPayrollLines = `-- name: MyPostedPayrollLines :many
-SELECT p.id, l.employee_id, u.name AS employer, p.period_start, l.data
+SELECT p.id, l.employee_id, u.name AS employer, p.kind, p.period_start, p.pay_date, l.data
 FROM hrm.payroll_lines l JOIN hrm.payrolls p ON p.id = l.payroll_id JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id
 WHERE l.employee_id = ANY($1::bigint[]) AND d.status = 'posted'
-ORDER BY p.period_start DESC, p.id DESC, l.employee_id DESC
+ORDER BY p.period_start DESC, p.pay_date DESC, p.id DESC, l.employee_id DESC
 `
 
 type MyPostedPayrollLinesRow struct {
 	ID          int64
 	EmployeeID  int64
 	Employer    string
+	Kind        string
 	PeriodStart pgtype.Date
+	PayDate     pgtype.Date
 	Data        []byte
 }
 
-// The profiles' lines on posted payrolls, newest period first.
+// The profiles' lines on posted payrolls, newest period first, the last paid of each first.
 func (q *Queries) MyPostedPayrollLines(ctx context.Context, ids []int64) ([]MyPostedPayrollLinesRow, error) {
 	rows, err := q.db.Query(ctx, myPostedPayrollLines, ids)
 	if err != nil {
@@ -169,7 +173,9 @@ func (q *Queries) MyPostedPayrollLines(ctx context.Context, ids []int64) ([]MyPo
 			&i.ID,
 			&i.EmployeeID,
 			&i.Employer,
+			&i.Kind,
 			&i.PeriodStart,
+			&i.PayDate,
 			&i.Data,
 		); err != nil {
 			return nil, err

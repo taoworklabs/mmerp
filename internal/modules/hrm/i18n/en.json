@@ -118,6 +118,8 @@
   "hrm.print.payslip.title": "PAYSLIP",
   "hrm.print.payslip.period": "Pay period {month}",
   "hrm.print.payslip.payroll": "Payroll {number}",
+  "hrm.print.payslip.title_separate": "PAYMENT SLIP",
+  "hrm.print.payslip.payroll_separate": "Separate payroll no. {number}",
   "hrm.print.payslip.employer": "Employer",
   "hrm.print.payslip.employee_name": "Full name",
   "hrm.print.payslip.employee_code": "Employee code",

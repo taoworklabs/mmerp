@@ -97,8 +97,8 @@ FROM hrm.legal_entity_months m JOIN iam.users u ON u.id = m.confirmed_by
 WHERE m.legal_entity_id = @legal_entity_id ORDER BY m.month, m.id;
 
 -- name: LastPayrollMonth :one
--- The latest month a legal entity has a payroll of, in whatever state.
-SELECT max(p.period_start)::date FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id WHERE d.legal_entity_id = @legal_entity_id;
+-- The latest month a legal entity has a monthly payroll of, in whatever state.
+SELECT max(p.period_start)::date FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id WHERE d.legal_entity_id = @legal_entity_id AND p.kind = 'monthly';
 
 -- name: StateHeadcount :exec
 INSERT INTO hrm.legal_entity_months (legal_entity_id, month, least, most, basis, confirmed_by)

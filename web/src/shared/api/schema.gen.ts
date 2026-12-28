@@ -1503,7 +1503,7 @@ export interface paths {
         };
         get: operations["list-payrolls"];
         put?: never;
-        /** @description Creates a draft and queues its computation; follow job_id. Errors: invalid_pay_date, payroll_timesheets_missing, legal_param_missing, policy_changes_within_period. */
+        /** @description Creates a draft and queues its computation; follow job_id. A separate payroll is computed once something is entered on it. Errors: invalid_pay_date, payroll_timesheets_missing, legal_param_missing, policy_changes_within_period, separate_payroll_unsupported when the rules in force on the pay date do not add payments up. */
         post: operations["create-payroll"];
         delete?: never;
         options?: never;
@@ -5956,7 +5956,10 @@ export interface components {
              * @example /api/schemas/JobOutputBody.json
              */
             readonly $schema?: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 0 when a separate payroll has nothing entered to compute
+             */
             job_id: number;
         };
         JobTitle: {
@@ -6237,6 +6240,14 @@ export interface components {
             readonly $schema?: string;
             /** Format: int64 */
             working_days: number;
+        };
+        LeavingEmployee: {
+            employee_code: string;
+            /** Format: int64 */
+            employee_id: number;
+            employee_name: string;
+            /** Format: date */
+            last_day: string;
         };
         Ledger: {
             /**
@@ -6699,6 +6710,8 @@ export interface components {
             employee_id: number;
             /** @description The legal entity that paid */
             employer_name: string;
+            /** @enum {string} */
+            kind: "monthly" | "separate";
             number: string;
             overtime_hours: string;
             paid_days: string;
@@ -6719,8 +6732,12 @@ export interface components {
             employee_id: number;
             /** @description The legal entity that paid */
             employer_name: string;
+            /** @enum {string} */
+            kind: "monthly" | "separate";
             /** Format: int64 */
             net: number;
+            /** Format: date */
+            pay_date: string;
             /** Format: int64 */
             payroll_id: number;
             /** Format: date */
@@ -7108,10 +7125,15 @@ export interface components {
              * @example /api/schemas/NewPayroll.json
              */
             readonly $schema?: string;
+            /**
+             * @description monthly, when left out: the pay of a period, one closed for each; separate: only what is entered on it, any number of them, closing no period
+             * @enum {string}
+             */
+            kind?: "monthly" | "separate";
             /** Format: int64 */
             legal_entity_id: number;
-            /** @description The payroll period, YYYY-MM */
-            month: string;
+            /** @description The payroll period, YYYY-MM. Not read for a separate payroll, which is of the month it is paid in */
+            month?: string;
             /**
              * Format: date
              * @description The day the pay is handed over, from the first day of the period: income tax is recognised and reported by it
@@ -8007,6 +8029,9 @@ export interface components {
             entries: components["schemas"]["PayrollEntry"][] | null;
             /** Format: int64 */
             id: number;
+            /** @enum {string} */
+            kind: "monthly" | "separate";
+            leaving: components["schemas"]["LeavingEmployee"][] | null;
             legal_entity: components["schemas"]["EntityStanding"];
             /** Format: int64 */
             legal_entity_id: number;
@@ -8122,7 +8147,7 @@ export interface components {
             id: number;
             /**
              * Format: int64
-             * @description 0 when a retried request returns the payroll created the first time
+             * @description 0 for a separate payroll, which has nothing to compute yet, and when a retried request returns the payroll created the first time
              */
             job_id: number;
         };
@@ -8172,6 +8197,8 @@ export interface components {
             computed_at: string | null;
             /** Format: int64 */
             id: number;
+            /** @enum {string} */
+            kind: "monthly" | "separate";
             /** Format: int64 */
             legal_entity_id: number;
             legal_entity_name: string;
@@ -14601,6 +14628,7 @@ export interface operations {
                 legal_entity_id?: number;
                 month?: string;
                 status?: "draft" | "pending_approval" | "posted" | "cancelled";
+                kind?: "monthly" | "separate";
                 page?: number;
                 page_size?: 20 | 50 | 100;
             };

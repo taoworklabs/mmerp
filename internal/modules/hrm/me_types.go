@@ -60,7 +60,9 @@ type MyPayslipSummary struct {
 	PayrollID   int64  `json:"payroll_id"`
 	EmployeeID  int64  `json:"employee_id" doc:"The actor's profile it pays, perhaps one they had before"`
 	Employer    string `json:"employer_name" doc:"The legal entity that paid"`
+	Kind        string `json:"kind" enum:"monthly,separate"`
 	PeriodStart string `json:"period_start" format:"date"`
+	PayDate     string `json:"pay_date" format:"date"`
 	Net         int64  `json:"net"`
 }
 
@@ -70,6 +72,7 @@ type MyPayslip struct {
 	EmployeeID    int64                    `json:"employee_id"`
 	Employer      string                   `json:"employer_name" doc:"The legal entity that paid"`
 	Number        string                   `json:"number"`
+	Kind          string                   `json:"kind" enum:"monthly,separate"`
 	PeriodStart   string                   `json:"period_start" format:"date"`
 	PayDate       string                   `json:"pay_date" format:"date"`
 	StandardDays  int                      `json:"standard_days"`

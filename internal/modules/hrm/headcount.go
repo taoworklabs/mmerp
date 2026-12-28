@@ -453,8 +453,12 @@ func monthNames(starts []string) []string {
 	return out
 }
 
-// driftsBefore are the closed months before a payroll that come to another class now.
+// driftsBefore are the closed months before a payroll that come to another class now; none for a
+// separate one, which counts nobody.
 func (s *Service) driftsBefore(ctx context.Context, p store.GetPayrollRow) ([]monthDrift, error) {
+	if p.Kind == payrollSeparate {
+		return nil, nil
+	}
 	months, err := monthsOf(ctx, p.LegalEntityID)
 	if err != nil || len(months.closed) == 0 {
 		return nil, err
@@ -483,7 +487,7 @@ func (s *Service) missingMonths(ctx context.Context, p store.GetPayrollRow) ([]s
 	if err != nil {
 		return nil, err
 	}
-	at := pay.Period{Start: *platform.DatePtr(p.PeriodStart), End: *platform.DatePtr(p.PeriodEnd), PayDate: *platform.DatePtr(p.PayDate)}
+	at := periodOf(p.Kind, p.PeriodStart, p.PeriodEnd, p.PayDate)
 	policy, err := r.resolve(at, region)
 	if err != nil {
 		return nil, err
@@ -573,7 +577,7 @@ func monthPeriodOf(start string) pay.Period {
 	return pay.Period{Start: start, End: end, PayDate: end}
 }
 
-// nextPayrollMonth is the latest month a legal entity has a payroll of, or this one.
+// nextPayrollMonth is the latest month a legal entity has a monthly payroll of, or this one.
 func (s *Service) nextPayrollMonth(ctx context.Context, entity int64) (string, error) {
 	last, err := store.LastPayrollMonth.Run(ctx, entity)
 	if err != nil {

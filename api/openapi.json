@@ -6605,6 +6605,7 @@
             "type": "string"
           },
           "job_id": {
+            "description": "0 when a separate payroll has nothing entered to compute",
             "format": "int64",
             "type": "integer"
           }
@@ -7387,6 +7388,32 @@
         },
         "required": [
           "working_days"
+        ],
+        "type": "object"
+      },
+      "LeavingEmployee": {
+        "additionalProperties": false,
+        "properties": {
+          "employee_code": {
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "employee_name": {
+            "type": "string"
+          },
+          "last_day": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "employee_id",
+          "employee_code",
+          "employee_name",
+          "last_day"
         ],
         "type": "object"
       },
@@ -8838,6 +8865,13 @@
             "description": "The legal entity that paid",
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "monthly",
+              "separate"
+            ],
+            "type": "string"
+          },
           "number": {
             "type": "string"
           },
@@ -8869,6 +8903,7 @@
           "employee_id",
           "employer_name",
           "number",
+          "kind",
           "period_start",
           "pay_date",
           "standard_days",
@@ -8893,9 +8928,20 @@
             "description": "The legal entity that paid",
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "monthly",
+              "separate"
+            ],
+            "type": "string"
+          },
           "net": {
             "format": "int64",
             "type": "integer"
+          },
+          "pay_date": {
+            "format": "date",
+            "type": "string"
           },
           "payroll_id": {
             "format": "int64",
@@ -8910,7 +8956,9 @@
           "payroll_id",
           "employee_id",
           "employer_name",
+          "kind",
           "period_start",
+          "pay_date",
           "net"
         ],
         "type": "object"
@@ -9961,12 +10009,20 @@
             "readOnly": true,
             "type": "string"
           },
+          "kind": {
+            "description": "monthly, when left out: the pay of a period, one closed for each; separate: only what is entered on it, any number of them, closing no period",
+            "enum": [
+              "monthly",
+              "separate"
+            ],
+            "type": "string"
+          },
           "legal_entity_id": {
             "format": "int64",
             "type": "integer"
           },
           "month": {
-            "description": "The payroll period, YYYY-MM",
+            "description": "The payroll period, YYYY-MM. Not read for a separate payroll, which is of the month it is paid in",
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
             "type": "string"
           },
@@ -9983,7 +10039,6 @@
         },
         "required": [
           "legal_entity_id",
-          "month",
           "pay_date"
         ],
         "type": "object"
@@ -12585,6 +12640,22 @@
             "format": "int64",
             "type": "integer"
           },
+          "kind": {
+            "enum": [
+              "monthly",
+              "separate"
+            ],
+            "type": "string"
+          },
+          "leaving": {
+            "items": {
+              "$ref": "#/components/schemas/LeavingEmployee"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "legal_entity": {
             "$ref": "#/components/schemas/EntityStanding"
           },
@@ -12697,6 +12768,7 @@
           "id",
           "number",
           "status",
+          "kind",
           "version",
           "legal_entity_id",
           "legal_entity_name",
@@ -12718,6 +12790,7 @@
           "over_withheld",
           "unadded",
           "paid_on_other_facts",
+          "leaving",
           "allowed_actions"
         ],
         "type": "object"
@@ -12949,7 +13022,7 @@
             "type": "integer"
           },
           "job_id": {
-            "description": "0 when a retried request returns the payroll created the first time",
+            "description": "0 for a separate payroll, which has nothing to compute yet, and when a retried request returns the payroll created the first time",
             "format": "int64",
             "type": "integer"
           }
@@ -13081,6 +13154,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "kind": {
+            "enum": [
+              "monthly",
+              "separate"
+            ],
+            "type": "string"
+          },
           "legal_entity_id": {
             "format": "int64",
             "type": "integer"
@@ -13117,6 +13197,7 @@
           "id",
           "number",
           "status",
+          "kind",
           "legal_entity_id",
           "legal_entity_name",
           "period_start",
@@ -26690,6 +26771,18 @@
           {
             "explode": false,
             "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "monthly",
+                "separate"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
             "name": "page",
             "schema": {
               "default": 1,
@@ -26743,7 +26836,7 @@
         ]
       },
       "post": {
-        "description": "Creates a draft and queues its computation; follow job_id. Errors: invalid_pay_date, payroll_timesheets_missing, legal_param_missing, policy_changes_within_period.",
+        "description": "Creates a draft and queues its computation; follow job_id. A separate payroll is computed once something is entered on it. Errors: invalid_pay_date, payroll_timesheets_missing, legal_param_missing, policy_changes_within_period, separate_payroll_unsupported when the rules in force on the pay date do not add payments up.",
         "operationId": "create-payroll",
         "requestBody": {
           "content": {

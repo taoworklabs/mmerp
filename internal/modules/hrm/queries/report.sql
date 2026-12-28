@@ -83,7 +83,7 @@ ORDER BY lower(e.code);
 -- name: PayDates :many
 -- Every payroll of the legal entity not cancelled, by period, with when it pays; locks is
 -- the one that closed its period, without which the period is missing whatever else was paid.
-SELECT p.id, d.number, p.period_start, p.pay_date, (d.status = 'posted')::bool AS posted,
+SELECT p.id, d.number, p.kind, p.period_start, p.pay_date, (d.status = 'posted')::bool AS posted,
   coalesce(pp.posted_payroll_id = p.id, false)::bool AS locks
 FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
   LEFT JOIN hrm.payroll_periods pp ON pp.legal_entity_id = d.legal_entity_id AND pp.period_start = p.period_start

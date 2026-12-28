@@ -51,7 +51,7 @@ Done: the engine, Vietnam's bundle, items, approval by two people, the pay date 
 | | What | Needs |
 | --- | --- | --- |
 | N3 | A bundle that settles what `2026-12.8` leaves open. Not to be released to companies before K11 and K23 are answered | An accountant's answers, [below](#open-questions) |
-| N8 | Several payments of one period: pay outside the regular run, bonuses. Done: bonuses on the monthly payroll, a locked period told apart from a closed payroll, elements that know a payment apart from the period's own payroll. Left: payrolls of their own for bonuses, entries from Excel | |
+| N8 | Several payments of one period: pay outside the regular run, bonuses. Done: bonuses on the monthly payroll, a locked period told apart from a closed payroll, elements that know a payment apart from the period's own payroll, payrolls of their own for bonuses. Left: entries from Excel, a payroll's kind as a condition of its approval | |
 | N4 | Several jobs of one person: a `Person` above the profiles, which contract is insured, pay in lieu of insurance | |
 | N10 | Opening balances of payroll, for a company that starts within a year: income, tax and contributions so far, each earlier payment, what is still owed. Not a payroll: it locks no period and writes no business lines, since the ledger's own opening balance has them | N8 |
 | N11 | A payroll calendar as the source of periods and pay dates | |

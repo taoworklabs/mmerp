@@ -24,7 +24,8 @@ export default function PayrollPreview({ id }: { id: number }) {
         const sum = (k: 'gross' | 'net' | 'cost' | 'employees') => p.totals.reduce((n, x) => n + x[k], 0)
         return [
           [t('hrm.payroll.legal_entity'), orgUnit.as('reference').render({ name: p.legal_entity_name }, 'detail')],
-          [t('hrm.payroll.month'), formatMonth(p.period_start.slice(0, 7))],
+          [t('hrm.payroll.kind'), t(`hrm.payroll.kind.${p.kind}`)],
+          ...(p.kind === 'separate' ? [] : [[t('hrm.payroll.month'), formatMonth(p.period_start.slice(0, 7))] as [string, string]]),
           [t('hrm.payroll.pay_date'), formatDate(p.pay_date)],
           [t('hrm.payroll.employees'), figure.render({ value: String(sum('employees')) }, 'detail')],
           [t('hrm.payroll.gross'), amount.render(dong(sum('gross')), 'detail')],

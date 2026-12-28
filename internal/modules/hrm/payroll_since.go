@@ -252,7 +252,7 @@ func (s *Service) paidOnOtherFacts(ctx context.Context, p store.GetPayrollRow, r
 	if err != nil {
 		return nil, err
 	}
-	period := pay.Period{Start: *platform.DatePtr(p.PeriodStart), End: *platform.DatePtr(p.PeriodEnd), PayDate: *platform.DatePtr(p.PayDate)}
+	period := periodOf(p.Kind, p.PeriodStart, p.PeriodEnd, p.PayDate)
 	lines := map[int64]payrollLine{}
 	for i, r := range rows {
 		lines[r.EmployeeID] = read[i]
@@ -403,7 +403,7 @@ func (s *Service) turnsOnLeaving(ctx context.Context, entity, employee int64, wa
 	}
 	var out []leavingPayroll
 	for _, r := range rows {
-		period := pay.Period{Start: *platform.DatePtr(r.PeriodStart), End: *platform.DatePtr(r.PeriodEnd), PayDate: *platform.DatePtr(r.PayDate)}
+		period := periodOf(r.Kind, r.PeriodStart, r.PeriodEnd, r.PayDate)
 		standing := func(leave *string) (map[int64]payDay, error) {
 			return payDaysOf(ctx, entity, []int64{r.PaidID}, period, func(id int64, d *string) *string {
 				if id == employee {
@@ -522,5 +522,5 @@ func (s *Service) checkUnpaidPayrolls(ctx context.Context, entity, employee int6
 
 // periodOf is the period of a report's month.
 func (m reportMonth) periodOf() pay.Period {
-	return pay.Period{Start: m.Start.Format(time.DateOnly), End: m.Start.AddDate(0, 1, -1).Format(time.DateOnly), PayDate: m.Paid.Format(time.DateOnly)}
+	return pay.Period{Start: m.Start.Format(time.DateOnly), End: m.Start.AddDate(0, 1, -1).Format(time.DateOnly), PayDate: m.Paid.Format(time.DateOnly), Apart: m.Separate}
 }

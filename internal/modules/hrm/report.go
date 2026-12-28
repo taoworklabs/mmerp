@@ -42,8 +42,10 @@ type reportMonth struct {
 	// Number names it; like Paid, only for the reports by pay date.
 	Number string
 	// Paid is its pay date; only the reports by pay date have it.
-	Paid  time.Time
-	Lines map[int64]payrollLine
+	Paid time.Time
+	// Separate is a payroll beside the month's own.
+	Separate bool
+	Lines    map[int64]payrollLine
 }
 
 type reportBasis struct {
@@ -120,7 +122,7 @@ func paidMonths(ctx context.Context, paid []store.PayDatesRow) ([]reportMonth, e
 		if err != nil {
 			return nil, err
 		}
-		out[i] = reportMonth{ID: p.ID, Number: p.Number, Start: p.PeriodStart.Time, Paid: p.PayDate.Time, Lines: lines}
+		out[i] = reportMonth{ID: p.ID, Number: p.Number, Start: p.PeriodStart.Time, Paid: p.PayDate.Time, Separate: p.Kind == payrollSeparate, Lines: lines}
 	}
 	return out, nil
 }
@@ -149,6 +151,10 @@ func paidIn(all []store.PayDatesRow, first time.Time, months int) (paid []store.
 	drafts := map[time.Time][]time.Time{}
 	for _, p := range all {
 		if !p.Posted {
+			// One paying beside a period is no payroll of it.
+			if p.Kind == payrollSeparate {
+				continue
+			}
 			drafts[p.PeriodStart.Time] = append(drafts[p.PeriodStart.Time], p.PayDate.Time)
 			continue
 		}
