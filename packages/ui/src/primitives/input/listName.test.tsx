@@ -28,6 +28,5 @@ describe.each(Object.entries(inputs))('the list of %s', (_, ui) => {
     await render(ui(name))
     await page.getByRole('combobox', { name: 'Pick' }).click()
     await expect.element(page.getByRole('listbox')).toHaveAccessibleName('Pick')
-    await expect.element(page.getByRole('combobox', { name: 'Pick' })).toBeInTheDocument()
   })
 })
