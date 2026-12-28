@@ -7658,6 +7658,11 @@ export interface components {
              */
             class: "progressive" | "flat" | "non_resident" | null;
             code: string;
+            /**
+             * @description The class the payroll was computed under; null when its rules told none
+             * @enum {string|null}
+             */
+            computed: "progressive" | "flat" | "non_resident" | null;
             /** Format: date-time */
             confirmed_at: string | null;
             confirmed_by: string | null;
@@ -7677,8 +7682,8 @@ export interface components {
             /** Format: int64 */
             payroll_id: number;
             payroll_number: string;
-            /** @description Why it may not be of the progressive class */
-            signs: ("after_leaving" | "last_day" | "no_contract" | "service" | "short_contract" | "undeclared" | "mixed" | "non_resident" | "residence_unknown")[];
+            /** @description Why it may not be of the progressive class, or what has changed since the payroll closed */
+            signs: ("after_leaving" | "last_day" | "no_contract" | "service" | "short_contract" | "undeclared" | "mixed" | "non_resident" | "residence_unknown" | "changed_standing" | "changed_contract" | "changed_statement")[];
             /**
              * Format: int64
              * @description Tax withheld; confirming a class does not change it
@@ -7727,6 +7732,24 @@ export interface components {
             items: components["schemas"]["Notification"][];
             /** Format: int64 */
             next_before: number | null;
+        };
+        PaidOnOtherFacts: {
+            /** @description changed_standing: employed on the pay date or not; changed_contract: the kind or term of the contract; changed_statement: what they stated */
+            changed: ("changed_standing" | "changed_contract" | "changed_statement")[];
+            employee_code: string;
+            /** Format: int64 */
+            employee_id: number;
+            employee_name: string;
+            /**
+             * Format: int64
+             * @description What its own rules would withhold on what is known now; null when they are no longer in force, leave it open, or not all that is known may be told
+             */
+            now: number | null;
+            /**
+             * Format: int64
+             * @description Income tax the payroll withheld
+             */
+            withheld: number;
         };
         Partner: {
             /**
@@ -7914,6 +7937,7 @@ export interface components {
             open_items: components["schemas"]["OpenItem"][];
             open_questions: components["schemas"]["OpenQuestion"][];
             over_withheld: components["schemas"]["OverWithheld"][] | null;
+            paid_on_other_facts: components["schemas"]["PaidOnOtherFacts"][] | null;
             paid_same_month: components["schemas"]["OtherPayroll"][];
             /** Format: date */
             pay_date: string;

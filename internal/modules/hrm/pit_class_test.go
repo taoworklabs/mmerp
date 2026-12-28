@@ -35,7 +35,7 @@ func classing(t *testing.T) pay.Bundle {
 			return pay.ClassRule{ID: id, When: when, Is: class}
 		}
 		names := map[string]string{"vi": "Diện tính thuế", "en": "Tax class"}
-		b.Classifications = append(slices.Clone(b.Classifications), pay.Classification{ID: "vn.tax_class", Names: names, Owner: pay.OfPerson, From: "2026-01-01", Recognition: pay.ByPayDate,
+		b.Classifications = append(slices.Clone(b.Classifications), pay.Classification{ID: "vn.tax_class", Names: names, Owner: pay.OfEmployment, From: "2026-01-01", Recognition: pay.ByPayDate,
 			Values: []pay.Choice{{ID: "non_resident", Names: names}, {ID: "flat", Names: names}, {ID: "progressive", Names: names}},
 			Rules: []pay.ClassRule{
 				is("abroad", "non_resident", pay.Condition{Fact: "vn.tax_residence", In: []string{"non_resident"}}),

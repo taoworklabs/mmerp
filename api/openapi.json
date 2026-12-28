@@ -11630,6 +11630,18 @@
           "code": {
             "type": "string"
           },
+          "computed": {
+            "description": "The class the payroll was computed under; null when its rules told none",
+            "enum": [
+              "progressive",
+              "flat",
+              "non_resident"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "confirmed_at": {
             "format": "date-time",
             "type": [
@@ -11677,7 +11689,7 @@
             "type": "string"
           },
           "signs": {
-            "description": "Why it may not be of the progressive class",
+            "description": "Why it may not be of the progressive class, or what has changed since the payroll closed",
             "items": {
               "enum": [
                 "after_leaving",
@@ -11688,7 +11700,10 @@
                 "undeclared",
                 "mixed",
                 "non_resident",
-                "residence_unknown"
+                "residence_unknown",
+                "changed_standing",
+                "changed_contract",
+                "changed_statement"
               ],
               "type": "string"
             },
@@ -11710,6 +11725,7 @@
           "income",
           "tax",
           "signs",
+          "computed",
           "open",
           "class",
           "note",
@@ -11828,6 +11844,55 @@
         "required": [
           "items",
           "next_before"
+        ],
+        "type": "object"
+      },
+      "PaidOnOtherFacts": {
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "description": "changed_standing: employed on the pay date or not; changed_contract: the kind or term of the contract; changed_statement: what they stated",
+            "items": {
+              "enum": [
+                "changed_standing",
+                "changed_contract",
+                "changed_statement"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "employee_code": {
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "employee_name": {
+            "type": "string"
+          },
+          "now": {
+            "description": "What its own rules would withhold on what is known now; null when they are no longer in force, leave it open, or not all that is known may be told",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "withheld": {
+            "description": "Income tax the payroll withheld",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "employee_id",
+          "employee_code",
+          "employee_name",
+          "changed",
+          "withheld",
+          "now"
         ],
         "type": "object"
       },
@@ -12460,6 +12525,15 @@
               "null"
             ]
           },
+          "paid_on_other_facts": {
+            "items": {
+              "$ref": "#/components/schemas/PaidOnOtherFacts"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "paid_same_month": {
             "items": {
               "$ref": "#/components/schemas/OtherPayroll"
@@ -12539,6 +12613,7 @@
           "adjustments",
           "over_withheld",
           "unadded",
+          "paid_on_other_facts",
           "allowed_actions"
         ],
         "type": "object"

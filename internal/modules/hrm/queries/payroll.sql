@@ -18,6 +18,23 @@ WHERE pp.legal_entity_id = @legal_entity_id
   AND p.pay_date >= @from_date::date AND (sqlc.narg(to_date)::date IS NULL OR p.pay_date <= sqlc.narg(to_date))
 ORDER BY pp.period_start;
 
+-- name: ClosedPayrollsPaying :many
+-- The closed payrolls of the legal entity paid from a day on with a line of the person an employee
+-- is: of that profile, or of one before it, whose pay goes by the contract they are under now.
+WITH RECURSIVE own (id, previous_id) AS (
+    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = @employee_id
+    UNION ALL
+    SELECT e.id, e.previous_id FROM own o JOIN hrm.employees e ON e.id = o.previous_id
+)
+SELECT p.id, d.number, p.period_start, p.period_end, p.pay_date, p.policy, l.employee_id AS paid_id, l.data
+FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN record.documents d ON d.id = p.id
+  JOIN hrm.payroll_lines l ON l.payroll_id = p.id JOIN own ON own.id = l.employee_id
+WHERE pp.legal_entity_id = @legal_entity_id AND p.pay_date >= @from_date::date
+ORDER BY p.pay_date, p.id, l.employee_id;
+
+-- name: PayrollPolicies :many
+SELECT id, policy FROM hrm.payrolls WHERE id = ANY(@ids::bigint[]) AND policy IS NOT NULL;
+
 -- name: PaidSameMonth :many
 -- Payrolls of the legal entity's other periods paid in the month of @pay_date.
 SELECT p.id, d.number, p.period_start FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id

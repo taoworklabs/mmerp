@@ -179,6 +179,7 @@
   "hrm.error.accumulation_incomplete": "These payrolls of the same tax period kept nothing to add up: {{payrolls}}. Move the pay date to another month, or cancel them and compute them again.",
   "hrm.error.over_withheld_open": "More was withheld from someone than is due. Choose what happens to the difference, then send.",
   "hrm.error.payroll_added_up": "These posted payrolls were computed on top of this one: {{payrolls}}. Cancel them first.",
+  "hrm.error.payroll_turns_on_leaving": "These posted payrolls are still to be paid, and their tax turns on this last day: {{payrolls}}. Cancel them, post the termination, then compute them again. If the pay has already been handed over, post it after the pay date.",
   "hrm.error.invalid_payroll_adjustment": "Invalid adjustment: a non-zero amount, an original period before the payroll's, an employee of the payroll's legal entity.",
   "hrm.payslip.name": "Payslip",
   "hrm.me.nav.group": "Personal",

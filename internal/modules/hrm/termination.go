@@ -99,6 +99,20 @@ func (s *Service) Termination(ctx context.Context, id int64) (Termination, error
 		if out.Warnings, err = terminationWarnings(ctx, r.EmployeeID, d.Date); err != nil {
 			return err
 		}
+		if d.Status != record.Cancelled {
+			was := r.PreviousDate
+			if d.Status != record.Posted {
+				was = r.EmployeeTerminationDate
+			}
+			payrolls, err := s.turnsOnLeaving(ctx, d.LegalEntityID, r.EmployeeID, platform.DatePtr(was), &d.Date)
+			if err != nil {
+				return err
+			}
+			for _, p := range payrolls {
+				code := map[bool]string{true: "paid_on_other_standing", false: "payroll_to_recompute"}[p.Paid]
+				out.Warnings = append(out.Warnings, TerminationWarning{Code: code, Params: map[string]any{"number": p.Number, "date": p.PayDate}})
+			}
+		}
 		out.Allowance, err = s.allowancePreview(ctx, d, r)
 		return err
 	})
@@ -369,6 +383,10 @@ func (s *Service) terminationTransition(ctx context.Context, d record.Doc, from 
 		}
 	}
 	if err := checkNotRehired(ctx, e.ID, next); err != nil {
+		return err
+	}
+	// So may the tax of a payroll closed for a month before it and paid after it.
+	if err := s.checkUnpaidPayrolls(ctx, d.LegalEntityID, e.ID, platform.DatePtr(e.TerminationDate), platform.DatePtr(next)); err != nil {
 		return err
 	}
 	if err := store.SetEmployeeTerminationDate.Run(ctx, store.SetEmployeeTerminationDateParams{ID: e.ID, TerminationDate: next}); err != nil {
