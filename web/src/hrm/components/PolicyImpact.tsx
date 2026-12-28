@@ -140,6 +140,16 @@ function PeopleTable({ people, columns: items }: { people: ImpactPerson[]; colum
             {t('hrm.impact.coverage', { name: c.name, old: t(`hrm.impact.coverage.${c.old}`), new: t(`hrm.impact.coverage.${c.new}`) })}
           </Text>
         ))}
+        {p.tax_class && (
+          <Text size="sm" weight={600}>
+            {t('hrm.impact.tax_class', { name: p.tax_class })}
+          </Text>
+        )}
+        {p.unadded.length > 0 && (
+          <Text size="sm" tone="warning">
+            {t('hrm.impact.unadded', { numbers: p.unadded.join(', ') })}
+          </Text>
+        )}
         {p.open && (
           <Text size="sm" tone="warning">
             {t('hrm.impact.open_person')}

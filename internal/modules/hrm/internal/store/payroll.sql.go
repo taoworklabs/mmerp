@@ -1063,6 +1063,45 @@ func (q *Queries) PayrollLeaveBalances(ctx context.Context, arg PayrollLeaveBala
 	return items, nil
 }
 
+const payrollLeaveTaken = `-- name: PayrollLeaveTaken :many
+SELECT r.employee_id, sum(r.days)::text AS days
+FROM hrm.leave_requests r JOIN hrm.leave_types t ON t.id = r.leave_type_id JOIN record.documents d ON d.id = r.id
+WHERE d.status = 'posted' AND t.deducts_balance AND r.employee_id = ANY($1::bigint[])
+  AND r.start_date BETWEEN make_date($2::int, 1, 1) AND make_date($2::int, 12, 31)
+GROUP BY r.employee_id
+`
+
+type PayrollLeaveTakenParams struct {
+	Ids  []int64
+	Year int32
+}
+
+type PayrollLeaveTakenRow struct {
+	EmployeeID int64
+	Days       string
+}
+
+// Days taken off the balance of a year, by employee; a request is of the year it starts in.
+func (q *Queries) PayrollLeaveTaken(ctx context.Context, arg PayrollLeaveTakenParams) ([]PayrollLeaveTakenRow, error) {
+	rows, err := q.db.Query(ctx, payrollLeaveTaken, arg.Ids, arg.Year)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PayrollLeaveTakenRow
+	for rows.Next() {
+		var i PayrollLeaveTakenRow
+		if err := rows.Scan(&i.EmployeeID, &i.Days); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const payrollLeaves = `-- name: PayrollLeaves :many
 SELECT r.employee_id, r.start_date, r.end_date, r.days::text AS days, t.paid, r.start_half
 FROM hrm.leave_requests r JOIN hrm.leave_types t ON t.id = r.leave_type_id JOIN record.documents d ON d.id = r.id

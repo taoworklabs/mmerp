@@ -199,6 +199,13 @@ func (e *element) apply(x *asking, done []Result) (Result, owing, error) {
 	if err := e.abandons(x.c.Jurisdiction, x.c.Before); err != nil {
 		return r, owing{}, err
 	}
+	paid := decimal.Zero
+	for _, d := range done {
+		if d.Class == Contribution {
+			paid = paid.Add(decimal.NewFromInt(d.Employee))
+		}
+	}
+	x.contributed = &paid
 	i, why, unknown, err := x.first(e.rows)
 	if err != nil {
 		return r, owing{}, err

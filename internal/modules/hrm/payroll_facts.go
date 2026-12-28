@@ -9,6 +9,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
+	"github.com/taoworklabs/mmerp/internal/core/audit"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
@@ -163,33 +164,43 @@ func partTimeAt(contracts []payContract, original *payContract, day string) *boo
 // labour tells a labour contract; one whose kind nobody stated counts as one, on trial.
 func labour(c *payContract) bool { return c.Category == nil || *c.Category == "employment" }
 
-// sensitiveRead is sensitive data of an employee that was read, by the action it is audited as.
+// sensitiveRead is sensitive data of a record that was read, by the action it is audited as.
 type sensitiveRead struct {
-	action   string
-	employee int64
+	action string
+	of     audit.Ref
+}
+
+func readOf(action string, employee int64) sensitiveRead {
+	return sensitiveRead{action, audit.Ref{Type: employeeType, ID: employee}}
 }
 
 // restated is the inputs of a payroll as a policy asks them in a month: contracts and people as they
 // were in the payroll's own and on its pay date, statements and the legal entity's answers as they
 // stand in that month and on its pay date.
 // What it opens goes in read, for the caller to audit. In its own month it stands after the payments it did; in a
-// later one, after the payroll itself where a window reaches that far.
-func (s *Service) restated(ctx context.Context, p *pay.Policy, entity, payroll int64, period, at pay.Period, rows []store.PayrollLinesRow, in []vn.PayInput, read map[sensitiveRead]bool) ([]vn.PayInput, error) {
+// later one, after the payroll itself where a window reaches that far. The entries say what the other
+// payrolls leave to each line, empty ones when the policy goes payment by payment. A last day still
+// to come is left out: not everyone who reads this may know of it.
+func (s *Service) restated(ctx context.Context, p *pay.Policy, entity, payroll int64, period, at pay.Period, rows []store.PayrollLinesRow, in []vn.PayInput, read map[sensitiveRead]bool) ([]vn.PayInput, []entry, error) {
+	today, err := s.d.Setting.Today(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
 	ids := make([]int64, len(rows))
 	for i, r := range rows {
 		ids[i] = r.EmployeeID
 	}
 	contracts, err := contractsOf(ctx, entity, ids, dayOf(period.Start), period.End)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	statements, err := statementsOn(ctx, p, pay.ByPeriod, ids, at.Start)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	paid, onPayDate, err := readPayDays(ctx, p, entity, ids, period, at.PayDate)
+	paid, onPayDate, err := readPayDays(ctx, p, entity, ids, period, at.PayDate, stillToCome(*platform.DatePtr(today)))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	except := payroll
 	if at != period {
@@ -197,15 +208,15 @@ func (s *Service) restated(ctx context.Context, p *pay.Policy, entity, payroll i
 	}
 	others, err := readLedger(ctx, p, entity, except, at, ids)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if others != nil {
 		others.past = true
 		for _, id := range others.stated {
-			read[sensitiveRead{"hrm.employee_facts_viewed", id}] = true
+			read[readOf("hrm.employee_facts_viewed", id)] = true
 		}
 	}
-	out, last := slices.Clone(in), make([]string, len(in))
+	out, last, entries := slices.Clone(in), make([]string, len(in)), make([]entry, len(in))
 	// Rules that go payment by payment kept none for who was deducted on an earlier profile.
 	var untold []int64
 	for i, x := range in {
@@ -215,28 +226,28 @@ func (s *Service) restated(ctx context.Context, p *pay.Policy, entity, payroll i
 	}
 	dependents, err := dependentsIn(ctx, untold, at.PayDate[:7])
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for id := range dependents {
-		read[sensitiveRead{"hrm.dependents_viewed", id}] = true
+		read[readOf("hrm.dependents_viewed", id)] = true
 	}
 	for i := range out {
 		if len(statements[ids[i]]) > 0 {
-			read[sensitiveRead{"hrm.employee_facts_viewed", ids[i]}] = true
+			read[readOf("hrm.employee_facts_viewed", ids[i])] = true
 		}
 		out[i].Stated = nil
 		if last[i], err = state(ctx, p, &out[i], contracts[ids[i]], statements[ids[i]]); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		var on *payDay
 		if d, ok := paid[ids[i]]; ok {
 			on = &d
 			if len(onPayDate[d.Profile]) > 0 {
-				read[sensitiveRead{"hrm.employee_facts_viewed", d.Profile}] = true
+				read[readOf("hrm.employee_facts_viewed", d.Profile)] = true
 			}
 		}
 		if err := stateOnPayDate(ctx, p, &out[i], on, onPayDate[deref(on).Profile]); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		before := out[i].Before
 		out[i].Before, out[i].Registered = nil, nil
@@ -245,30 +256,64 @@ func (s *Service) restated(ctx context.Context, p *pay.Policy, entity, payroll i
 		}
 		e, err := others.entry(ctx, ids[i])
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
+		entries[i] = e
 		e.tell(p, &out[i], deref(before).Chosen)
 		if out[i].Registered != nil && out[i].DeductedAtPrevious {
 			out[i].Dependents = dependents[ids[i]]
 		}
 	}
+	if others != nil {
+		for _, x := range others.payments {
+			if len(x.lines) > 0 {
+				read[sensitiveRead{"hrm.payroll_lines_viewed", audit.Ref{Type: payrollType, ID: x.ID}}] = true
+			}
+		}
+	}
+	if err := restateLeave(ctx, p, entity, ids, out); err != nil {
+		return nil, nil, err
+	}
 	if !asksEmployer(p) {
-		return out, nil
+		return out, entries, nil
 	}
 	c, err := counted(ctx, p, out, ids, last, period.End)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// As many people in each month from the payroll's own to the one computed.
 	e, err := employerIn(ctx, p, entity, at, nil, func(month string) (headcount, bool) { return c, month >= period.Start })
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	e = e.with(c)
 	for i := range out {
 		e.tell(p, &out[i])
 	}
-	return out, nil
+	return out, entries, nil
+}
+
+// restateLeave says of unused leave what a policy asks of it and older rules did not.
+func restateLeave(ctx context.Context, p *pay.Policy, entity int64, ids []int64, in []vn.PayInput) error {
+	if !p.AsksAmount(leaveBeyondTag) || !slices.ContainsFunc(in, func(x vn.PayInput) bool { return x.UnusedLeave != nil }) {
+		return nil
+	}
+	rows, err := store.PayrollProfiles.Run(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i, x := range in {
+		j := slices.IndexFunc(rows, func(r store.PayrollProfilesRow) bool { return r.ID == ids[i] && r.TerminationDate.Valid })
+		if x.UnusedLeave == nil || j < 0 {
+			continue
+		}
+		leave := *x.UnusedLeave
+		if leave.Beyond, err = leaveBeyond(ctx, entity, ids[i], *platform.DatePtr(rows[j].HireDate), *platform.DatePtr(rows[j].TerminationDate), leave.Days); err != nil {
+			return err
+		}
+		in[i].UnusedLeave = &leave
+	}
+	return nil
 }
 
 // contractsOf are the posted contracts and appendices that may be in force from a day to another,
@@ -381,7 +426,19 @@ func (r reasons) whyIn(d decision) map[string]string {
 // personal tells that a decision rests on what the employee stated.
 func (r reasons) personal(d decision) bool {
 	_, rule := r.rule(d.Element, d.Why.Rule)
-	return rule != nil && slices.ContainsFunc(rule.When, func(w pay.Condition) bool { return stateable(w.Fact) })
+	return rule != nil && r.restsOnStated(rule.When)
+}
+
+// restsOnStated tells that conditions ask what an employee states, or for a class that such a
+// statement gives.
+func (r reasons) restsOnStated(when []pay.Condition) bool {
+	return slices.ContainsFunc(when, func(w pay.Condition) bool {
+		return stateable(w.Fact) || slices.ContainsFunc(r.resolved.Classifications, func(c pay.Classification) bool {
+			return c.ID == w.Class && slices.ContainsFunc(c.Rules, func(rule pay.ClassRule) bool {
+				return slices.Contains(w.In, rule.Is) && slices.ContainsFunc(rule.When, func(w pay.Condition) bool { return stateable(w.Fact) })
+			})
+		})
+	})
 }
 
 // withheld stands for what became of a contribution where telling it would tell what the employee
@@ -544,7 +601,7 @@ func (r reasons) openItem(key string) (OpenItem, bool) {
 			return item, false
 		}
 		item.Note = platform.Optional(nameIn(c.Rules[j].Unsettled, r.locale))
-		return item, slices.ContainsFunc(c.Rules[j].When, func(w pay.Condition) bool { return stateable(w.Fact) })
+		return item, r.restsOnStated(c.Rules[j].When)
 	}
 	e, rule := r.rule(element, id)
 	d := decision{Element: element, Why: pay.Trace{Rule: id}}

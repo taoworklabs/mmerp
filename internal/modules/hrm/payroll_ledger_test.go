@@ -17,7 +17,7 @@ import (
 // addingUp is the bundle with an income tax that adds up what is paid in a month, but for pay under
 // a contract for services: a tenth of that, each time.
 func addingUp(t *testing.T, change ...func(tax *pay.Element, b *pay.Bundle)) pay.Bundle {
-	return next(t, func(b *pay.Bundle) {
+	return before(t, func(b *pay.Bundle) {
 		b.Facts = slices.Clone(b.Facts)
 		tax := &b.Elements[slices.IndexFunc(b.Elements, func(e pay.Element) bool { return e.ID == "vn.pit" })]
 		progressive := tax.Who[len(tax.Who)-1]
@@ -468,6 +468,7 @@ func TestDeductionsAlreadyTaken(t *testing.T) {
 // Rules that go payment by payment ask nothing of it.
 func TestDeductionsNotRegisteredYet(t *testing.T) {
 	f := payrollAprilFixture(t)
+	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	for _, x := range f.facts(f.pay, f.emp).Facts {
 		if strings.HasSuffix(x.Key, "_deduction_place") {
 			t.Errorf("asks %s", x.Key)
@@ -522,6 +523,12 @@ func TestOverWithheld(t *testing.T) {
 		}
 		if got := f.line(may, f.emp); got.IncomeTax != c.tax || got.Net != l.Net-c.tax {
 			t.Errorf("%s: tax %d, net %d after %d", c.way, got.IncomeTax, got.Net, l.Net)
+		}
+		// Only what is kept for the settlement of the year is on the payslip as such.
+		slips, err := f.hrm.Payslips(f.pay, may)
+		f.check(err)
+		if got := strings.Contains(string(slips[0].Data), fmt.Sprintf(`"set_aside":{"vn.pit":%d}`, amount)); got != (c.way == "annual_reconciliation") {
+			t.Errorf("%s: set aside on the payslip: %v", c.way, got)
 		}
 	}
 	if n := f.auditCount("hrm.payroll_over_withheld_settled"); n != 3 {

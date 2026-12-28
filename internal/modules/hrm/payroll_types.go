@@ -62,7 +62,7 @@ type PayrollLine struct {
 	PaidDays      string `json:"paid_days"`
 	OvertimeHours string `json:"overtime_hours"`
 	// overtime_month_limit, overtime_year_limit, work_on_leave_day, deducted_at_previous,
-	// deducted_elsewhere, insurance_in_lieu.
+	// deducted_elsewhere, insurance_in_lieu, meal_above_exempt.
 	Warnings []string `json:"warnings" nullable:"false"`
 	// Contributions not simply paid: not due, paid elsewhere, skipped this month, or only assumed.
 	Coverage []LineCoverage `json:"coverage" nullable:"false"`

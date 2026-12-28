@@ -2,47 +2,58 @@ import { expect, test, type APIRequestContext } from './test'
 import { created, createUser, employee, ok, runId, signedInApi } from './api'
 import { as } from './helpers'
 
-// One run: a company paying three people in December 2026. Long has an open-ended contract,
-// Short one of December only, Guest one a foreigner might have.
+// One run: a company paying three people in December 2026. Long has a contract of a year, Short
+// one for services in December only, Guest one a foreigner might have. Another company paid Early
+// for a one-month contract in June 2026, when everyone was taxed by the schedule.
 const run = runId()
 const reporter = `pit_${run}`
-const code = { long: `PAL${run}`, short: `PAS${run}`, guest: `PAG${run}` }
+const code = { long: `PAL${run}`, short: `PAS${run}`, guest: `PAG${run}`, early: `PAE${run}` }
 let api: APIRequestContext
 let company: number
+let before: number
 
 test.beforeAll(async ({ baseURL }) => {
   api = await signedInApi(baseURL!)
   // Contracts, timesheets and payrolls post at once here; other files set their own rules again.
   for (const type of ['hrm.contract', 'hrm.timesheet', 'hrm.payroll']) await api.delete(`/api/approval-rules/${type}`)
-  company = await created(api.post('/api/org-units', { data: { parent_id: null, kind: 'company', name: `Công ty UQ ${run}` } }))
-  const unit = await created(api.post('/api/org-units', { data: { parent_id: company, kind: 'department', name: `Phòng UQ ${run}` } }))
   await createUser(api, reporter, [
     { role: 'hrm.payroll', unit: null },
     { role: 'hrm.sensitive_viewer', unit: null },
   ])
-  const kind = await created(api.post('/api/hrm/contract-types', { data: { name: `Có thời hạn ${run}`, fixed_term: true, active: true, category: 'employment' } }))
-  const days = Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`).filter((d) => ![0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay()))
+  const type = (name: string, category: string) => created(api.post('/api/hrm/contract-types', { data: { name: `${name} ${run}`, fixed_term: true, active: true, category } }))
+  const fixed = await type('Có thời hạn', 'employment')
+  const service = await type('Dịch vụ', 'service')
+  company = await paid(`Công ty UQ ${run}`, '2026-12', 31, [
+    [code.long, fixed, '2027-11-30'],
+    [code.short, service, '2026-12-31'],
+    [code.guest, fixed, '2027-11-30'],
+  ])
+  before = await paid(`Công ty UQ cũ ${run}`, '2026-06', 30, [[code.early, fixed, '2026-06-30']])
+})
+
+// paid makes a company that hired people on the first of the month and closed its payroll.
+async function paid(name: string, month: string, last: number, people: [code: string, kind: number, end: string][]) {
+  const company = await created(api.post('/api/org-units', { data: { parent_id: null, kind: 'company', name } }))
+  const unit = await created(api.post('/api/org-units', { data: { parent_id: company, kind: 'department', name: `Phòng ${name}` } }))
+  const days = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`).filter((d) => ![0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay()))
   const lines = []
-  for (const [who, end] of [
-    [code.long, '2027-11-30'],
-    [code.short, '2026-12-31'],
-    [code.guest, '2027-11-30'],
-  ] as const) {
-    const id = await created(api.post('/api/hrm/employees', { data: employee(who, unit, { hire_date: '2026-12-01' }) }))
+  for (const [who, kind, end] of people) {
+    const id = await created(api.post('/api/hrm/employees', { data: employee(who, unit, { hire_date: `${month}-01` }) }))
     const contract = await created(
-      api.post('/api/hrm/contracts', { data: { employee_id: id, contract_type_id: kind, start_date: '2026-12-01', end_date: end, terms: { salary: 22_000_000, lines: [] } } }),
+      api.post('/api/hrm/contracts', { data: { employee_id: id, contract_type_id: kind, start_date: `${month}-01`, end_date: end, terms: { salary: 22_000_000, lines: [] } } }),
     )
     await ok(api.post(`/api/documents/hrm.contract/${contract}/transitions`, { data: { to: 'posted', version: 1 } }))
     lines.push(...days.map((date) => ({ employee_id: id, date, days: '1' })))
   }
-  const ts = await created(api.post('/api/hrm/timesheets', { data: { org_unit_id: unit, month: '2026-12' } }))
-  await ok(api.put(`/api/hrm/timesheets/${ts}`, { data: { version: 1, month: '2026-12', lines } }))
+  const ts = await created(api.post('/api/hrm/timesheets', { data: { org_unit_id: unit, month } }))
+  await ok(api.put(`/api/hrm/timesheets/${ts}`, { data: { version: 1, month, lines } }))
   await ok(api.post(`/api/documents/hrm.timesheet/${ts}/transitions`, { data: { to: 'posted', version: 2 } }))
-  const { id, job_id } = await (await api.post('/api/hrm/payrolls', { data: { legal_entity_id: company, month: '2026-12', pay_date: '2026-12-31' } })).json()
+  const { id, job_id } = await (await api.post('/api/hrm/payrolls', { data: { legal_entity_id: company, month, pay_date: `${month}-${last}` } })).json()
   await expect.poll(async () => (await (await api.get(`/api/jobs/${job_id}`)).json()).state, { timeout: 30_000 }).toBe('completed')
   const doc = await (await api.get(`/api/hrm/payrolls/${id}`)).json()
   await ok(api.post(`/api/documents/hrm.payroll/${id}/transitions`, { data: { to: 'posted', version: doc.version } }))
-})
+  return company
+}
 
 test('authorisations: judged on the finalisation day, taken with what the person declared', async ({ browser }) => {
   const url = `/hrm/reports/pit-authorisations?legal_entity_id=${company}&year=2026`
@@ -81,10 +92,14 @@ test('authorisations: judged on the finalisation day, taken with what the person
   await expect(save).toBeDisabled()
 })
 
-test('tax classes: a short contract is confirmed before the returns are made', async ({ browser }) => {
-  const page = await as(browser, reporter, `/hrm/reports?legal_entity_id=${company}&year=2026`)
+test('tax classes: the rules tell them, and one from before is confirmed before the returns are made', async ({ browser }) => {
+  const told = await as(browser, reporter, `/hrm/reports?legal_entity_id=${company}&year=2026`)
+  await told.getByRole('link', { name: 'Diện tính thuế' }).click()
+  await expect(told.getByText('Không có dòng lương nào cần xác nhận.')).toBeVisible()
+
+  const page = await as(browser, reporter, `/hrm/reports?legal_entity_id=${before}&year=2026`)
   await page.getByRole('link', { name: 'Diện tính thuế' }).click()
-  const row = page.getByRole('table', { name: 'Dòng lương trả trong năm 2026' }).getByRole('row').filter({ hasText: code.short })
+  const row = page.getByRole('table', { name: 'Dòng lương trả trong năm 2026' }).getByRole('row').filter({ hasText: code.early })
   await expect(row).toContainText('Hợp đồng dưới 3 tháng')
   await expect(row).toContainText('Cần xác nhận')
   await page.getByRole('button', { name: 'Chọn các dòng cần xác nhận' }).click()

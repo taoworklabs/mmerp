@@ -40,6 +40,8 @@ type basisEmployee struct {
 	Dependents []byte `json:"dependents"`
 	// Unused leave of an employee leaving during the period.
 	LeaveBalance string `json:"leave_balance"`
+	// The part of it not sure to be the law's, when the policy asks and there is any.
+	LeaveBeyond string `json:"leave_beyond,omitempty"`
 	// Allowance inputs of a termination posted in the period.
 	Allowance *allowanceBasis `json:"allowance,omitempty"`
 	// The statements the policy asks for, by ID: one is never edited.
@@ -115,6 +117,9 @@ func (b payrollBasis) period() pay.Period {
 	return pay.Period{Start: b.Start, End: b.End, PayDate: b.paid}
 }
 
+// leaveBeyondTag is the pay for unused leave beyond what the law gives.
+const leaveBeyondTag = "vn.leave_beyond"
+
 func dayOf(s string) time.Time {
 	t, _ := time.Parse(time.DateOnly, s)
 	return t
@@ -185,7 +190,7 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 	if b.statements, err = statementsOn(ctx, b.policy, pay.ByPeriod, ids, ps); err != nil {
 		return b, err
 	}
-	paid, onPayDate, err := readPayDays(ctx, b.policy, legalEntity, ids, b.period(), b.paid)
+	paid, onPayDate, err := readPayDays(ctx, b.policy, legalEntity, ids, b.period(), b.paid, nil)
 	if err != nil {
 		return b, err
 	}
@@ -236,6 +241,15 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 			if !earned.IsZero() {
 				// In the balance's own text form, so the sum reads the same once the job credits it.
 				e.LeaveBalance = decimal.RequireFromString(cmp.Or(e.LeaveBalance, "0")).Add(earned).StringFixed(1)
+			}
+			if days, ok := record.ParseNumber(e.LeaveBalance); ok && days.IsPositive() && b.policy.AsksAmount(leaveBeyondTag) {
+				beyond, err := leaveBeyond(ctx, legalEntity, e.ID, e.Hire, *e.Leave, days)
+				if err != nil {
+					return b, err
+				}
+				if beyond.IsPositive() {
+					e.LeaveBeyond = beyond.String()
+				}
 			}
 		}
 	}
@@ -468,6 +482,9 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 			}
 			if c != nil {
 				x.UnusedLeave = &vn.UnusedLeave{Salary: c.Terms.Salary, StandardDays: cal.standardDays(prevStart, prevEnd), Days: days}
+				if beyond, ok := record.ParseNumber(e.LeaveBeyond); ok {
+					x.UnusedLeave.Beyond = beyond
+				}
 			}
 		}
 		if e.Allowance != nil && e.Allowance.kind() != vn.AllowanceNone {

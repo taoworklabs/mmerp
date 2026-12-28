@@ -497,3 +497,48 @@ func TestFactsOfAPolicy(t *testing.T) {
 		t.Errorf("answered: %s, open %v (%v)", v, why.Open("xx.firm"), err)
 	}
 }
+
+// A tax comes after the contributions, so its rules may turn on what the employee paid of them.
+func TestTaxAsksContributions(t *testing.T) {
+	good := string(file(t, "xland_work.json"))
+	resident := `{"id": "resident", "coverage": "covered"`
+	heavy := `{"id": "heavy", "when": [{"amount": "contributions", "op": ">", "value": "2000"}], "coverage": "not_covered"}, `
+	if strings.Count(good, resident) != 1 {
+		t.Fatal("the fixture has no resident")
+	}
+	b, err := pay.Parse([]byte(strings.Replace(good, resident, heavy+resident, 1)), pay.Extension{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := b.Resolve(pay.Extension{}, pay.Period{Start: "2026-03-01", End: "2026-03-31", PayDate: "2026-03-31"}, "xx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	elsewhere := worker(func(c *pay.Case) { c.Facts["insured_elsewhere"] = dec("1") })
+	// The second pays 2,000 and their firm 1,000, which is not theirs; the first does not count for the second.
+	res, err := p.Compute(platform.RoundLine, []pay.Case{worker(nil), elsewhere, worker(nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"heavy", "resident", "heavy"} {
+		tax := res[i][slices.IndexFunc(res[i], func(r pay.Result) bool { return r.Element == "xx.income_tax" })]
+		if tax.Rule != want {
+			t.Errorf("worker %d is taxed as %s, want %s", i, tax.Rule, want)
+		}
+	}
+	if !p.AsksAmount("xx.wages") || !p.AsksAmount("xx.agreed") || !p.AsksAmount("contributions") || p.AsksAmount("xx.bonus") {
+		t.Error("the amounts the rules turn on")
+	}
+
+	for _, c := range []struct{ name, old, new, want string }{
+		{"a contribution asks", `{"class": "xx.worker", "in": ["temporary"]}`, `{"amount": "contributions", "op": ">", "value": "0"}`, "which only a tax comes after"},
+		{"a classification asks", `{"fact": "relationship", "in": ["service"]}`, `{"amount": "contributions", "op": ">", "value": "0"}`, "which only a tax comes after"},
+		{"a tag of that name", `["xx.wages", "xx.agreed"]`, `["xx.wages", "xx.agreed", "contributions"]`, "is no tag"},
+	} {
+		if !strings.Contains(good, c.old) {
+			t.Errorf("%s: the fixture has no %s", c.name, c.old)
+		} else if _, err := pay.Parse([]byte(strings.Replace(good, c.old, c.new, 1)), pay.Extension{}); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want one about %q", c.name, err, c.want)
+		}
+	}
+}

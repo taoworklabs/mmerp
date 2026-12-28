@@ -45,12 +45,12 @@ A closed payroll can be **explained** for as long as it exists. Computing it aga
 
 ## Order of work
 
-Done: the engine, Vietnam's bundle, items, approval by two people, the pay date (N1), who joins which insurance and on what base (N2), and all of tax classification (N3) but the bundle that uses it.
+Done: the engine, Vietnam's bundle, items, approval by two people, the pay date (N1), who joins which insurance and on what base (N2), and tax by class with the payments of a month added up (N3, bundle `2026-12.8`).
 
 | | What | Needs |
 | --- | --- | --- |
-| N3 | The bundle that taxes by class: 10% and 20% withheld, payments of a month added up. The engine and payrolls can do it already | An accountant's answers, [below](#open-questions) |
-| N8 | Several payments of one period: pay outside the regular run, bonuses | N3 |
+| N3 | A bundle that settles what `2026-12.8` leaves open. Not to be released to companies before K11 and K23 are answered | An accountant's answers, [below](#open-questions) |
+| N8 | Several payments of one period: pay outside the regular run, bonuses | |
 | N4 | Several jobs of one person: a `Person` above the profiles, which contract is insured, pay in lieu of insurance | |
 | N10 | Opening balances of payroll, for a company that starts within a year: income, tax and contributions so far, each earlier payment, what is still owed. Not a payroll: it locks no period and writes no business lines, since the ledger's own opening balance has them | N8 |
 | N11 | A payroll calendar as the source of periods and pay dates | |
@@ -117,11 +117,12 @@ For an accountant. None is answered by a default: what the law leaves open is co
 
 | | Question | Until then |
 | --- | --- | --- |
-| K11 | Is insurance taken off before the 10%? A tax office wrote that it is not; form 05-2/BK has a column for it | Has to be settled before the N3 bundle is released |
-| K23 | Is pay for untaken leave exempt beyond the days the law gives? | Same |
+| K11 | Is insurance taken off before the 10%? A tax office wrote that it is not; form 05-2/BK has a column for it | `unsettled` where insurance is paid, computed without taking it off. For non-residents, taxed at 20%, it is not taken off and nothing waits: to be confirmed with the same question |
+| K23 | Is pay for untaken leave exempt beyond the days the law gives? | `unsettled` where there are such days, computed as taxed |
 | K10 | Is the threshold of 5,000,000 đồng compared with all that is paid, or with its taxable part? | `unsettled` where the two differ |
 | K20 | Which rule holds for pay on the very last day of the contract? | `unsettled` |
 | K21 | One payment for a separate probation contract and a contract of three months or more | `unsettled` |
+| K26 | How is someone taxed who is still employed on the pay date with every contract run out and no other entered? | `unsettled`, computed by the schedule |
 | K15 | What becomes of tax withheld in excess between two payments of a month? | Someone chooses |
 | K22 | How is tax put right that was withheld wrongly and paid? | Shown, never left to the settlement of the year by itself |
 | K24 | Which form do the commitment not to have tax withheld and the year-end list use? | Listed on 05-2/BK |

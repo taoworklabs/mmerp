@@ -7,7 +7,6 @@ import (
 	"testing/fstest"
 
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
-	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 	"github.com/taoworklabs/mmerp/internal/platform/pgtest"
@@ -170,7 +169,7 @@ func TestTaxValueAfterPayDate(t *testing.T) {
 // The bundle that brings the pay date in moves no payroll paid within its month.
 func TestRecognitionUpdate(t *testing.T) {
 	f := payrollAprilFixture(t)
-	old := next(t, func(b *pay.Bundle) {
+	old := before(t, func(b *pay.Bundle) {
 		b.Revision = "2026-07"
 		for i := range b.Elements {
 			b.Elements[i].Recognition = ""
@@ -178,9 +177,7 @@ func TestRecognitionUpdate(t *testing.T) {
 	})
 	f.hrm.Ship(old)
 	id := f.payroll("2026-04")
-	shipped, err := vn.Bundle()
-	f.check(err)
-	f.hrm.Ship(shipped)
+	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	if p := f.policy(f.pay); p.Update == nil || len(p.Update.Changes) != 1 || p.Update.Changes[0].Key != "vn.pit" {
 		t.Fatalf("update %+v", p.Update)
 	}
@@ -238,6 +235,7 @@ func TestPIT05KKByPayDate(t *testing.T) {
 // is told whenever that one pays.
 func TestAuthorisationsByPayDate(t *testing.T) {
 	f := newReportFixture(t)
+	f.hrm.Ship(releasedBundle(t, "2026-12.7")) // L's first contract is of a month: how it is taxed is not what this is about
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	f.timesheet(f.a, "2026-11", map[int64][]string{f.emp: full("2026-11")})
 	f.check(f.send(f.paidOn("2026-11", "2026-12-05")))

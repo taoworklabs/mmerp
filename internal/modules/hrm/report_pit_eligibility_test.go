@@ -14,6 +14,7 @@ import (
 // the day the year is finalised.
 func TestPITEligibility(t *testing.T) {
 	f := newReportFixture(t)
+	f.hrm.Ship(releasedBundle(t, "2026-12.7"))                           // taxes everyone by the schedule: this is about contracts
 	f.rep = f.ctxFor("rephr", "payroll@*", "sensitive_viewer@*", "hr@*") // may know who is about to leave
 	const pay = 30_000_000
 	hire := func(code, date string, contracts ...[2]string) int64 {

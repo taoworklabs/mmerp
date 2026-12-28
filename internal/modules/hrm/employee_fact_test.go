@@ -58,7 +58,7 @@ func TestEmployeeFacts(t *testing.T) {
 		keys = append(keys, fmt.Sprintf("%s %s %s/%s", x.Key, x.Kind, deref(x.Unstated), deref(x.Trial)))
 	}
 	if want := []string{"insured_elsewhere flag 0/", "vn.nationality choice vietnamese/", "vn.foreign_case choice /none", "vn.pension choice none/",
-		"vn.tax_residence choice unconfirmed/", "vn.tax_commitment choice none/", "vn.tax_withhold_small choice no/"}; !slices.Equal(keys, want) {
+		"vn.tax_residence choice unconfirmed/", "vn.tax_commitment choice none/", "vn.tax_withhold_small choice no/", "vn.progressive_paid flag /0", "personal_deduction_place choice /", "dependent_deduction_place choice /"}; !slices.Equal(keys, want) {
 		t.Errorf("asked %q", keys)
 	}
 	if n := f.fact(f.emp, "vn.nationality"); deref(n.Name) != "Quốc tịch" || n.Options[1] != (hrm.FactOption{ID: "foreign", Name: "Nước ngoài"}) || f.fact(f.emp, "insured_elsewhere").Name != nil {
@@ -149,7 +149,7 @@ func TestEmployeeFactsAreSensitive(t *testing.T) {
 			}
 		}
 	}
-	if v, err := f.hrm.EmployeeFacts(reader, f.emp); err != nil || len(v.Facts) != 7 {
+	if v, err := f.hrm.EmployeeFacts(reader, f.emp); err != nil || len(v.Facts) != 10 {
 		t.Errorf("who may read: %v", err)
 	}
 	wantErr(t, f.hrm.StateEmployeeFact(reader, f.emp, hrm.EmployeeFactInput{Key: "vn.pension", Value: "none", FromMonth: "2026-06"}), "forbidden")

@@ -19,7 +19,7 @@ import (
 // taxedByPayDay is the bundle with an income tax that asks everything it may of the pay date. Its
 // rates are made up: they only tell the rules apart.
 func taxedByPayDay(t *testing.T) pay.Bundle {
-	return next(t, func(b *pay.Bundle) {
+	return before(t, func(b *pay.Bundle) {
 		b.Facts = append(slices.Clone(b.Facts), pay.Fact{ID: "mixed_relationships", Trial: "0"})
 		i := slices.IndexFunc(b.Elements, func(e pay.Element) bool { return e.ID == "vn.pit" })
 		rule := func(id, rate string, when ...pay.Condition) pay.Rule {
@@ -408,6 +408,7 @@ func TestCommitmentEndsWithItsYear(t *testing.T) {
 // were any, with contracts as they were on its own pay date and statements as of each month's.
 func TestPayDatePreview(t *testing.T) {
 	f := payrollAprilFixture(t)
+	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	other := f.hired("O", "2026-01-05", f.b, nil)
 	f.under(other, f.fixed, "2026-01-05", "2026-12-31")
 	f.timesheet(f.b, "2026-04", map[int64][]string{other: workdays("2026-04-01", "2026-04-30", "2026-04-27", "2026-04-30")})

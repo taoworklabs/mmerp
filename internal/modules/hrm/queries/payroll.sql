@@ -238,6 +238,14 @@ WHERE p.hire_date <= @period_end::date AND p.termination_date >= @period_start::
               WHERE c.employee_id = p.id AND c.parent_id IS NULL AND d.status = 'posted'
                 AND c.start_date <= @period_end AND (c.end_date IS NULL OR c.end_date >= @period_start));
 
+-- name: PayrollLeaveTaken :many
+-- Days taken off the balance of a year, by employee; a request is of the year it starts in.
+SELECT r.employee_id, sum(r.days)::text AS days
+FROM hrm.leave_requests r JOIN hrm.leave_types t ON t.id = r.leave_type_id JOIN record.documents d ON d.id = r.id
+WHERE d.status = 'posted' AND t.deducts_balance AND r.employee_id = ANY(@ids::bigint[])
+  AND r.start_date BETWEEN make_date(@year::int, 1, 1) AND make_date(@year::int, 12, 31)
+GROUP BY r.employee_id;
+
 -- name: PayrollLeaveBalances :many
 SELECT employee_id, days::text AS days FROM hrm.leave_balances WHERE employee_id = ANY(@ids::bigint[]) AND year = @year;
 

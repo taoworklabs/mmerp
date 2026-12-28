@@ -33,6 +33,9 @@ func (b Bundle) check(ext Extension) error {
 	if b.Publisher == "" || b.Revision == "" || len(b.Country) != 2 {
 		p.add("bundle", "publisher, revision and a two-letter country are required")
 	}
+	if slices.Contains(b.Tags, AllContributions) {
+		p.add(AllContributions, "is no tag: it is what the contributions come to")
+	}
 	b.checkCapabilities(ext, &p)
 	seen := map[version]bool{}
 	identity := func(id, jurisdiction, from string) {
@@ -163,6 +166,9 @@ func (b Bundle) checkElement(e Element, ext Extension, facts map[string]Fact, p 
 		for _, w := range r.When {
 			b.checkCondition(e.ID, r.ID, w, facts, p)
 			checkDate(e.ID, "rule "+r.ID, facts[w.Fact], e.Recognition, p)
+			if w.Amount == AllContributions && e.Class != Tax {
+				p.add(e.ID, "rule %s asks the contributions, which only a tax comes after", r.ID)
+			}
 		}
 		if r.Names != nil && !named(r.Names) || r.Unsettled != nil && !named(r.Unsettled) {
 			p.add(e.ID, "rule %s needs its reason in every language it lists", r.ID)

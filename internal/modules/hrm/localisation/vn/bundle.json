@@ -2,10 +2,10 @@
   "format": 1,
   "publisher": "mmerp",
   "country": "vn",
-  "revision": "2026-12.7",
+  "revision": "2026-12.8",
   "capabilities": {
     "payroll_calculation": {"support": "partial", "missing": "bonuses, payments outside the monthly payroll"},
-    "taxation": {"support": "partial", "missing": "non-residents, contracts under 3 months, pay after leaving"},
+    "taxation": {"support": "partial", "missing": "tax treaties, housing paid for the employee, what the law leaves open (each such rule says it is unsettled)"},
     "statutory_contributions": {"support": "partial", "missing": "the floor of the insured salary, months paid in by agreement and sick leave in the first month (Law 41/2024, Article 33.5 and 33.6), what the law leaves open (each such rule says it is unsettled)"},
     "annual_reconciliation": {"support": "partial", "missing": "income from two legal entities, charity, medical and education deductions"},
     "statutory_reporting": {"support": "partial", "missing": "withholding certificates"},
@@ -13,7 +13,7 @@
     "termination_benefits": {"support": "partial", "missing": "a termination entered after its month was paid"},
     "electronic_filing": {"support": "unsupported"}
   },
-  "tags": ["vn.insurable", "vn.taxable"],
+  "tags": ["vn.insurable", "vn.taxable", "vn.paid", "vn.paid_taxable", "vn.leave_beyond"],
   "params": [
     {"id": "vn.base_salary", "kind": "amount", "from": "2026-01-01", "value": "2340000", "basis": "Nghị định 73/2024/NĐ-CP"},
     {"id": "vn.base_salary", "kind": "amount", "from": "2026-07-01", "value": "2530000", "basis": "Nghị định 161/2026/NĐ-CP"},
@@ -58,7 +58,12 @@
     {"id": "vn.ot_hours_per_day", "kind": "number", "from": "2026-01-01", "value": "8"},
     {"id": "vn.insurance_skip_days", "kind": "number", "from": "2026-01-01", "value": "14", "basis": "Luật 41/2024/QH15, Điều 33.5"},
     {"id": "vn.si_min_months", "kind": "number", "from": "2026-01-01", "value": "1", "basis": "Luật 41/2024/QH15, Điều 2.1.a"},
-    {"id": "vn.si_foreign_min_months", "kind": "number", "from": "2026-01-01", "value": "12", "basis": "Luật 41/2024/QH15, Điều 2.2"}
+    {"id": "vn.si_foreign_min_months", "kind": "number", "from": "2026-01-01", "value": "12", "basis": "Luật 41/2024/QH15, Điều 2.2"},
+    {"id": "vn.pit_flat_rate", "kind": "rate", "from": "2026-07-01", "value": "0.1", "basis": "Nghị định 253/2026/NĐ-CP, Điều 50.2"},
+    {"id": "vn.pit_flat_threshold", "kind": "amount", "from": "2026-07-01", "value": "5000000", "basis": "Nghị định 253/2026/NĐ-CP, Điều 50.2"},
+    {"id": "vn.pit_flat_contract_months", "kind": "number", "from": "2026-07-01", "value": "3", "basis": "Nghị định 253/2026/NĐ-CP, Điều 50.2"},
+    {"id": "vn.pit_non_resident_rate", "kind": "rate", "from": "2026-07-01", "value": "0.2", "basis": "Nghị định 253/2026/NĐ-CP, Điều 50.3 và 64"},
+    {"id": "vn.meal_exempt", "kind": "amount", "from": "2026-07-01", "value": "1200000", "basis": "Nghị định 253/2026/NĐ-CP, Điều 8.2.g"}
   ],
   "facts": [
     {"id": "months_since_formed", "trial": "0"},
@@ -139,7 +144,9 @@
         {"id": "yes", "names": {"vi": "Có yêu cầu", "en": "Asks"}}
       ],
       "unstated": "no"
-    }
+    },
+    {"id": "mixed_relationships", "trial": "0"},
+    {"id": "vn.progressive_paid", "names": {"vi": "Trong năm đã có thu nhập tính thuế theo biểu lũy tiến, kể cả ở nơi khác", "en": "Already had income taxed by the schedule this year, other payers included"}, "kind": "number", "owner": "person", "trial": "0", "earlier": {"element": "vn.pit", "pool": "progressive", "window": {"every": "year"}}}
   ],
   "questions": [
     {
@@ -212,6 +219,32 @@
         {"id": "count", "when": [{"fact": "vn.oa_case", "in": ["small_converted"]}, {"fact": "months_since_formed", "op": "<", "value": "$vn.oa_new_months"}], "is": "ordinary", "unsettled": {"vi": "Nghị định 424/2026 không nói cách đếm 10 người: có tính người chỉ làm một phần của tháng, người nghỉ không lương hay người đóng BHXH ở công ty khác hay không. Ở đây mỗi cách đếm cho một kết quả", "en": "Decree 424/2026 does not say how the 10 people are counted: whether those there for part of the month, on unpaid leave, or insured through another employer count. Here the answer turns on it"}}
       ],
       "otherwise": "ordinary"
+    },
+    {
+      "id": "vn.tax_class",
+      "names": {"vi": "Diện tính thuế", "en": "Tax class"},
+      "owner": "employment",
+      "from": "2026-07-01",
+      "recognition": "pay_date",
+      "values": [
+        {"id": "progressive", "names": {"vi": "Theo biểu lũy tiến", "en": "By the progressive schedule"}},
+        {"id": "flat", "names": {"vi": "Khấu trừ 10%, không giảm trừ", "en": "10% withheld, no deductions"}},
+        {"id": "non_resident", "names": {"vi": "Không cư trú, thuế suất 20%", "en": "Non-resident, 20%"}}
+      ],
+      "rules": [
+        {"id": "non_resident", "when": [{"fact": "vn.tax_residence", "in": ["non_resident"]}], "is": "non_resident"},
+        {"id": "residence_open", "when": [{"fact": "vn.nationality", "in": ["foreign"]}, {"fact": "vn.tax_residence", "in": ["unconfirmed"]}], "is": "progressive", "unsettled": {"vi": "Chưa xác định người nước ngoài này là cá nhân cư trú hay không cư trú; hãy khai cư trú thuế", "en": "It is not determined whether this foreigner is a tax resident; state their tax residence"}},
+        {"id": "left", "when": [{"fact": "contract_standing", "in": ["ended"]}], "is": "flat"},
+        {"id": "service_mixed", "when": [{"fact": "relationship", "in": ["service"]}, {"fact": "longest_months", "op": ">=", "value": "$vn.pit_flat_contract_months"}], "is": "flat", "unsettled": {"vi": "Nghị định 253/2026 không nói một lần trả gồm cả công việc theo hợp đồng thuộc diện 10% và hợp đồng từ 3 tháng trở lên thì khấu trừ theo diện nào", "en": "Decree 253/2026 does not say how one payment is taxed that is for work both under a contract taxed at 10% and under one of three months or more"}},
+        {"id": "service", "when": [{"fact": "relationship", "in": ["service"]}], "is": "flat"},
+        {"id": "lapsed", "when": [{"fact": "contract_standing", "in": ["lapsed"]}], "is": "progressive", "unsettled": {"vi": "Ngày trả không có hợp đồng còn hiệu lực trong khi vẫn đang làm việc: chưa rõ khấu trừ theo hợp đồng cũ hay theo diện không ký hợp đồng. Nếu đã ký tiếp, hãy nhập hợp đồng mới", "en": "No contract is in force on the pay date though they are still employed: unclear whether the old contract decides or they count as without one. If another was signed, enter it"}},
+        {"id": "short_mixed", "when": [{"fact": "contract_term", "in": ["fixed"]}, {"fact": "contract_months", "op": "<", "value": "$vn.pit_flat_contract_months"}, {"fact": "longest_months", "op": ">=", "value": "$vn.pit_flat_contract_months"}], "is": "flat", "unsettled": {"vi": "Nghị định 253/2026 không nói một lần trả gồm cả công việc theo hợp đồng thuộc diện 10% và hợp đồng từ 3 tháng trở lên thì khấu trừ theo diện nào", "en": "Decree 253/2026 does not say how one payment is taxed that is for work both under a contract taxed at 10% and under one of three months or more"}},
+        {"id": "short", "when": [{"fact": "contract_term", "in": ["fixed"]}, {"fact": "contract_months", "op": "<", "value": "$vn.pit_flat_contract_months"}], "is": "flat"},
+        {"id": "last_day", "when": [{"fact": "contract_standing", "in": ["last_day"]}], "is": "progressive", "unsettled": {"vi": "Chưa có hướng dẫn về lương trả đúng ngày cuối cùng của hợp đồng", "en": "No guidance covers pay handed over on the very last day of the contract"}},
+        {"id": "mixed", "when": [{"fact": "mixed_relationships", "op": "=", "value": "1"}], "is": "progressive", "unsettled": {"vi": "Nghị định 253/2026 không nói một lần trả gồm cả công việc theo hợp đồng thuộc diện 10% và hợp đồng từ 3 tháng trở lên thì khấu trừ theo diện nào", "en": "Decree 253/2026 does not say how one payment is taxed that is for work both under a contract taxed at 10% and under one of three months or more"}},
+        {"id": "mixed_short", "when": [{"fact": "shortest_months", "op": "<", "value": "$vn.pit_flat_contract_months"}], "is": "progressive", "unsettled": {"vi": "Nghị định 253/2026 không nói một lần trả gồm cả công việc theo hợp đồng thuộc diện 10% và hợp đồng từ 3 tháng trở lên thì khấu trừ theo diện nào", "en": "Decree 253/2026 does not say how one payment is taxed that is for work both under a contract taxed at 10% and under one of three months or more"}}
+      ],
+      "otherwise": "progressive"
     }
   ],
   "elements": [
@@ -348,6 +381,26 @@
         "allowances": [{"amount": "$vn.personal_deduction", "per": "personal_allowances"}, {"amount": "$vn.dependent_deduction", "per": "dependents"}]
       },
       "who": [{"id": "resident", "coverage": "covered", "method": "brackets", "args": {"table": "$vn.pit_brackets"}}]
+    },
+    {
+      "id": "vn.pit",
+      "names": {"vi": "Thuế TNCN", "en": "Personal income tax"},
+      "class": "tax",
+      "from": "2026-07-01",
+      "recognition": "pay_date",
+      "base": {"include": ["vn.taxable", "vn.leave_beyond"]},
+      "who": [
+        {"id": "committed", "names": {"vi": "Có cam kết, tạm chưa khấu trừ", "en": "Gave a commitment: nothing withheld for now"}, "when": [{"class": "vn.tax_class", "in": ["flat"]}, {"fact": "vn.tax_commitment", "in": ["given"]}, {"fact": "vn.progressive_paid", "op": "=", "value": "0"}], "coverage": "suspended"},
+        {"id": "small", "names": {"vi": "Khoản trả dưới ngưỡng khấu trừ", "en": "Payment under the threshold"}, "when": [{"class": "vn.tax_class", "in": ["flat"]}, {"fact": "vn.tax_withhold_small", "in": ["no"]}, {"amount": "vn.paid", "op": "<", "value": "$vn.pit_flat_threshold"}], "coverage": "not_covered"},
+        {"id": "small_taxable", "names": {"vi": "Phần chịu thuế dưới ngưỡng, tổng trả thì không", "en": "Taxable part under the threshold, the whole payment not"}, "when": [{"class": "vn.tax_class", "in": ["flat"]}, {"fact": "vn.tax_withhold_small", "in": ["no"]}, {"amount": "vn.paid_taxable", "op": "<", "value": "$vn.pit_flat_threshold"}, {"amount": "vn.taxable", "op": ">", "value": "0"}], "coverage": "covered", "method": "rate", "args": {"rate": "$vn.pit_flat_rate"}, "base": {"include": ["vn.taxable", "vn.leave_beyond"]}, "unsettled": {"vi": "Chưa rõ ngưỡng 5 triệu đồng so với tổng số trả hay với phần chịu thuế", "en": "Unclear whether the threshold of 5,000,000 is compared with all that is paid or with its taxable part"}},
+        {"id": "flat_leave", "names": {"vi": "Khấu trừ 10%, có tiền phép vượt mức", "en": "10%, with leave pay beyond the law's days"}, "when": [{"class": "vn.tax_class", "in": ["flat"]}, {"amount": "vn.leave_beyond", "op": ">", "value": "0"}], "coverage": "covered", "method": "rate", "args": {"rate": "$vn.pit_flat_rate"}, "base": {"include": ["vn.taxable", "vn.leave_beyond"]}, "unsettled": {"vi": "Nghị định 253/2026, Điều 26 chỉ miễn thuế tiền phép chưa nghỉ trong mức của pháp luật lao động; chưa rõ phần của những ngày vượt mức. Tạm tính chịu thuế", "en": "Decree 253/2026, Article 26 exempts pay for untaken leave within what labour law gives; unclear for days beyond it. Taxed meanwhile"}},
+        {"id": "flat_insured", "names": {"vi": "Khấu trừ 10%, có đóng bảo hiểm", "en": "10%, with insurance paid"}, "when": [{"class": "vn.tax_class", "in": ["flat"]}, {"amount": "contributions", "op": ">", "value": "0"}, {"amount": "vn.taxable", "op": ">", "value": "0"}], "coverage": "covered", "method": "rate", "args": {"rate": "$vn.pit_flat_rate"}, "base": {"include": ["vn.taxable", "vn.leave_beyond"]}, "unsettled": {"vi": "Chưa rõ có trừ bảo hiểm trước khi khấu trừ 10% hay không: một cơ quan thuế trả lời là không, nhưng mẫu 05-2/BK-QTT-TNCN có cột các khoản bảo hiểm được trừ. Tạm tính không trừ", "en": "Unclear whether insurance comes off before the 10%: a tax office answered that it does not, yet form 05-2/BK-QTT-TNCN has a column for insurance deducted. Not taken off meanwhile"}},
+        {"id": "flat", "when": [{"class": "vn.tax_class", "in": ["flat"]}], "coverage": "covered", "method": "rate", "args": {"rate": "$vn.pit_flat_rate"}, "base": {"include": ["vn.taxable", "vn.leave_beyond"]}},
+        {"id": "non_resident_leave", "names": {"vi": "Không cư trú, có tiền phép vượt mức", "en": "Non-resident, with leave pay beyond the law's days"}, "when": [{"class": "vn.tax_class", "in": ["non_resident"]}, {"amount": "vn.leave_beyond", "op": ">", "value": "0"}], "coverage": "covered", "method": "rate", "args": {"rate": "$vn.pit_non_resident_rate"}, "base": {"include": ["vn.taxable", "vn.leave_beyond"]}, "unsettled": {"vi": "Nghị định 253/2026, Điều 26 chỉ miễn thuế tiền phép chưa nghỉ trong mức của pháp luật lao động; chưa rõ phần của những ngày vượt mức. Tạm tính chịu thuế", "en": "Decree 253/2026, Article 26 exempts pay for untaken leave within what labour law gives; unclear for days beyond it. Taxed meanwhile"}},
+        {"id": "non_resident", "when": [{"class": "vn.tax_class", "in": ["non_resident"]}], "coverage": "covered", "method": "rate", "args": {"rate": "$vn.pit_non_resident_rate"}, "base": {"include": ["vn.taxable", "vn.leave_beyond"]}},
+        {"id": "progressive_leave", "names": {"vi": "Theo biểu lũy tiến, có tiền phép vượt mức", "en": "By the schedule, with leave pay beyond the law's days"}, "when": [{"amount": "vn.leave_beyond", "op": ">", "value": "0"}], "coverage": "covered", "method": "brackets", "args": {"table": "$vn.pit_brackets"}, "base": {"include": ["vn.taxable", "vn.leave_beyond"], "deduct": ["contributions"], "allowances": [{"amount": "$vn.personal_deduction", "per": "personal_allowances"}, {"amount": "$vn.dependent_deduction", "per": "dependents"}]}, "accumulate": {"pool": "progressive", "window": {"every": "month"}, "over_withheld": "manual_review", "policy_change": "refuse"}, "unsettled": {"vi": "Nghị định 253/2026, Điều 26 chỉ miễn thuế tiền phép chưa nghỉ trong mức của pháp luật lao động; chưa rõ phần của những ngày vượt mức. Tạm tính chịu thuế", "en": "Decree 253/2026, Article 26 exempts pay for untaken leave within what labour law gives; unclear for days beyond it. Taxed meanwhile"}},
+        {"id": "progressive", "coverage": "covered", "method": "brackets", "args": {"table": "$vn.pit_brackets"}, "base": {"include": ["vn.taxable", "vn.leave_beyond"], "deduct": ["contributions"], "allowances": [{"amount": "$vn.personal_deduction", "per": "personal_allowances"}, {"amount": "$vn.dependent_deduction", "per": "dependents"}]}, "accumulate": {"pool": "progressive", "window": {"every": "month"}, "over_withheld": "manual_review", "policy_change": "refuse"}}
+      ]
     }
   ]
 }

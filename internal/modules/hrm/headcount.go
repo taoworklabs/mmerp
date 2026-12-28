@@ -1,6 +1,7 @@
 package hrm
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -366,7 +367,15 @@ func (s *Service) driftCost(ctx context.Context, d monthDrift, entity int64) (*i
 		if err != nil {
 			return nil, err
 		}
-		was[i], now[i] = l.Input, l.Input
+		was[i] = l.Input
+	}
+	if asksPayDay(d.policy) || len(d.policy.Open()) > 0 {
+		if was, err = s.paidDayAgain(ctx, d, entity, rows, was); err != nil {
+			return nil, err
+		}
+	}
+	for i := range was {
+		now[i] = was[i]
 		d.now.tell(d.policy, &now[i])
 	}
 	before, err := vn.Calc(d.policy, mode, was)
@@ -384,6 +393,38 @@ func (s *Service) driftCost(ctx context.Context, d monthDrift, entity int64) (*i
 		out += after[i].Cost - before[i].Cost
 	}
 	return &out, nil
+}
+
+// paidDayAgain gives a closed payroll's inputs what the rules in force ask of the pay date, which
+// those it was computed by may not have. What it kept of the period stays.
+func (s *Service) paidDayAgain(ctx context.Context, d monthDrift, entity int64, rows []store.PayrollLinesRow, in []vn.PayInput) ([]vn.PayInput, error) {
+	read := map[sensitiveRead]bool{}
+	again, _, err := s.restated(ctx, d.policy, entity, d.id, d.at, d.at, rows, in, read)
+	if err != nil {
+		return nil, err
+	}
+	out := slices.Clone(in)
+	for i, x := range again {
+		out[i].StatedOnPayDate, out[i].Before, out[i].Registered, out[i].Dependents, out[i].UnusedLeave = x.StatedOnPayDate, x.Before, x.Registered, x.Dependents, x.UnusedLeave
+	}
+	return out, s.auditReads(ctx, read)
+}
+
+// auditReads records what sensitive data was opened, in a fixed order.
+func (s *Service) auditReads(ctx context.Context, read map[sensitiveRead]bool) error {
+	if len(read) == 0 {
+		return nil
+	}
+	return platform.InTx(ctx, func(ctx context.Context) error {
+		for _, r := range slices.SortedFunc(maps.Keys(read), func(a, b sensitiveRead) int {
+			return cmp.Or(cmp.Compare(a.action, b.action), cmp.Compare(a.of.ID, b.of.ID))
+		}) {
+			if err := s.d.Audit.RecordFor(ctx, r.action, r.of, nil); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // requireMonths refuses a payroll while a closed month before it has come to another class.

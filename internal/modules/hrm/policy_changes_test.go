@@ -293,6 +293,17 @@ func next(t *testing.T, change func(*pay.Bundle)) pay.Bundle {
 	return b
 }
 
+// before is next from the rules of 2026-12.7, which taxed everyone by the schedule: for tests that put
+// tax rules of their own on them.
+func before(t *testing.T, change func(*pay.Bundle)) pay.Bundle {
+	t.Helper()
+	b := releasedBundle(t, "2026-12.7")
+	b.Params, b.Elements = slices.Clone(b.Params), slices.Clone(b.Elements)
+	b.Revision = "2027-01"
+	change(&b)
+	return b
+}
+
 func set(b *pay.Bundle, id, value string) {
 	for i, p := range b.Params {
 		if p.ID == id && p.From == "2026-01-01" {

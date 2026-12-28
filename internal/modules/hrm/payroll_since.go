@@ -96,7 +96,7 @@ func (l payrollLine) changedSince(rules pay.Resolved, d payDay, said map[string]
 	}
 	differs := func(fact string) bool { return l.turnsOn(rules, fact) && value(was, fact) != value(&now, fact) }
 	var out []string
-	if slices.ContainsFunc([]string{"relationship", "contract_term", "contract_months", "part_time", "shortest_months", "mixed_relationships"}, differs) {
+	if slices.ContainsFunc([]string{"relationship", "contract_term", "contract_months", "part_time", "shortest_months", "longest_months", "mixed_relationships"}, differs) {
 		out = append(out, changedContract)
 	}
 	if differs("contract_standing") {
