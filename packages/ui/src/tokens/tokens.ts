@@ -1,4 +1,5 @@
 // Every colour, size and spacing of the app; gen-tokens turns these into the --mmerp-* CSS variables.
+// The ramps take their values from @atlaskit/tokens, Copyright 2019 Atlassian Pty Ltd, Apache-2.0.
 // Ramps run from palest (0) to darkest (9). Only the roles below read a step, so CSS never names one.
 const primary = ['#E9F2FE', '#CFE1FD', '#8FB8F6', '#669DF1', '#4688EC', '#357DE8', '#1868DB', '#1558BC', '#123263', '#1C2B42'] as const
 const success = ['#EFFFD6', '#D3F1A7', '#B3DF72', '#94C748', '#82B536', '#6A9A23', '#5B7F24', '#4C6B1F', '#37471F', '#28311B'] as const

@@ -37,6 +37,8 @@ What the user does has roles of its own, so it can change apart from `primary`:
 | `track`, `skeleton` | The unfilled part of a spinner or timeline; a loading placeholder | `#DDDEE1`, `#F0F1F2` |
 | `background-tooltip`, `scrollbar`, `scrollbar-hovered` | A tooltip; scroll bars | `#292A2E`, `#B4B7BD`, `#6B6E76` |
 
+The scales take their values from Atlassian's `@atlaskit/tokens` (Apache-2.0), credited in [`NOTICE`](../../NOTICE); copy nothing else of Atlassian's (text, icons, illustrations, logo), whose design system has a licence of its own.
+
 ### Neutrals and surfaces
 
 | Token | How to use | Value | Use for |
