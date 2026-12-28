@@ -117,7 +117,8 @@ func TestEmployeeFactsAreSensitive(t *testing.T) {
 	f.check(f.system.QueryRow(f.admin, `SELECT string_agg(encode(data, 'escape'), ' ') FROM hrm.employee_facts`).Scan(&stored))
 	f.check(f.system.QueryRow(f.admin, `SELECT string_agg(data::text, ' ') FROM audit.log WHERE action = 'hrm.employee_fact_stated'`).Scan(&audited))
 	for where, s := range map[string]string{"the table": stored, "the audit log": audited} {
-		if s == "" || strings.Contains(s, "receiving") || strings.Contains(s, "77/") {
+		// The whole note: a short piece of it turns up by chance in the ciphertext.
+		if s == "" || strings.Contains(s, "receiving") || strings.Contains(s, "QD 77/HT") {
 			t.Errorf("%s holds %q", where, s)
 		}
 	}
