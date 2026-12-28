@@ -39,7 +39,7 @@
 }
 
 .cell[data-tone='holiday'] {
-  background: var(--mmerp-color-warning-light);
+  background: var(--mmerp-color-background-warning-subtlest);
 }
 
 .cell[data-empty] {

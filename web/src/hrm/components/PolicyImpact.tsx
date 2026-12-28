@@ -1,4 +1,4 @@
-import { Stack, Text } from '@mmerp/ui'
+import { InlineMessage, Stack, Text } from '@mmerp/ui'
 import { useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useState } from 'react'
@@ -69,14 +69,14 @@ export function PolicyImpact({ of }: { of: Of }) {
           <>
             {t('hrm.impact.of', { n: m.affected ?? t('hrm.impact.withheld'), all: m.employees })}
             {m.unpriced !== 0 && (
-              <Text size="sm" tone="danger">
+              <InlineMessage tone="danger">
                 {m.unpriced == null ? t('hrm.impact.unpriced_some') : t('hrm.impact.unpriced', { n: m.unpriced })}
-              </Text>
+              </InlineMessage>
             )}
             {m.open !== 0 && (
-              <Text size="sm" tone="warning">
+              <InlineMessage tone="warning">
                 {m.open == null ? t('hrm.impact.open_some') : t('hrm.impact.open', { n: m.open })}
-              </Text>
+              </InlineMessage>
             )}
           </>
         )
@@ -141,9 +141,9 @@ function PeopleTable({ people, columns: items }: { people: ImpactPerson[]; colum
           </Text>
         ))}
         {p.open && (
-          <Text size="sm" tone="warning">
+          <InlineMessage tone="warning">
             {t('hrm.impact.open_person')}
-          </Text>
+          </InlineMessage>
         )}
         {p.items.map((i) => (
           <Text key={`${i.class}:${i.code}`} size="sm">

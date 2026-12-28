@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { cx } from '../../internal/cx.ts'
 import type { StyleVars } from '../../internal/style.ts'
-import type { Tone } from '../../internal/tone.ts'
+import { toneVar, type Tone } from '../../internal/tone.ts'
 import styles from './Alert.module.css'
 
 export interface AlertProps extends Omit<React.ComponentPropsWithRef<'div'>, 'title' | 'color'> {
@@ -13,8 +13,8 @@ export interface AlertProps extends Omit<React.ComponentPropsWithRef<'div'>, 'ti
 export function Alert({ tone = 'info', title, icon, className, style, children, ...props }: AlertProps) {
   const vars: StyleVars = {
     ...style,
-    '--mmerp-alert-bg': `var(--mmerp-color-${tone}-light)`,
-    '--mmerp-alert-color': `var(--mmerp-color-${tone}-light-color)`,
+    '--mmerp-alert-bg': toneVar('background-subtlest', tone),
+    '--mmerp-alert-color': toneVar('text', tone),
   }
   return (
     <div role={tone === 'danger' ? 'alert' : 'status'} className={cx(styles.root, className)} style={vars} {...props}>

@@ -5,7 +5,7 @@ import { Calendar, type CalendarProps } from './Calendar.tsx'
 import { monthLabels, viLocale } from './storySamples.ts'
 
 const meta: Meta<typeof Calendar> = {
-  title: 'Dates/Calendar',
+  title: 'Forms and inputs/Calendar',
   component: Calendar,
   args: { locale: viLocale, labels: monthLabels, today: '2026-10-20', onChange: fn() },
 }

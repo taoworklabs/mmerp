@@ -5,7 +5,7 @@ import { Text } from '../typography/Text.tsx'
 import { Group } from './Group.tsx'
 
 const meta: Meta<typeof Group> = {
-  title: 'Layout/Group',
+  title: 'Primitives/Group',
   component: Group,
   // React elements, not values to edit.
   argTypes: { children: { control: false } },

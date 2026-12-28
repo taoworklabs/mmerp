@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test'
 import { Timeline } from './Timeline.tsx'
 
 const meta: Meta<typeof Timeline> = {
-  title: 'Data display/Timeline',
+  title: 'Text and data/Timeline',
   component: Timeline,
 }
 
@@ -28,7 +28,7 @@ export const Default: Story = {
     expect(activeItem).not.toBeNull()
 
     const probe = document.createElement('div')
-    probe.style.borderColor = 'var(--mmerp-color-primary-6)'
+    probe.style.borderColor = 'var(--mmerp-color-border-primary)'
     canvasElement.appendChild(probe)
     const bullet = activeItem!.querySelector('span')!
     expect(getComputedStyle(bullet).borderColor).toBe(getComputedStyle(probe).borderColor)
@@ -53,7 +53,7 @@ export const Coloured: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const probe = document.createElement('div')
-    probe.style.borderColor = 'var(--mmerp-color-success-6)'
+    probe.style.borderColor = 'var(--mmerp-color-border-success)'
     canvasElement.appendChild(probe)
     const approved = canvas.getByText('Trưởng phòng đã duyệt').closest('[data-active]')!
     expect(getComputedStyle(approved.querySelector('span')!).borderColor).toBe(getComputedStyle(probe).borderColor)

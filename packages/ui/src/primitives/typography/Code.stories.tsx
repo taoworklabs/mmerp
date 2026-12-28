@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Code } from './Code.tsx'
 
 const meta: Meta<typeof Code> = {
-  title: 'Typography/Code',
+  title: 'Text and data/Code',
   component: Code,
 }
 

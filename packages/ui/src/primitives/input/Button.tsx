@@ -3,7 +3,7 @@ import type * as React from 'react'
 import { cx } from '../../internal/cx.ts'
 import type { RenderProp } from '../../internal/render.ts'
 import type { StyleVars } from '../../internal/style.ts'
-import { ramp, type Tone } from '../../internal/tone.ts'
+import { toneVar, type Tone } from '../../internal/tone.ts'
 import { Loader } from '../feedback/Loader.tsx'
 import styles from './Button.module.css'
 
@@ -12,35 +12,34 @@ export type ButtonTone = Extract<Tone, 'primary' | 'neutral' | 'danger' | 'succe
 
 // Shared with ActionIcon: both pick their palette from the same variant x tone grid.
 export function buttonToneVars(variant: ButtonVariant, tone: ButtonTone): StyleVars {
-  const color = ramp(tone)
   switch (variant) {
     case 'filled':
       return {
-        '--mmerp-btn-bg': `var(--mmerp-color-${color}-6)`,
-        '--mmerp-btn-bg-hover': `var(--mmerp-color-${color}-7)`,
+        '--mmerp-btn-bg': toneVar('background-bold', tone),
+        '--mmerp-btn-bg-hover': toneVar('background-bold-hovered', tone),
         '--mmerp-btn-color': 'var(--mmerp-color-on-fill)',
         '--mmerp-btn-border': 'transparent',
       }
     case 'light':
       return {
-        '--mmerp-btn-bg': `var(--mmerp-color-${color}-light)`,
-        '--mmerp-btn-bg-hover': `var(--mmerp-color-${color}-light-hover)`,
-        '--mmerp-btn-color': `var(--mmerp-color-${color}-light-color)`,
+        '--mmerp-btn-bg': toneVar('background-subtlest', tone),
+        '--mmerp-btn-bg-hover': toneVar('background-subtler', tone),
+        '--mmerp-btn-color': toneVar('text', tone),
         '--mmerp-btn-border': 'transparent',
       }
     case 'subtle':
       return {
         '--mmerp-btn-bg': 'transparent',
-        '--mmerp-btn-bg-hover': `var(--mmerp-color-${color}-light)`,
-        '--mmerp-btn-color': `var(--mmerp-color-${color}-light-color)`,
+        '--mmerp-btn-bg-hover': toneVar('background-subtlest', tone),
+        '--mmerp-btn-color': toneVar('text', tone),
         '--mmerp-btn-border': 'transparent',
       }
     case 'outline':
       return {
         '--mmerp-btn-bg': 'transparent',
-        '--mmerp-btn-bg-hover': `var(--mmerp-color-${color}-light)`,
-        '--mmerp-btn-color': `var(--mmerp-color-${color}-6)`,
-        '--mmerp-btn-border': `var(--mmerp-color-${color}-6)`,
+        '--mmerp-btn-bg-hover': toneVar('background-subtlest', tone),
+        '--mmerp-btn-color': toneVar('text', tone),
+        '--mmerp-btn-border': toneVar('border', tone),
       }
     case 'default':
       return {

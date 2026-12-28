@@ -1,8 +1,8 @@
 # Components
 
-What exists, how to use it, and how to build a new one. Imports are from `@/shared/ui/…` and `@/shared/document`. Storybook (`make storybook`) shows the kit primitives and, under `App`, the components here.
+What exists, how to use it, and how to build a new one. Imports are from `@/shared/ui/…` and `@/shared/document`. Storybook (`make storybook`) shows the kit primitives, grouped as [Atlassian groups its own](https://atlassian.design/components) and each saying when to use it, and, under `App`, the components here.
 
-Areas take from `@mmerp/ui` only the layout and text primitives `Anchor`, `Button`, `Divider`, `Group`, `List`, `Loader`, `Skeleton`, `Stack`, `Text`, `Tooltip` and the look-only blocks `Panel`, `FieldList`, `KeyFacts`, `RecordColumns`, `RecordLink`, `ActionBar` (ESLint allowlist); everything else comes from `shared/ui`. When a screen needs something more, add it to `shared/ui` (and to the allowlist only if it is a plain primitive). `shared/ui` itself builds on any `@mmerp/ui` component, with the variants below; Storybook (`make storybook`, `:6006`) shows every primitive's props and states. Only the kit imports Base UI.
+Areas take from `@mmerp/ui` only the layout and text primitives `Anchor`, `Button`, `Divider`, `Group`, `InlineMessage`, `List`, `Loader`, `Skeleton`, `Stack`, `Text`, `Tooltip` and the look-only blocks `Panel`, `FieldList`, `KeyFacts`, `RecordColumns`, `RecordLink`, `ActionBar` (ESLint allowlist); everything else comes from `shared/ui`. When a screen needs something more, add it to `shared/ui` (and to the allowlist only if it is a plain primitive). `shared/ui` itself builds on any `@mmerp/ui` component, with the variants below; Storybook (`make storybook`, `:6006`) shows every primitive's props and states. Only the kit imports Base UI.
 
 ## Button
 
@@ -83,7 +83,7 @@ Where each one goes, and how many per place: `actions.md`.
 | `StatusLozenge tone=…` (`shared/ui/StatusLozenge`) | A mark that is no state, in a table or a form: `success`, `neutral`, `info`, `warning`, `danger` |
 | `Badge` (`@mmerp/ui`) | A count, round: the fields still to fix in a section. On the corner of an icon it is an `Indicator` |
 
-All but `Badge` render one `Lozenge`, the same in a table as on a page: 20px tall, 12px text, weight 500, radius 4, sentence case, dark text (step 8 of the tone's ramp) on its tint (step 0; gray 1) inside a 1px edge (step 2; gray 4); `StatusLozenge` takes an `icon` where the state asks for attention. The label always names the state. The lozenge is a `span`, so it may sit inside a sentence (the activity feed's "moved to Pending"). How far a document has come (delivered, invoiced, paid) is a `defineProgress` value: an empty, half or full ring and "Chưa", "Một phần", "Đủ", named by the column's heading or the field's label, and by itself elsewhere ("Giao hàng: Một phần"). The stage is the API's, never worked out from figures. Only a posted document has progress; one with none of it says so ("Không cần"). What is no stage (a quotation ordered) is a state, in `neutral` or `info`, so the document colours keep their meaning.
+All but `Badge` render one `Lozenge`, the same in a table as on a page: 20px tall, 12px text, weight 500, radius 4, sentence case, dark text (`text-<tone>-bolder`) on its tint (`background-<tone>-subtlest`) inside a 1px edge (`border-<tone>-subtle`); `StatusLozenge` takes an `icon` where the state asks for attention. The label always names the state. The lozenge is a `span`, so it may sit inside a sentence (the activity feed's "moved to Pending"). How far a document has come (delivered, invoiced, paid) is a `defineProgress` value: an empty, half or full ring and "Chưa", "Một phần", "Đủ", named by the column's heading or the field's label, and by itself elsewhere ("Giao hàng: Một phần"). The stage is the API's, never worked out from figures. Only a posted document has progress; one with none of it says so ("Không cần"). What is no stage (a quotation ordered) is a state, in `neutral` or `info`, so the document colours keep their meaning.
 
 A state is said through its definition (`defineState`, `@/shared/value`), which gives its words and its tone:
 
@@ -124,6 +124,14 @@ status={customerState.render(c.active, 'detail')}
 <Notice tone="warning" title={t('hrm.payroll.warnings')}>{list}</Notice>
 ```
 
+## InlineMessage
+
+`InlineMessage` (`@mmerp/ui`): one line with its tone's icon, about the one value, cell or button beside it (a figure that leaves people out, a punch that could not be added). `tone` is `info`, `success`, `warning` or `danger`; `size="xs"` under small text; `action` a short link after the words. It is not read out unless `announce` says so: `"alert"` for what just went wrong, `"polite"` for a result. A region's message is a `Notice`, a field's own error the field's `error`. Never colour a `Text` to say something is wrong.
+
+```tsx
+<InlineMessage tone="danger" announce="alert">{action.error}</InlineMessage>
+```
+
 ## Fields (`shared/ui/form`)
 
 Every field is wired to React Hook Form and renders: label above (12px, 600, `dimmed`), `*` when required, description under the input, error under that (in a grid's cells, beside the cell instead: `forms.md`). Inputs are 40px among a form section's fields and in a modal's body, 30px elsewhere (filter bar, lines table), radius 6, input border token (`--mmerp-color-input-border`, see `tokens.md`), focus ring primary. Every field takes `short` (a third of a section row instead of half); `DateField` and `MonthField` show a calendar icon and their format as placeholder (not when `bare` or read-only); `TextField` takes `placeholder` for a "VD:" sample.
@@ -137,6 +145,7 @@ Under the fields, every `@mmerp/ui` input takes `value`, `defaultValue` and `onC
 | `PasswordField` | Password, with show/hide |
 | `CheckboxField` | Yes/no, inside `InputRow` when next to inputs |
 | `DateField`, `MonthField` | A date (DD/MM/YYYY), a month |
+| `RadioField` | One of two to five fixed choices whose meaning has to be read first: each has a `description` under it (how to settle tax withheld in excess, the nature of a contract type). A long, plain or server-fed list is a `SelectField` |
 | `SelectField` | One of a list; search box past 7 options; no check mark, the chosen option is tinted |
 | `MultiSelectField` | Several of a list (e.g. several approvers); like `SelectField` but wired to a `string[]`; `max` caps the selection |
 | `MoneyField` | Integer minor units, thousands separators, right-aligned |

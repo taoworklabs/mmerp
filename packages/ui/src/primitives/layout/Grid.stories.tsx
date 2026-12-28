@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Grid } from './Grid.tsx'
 
 const meta: Meta<typeof Grid> = {
-  title: 'Layout/Grid',
+  title: 'Primitives/Grid',
   component: Grid,
 }
 

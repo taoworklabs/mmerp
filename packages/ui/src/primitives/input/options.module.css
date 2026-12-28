@@ -49,18 +49,18 @@
 .list::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: var(--mmerp-radius-full);
-  background: var(--mmerp-color-gray-4) content-box;
+  background: var(--mmerp-color-scrollbar) content-box;
 }
 
 .list::-webkit-scrollbar-thumb:hover {
-  background-color: var(--mmerp-color-gray-6);
+  background-color: var(--mmerp-color-scrollbar-hovered);
 }
 
 /* Set only where the rules above are unknown: Chrome would drop them for the standard ones. */
 @supports not selector(::-webkit-scrollbar) {
   .list {
     scrollbar-width: thin;
-    scrollbar-color: var(--mmerp-color-gray-4) transparent;
+    scrollbar-color: var(--mmerp-color-scrollbar) transparent;
   }
 }
 
@@ -91,12 +91,12 @@
 }
 
 .option[data-highlighted] {
-  background: var(--mmerp-color-gray-light);
+  background: var(--mmerp-color-background-hovered);
 }
 
 .option[data-selected] {
-  background: var(--mmerp-color-primary-light);
-  color: var(--mmerp-color-primary-light-color);
+  background: var(--mmerp-color-background-selected);
+  color: var(--mmerp-color-text-selected);
 }
 
 .option[data-disabled] {

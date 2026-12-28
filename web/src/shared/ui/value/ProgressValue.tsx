@@ -6,7 +6,7 @@ import { whenPresent } from './Unavailable'
 import classes from './value.module.css'
 
 const looks = {
-  none: { mark: IconCircle, color: 'gray', word: 'shared.progress.none' },
+  none: { mark: IconCircle, color: 'neutral', word: 'shared.progress.none' },
   partial: { mark: IconCircleHalf2, color: 'info', word: 'shared.progress.partial' },
   full: { mark: IconCircleCheckFilled, color: 'success', word: 'shared.progress.full' },
 } as const satisfies Record<Stage, unknown>
@@ -22,7 +22,7 @@ export function ProgressValue({ value, place, what, notApplicable }: { value: Ma
       const { mark: Mark, color, word } = looks[stage]
       return (
         <span className={classes.stage}>
-          <Mark {...icon.text} color={`var(--mmerp-color-${color}-5)`} aria-hidden />
+          <Mark {...icon.text} color={`var(--mmerp-color-icon-${color})`} aria-hidden />
           {t(word)}
         </span>
       )

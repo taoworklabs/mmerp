@@ -1,0 +1,8 @@
+/* Empty regions are dashed, so they read as space waiting for content. */
+.root {
+  border-style: dashed;
+}
+
+.description {
+  max-width: 26rem;
+}

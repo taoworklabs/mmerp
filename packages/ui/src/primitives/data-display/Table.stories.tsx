@@ -6,7 +6,7 @@ import { tableEmployees } from './tableSamples.ts'
 import { ScrollArea } from '../layout/ScrollArea.tsx'
 
 const meta: Meta<typeof Table> = {
-  title: 'Data display/Table',
+  title: 'Text and data/Table',
   component: Table,
 }
 
@@ -219,7 +219,7 @@ export const SelectedRow: Story = {
     const stickyCell = canvas.getByText('Dòng đang chọn').closest('td')!
 
     const probe = document.createElement('div')
-    probe.style.backgroundColor = 'var(--mmerp-color-primary-light)'
+    probe.style.backgroundColor = 'var(--mmerp-color-background-selected)'
     canvasElement.appendChild(probe)
     expect(getComputedStyle(row).backgroundColor).toBe(getComputedStyle(probe).backgroundColor)
     // The sticky cell paints its own background, so it must match the row's tint, not the

@@ -53,18 +53,18 @@ button.cell {
 }
 
 button.cell:hover:not(:disabled) {
-  background: var(--mmerp-color-gray-light);
+  background: var(--mmerp-color-background-hovered);
 }
 
 .cell[aria-current] {
-  background: var(--mmerp-color-primary-light);
-  color: var(--mmerp-color-primary-light-color);
+  background: var(--mmerp-color-background-selected);
+  color: var(--mmerp-color-text-selected);
   font-weight: var(--mmerp-font-weight-semibold);
 }
 
 .cell[aria-selected='true'],
 button.cell[aria-selected='true']:hover {
-  background: var(--mmerp-color-primary-6);
+  background: var(--mmerp-color-background-selected-bold);
   color: var(--mmerp-color-on-fill);
 }
 

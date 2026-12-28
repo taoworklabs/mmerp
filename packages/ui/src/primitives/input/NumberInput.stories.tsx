@@ -4,7 +4,7 @@ import { expect, fn, userEvent, within } from 'storybook/test'
 import { NumberInput, type NumberInputProps } from './NumberInput.tsx'
 
 const meta: Meta<typeof NumberInput> = {
-  title: 'Input/NumberInput',
+  title: 'Forms and inputs/NumberInput',
   component: NumberInput,
   args: { label: 'Số lượng', onChange: fn() },
 }

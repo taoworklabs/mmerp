@@ -1,0 +1,78 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mmerp-space-xxs);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: var(--mmerp-space-xs);
+  min-height: var(--mmerp-control-height-xs);
+  cursor: pointer;
+}
+
+@media (max-width: 63.99em) {
+  .label {
+    min-height: var(--mmerp-touch-target);
+  }
+}
+
+.label[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+[data-read-only] .label {
+  cursor: default;
+}
+
+/* As big as a checkbox, so the two line up in one form. */
+.circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--mmerp-radius-full);
+  border: 1px solid var(--mmerp-color-border-control);
+  background: var(--mmerp-color-elevation-surface);
+  transition:
+    background-color var(--mmerp-motion-duration) ease,
+    border-color var(--mmerp-motion-duration) ease;
+}
+
+.circle[data-checked] {
+  background: var(--mmerp-color-background-selected-bold);
+  border-color: var(--mmerp-color-border-selected);
+}
+
+.circle[data-invalid] {
+  border-color: var(--mmerp-color-error);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--mmerp-radius-full);
+  background: var(--mmerp-color-on-fill);
+}
+
+.text {
+  font-size: var(--mmerp-font-size-sm);
+  color: var(--mmerp-color-text);
+}
+
+/* Under the label's words, past the circle and its gap. */
+.description {
+  margin: 0;
+  padding-left: calc(18px + var(--mmerp-space-xs));
+  font-size: var(--mmerp-font-size-xs);
+  color: var(--mmerp-color-dimmed);
+}

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Paper } from './Paper.tsx'
 
 const meta: Meta<typeof Paper> = {
-  title: 'Layout/Paper',
+  title: 'Primitives/Paper',
   component: Paper,
 }
 

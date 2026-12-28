@@ -1,4 +1,4 @@
-import { Checkbox, Combobox, DateInput, FileInput, MonthPickerInput, MultiSelect, NumberInput, PasswordInput, Select, Textarea, TextInput } from '@mmerp/ui'
+import { Checkbox, Combobox, DateInput, FileInput, MonthPickerInput, MultiSelect, NumberInput, PasswordInput, RadioGroup, Select, Textarea, TextInput } from '@mmerp/ui'
 import { IconCalendar } from '@tabler/icons-react'
 import type { ReactElement, ReactNode } from 'react'
 import { useController, useFormContext, type RegisterOptions } from 'react-hook-form'
@@ -233,6 +233,16 @@ export function SelectField(
       />,
     )
   return place(<Select {...shared} {...clearing} />)
+}
+
+// RadioField asks for one of two to five fixed choices whose meaning has to be read before choosing;
+// the rest is a SelectField. Nothing is chosen for the user where money, tax or access follows from it.
+export function RadioField(props: Omit<Base, 'short' | 'bare'> & { data: readonly (Option & { description?: string })[] }) {
+  const { field, common, place, text } = useField(props)
+  if (text) return place(<ReadValue id={common.id} label={props.label} error={common.error}>{optionLabel([...props.data], field.value)}</ReadValue>)
+  return <div data-full-row="">
+      <RadioGroup {...common} data={props.data} value={field.value ?? null} onChange={field.onChange} />
+    </div>
 }
 
 // optionLabel is what a chosen value reads as; a value missing from the options reads as itself.

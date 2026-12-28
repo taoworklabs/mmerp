@@ -11,7 +11,7 @@
 }
 
 .wrapper:focus-within {
-  border-color: var(--mmerp-color-primary-6);
+  border-color: var(--mmerp-color-border-focused);
 }
 
 .wrapper[data-error] {

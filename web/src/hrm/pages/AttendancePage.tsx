@@ -1,4 +1,4 @@
-import { Button, Group, Stack, Text } from '@mmerp/ui'
+import { Button, Group, InlineMessage, Stack, Text } from '@mmerp/ui'
 import { IconEdit, IconFileImport, IconTrash } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -237,9 +237,9 @@ function DayModal({ attendance: a, onClose }: { attendance: Attendance; onClose:
                 </Button>
               </Group>
               {action.error && (
-                <Text size="sm" tone="danger">
+                <InlineMessage tone="danger" announce="alert">
                   {action.error}
-                </Text>
+                </InlineMessage>
               )}
             </Stack>
           </>

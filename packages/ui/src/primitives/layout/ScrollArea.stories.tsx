@@ -3,7 +3,7 @@ import { expect } from 'storybook/test'
 import { ScrollArea } from './ScrollArea.tsx'
 
 const meta: Meta<typeof ScrollArea> = {
-  title: 'Layout/ScrollArea',
+  title: 'Primitives/ScrollArea',
   component: ScrollArea,
 }
 

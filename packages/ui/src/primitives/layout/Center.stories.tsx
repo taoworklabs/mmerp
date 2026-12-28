@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Center } from './Center.tsx'
 
 const meta: Meta<typeof Center> = {
-  title: 'Layout/Center',
+  title: 'Primitives/Center',
   component: Center,
 }
 

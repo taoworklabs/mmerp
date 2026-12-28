@@ -7,8 +7,20 @@ import { Menu } from './Menu.tsx'
 import { Dialog, type DialogProps } from './Dialog.tsx'
 
 const meta: Meta<typeof Dialog> = {
-  title: 'Overlay/Dialog',
+  title: 'Messaging/Dialog',
   component: Dialog,
+  parameters: {
+    docs: {
+      description: {
+        component: [
+          'Asks for something before the page goes on.',
+          '**Use when** a confirmation or a short form.',
+          '**Avoid** for reading beside the page (Drawer) or a small choice at a control (Popover).',
+          '**Accessibility:** The title says what is asked; focus starts inside and goes back when it closes.',
+        ].join('\n\n'),
+      },
+    },
+  },
   args: { closeLabel: 'Đóng', onOpenChange: fn() },
   // React elements, not values to edit.
   argTypes: { children: { control: false } },

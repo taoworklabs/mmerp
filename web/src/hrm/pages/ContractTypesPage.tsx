@@ -2,12 +2,12 @@ import { Button } from '@mmerp/ui'
 import { IconPlus } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useProductOn } from '@/shared/auth/me'
 import { api, unwrap, type ContractType, type ContractTypeInput } from '@/shared/api/hrm'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
-import { CheckboxField, Form, FormActions, SelectField, TextField } from '@/shared/ui/form'
+import { CheckboxField, Form, FormActions, RadioField, TextField } from '@/shared/ui/form'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
 import { QueryView } from '@/shared/ui/QueryView'
@@ -76,7 +76,6 @@ function ContractTypeModal({ type, onClose }: { type: ContractType | null; onClo
   const { t } = useTranslation()
   const qc = useQueryClient()
   const form = useForm<Values>({ mode: 'onTouched', defaultValues: type ?? { name: '', fixed_term: false, active: true, category: null } })
-  const category = useWatch({ control: form.control, name: 'category' })
   async function save(v: Values) {
     const body = { name: v.name.trim(), fixed_term: v.fixed_term, active: v.active, category: v.category! }
     if (type) await unwrap(api.PUT('/hrm/contract-types/{id}', { params: { path: { id: type.id } }, body }))
@@ -89,12 +88,12 @@ function ContractTypeModal({ type, onClose }: { type: ContractType | null; onClo
     <FormModal open title={t(type ? 'hrm.contract_type.edit' : 'hrm.contract_type.create')} onOpenChange={onClose}>
       <Form form={form} onSubmit={save} errorFields={{ contract_type_taken: 'name' }}>
         <TextField name="name" label={t('hrm.contract_type.name')} required maxLength={100} />
-        <SelectField
+        <RadioField
           name="category"
           label={t('hrm.contract_type.category')}
-          description={t(category ? `hrm.contract_type.category_hint.${category}` : 'hrm.contract_type.category_hint')}
+          description={t('hrm.contract_type.category_hint')}
           required
-          data={categories.map((c) => ({ value: c, label: t(`hrm.contract_type.category.${c}`) }))}
+          data={categories.map((c) => ({ value: c, label: t(`hrm.contract_type.category.${c}`), description: t(`hrm.contract_type.category_hint.${c}`) }))}
         />
         <CheckboxField name="fixed_term" label={t('hrm.contract_type.fixed_term')} description={t('hrm.contract_type.fixed_term_hint')} />
         <CheckboxField name="active" label={t('hrm.contract_type.active')} description={t('hrm.contract_type.active_hint')} />

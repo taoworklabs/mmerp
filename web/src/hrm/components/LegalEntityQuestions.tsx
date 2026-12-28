@@ -1,4 +1,4 @@
-import { Button, Stack, Text } from '@mmerp/ui'
+import { Button, InlineMessage, Stack, Text } from '@mmerp/ui'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -83,9 +83,9 @@ function QuestionSection({ question: q, edit }: { question: LegalEntityQuestion;
             )}
             {a.outdated && <Text size="sm">{t('hrm.question.outdated_hint')}</Text>}
             {a.unserved_from && (
-              <Text size="sm" tone="danger">
+              <InlineMessage tone="danger">
                 {text.unserved(a)}
-              </Text>
+              </InlineMessage>
             )}
           </Stack>
         )

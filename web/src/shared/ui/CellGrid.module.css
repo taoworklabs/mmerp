@@ -79,12 +79,12 @@
 }
 
 .cell:focus {
-  outline: 2px solid var(--mmerp-color-primary-6);
+  outline: 2px solid var(--mmerp-color-border-focused);
   outline-offset: -2px;
 }
 
 .cell[aria-invalid='true'] {
-  background: var(--mmerp-color-danger-0);
+  background: var(--mmerp-color-background-danger-subtlest);
   outline: 1px solid var(--mmerp-color-error);
   outline-offset: -1px;
 }
@@ -97,5 +97,5 @@
 /* A cell to look at again; the reason is in its tooltip and read out with it. Listed after
    .off, so a day off holding a value shows the warning. */
 .warn {
-  background: var(--mmerp-color-warning-1);
+  background: var(--mmerp-color-background-warning-subtler);
 }

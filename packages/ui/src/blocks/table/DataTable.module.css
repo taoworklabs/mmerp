@@ -138,7 +138,7 @@
 
 .resize:hover,
 .resize:focus-visible {
-  box-shadow: inset -2px 0 0 var(--mmerp-color-primary-6);
+  box-shadow: inset -2px 0 0 var(--mmerp-color-border-focused);
   outline: none;
 }
 
@@ -186,7 +186,7 @@
 }
 
 .cardLink:focus-visible::after {
-  outline: 2px solid var(--mmerp-color-primary-6);
+  outline: 2px solid var(--mmerp-color-border-focused);
   outline-offset: 2px;
 }
 

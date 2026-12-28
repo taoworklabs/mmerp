@@ -1,6 +1,6 @@
 import { tokens, type ColorName } from './tokens.ts'
 
-const rampNames: ColorName[] = ['primary', 'success', 'warning', 'danger', 'info', 'discovery', 'gray']
+const toneRamps: Record<string, ColorName> = { neutral: 'gray', primary: 'primary', info: 'info', success: 'success', warning: 'warning', danger: 'danger', discovery: 'discovery' }
 
 // Every px size becomes rem relative to a 16px root, except touch-target (stays px).
 function rem(px: number): string {
@@ -14,15 +14,12 @@ function kebab(key: string): string {
 
 function colorLines(): string[] {
   const lines: string[] = []
-  for (const name of rampNames) {
-    const ramp = tokens.color.ramp[name]
-    for (let step = 0; step < ramp.length; step++) {
-      lines.push(`--mmerp-color-${name}-${step}: ${ramp[step]!};`)
+  for (const [tone, ramp] of Object.entries(toneRamps)) {
+    for (const [role, at] of Object.entries(tokens.color.toneRole)) {
+      const [property, ...emphasis] = role.split('-')
+      const step = tone === 'neutral' && 'neutral' in at ? at.neutral : at.step
+      lines.push(`--mmerp-color-${[property, tone, ...emphasis].join('-')}: ${tokens.color.ramp[ramp][step]};`)
     }
-    const offset = tokens.color.tint[name]
-    lines.push(`--mmerp-color-${name}-light: ${ramp[offset]!};`)
-    lines.push(`--mmerp-color-${name}-light-hover: ${ramp[offset + 1]!};`)
-    lines.push(`--mmerp-color-${name}-light-color: ${ramp[7]!};`)
   }
   for (const [key, value] of Object.entries(tokens.color.semantic)) {
     lines.push(`--mmerp-color-${key}: ${value};`)
