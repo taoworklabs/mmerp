@@ -72,10 +72,22 @@ type Element struct {
 	From         string            `json:"from"`
 	// Recognition is the date the element goes by: which version of it and of its params applies.
 	Recognition Recognition `json:"recognition,omitempty"`
-	Base        Base        `json:"base"`
+	// Due is which payments the element is owed on; empty goes by its class.
+	Due  Due  `json:"due,omitempty"`
+	Base Base `json:"base"`
 	// Read from the top: the first rule whose conditions all hold applies. The last has none.
 	Who []Rule `json:"who"`
 }
+
+// Due is which payments of a period an element is owed on. A tax is owed on every one, and a
+// contribution once for the period, on its own payroll, unless its country says otherwise.
+type Due string
+
+// EveryPayment: a payment apart from the period's payroll owes the contribution too.
+const EveryPayment Due = "every_payment"
+
+// dueApart tells whether a payment apart from the period's payroll owes the element.
+func (e Element) dueApart() bool { return e.Class != Contribution || e.Due == EveryPayment }
 
 // Recognition is one of the dates of a period; empty is ByPeriod.
 type Recognition string

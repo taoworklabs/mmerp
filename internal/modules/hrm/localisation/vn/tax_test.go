@@ -8,6 +8,7 @@ import (
 
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
+	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
 // paidOn is an ordinary employee of October 2026 with a change to what holds on the pay date.
@@ -59,6 +60,42 @@ func untaxed(name string, amount int64) func(*vn.PayInput) {
 func unused(days, beyond string) func(*vn.PayInput) {
 	return func(x *vn.PayInput) {
 		x.UnusedLeave = &vn.UnusedLeave{Salary: x.InsuredTerms.Salary, StandardDays: 22, Days: dec(days), Beyond: dec(beyond)}
+	}
+}
+
+// A bonus paid beside the month's payroll owes the tax and no insurance, and asks nothing the
+// insurance turns on: not the question of 2027 either.
+func TestPaymentApartOwesTaxAlone(t *testing.T) {
+	b, err := vn.Bundle()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := b.Resolve(vn.Extension, pay.Period{Start: "2027-02-01", End: "2027-02-28", PayDate: "2027-02-05", Apart: true}, "vn.r1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q := p.Questions(); len(q) != 0 {
+		t.Errorf("asks %v", q)
+	}
+	r := p.Resolved()
+	if len(r.Elements) != 1 || r.Elements[0].ID != vn.IncomeTax || len(r.Classifications) != 1 || r.Classifications[0].ID != "vn.tax_class" {
+		t.Errorf("made of %+v and %+v", r.Elements, r.Classifications)
+	}
+	x := paidOn(30_000_000)
+	x.Segments, x.Entries = nil, []vn.Entry{{Component: 7, Name: "Thưởng", Amount: 30_000_000}}
+	x.Registered = &vn.Registered{Personal: vn.Place{Here: true}, Dependents: vn.Place{Here: true}}
+	got, err := vn.Calc(p, platform.RoundLine, []vn.PayInput{x})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range got[0].Items {
+		if slices.Contains([]pay.ItemClass{pay.ContributionBaseItem, pay.ContributionItem, pay.EmployerItem}, i.Class) {
+			t.Errorf("a line of %s, %s", i.Code, i.Class)
+		}
+	}
+	// 30,000,000 − 15,500,000 = 14,500,000: 500,000 and a tenth of 4,500,000.
+	if tax := got[0].Of(vn.IncomeTax, pay.TaxItem); tax != 950_000 || got[0].Net != 29_050_000 {
+		t.Errorf("tax %d, net %d", tax, got[0].Net)
 	}
 }
 

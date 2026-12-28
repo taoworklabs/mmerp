@@ -149,6 +149,9 @@ func (b Bundle) checkElement(e Element, ext Extension, facts map[string]Fact, p 
 	if r := e.Recognition; r != "" && r != ByPeriod && r != ByPayDate {
 		p.add(e.ID, "unknown recognition %q", r)
 	}
+	if e.Due != "" && (e.Due != EveryPayment || e.Class != Contribution) {
+		p.add(e.ID, "due %q: only a contribution says so, and only %s", e.Due, EveryPayment)
+	}
 	if len(e.Names) == 0 || slices.Contains(slices.Collect(maps.Values(e.Names)), "") {
 		p.add(e.ID, "needs a name in every language it lists")
 	}
@@ -296,8 +299,14 @@ func (b Bundle) checkIDs(p *problems) {
 // work can be in: versions that are right one by one may still not fit together.
 func (b Bundle) checkResolved(ext Extension, p *problems) {
 	for _, at := range b.dates() {
-		if _, err := b.Resolve(ext, Period{Start: at.day, End: at.day, PayDate: at.day}, at.jurisdiction); err != nil {
+		day := Period{Start: at.day, End: at.day, PayDate: at.day}
+		if _, err := b.Resolve(ext, day, at.jurisdiction); err != nil {
 			p.add(at.jurisdiction+" on "+at.day, "%v", err)
+			continue
+		}
+		day.Apart = true
+		if _, err := b.Resolve(ext, day, at.jurisdiction); err != nil {
+			p.add(at.jurisdiction+" on "+at.day+", apart from the payroll", "%v", err)
 		}
 	}
 }

@@ -12,11 +12,12 @@ WHERE legal_entity_id = @legal_entity_id AND posted_payroll_id IS NOT NULL
 ORDER BY period_start;
 
 -- name: ClosedPeriodsPaid :many
--- Closed periods of the legal entity paid in [@from_date, @to_date]; a null @to_date is open-ended.
-SELECT pp.period_start, pp.period_end FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id
-WHERE pp.legal_entity_id = @legal_entity_id
+-- Periods of the legal entity's closed payrolls paid in [@from_date, @to_date]; a null @to_date is
+-- open-ended.
+SELECT DISTINCT p.period_start, p.period_end FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+WHERE d.legal_entity_id = @legal_entity_id AND d.status = 'posted'
   AND p.pay_date >= @from_date::date AND (sqlc.narg(to_date)::date IS NULL OR p.pay_date <= sqlc.narg(to_date))
-ORDER BY pp.period_start;
+ORDER BY p.period_start;
 
 -- name: ClosedPayrollsPaying :many
 -- The closed payrolls of the legal entity paid from a day on with a line of the person an employee
@@ -27,9 +28,9 @@ WITH RECURSIVE own (id, previous_id) AS (
     SELECT e.id, e.previous_id FROM own o JOIN hrm.employees e ON e.id = o.previous_id
 )
 SELECT p.id, d.number, p.period_start, p.period_end, p.pay_date, p.policy, l.employee_id AS paid_id, l.data
-FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN record.documents d ON d.id = p.id
+FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
   JOIN hrm.payroll_lines l ON l.payroll_id = p.id JOIN own ON own.id = l.employee_id
-WHERE pp.legal_entity_id = @legal_entity_id AND p.pay_date >= @from_date::date
+WHERE d.legal_entity_id = @legal_entity_id AND d.status = 'posted' AND p.pay_date >= @from_date::date
 ORDER BY p.pay_date, p.id, l.employee_id;
 
 -- name: PayrollPolicies :many
@@ -284,10 +285,10 @@ WITH RECURSIVE own (person, id, depth) AS (
 SELECT person::bigint AS person, id::bigint AS profile FROM own ORDER BY person, depth;
 
 -- name: AddsUpFrom :one
--- Whether a closed payroll of the legal entity added payments up in a window that ends on or after
--- a day.
-SELECT EXISTS (SELECT 1 FROM hrm.payroll_periods pp JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id
-               WHERE pp.legal_entity_id = @legal_entity_id AND p.adds_up_to >= @from_date::date);
+-- Whether another closed payroll of the legal entity added payments up in a window that ends on or
+-- after a day.
+SELECT EXISTS (SELECT 1 FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+               WHERE d.legal_entity_id = @legal_entity_id AND d.status = 'posted' AND p.id <> @payroll_id AND p.adds_up_to >= @from_date::date);
 
 -- name: PaymentsBetween :many
 -- Payrolls paid, or of a period that ends, in [@from_date, @to_date], or that added up in a window
@@ -310,8 +311,8 @@ SELECT payroll_id, employee_id, data FROM hrm.payroll_lines WHERE payroll_id = A
 
 -- name: AddedUpBy :many
 -- The closed payrolls computed on top of one.
-SELECT d.number FROM hrm.payroll_sources s JOIN hrm.payroll_periods pp ON pp.posted_payroll_id = s.payroll_id JOIN record.documents d ON d.id = s.payroll_id
-WHERE s.doc_type = 'hrm.payroll' AND s.doc_id = $1 ORDER BY d.number;
+SELECT d.number FROM hrm.payroll_sources s JOIN record.documents d ON d.id = s.payroll_id
+WHERE s.doc_type = 'hrm.payroll' AND s.doc_id = $1 AND d.status = 'posted' ORDER BY d.number;
 
 -- name: OverWithheldChoices :many
 SELECT employee_id, element, data FROM hrm.payroll_over_withheld WHERE payroll_id = $1;

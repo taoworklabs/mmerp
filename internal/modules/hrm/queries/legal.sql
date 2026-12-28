@@ -40,7 +40,8 @@ SELECT b.id, b.digest, b.content FROM hrm.policy_reviews r JOIN hrm.policy_bundl
 WHERE r.decision = 'approved' ORDER BY r.id DESC LIMIT 1;
 
 -- name: AnyPostedPayroll :one
-SELECT EXISTS (SELECT 1 FROM hrm.payroll_periods WHERE posted_payroll_id IS NOT NULL);
+-- One being closed counts itself; by then its computing has put a bundle in force, so nobody asks.
+SELECT EXISTS (SELECT 1 FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id WHERE d.status = 'posted');
 
 -- name: PolicyDeferral :one
 -- The latest deferral of a bundle, by its digest.
