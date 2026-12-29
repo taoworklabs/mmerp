@@ -69,7 +69,7 @@ Every choice below must satisfy these three constraints:
 
 | Area | Uses | Notes |
 | --- | --- | --- |
-| Backend tests | Go's `testing` + real Postgres | Each test gets a database created from a migrated template (`CREATE DATABASE … TEMPLATE`). Never mock the database |
+| Backend tests | Go's `testing` + real Postgres | Each test gets a database created from a migrated template (`CREATE DATABASE … TEMPLATE`). Never mock the database. Tests in `modules/hrm`, the largest package, call `t.Parallel()` first |
 | Contract tests | `recordtest` | Mandatory for every document type ([documents.md](./documents.md#guarantees)) |
 | Backend lint | golangci-lint + `depguard` + `forbidigo` | Layering and isolation rules ([backend.md](./backend.md#isolation)) |
 | Frontend lint | [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) + ESLint (`@eslint/js`, `typescript-eslint`, `eslint-plugin-i18next`, `globals` for browser and Node globals; `style` banned with the built-in `no-restricted-syntax`) + TypeScript strict | dependency-cruiser checks area boundaries on the resolved dependency graph: it catches relative paths, aliases, re-exports and dynamic imports. Both configurations are verified by `web/lint-fixtures` ([frontend.md](./frontend.md#isolation)) |
