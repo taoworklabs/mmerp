@@ -73,7 +73,7 @@ Use a fresh context for every checkpoint review, and for the feature review when
 
 A fresh database runs migrations in file name order; an existing one runs only those it lacks, so the order can differ, and CI tries only the first case.
 
-- Before the PR, and after every merge of `main`, this branch's migrations sort after all of `main`'s. `make migration` uses the current time, which can sort before a file already on `main`.
+- Before the PR, and after every merge of `main`, this branch's migrations sort after all of `main`'s. `make lint` checks it against the `main` you last fetched, and `make migration` names a file after the newest one in the branch.
 - Rename or edit a migration only while it is not on `main` and has run on no database that must be kept: a database that ran the old name refuses to start (`schema_newer_than_binary`). Recreating a dev database deletes its data, so ask first. For a database that must be kept, stop and ask; never edit `schema_migrations`.
 - A migration that converts existing data has an upgrade test: `main`'s schema with old rows, then the migration, then a check of the result.
 
@@ -90,7 +90,7 @@ A fresh database runs migrations in file name order; an existing one runs only t
 Report it only when all of this holds for the latest commit of the PR:
 
 - `check` and `image` pass on a `pull_request` run, and the branch contains the latest `main`.
-- Every workflow the diff should trigger is there and passed. `UI kit` runs when `packages/ui/**` or its workflow changes. It is not a required check, so GitHub does not stop a merge without it, and `CI` does not run its tests.
+- Every workflow the diff should trigger is there and passed.
 - Review findings are resolved, and the evidence is still valid.
 
 When a required check stays pending: resolve a merge conflict and push; after the base branch changed to `main`, close and reopen the PR; after a commit with a skip directive such as `[skip ci]`, push one without it. Never bypass the ruleset.
