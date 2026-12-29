@@ -241,5 +241,18 @@
   "hrm.import.header.attendance_code": "Mã chấm công",
   "hrm.import.header.punch_time": "Thời điểm",
   "hrm.import.unknown_attendance_code": "Không có nhân viên nào có mã chấm công {code}",
+  "hrm.import.header.component": "Khoản chi trả",
+  "hrm.import.header.amount": "Số tiền",
+  "hrm.import.header.note": "Ghi chú",
+  "hrm.import.sheet.payroll_entries": "{number} khoản khác",
+  "hrm.import.employee_not_in_entity": "Không có nhân viên mã {code} trong pháp nhân của bảng lương",
+  "hrm.import.component_required": "Thiếu tên khoản chi trả",
+  "hrm.import.unknown_component": "Không có khoản \"{value}\"; thêm vào danh mục khoản chi trả trước",
+  "hrm.import.component_inactive": "Khoản \"{value}\" đã ngừng dùng",
+  "hrm.import.invalid_amount": "Số tiền của nhân viên {code} không hợp lệ; nhập số nguyên lớn hơn 0, không gõ dấu phân cách",
+  "hrm.import.entry_twice": "Nhân viên {code} có khoản \"{value}\" ở nhiều dòng; gộp thành một",
+  "hrm.payroll.kind": "Loại bảng lương",
+  "hrm.payroll.kind.monthly": "Bảng lương tháng",
+  "hrm.payroll.kind.separate": "Đợt trả riêng",
   "hrm.import.invalid_punch_time": "Thời điểm \"{value}\" không hợp lệ"
 }

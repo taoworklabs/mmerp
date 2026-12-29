@@ -46,14 +46,14 @@ A closed payroll can be **explained** for as long as it exists. Computing it aga
 
 ## Order of work
 
-Done: the engine, Vietnam's bundle, items, approval by two people, the pay date (N1), who joins which insurance and on what base (N2), and tax by class with the payments of a month added up (N3, bundle `2026-12.8`).
+Done: the engine, Vietnam's bundle, items, approval by two people, the pay date (N1), who joins which insurance and on what base (N2), and tax by class with the payments of a month added up (N3, bundle `2026-12.8`), and several payments of one period (N8): bonuses on the monthly payroll or on a payroll of their own, entered by hand or from Excel.
 
 | | What | Needs |
 | --- | --- | --- |
 | N3 | A bundle that settles what `2026-12.8` leaves open. Not to be released to companies before K11 and K23 are answered | An accountant's answers, [below](#open-questions) |
-| N8 | Several payments of one period: pay outside the regular run, bonuses. Done: bonuses on the monthly payroll, a locked period told apart from a closed payroll, elements that know a payment apart from the period's own payroll, payrolls of their own for bonuses. Left: entries from Excel, a payroll's kind as a condition of its approval | |
+| N8 | Pay someone who leaves before the month's payroll closes. Needs a design of its own: their pay would close while the period is open | |
 | N4 | Several jobs of one person: a `Person` above the profiles, which contract is insured, pay in lieu of insurance | |
-| N10 | Opening balances of payroll, for a company that starts within a year: income, tax and contributions so far, each earlier payment, what is still owed. Not a payroll: it locks no period and writes no business lines, since the ledger's own opening balance has them | N8 |
+| N10 | Opening balances of payroll, for a company that starts within a year: income, tax and contributions so far, each earlier payment, what is still owed. Not a payroll: it locks no period and writes no business lines, since the ledger's own opening balance has them | |
 | N11 | A payroll calendar as the source of periods and pay dates | |
 | N5 | Pay components as elements, and amounts entered per period | |
 | N6 | The element's ID in the ledger, [below](#accounting) | N5 |

@@ -1,6 +1,6 @@
 import { Anchor, Button, Loader, Stack } from '@mmerp/ui'
 import { IconCalculator, IconCalendarEvent, IconPrinter } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api, unwrap, type Payroll, type PayrollLine } from '@/shared/api/hrm'
@@ -9,7 +9,6 @@ import { errorText, formatDate, formatDateTime, formatMonth, formatNumber, today
 import { ExportButton, finished, jobError, useJobStatus } from '@/shared/jobs'
 import { useCan, useMe } from '@/shared/auth/me'
 import { Notice } from '@/shared/ui/Notice'
-import { useUnsaved } from '@/shared/ui/form'
 import { FormModal } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
 import { icon } from '@/shared/ui/theme'
@@ -24,6 +23,7 @@ import { ModalFooter } from '@/shared/ui/ModalFooter'
 import { PayrollTable } from '../components/PayrollTable'
 import type { Facts } from '@/shared/detail'
 import { usePayroll } from '../hooks/usePayroll'
+import { useSavedFirst } from '../hooks/useSavedFirst'
 import { payrollDocType } from '../keys'
 import { policyName } from '../policy'
 import { employee, employeeOf } from '../values'
@@ -122,25 +122,6 @@ export function PayrollPage() {
       )}
     </DocumentScreen>
   )
-}
-
-// useSavedFirst refuses what reloads the payroll over unsaved edits; the message goes once they
-// are saved or dropped.
-function useSavedFirst(onError: (e: string | null) => void) {
-  const { t } = useTranslation()
-  const unsaved = useUnsaved()
-  const [refused, setRefused] = useState(false)
-  useEffect(() => {
-    if (!refused || unsaved) return
-    setRefused(false)
-    onError(null)
-  }, [refused, unsaved, onError])
-  return () => {
-    if (!unsaved) return true
-    setRefused(true)
-    onError(t('hrm.payroll.save_first'))
-    return false
-  }
 }
 
 function PayDateButton({ payroll, busy, onQueued, onError }: { payroll: Payroll; busy: boolean; onQueued: (job: number) => void; onError: (e: string | null) => void }) {

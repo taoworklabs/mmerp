@@ -121,7 +121,7 @@ func (s *Service) CreatePayroll(ctx context.Context, in NewPayroll) (PayrollJob,
 		return out, err
 	}
 	err = platform.InTx(ctx, func(ctx context.Context) error {
-		d, err := s.d.Record.Create(ctx, payrollType, record.Header{Date: b.date(), OrgUnitID: in.LegalEntityID, RequestID: in.RequestID})
+		d, err := s.d.Record.Create(ctx, payrollType, record.Header{Date: b.date(), OrgUnitID: in.LegalEntityID, RequestID: in.RequestID, Fields: approvalFields(p)})
 		out.ID = d.ID
 		if err != nil || d.Reused {
 			return err
@@ -133,6 +133,23 @@ func (s *Service) CreatePayroll(ctx context.Context, in NewPayroll) (PayrollJob,
 		return err
 	})
 	return out, err
+}
+
+// approvalFields are what an approval rule may ask of a payroll.
+func approvalFields(p store.GetPayrollRow) map[string]string {
+	return map[string]string{"kind": p.Kind}
+}
+
+func (s *Service) payrollKindOptions(ctx context.Context) ([]record.Option, error) {
+	loc, err := s.locale(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []record.Option{}
+	for _, k := range []string{payrollMonthly, payrollSeparate} {
+		out = append(out, record.Option{Value: k, Label: platform.Translate(loc, "hrm.payroll.kind."+k, nil)})
+	}
+	return out, nil
 }
 
 // payOn sets the pay date of a payroll. A monthly one is not paid before its period begins, since
@@ -187,7 +204,7 @@ func (s *Service) queueCompute(ctx context.Context, p store.GetPayrollRow, versi
 			return 0, err
 		}
 		if len(entries) == 0 {
-			h := record.Header{Date: *platform.DatePtr(p.PayDate), OrgUnitID: p.LegalEntityID}
+			h := record.Header{Date: *platform.DatePtr(p.PayDate), OrgUnitID: p.LegalEntityID, Fields: approvalFields(p)}
 			if _, err := s.d.Record.Edit(ctx, record.Ref{Type: payrollType, ID: p.ID}, version, h); err != nil {
 				return 0, err
 			}
@@ -263,7 +280,7 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		for i := range b.Employees {
 			cost += res[i].Cost
 		}
-		if _, err := s.d.Record.Edit(ctx, ref, j.Args.Version, record.Header{Date: b.date(), OrgUnitID: p.LegalEntityID, Amount: &cost}); err != nil {
+		if _, err := s.d.Record.Edit(ctx, ref, j.Args.Version, record.Header{Date: b.date(), OrgUnitID: p.LegalEntityID, Amount: &cost, Fields: approvalFields(p)}); err != nil {
 			return err
 		}
 		if err := store.DeletePayrollLines.Run(ctx, ref.ID); err != nil {

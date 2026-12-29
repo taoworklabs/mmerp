@@ -255,6 +255,7 @@
   "hrm.error.invalid_network": "“{{network}}” không phải địa chỉ hoặc dải mạng hợp lệ (VD: 192.168.1.0/24).",
   "hrm.error.employee_terminated": "Bạn đã nghỉ việc nên không chấm công được nữa.",
   "hrm.employees.name": "Hồ sơ nhân viên",
+  "hrm.payroll_entries.name": "Thưởng, khoản khác",
   "hrm.punch.name": "Lượt chấm công",
   "hrm.report.d02lt.name": "Danh sách tham gia, điều chỉnh BHXH, BHYT, BHTN",
   "hrm.report.pit_05kk.name": "Tờ khai khấu trừ thuế TNCN theo quý",

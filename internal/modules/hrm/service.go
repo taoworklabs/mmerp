@@ -136,6 +136,7 @@ func NewService(d Deps) *Service {
 	// and the export show each person's pay.
 	d.Record.Register(record.Type{
 		Code: payrollType, Product: "hrm", Kind: record.Document, NumberPrefix: "BL",
+		Fields: []record.Field{{Key: "kind", Kind: record.Choice, Label: "hrm.payroll.kind", Options: s.payrollKindOptions}},
 		Perms:  record.Perms{View: PermPayrollView, Edit: PermPayrollEdit},
 		Refine: s.payrollRefine, OnTransition: s.payrollTransition, BeforeSubmit: s.payrollBeforeSubmit,
 		OnDelete: deletePayroll,
