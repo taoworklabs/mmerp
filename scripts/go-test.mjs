@@ -24,7 +24,11 @@ for await (const line of createInterface({ input: child.stdout })) {
     continue
   }
   if (e.Output !== undefined) {
-    if (!e.Test) process.stdout.write(e.Output)
+    if (!e.Test) {
+      process.stdout.write(e.Output)
+      // To look for a subtest go runs its parent, which passes even when no subtest matches.
+      if (e.Output.includes('[no tests to run]')) for (const key of [...results.keys()]) if (key.startsWith(`${e.Package} `)) results.delete(key)
+    }
     else if (output.has(id(e))) output.get(id(e)).push(e.Output)
     else output.set(id(e), [e.Output])
   }
@@ -49,8 +53,9 @@ const count = { pass: 0, fail: 0, skip: 0 }
 for (const [key, result] of results) if (!parents.has(key)) count[result]++
 console.log(`go-test: ${count.pass} passed, ${count.fail} failed, ${count.skip} skipped`)
 
-if (code !== 0) process.exit(code || 1)
-if (count.pass === 0) {
+// exitCode, not exit(): exit() drops output still waiting in a pipe.
+if (code !== 0) process.exitCode = code || 1
+else if (count.pass === 0) {
   console.error(`go-test: no test passed for "${args.join(' ')}"; ${count.skip ? 'every match was skipped' : 'nothing matched'}`)
-  process.exit(1)
+  process.exitCode = 1
 }

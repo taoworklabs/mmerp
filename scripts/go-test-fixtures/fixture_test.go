@@ -11,6 +11,14 @@ func TestPass(t *testing.T) {
 
 func TestFail(t *testing.T) { t.Fatal("planted failure") }
 
+// More than a pipe holds, so a runner that exits early loses the end.
+func TestLongOutput(t *testing.T) {
+	for range 200_000 {
+		t.Log("a line of planted output")
+	}
+	t.Fail()
+}
+
 func TestSkip(t *testing.T) { t.Skip("planted skip") }
 
 func TestSubtestsSkip(t *testing.T) {
