@@ -37,14 +37,15 @@ A single module `internal/modules/hrm`, schema `hrm`, belonging to the `hrm` pro
 | `hrm.leave_requests` | Leave requests |
 | `hrm.leave_balances` | Leave balances per employee and year |
 | `hrm.overtime_requests` | Overtime requests |
-| `hrm.timesheets`, `hrm.timesheet_lines` | Timesheets per pay period and org unit |
+| `hrm.timesheets`, `hrm.timesheet_lines` | Timesheets per pay period and org unit, or of one employee who leaves (`employee_id`, [Leaving payments](#leaving-payments)) |
 | `hrm.shift_types` | Kinds of shift, tenant-wide; `hrm.employees.shift_type_id` is an employee's default shift and `attendance_code` their ID on the time clock |
 | `hrm.shift_days` | One employee's shift on one date, overriding the default; null is no shift |
 | `hrm.punches` | Clock-ins and clock-outs: source (`web`, `manual`, `import`), and for `web` the client address and user agent |
 | `hrm.punch_networks` | Per legal entity, the networks web clock-ins must come from; none: anywhere |
 | `hrm.payroll_locks` | One row per legal entity, used only for locking (see [Payroll lock](#payroll-lock)) |
 | `hrm.payroll_periods` | Pay periods per legal entity, with `posted_payroll_id`: the monthly payroll currently in effect for the period |
-| `hrm.payrolls`, `hrm.payroll_lines`, `hrm.payroll_sources` | Payrolls per period and legal entity, with `kind` ([monthly or separate](#separate-payrolls)), `pay_date` (see [Pay date](#pay-date)), `inputs_hash` (see [Input snapshot](#input-snapshot)), `policy`, the rules it was computed with, and `headcount`, how many people it counted and what that made of the legal entity (encrypted); captured inputs; list of source documents with their versions |
+| `hrm.payroll_settlements` | Whose period a closed [leaving payment](#leaving-payments) has paid: one row per employee and period |
+| `hrm.payrolls`, `hrm.payroll_lines`, `hrm.payroll_sources` | Payrolls per period and legal entity, with `kind` ([monthly, separate](#separate-payrolls) or [leaving](#leaving-payments)), `pay_date` (see [Pay date](#pay-date)), `inputs_hash` (see [Input snapshot](#input-snapshot)), `policy`, the rules it was computed with, and `headcount`, how many people it counted and what that made of the legal entity (encrypted); captured inputs; list of source documents with their versions |
 | `hrm.payroll_adjustments` | Back-pay and clawback amounts on a draft payroll; amount and reason encrypted |
 | `hrm.pay_components` | What the company pays beside contract and attendance (bonuses…): taxable or exempt, with the ground |
 | `hrm.payroll_entries` | What an employee gets of a pay component on a payroll; amount and note encrypted |
@@ -97,7 +98,7 @@ Departments and branches are nodes in the `iam` permission-scope tree, with `kin
 | `hrm.overtime_request` | `hours` (number), `day_kind` (list: working day, rest day, public holiday) |
 | `hrm.contract` | `contract_kind` (list) |
 | `hrm.termination` | `reason` (list: the termination reasons) |
-| `hrm.payroll` | `kind` (list: monthly, separate) |
+| `hrm.payroll` | `kind` (list: monthly, separate, leaving) |
 
 `day_kind` is entered by hand but must be the kind the legal entity's work calendar gives the date (a public holiday wins over a weekly day off), checked on save and again when the request goes into force; otherwise `overtime_day_kind_mismatch` names the right kind. Deriving it from the calendar comes later. Overtime requests record day-shift and night-shift hours separately; `hours` is their sum.
 
@@ -160,7 +161,7 @@ This lets tenants configure rules such as "leave over 3 days needs director appr
 
 ## Timekeeping
 
-- Timesheets are per pay period and org unit; each unit has one non-cancelled timesheet per period. A daily grid: each line is the actual days worked (0.5 or 1) by one employee on one day. Leave days come from leave requests, public holidays from the work calendar; the grid shades weekly rest days and public holidays.
+- Timesheets are per pay period and org unit; each unit has one non-cancelled timesheet per period, and someone who leaves may have [one of their own](#leaving-payments). A daily grid: each line is the actual days worked (0.5 or 1) by one employee on one day. Leave days come from leave requests, public holidays from the work calendar; the grid shades weekly rest days and public holidays.
 - The timesheet warns, per cell, of entries the payroll treats differently from what they say, and refuses neither: work on a weekly day off or a holiday (`work_on_day_off`: not paid without an overtime request) and work on a day an approved leave request covers (`work_on_leave_day`: the leave takes the balance, the work earns nothing more). The payroll line carries `work_on_leave_day` too.
 - Data sources are manual entry, Excel import through `dataio`, and **Fill from attendance** (below). Excel import is a job on behalf of the user: it runs with the importing user's permissions and re-checks them when it runs. The imported file replaces all lines of the draft timesheet; Excel export has the same layout, so it doubles as the template to fill in.
 - A time clock is connected through its exported file (see [Shifts and attendance](#shifts-and-attendance)); a direct connection (e.g. a clock pushing over HTTP) waits for API keys and only ever writes punches.
@@ -194,11 +195,11 @@ Shifts and punches are plain data, not documents: payroll never reads them, so t
 ### Which data it takes
 
 - A payroll covers every employee with a `posted` original contract with that legal entity that is in effect during the period and who is employed during the period; plus everyone with an adjustment or an entry on that payroll.
-- A payroll can only be created once every org unit with employees on the list has a `posted` timesheet for that period.
+- A payroll can only be created once every org unit with employees on the list has a `posted` timesheet for that period, and everyone with one of their own has it posted.
 
 ### Separate payrolls
 
-A payroll is monthly (`kind` `monthly`, "Bảng lương tháng") or separate (`separate`, "Đợt trả riêng"). A separate one pays only the [entries](#bonuses-and-other-pay) on it, such as a Tet bonus on a day of its own. What the rest of this document says of a payroll is of both, unless said here.
+A payroll is monthly (`kind` `monthly`, "Bảng lương tháng"), separate (`separate`, "Đợt trả riêng") or a [leaving payment](#leaving-payments). A separate one pays only the [entries](#bonuses-and-other-pay) on it, such as a Tet bonus on a day of its own. What the rest of this document says of a payroll is of each, unless said here.
 
 - It is created with a legal entity and a pay date, at most a year from today. Its period is the calendar month of its pay date and moves with it; the document date is the pay date. Without entries it has nothing to compute and cannot be sent.
 - It pays no attendance, overtime, leave left over or severance, needs no timesheet and takes no [adjustments](#back-pay-and-clawback) (`invalid_payroll_adjustment`). An element owed once for the period, which insurance is, is not owed on it; income tax is, by the pay date, [added up](#payments-that-add-up) with the other payments of the month.
@@ -209,9 +210,24 @@ A payroll is monthly (`kind` `monthly`, "Bảng lương tháng") or separate (`s
 - D02-LT, the headcount and the overview do not see it. The PIT returns do, by its pay date; it never stands for a missing monthly payroll.
 - Its payslip is a "Phiếu chi trả", without attendance.
 
+### Leaving payments
+
+The Labour Code (Article 48.1) wants someone who leaves paid all they are owed within 14 working days, which the monthly payroll of a legal entity often misses. A leaving payment (`kind` `leaving`, "Thanh toán thôi việc") is a payroll of that one person: everything the monthly payroll would pay them for the month of their last day, computed the same way, for the pay date it has. Nobody has to use it: without one, the monthly payroll pays them.
+
+- It starts from the posted termination, which shows the day they are to be paid by (`pay_by`: the 14th working day after the last, on the legal entity's calendar), what their days are on and what pays them. Nothing is refused past that day. The list of terminations filters those not paid yet (`unpaid`), and the overview counts them.
+- **Their timesheet.** Where their unit's is not posted yet, a timesheet of them alone (`employee_id`) is, with its own approval. It starts with the days other timesheets of the month have of them. From then on their unit's leaves them out, and what it still says of them does not count. Only who leaves in the month has one (`timesheet_not_leaving`), and not once the unit's is posted. Theirs is not cancelled or deleted once the unit's was sent without them (`timesheet_unit_sent`), nor the termination cancelled while they have it (`termination_own_timesheet`). After a move within the month, no unit's timesheet with days of theirs may still be open.
+- **Its pay date** is from their last day on. Paid after it, income tax is 10% ([Personal income tax](#personal-income-tax)), so what the law leaves open there holds it up as it does a monthly payroll.
+- It takes entries and adjustments of that person only. One per person and month (`leaving_payment_exists`); none for someone the same legal entity hired again within the month, whose insurance is of both profiles (`leaving_payment_rehired`), nor where the rules do not add up the tax of a month (`leaving_payment_unsupported`).
+- **Closing** it writes `hrm.payroll_settlements` and locks the person's period: their contracts, leave, overtime, transfers, statements, termination and the timesheet it was computed on (`payroll_employee_settled`), while others' stay open. What everyone's pay reads, the work calendar and statutory values that go by the period, is locked for the month too. It is refused once the monthly payroll of the period has closed.
+- **The monthly payroll** leaves them out, names them, and refuses an entry or adjustment for them (`payroll_entry_settled`). A draft computed before is out of date. A month whose last employee was paid this way still closes, with nobody on it.
+- **The ledger** gets it with the monthly payroll of the period, in the totals of their unit: alone, it would tell one person's pay. Until then the books do not have it. So the leaving payment cannot be cancelled once the monthly payroll is closed (`leaving_payment_booked`): that one goes first.
+- **Who may not see pay** reads whose it is and when it pays, no amounts, and the document carries no amount for approval rules. On the monthly payroll they read totals that include those paid this way, as the ledger does: the difference would be their pay. A last day still to come is not told without `hrm.termination.view`. Who is paid approves neither the payment nor their timesheet.
+- **Reports by month worked**, D02-LT and the headcount, read it with the monthly payroll of the period, and come out as if that one had paid them. The tax returns take it by its pay date; it never stands for a missing monthly payroll.
+- The employer's accident insurance rate may turn on how many people the month insures, not known yet when it closes: it takes the last month known. Where the rate turns on earlier months, those have to be known first, as for a monthly payroll. Where the month comes to another rate, the monthly payroll says so; the person is owed the same.
+
 ### Pay date
 
-Every payroll has a pay date (`pay_date`): the day its pay is handed over, entered when it is created and editable while it is a draft (`PUT /hrm/payrolls/{id}/pay-date`, which computes again). It is from the first day of the period to a year after its last (`invalid_pay_date`); a separate payroll has [its own limits](#separate-payrolls). The form suggests the same day and delay as the legal entity's last monthly payroll before it, or the month's last day for the first one.
+Every payroll has a pay date (`pay_date`): the day its pay is handed over, entered when it is created and editable while it is a draft (`PUT /hrm/payrolls/{id}/pay-date`, which computes again). It is from the first day of the period to a year after its last (`invalid_pay_date`); a separate payroll has [its own limits](#separate-payrolls), and a leaving payment starts at the last day. The form suggests the same day and delay as the legal entity's last monthly payroll before it, or the month's last day for the first one.
 
 - **Income tax goes by the pay date**: the deductions and the schedule in force that day, the dependants deducted in that month, and the quarter and year it is reported in.
 - **Everything else goes by the pay period**: workdays, overtime and its tax-free hours, insurance, the minimum wage region, D02-LT, closing the period, and the document date accounting books by.
@@ -291,17 +307,17 @@ So a contract that was used to compute pay for a closed period cannot be cancell
 **Lock per legal entity.** Follows the same pattern as `record.period_locks`, and sits at the fourth step of the common lock order ([documents.md](../docs/documents.md#record-functions)), before any other row HRM locks. Within that step HRM's own order is `hrm.payroll_locks`, then the employee row (contracts and leave requests take it `FOR UPDATE` to serialize one employee's approvals), then leave balances:
 
 - `hrm.payroll_locks (legal_entity_id)`: one row per legal entity, used only for locking. The lock is at legal-entity level, not period level: pay periods are created on demand, and a contract without an end date affects infinitely many periods. If locking per period row, a source transaction that started before the period row existed could not lock it.
-- **Source documents** (in `OnTransition` of contracts, leave requests, overtime requests, timesheets; and when proposing or approving a statutory value; one that goes by the pay date looks for closed payrolls paid in the range instead): take `FOR SHARE` on the legal entity's row, then look in `hrm.payroll_periods` for periods with a non-null `posted_payroll_id` that overlap the affected date range. If any exist, reject with code `payroll_period_closed`, listing those periods.
+- **Source documents** (in `OnTransition` of contracts, leave requests, overtime requests, timesheets; and when proposing or approving a statutory value; one that goes by the pay date looks for closed payrolls paid in the range instead): take `FOR SHARE` on the legal entity's row, then look in `hrm.payroll_periods` for periods with a non-null `posted_payroll_id` that overlap the affected date range, and in `hrm.payroll_settlements` for the employee's own (anyone's, for what everyone's pay reads). If any exist, reject with code `payroll_period_closed`, listing those periods.
 - **Closing a payroll** (`OnTransition` to `posted`): take `FOR UPDATE` on the legal entity's row. `FOR UPDATE` waits for all running source changes of that legal entity and blocks new ones, so the set of sources cannot change until commit. Then, in the same transaction:
   1. For a monthly payroll, create the period row if missing. If the period's `posted_payroll_id` is already non-null, reject with code `payroll_already_posted`.
   2. Recompute the input hash and compare it with `inputs_hash`. Reject if they differ.
-  3. Write the business lines, then, for a monthly payroll, set `posted_payroll_id` to its id.
+  3. Write the business lines, then, for a monthly payroll, set `posted_payroll_id` to its id. A leaving payment writes no business lines and adds its settlement instead.
 - **Cancelling a payroll:** take `FOR UPDATE` on the legal entity's row and, for a monthly payroll, check that the period's `posted_payroll_id` **equals** the id of the payroll being cancelled, then reset it to null.
 - DB constraint: `hrm.payroll_periods` has a unique key `(legal_entity_id, period_start)`, so each legal entity and period has only one row, and therefore only one `posted_payroll_id`.
 - There can be several draft payrolls for the same period (e.g. for trial runs), but only one monthly payroll in effect.
 - Moving a legal entity's lock date has to wait for all running source changes of that legal entity, and vice versa. This is acceptable, because payrolls are closed only a few times a month.
 
-**A locked period and a closed payroll are told apart.** `posted_payroll_id` says which payroll locked the period; whether a payroll is closed is the status of its document. A monthly payroll does both; a [separate one](#separate-payrolls) is closed and locks nothing. Each reader asks the one it means:
+**A locked period and a closed payroll are told apart.** `posted_payroll_id` says which payroll locked the period; whether a payroll is closed is the status of its document. A monthly payroll does both; a [separate one](#separate-payrolls) is closed and locks nothing; a [leaving payment](#leaving-payments) locks the period for one person. Each reader asks the one it means:
 
 - *Is the period locked?* Changes to source documents and to statutory values that go by the period, statements about an employee, the months still open on the overview, and what is reported by month worked: D02-LT, the headcount, December's payroll in the list of tax authorisations.
 - *Was it paid by a closed payroll?* Statutory values that go by the pay date, payments that add up, terminations before the pay date, and what is reported by pay date: the tax returns and who was paid in the year. The returns still refuse while a period has no payroll that locked it.
@@ -509,7 +525,7 @@ An employee eligible for a pension (`pension_eligible`) gets no severance allowa
 - Months counted = months worked − months in unemployment insurance − months already paid (both entered by HR from the social insurance book); years = whole years, a remainder of 1–6 months is ½, 7–11 is 1 (clause 3, Article 8, Decree 145/2020).
 - Average salary = salary + salary allowances of the contract in force at the end of each of the six months before the termination month, averaged over the months with one (clause 5, Article 8, Decree 145/2020).
 - Severance = years × ½ × average; job loss = max(years, 2) × average; rounded once to the dong.
-- The payroll of the termination month pays it: the termination's figures go into the hashed basis (a change marks a draft payroll stale), the six monthly amounts are captured encrypted with the line. Gross and exempt income, never insured; the export and payslip show it. Article 48 (pay within 14 working days) is an operating rule, not enforced.
+- The payroll of the termination month pays it, or before it their [leaving payment](#leaving-payments): the termination's figures go into the hashed basis (a change marks a draft payroll stale), the six monthly amounts are captured encrypted with the line. Gross and exempt income, never insured; the export and payslip show it.
 - The termination previews the allowance; the average and amount need `hrm.salary.view` at the termination's unit and at every contract read, and the read is audited.
 
 ### Still open
@@ -728,7 +744,7 @@ Because salaries are encrypted, SQL cannot sum them. Every aggregation (payroll 
 The `web/src/hrm` area follows the pattern in [frontend.md](../docs/frontend.md). The manifest declares `recordTypes` for leave requests, overtime requests, contracts, timesheets, payrolls, employee transfers and terminations. When a leave request changes, including when it is approved from the `core` approval inbox, `invalidate` refreshes the request detail, the request list and the leave balance.
 
 - The menu is in HR's words and grouped: overview; Nhân sự (employee records, org chart, employment contracts, employee transfers (điều chuyển), terminations (nghỉ việc)); Chấm công & nghỉ phép (timesheets (bảng chấm công), attendance (chấm công), leave requests, overtime requests); Tiền lương (payrolls); Thiết lập (collapsible, folded by default: contract types, pay components, leave types, shifts (with the clock-in networks), work calendar & holidays, statutory policy (quy định & mức đóng), approval rules (quy trình duyệt)). The home tile is "Nhân sự".
-- The overview page is the area's entry page. Its description counts the active employees. "Cần xử lý" lists, each hidden when zero or not permitted: requests waiting for the user's approval (links to the approval inbox), and leave requests, overtime requests and contracts awaiting approval. Under it, the five contracts ending first within 30 days, in `warning` from 7 days left. Beside them: last month's closing (org units without a closed timesheet, legal entities without a closed payroll, "Đã chốt" at zero) and who is on approved leave today. Each part follows the user's permissions and scope.
+- The overview page is the area's entry page. Its description counts the active employees. "Cần xử lý" lists, each hidden when zero or not permitted: requests waiting for the user's approval (links to the approval inbox), leave requests, overtime requests and contracts awaiting approval, and leavers not paid yet. Under it, the five contracts ending first within 30 days, in `warning` from 7 days left. Beside them: last month's closing (org units without a closed timesheet, legal entities without a closed payroll, "Đã chốt" at zero) and who is on approved leave today. Each part follows the user's permissions and scope.
 - The HRM area is for people with an HRM role; anyone else who opens it is sent home. The org chart is open to every signed-in user, inside HRM and in the personal space.
 - Everyone else, direct managers included, uses the personal space (`web/src/hrm/me`, home tile "Cá nhân"): own timekeeping, payslips, leave and overtime requests, profile and org chart. A direct manager also sees "Nhóm của tôi": their reports' leave and overtime requests, past ones included (`GET /hrm/leaves?reports=true`, `GET /hrm/overtimes?reports=true`; shown when the self-service actions say `has_reports`). Their requests, and links to them from notifications and the approval inbox, open in the personal space, where the approver approves.
 - The HRM approval rules screen lives in the HRM area (`/hrm/approval-rules`) and shares components with `core`.

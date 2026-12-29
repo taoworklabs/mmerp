@@ -65,9 +65,28 @@ JOIN hrm.timesheets t ON t.id = l.timesheet_id
 WHERE t.active AND t.period_start = @period_start AND t.id <> @timesheet_id AND l.employee_id = ANY(@employee_ids::bigint[]);
 
 -- name: PostedTimesheetOver :one
--- The posted timesheet of a unit for a period.
+-- Whether a unit's timesheet for a period is posted, and no other still open has days of an employee.
+SELECT (EXISTS (SELECT 1 FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
+                WHERE t.org_unit_id = @org_unit_id AND t.period_start = @period_start AND t.employee_id IS NULL AND d.status = 'posted')
+    AND NOT EXISTS (SELECT 1 FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id JOIN record.documents d ON d.id = t.id
+                    WHERE l.employee_id = @employee_id AND t.period_start = @period_start AND t.active AND d.status <> 'posted'))::bool;
+
+-- name: SentTimesheetOver :many
+-- The timesheets of the period sent or posted without someone because they have one of their own: that of
+-- the unit they end it in.
 SELECT d.number FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-WHERE t.org_unit_id = @org_unit_id AND t.period_start = @period_start AND t.employee_id IS NULL AND d.status = 'posted';
+WHERE t.org_unit_id = @org_unit_id AND t.period_start = @period_start AND t.employee_id IS NULL AND d.status IN ('posted', 'pending_approval');
+
+-- name: OpenTimesheetsWith :many
+-- Units whose timesheet of the period is not posted and has days of an employee without one of their own.
+SELECT DISTINCT t.org_unit_id FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id JOIN record.documents d ON d.id = t.id
+WHERE l.employee_id = @employee_id AND t.period_start = @period_start AND t.active AND t.employee_id IS NULL AND d.status <> 'posted'
+  AND NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start AND o.active);
+
+-- name: OwnTimesheetOf :many
+-- The timesheet an employee has of their own for the month of a day.
+SELECT d.number FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
+WHERE t.employee_id = @employee_id AND t.active AND @on_date::date BETWEEN t.period_start AND t.period_end;
 
 -- name: CopyTimesheetLines :exec
 -- The days other timesheets of the period already have of the person a timesheet is of.

@@ -94,11 +94,23 @@ func TestOwnTimesheet(t *testing.T) {
 		t.Errorf("lists %+v", mine.Items)
 	}
 
-	// Cancelled, it hands them back to the unit's, which has all it had.
-	f.check(f.cancelTimesheet(own))
-	f.recompute(id, "completed")
-	if a := f.line(id, v); a.PaidDays != "2" { // the 20th is after their last day
-		t.Errorf("back on the unit's: %s days", a.PaidDays)
+	// The unit's went on without them: theirs stays, or nobody would see they have no days on it.
+	wantErr(t, f.cancelTimesheet(own), "timesheet_unit_sent")
+	var term int64
+	f.check(f.system.QueryRow(f.admin, `SELECT id FROM hrm.terminations WHERE employee_id = $1`, v).Scan(&term))
+	cancelTermination := func() error {
+		d, err := f.rec.Get(f.admin, terminationRef(term))
+		f.check(err)
+		return errOf(f.rec.Transition(f.pay, terminationRef(term), d.Version, record.Cancelled))
 	}
-	wantErr(t, create(v, "2026-08"), "timesheet_exists") // the unit's is posted and pays them
+	wantErr(t, cancelTermination(), "termination_own_timesheet")
+	f.check(f.cancelTimesheet(unit))
+	f.check(f.cancelTimesheet(own))
+	f.check(cancelTermination())
+	unit = must(t)(f.hrm.CreateTimesheet(f.hr, hrm.NewTimesheet{OrgUnitID: f.a, Month: "2026-08"}))
+	ts, err = f.hrm.Timesheet(f.hr, unit)
+	f.check(err)
+	if codes, _ := onSheet(ts); !slices.Equal(codes, []string{"E", "M", "V", "W"}) {
+		t.Errorf("staying, the unit's has %v", codes)
+	}
 }

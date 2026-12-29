@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -23,6 +24,8 @@ var (
 	ErrLeavingRehired = &platform.Error{Status: http.StatusConflict, Code: "leaving_payment_rehired"}
 	// ErrLeavingExists: they have one that is not cancelled; params: payrolls.
 	ErrLeavingExists = &platform.Error{Status: http.StatusConflict, Code: "leaving_payment_exists"}
+	// ErrEntrySettled: a monthly payroll has something entered for someone a leaving payment paid; params: payrolls.
+	ErrEntrySettled = &platform.Error{Status: http.StatusConflict, Code: "payroll_entry_settled"}
 	// ErrLeavingUnsupported: the rules of the pay date do not add up the tax of a month; params: date.
 	ErrLeavingUnsupported = &platform.Error{Status: http.StatusConflict, Code: "leaving_payment_unsupported"}
 	// ErrSettlementBooked: the monthly payroll of the period has closed on top of it; params: payrolls.
@@ -67,9 +70,13 @@ func (b *payrollBasis) settle(ctx context.Context, p store.GetPayrollRow, on []s
 	}
 	for _, x := range settled {
 		for _, e := range on {
-			if e.ID == x.EmployeeID && x.PayrollID != p.ID {
+			if e.ID != x.EmployeeID || x.PayrollID == p.ID {
+				continue
+			}
+			if b.leaving() {
 				return ofPayrolls(ErrSettled, []string{x.Number})
 			}
+			return ofPayrolls(ErrEntrySettled, []string{x.Number})
 		}
 		if !b.leaving() {
 			b.Settled = append(b.Settled, x.PayrollID)
@@ -149,7 +156,7 @@ func (s *Service) ofLeaving(ctx context.Context, p store.GetPayrollRow, out *Pay
 		}
 		return err
 	}
-	rows, err := store.SettledIn.Run(ctx, store.SettledInParams{LegalEntityID: p.LegalEntityID, PeriodStart: p.PeriodStart})
+	rows, err := store.LeavingPayments.Run(ctx, p.Settled)
 	if err != nil {
 		return err
 	}
@@ -167,7 +174,7 @@ func (s *Service) ofLeaving(ctx context.Context, p store.GetPayrollRow, out *Pay
 			return err
 		}
 		out.Settled = append(out.Settled, SettledEmployee{Employee: PersonRef{ID: x.EmployeeID, Code: x.Code, FullName: x.FullName}, LastDay: *day,
-			PayrollID: x.PayrollID, Number: x.Number, PayDate: *platform.DatePtr(x.PayDate), OtherRate: own != "" && then != "" && own != then})
+			PayrollID: x.ID, Number: x.Number, PayDate: *platform.DatePtr(x.PayDate), OtherRate: own != "" && then != "" && own != then})
 	}
 	return nil
 }
@@ -245,7 +252,12 @@ func (s *Service) leavingPay(ctx context.Context, d record.Doc, r store.GetTermi
 	if sees, err = s.allowed(ctx, PermTimesheetView, at.OrgUnitID); err != nil {
 		return nil, err
 	}
-	ready := len(sheets) > 0 && sheets[0].Status == string(record.Posted)
+	// Their own does; of the units', the one they end the month on, and any that has days of theirs.
+	ready := len(sheets) > 0 && sheets[0].Own && sheets[0].Status == string(record.Posted)
+	if len(sheets) > 0 && !sheets[0].Own {
+		ready = slices.ContainsFunc(sheets, func(x store.TimesheetsOfRow) bool { return x.OrgUnitID == at.OrgUnitID }) &&
+			!slices.ContainsFunc(sheets, func(x store.TimesheetsOfRow) bool { return x.Status != string(record.Posted) })
+	}
 	if len(sheets) > 0 && sees {
 		x := sheets[0]
 		out.Timesheet = &LeavingDocument{ID: x.ID, Number: x.Number, Status: x.Status, Own: x.Own}
@@ -269,4 +281,52 @@ func (s *Service) leavingPay(ctx context.Context, d record.Doc, r store.GetTermi
 		out.AllowedActions = append(out.AllowedActions, "pay")
 	}
 	return out, nil
+}
+
+// linesOf are the lines of the leaving payments a monthly payroll was computed around: the month's cost
+// and its ledger have them, though the payroll does not pay them.
+func (s *Service) linesOf(ctx context.Context, payments []int64) ([]PayrollLine, error) {
+	var out []PayrollLine
+	for _, id := range payments {
+		lines, err := s.payrollLines(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, lines...)
+	}
+	return out, nil
+}
+
+func (b payrollBasis) settledIDs() []int64 {
+	if b.Settled == nil {
+		return []int64{}
+	}
+	return b.Settled
+}
+
+// payrollSubjects is the account a leaving payment pays, which does not approve it.
+func (s *Service) payrollSubjects(ctx context.Context, id int64) ([]int64, error) {
+	p, err := store.GetPayroll.Run(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return accountOf(ctx, p.EmployeeID)
+}
+
+// timesheetSubjects is the same of a timesheet of one person.
+func (s *Service) timesheetSubjects(ctx context.Context, id int64) ([]int64, error) {
+	t, err := store.GetTimesheet.Run(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return accountOf(ctx, t.EmployeeID)
+}
+
+func accountOf(ctx context.Context, employee pgtype.Int8) ([]int64, error) {
+	if !employee.Valid {
+		return nil, nil
+	}
+	e, err := store.GetEmployee.Run(ctx, employee.Int64)
+	// Hired again, their account is on the newer profile.
+	return append(subjectOf(e.UserID), subjectOf(e.FormerUserID)...), err
 }

@@ -10,7 +10,7 @@ import { EmptyState } from '@/shared/ui/states'
 import { amount, dong, valueColumn } from '@/shared/value'
 import { hrmKeys } from '../keys'
 
-type Row = { payroll_id: number; employee_id: number; employer_name: string; kind: 'monthly' | 'separate'; period_start: string; pay_date: string; net: number }
+type Row = { payroll_id: number; employee_id: number; employer_name: string; kind: 'monthly' | 'separate' | 'leaving'; period_start: string; pay_date: string; net: number }
 
 // Someone rehired in the month they left has two payslips on one payroll.
 const href = (r: Row, rows: Row[]) =>
@@ -22,7 +22,7 @@ export function PayslipsPage() {
   const { t } = useTranslation()
   const list = useQuery({ queryKey: hrmKeys.me.payslips(), queryFn: async () => (await unwrap(api.GET('/hrm/me/payslips'))) ?? [] })
   const columns = (rows: Row[]): Column<Row>[] => [
-    { key: 'month', header: t('hrm.me.payslips.month'), role: 'title', render: (r) => (r.kind === 'separate' ? t('hrm.me.payslips.separate', { date: formatDate(r.pay_date) }) : formatMonth(r.period_start.slice(0, 7))) },
+    { key: 'month', header: t('hrm.me.payslips.month'), role: 'title', render: (r) => (r.kind === 'separate' ? t('hrm.me.payslips.separate', { date: formatDate(r.pay_date) }) : `${formatMonth(r.period_start.slice(0, 7))}${r.kind === 'leaving' ? ` · ${t('hrm.me.payslips.leaving')}` : ''}`) },
     ...(new Set(rows.map((r) => r.employer_name)).size > 1 ? [valueColumn(orgUnit.as('reference'), { key: 'employer', header: t('hrm.me.payslips.employer'), role: 'meta', value: (r: Row) => ({ name: r.employer_name }) })] : []),
     valueColumn(amount, { key: 'net', header: t('hrm.me.payslips.net'), role: 'meta', value: (r) => dong(r.net) }),
   ]

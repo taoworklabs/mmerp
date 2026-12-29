@@ -369,7 +369,7 @@ func (q *Queries) EnsurePayrollPeriod(ctx context.Context, arg EnsurePayrollPeri
 }
 
 const getPayroll = `-- name: GetPayroll :one
-SELECT p.id, p.period_start, p.period_end, p.computed_at, p.inputs_hash, p.policy, p.pay_date, p.headcount, p.adds_up_to, p.kind, p.employee_id, d.legal_entity_id, u.name AS legal_entity_name
+SELECT p.id, p.period_start, p.period_end, p.computed_at, p.inputs_hash, p.policy, p.pay_date, p.headcount, p.adds_up_to, p.kind, p.employee_id, p.settled, d.legal_entity_id, u.name AS legal_entity_name
 FROM hrm.payrolls p
 JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id
@@ -388,6 +388,7 @@ type GetPayrollRow struct {
 	AddsUpTo        pgtype.Date
 	Kind            string
 	EmployeeID      pgtype.Int8
+	Settled         []int64
 	LegalEntityID   int64
 	LegalEntityName string
 }
@@ -407,6 +408,7 @@ func (q *Queries) GetPayroll(ctx context.Context, id int64) (GetPayrollRow, erro
 		&i.AddsUpTo,
 		&i.Kind,
 		&i.EmployeeID,
+		&i.Settled,
 		&i.LegalEntityID,
 		&i.LegalEntityName,
 	)
@@ -503,6 +505,55 @@ func (q *Queries) LatestPostedPayroll(ctx context.Context, legalEntityID int64) 
 		&i.PayDate,
 	)
 	return i, err
+}
+
+const leavingPayments = `-- name: LeavingPayments :many
+SELECT p.id, d.number, p.pay_date, p.headcount, e.id AS employee_id, e.code, e.full_name, e.org_unit_id, e.termination_date
+FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id JOIN hrm.employees e ON e.id = p.employee_id
+WHERE p.id = ANY($1::bigint[]) ORDER BY lower(e.code)
+`
+
+type LeavingPaymentsRow struct {
+	ID              int64
+	Number          string
+	PayDate         pgtype.Date
+	Headcount       []byte
+	EmployeeID      int64
+	Code            string
+	FullName        string
+	OrgUnitID       int64
+	TerminationDate pgtype.Date
+}
+
+// Leaving payments and whom they pay.
+func (q *Queries) LeavingPayments(ctx context.Context, ids []int64) ([]LeavingPaymentsRow, error) {
+	rows, err := q.db.Query(ctx, leavingPayments, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LeavingPaymentsRow
+	for rows.Next() {
+		var i LeavingPaymentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.PayDate,
+			&i.Headcount,
+			&i.EmployeeID,
+			&i.Code,
+			&i.FullName,
+			&i.OrgUnitID,
+			&i.TerminationDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const leavingPaymentsOf = `-- name: LeavingPaymentsOf :many
@@ -1846,7 +1897,7 @@ func (q *Queries) SaveOverWithheldChoice(ctx context.Context, arg SaveOverWithhe
 }
 
 const savePayrollResult = `-- name: SavePayrollResult :exec
-UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = $1, policy = $2, headcount = $3, adds_up_to = $4 WHERE id = $5
+UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = $1, policy = $2, headcount = $3, adds_up_to = $4, settled = $5 WHERE id = $6
 `
 
 type SavePayrollResultParams struct {
@@ -1854,6 +1905,7 @@ type SavePayrollResultParams struct {
 	Policy     []byte
 	Headcount  []byte
 	AddsUpTo   pgtype.Date
+	Settled    []int64
 	ID         int64
 }
 
@@ -1863,6 +1915,7 @@ func (q *Queries) SavePayrollResult(ctx context.Context, arg SavePayrollResultPa
 		arg.Policy,
 		arg.Headcount,
 		arg.AddsUpTo,
+		arg.Settled,
 		arg.ID,
 	)
 	return err

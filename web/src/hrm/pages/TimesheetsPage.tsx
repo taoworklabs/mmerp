@@ -20,6 +20,7 @@ import { useListParams } from '@/shared/url/listParams'
 import { valueColumn } from '@/shared/value'
 import { useTimesheetActions } from '../hooks/useTimesheet'
 import { hrmKeys, timesheetDocType } from '../keys'
+import { employee, personOf } from '../values'
 
 const sorts = ['-period', 'period', '-number', 'number'] as const satisfies readonly TimesheetSort[]
 const defaults = { filters: { month: '', org_unit_id: '', status: '' }, sort: '-period', sorts: [...sorts], pageSize: 50 }
@@ -55,6 +56,7 @@ export function TimesheetsPage() {
   const columns: ListColumn<TimesheetListItem>[] = [
     valueColumn(docNumber.as('primary'), { key: 'number', header: t('hrm.timesheet.number'), role: 'title', sortable: true, value: (s) => ({ id: s.id, code: s.number }) }),
     valueColumn(orgUnit.as('reference'), { key: 'org_unit', header: t('hrm.timesheet.org_unit'), role: 'meta', value: (s) => ({ id: s.org_unit_id, name: s.org_unit_name }) }),
+    valueColumn(employee.as('reference'), { key: 'employee', header: t('hrm.timesheet.employee'), role: 'meta', value: (s) => personOf(s.employee) }),
     { key: 'period', header: t('hrm.timesheet.month'), role: 'meta', kind: 'date', sortable: true, render: (s) => formatMonthShort(s.period_start.slice(0, 7)) },
     statusColumn,
   ]

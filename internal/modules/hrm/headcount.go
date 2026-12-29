@@ -357,6 +357,17 @@ func (s *Service) driftCost(ctx context.Context, d monthDrift, entity int64) (*i
 	if err != nil {
 		return nil, err
 	}
+	of, err := store.GetPayroll.Run(ctx, d.id)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range of.Settled {
+		more, err := store.PayrollLines.Run(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, more...)
+	}
 	mode, err := s.d.Setting.RoundingOf(ctx, entity)
 	if err != nil {
 		return nil, err

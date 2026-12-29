@@ -121,15 +121,6 @@ func (s *Service) CreatePayroll(ctx context.Context, in NewPayroll) (PayrollJob,
 	if err := s.require(ctx, PermSalaryView, p.LegalEntityID); err != nil {
 		return out, err
 	}
-	if p.Kind == payrollLeaving {
-		others, err := store.LeavingPaymentsOf.Run(ctx, store.LeavingPaymentsOfParams{EmployeeID: p.EmployeeID, PeriodStart: p.PeriodStart})
-		if err != nil {
-			return out, err
-		}
-		for _, o := range others {
-			return out, ofPayrolls(ErrLeavingExists, []string{o.Number})
-		}
-	}
 	// Fail now rather than in the job when a timesheet or a parameter is missing.
 	b, err := s.readBasis(ctx, p)
 	if err != nil {
@@ -140,6 +131,15 @@ func (s *Service) CreatePayroll(ctx context.Context, in NewPayroll) (PayrollJob,
 		out.ID = d.ID
 		if err != nil || d.Reused {
 			return err
+		}
+		if p.Kind == payrollLeaving {
+			others, err := store.LeavingPaymentsOf.Run(ctx, store.LeavingPaymentsOfParams{EmployeeID: p.EmployeeID, PeriodStart: p.PeriodStart})
+			if err != nil {
+				return err
+			}
+			for _, o := range others {
+				return ofPayrolls(ErrLeavingExists, []string{o.Number})
+			}
 		}
 		if err := store.CreatePayroll.Run(ctx, store.CreatePayrollParams{ID: d.ID, Kind: p.Kind, PeriodStart: p.PeriodStart, PeriodEnd: p.PeriodEnd, PayDate: p.PayDate, EmployeeID: p.EmployeeID}); err != nil || b.separate() {
 			return err
@@ -306,6 +306,13 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		for i := range b.Employees {
 			cost += res[i].Cost
 		}
+		more, err := s.linesOf(ctx, b.Settled)
+		if err != nil {
+			return err
+		}
+		for _, l := range more {
+			cost += l.Cost
+		}
 		amount := &cost
 		if p.Kind == payrollLeaving {
 			amount = nil // the total is one person's pay
@@ -356,7 +363,7 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		if err != nil {
 			return err
 		}
-		if err := store.SavePayrollResult.Run(ctx, store.SavePayrollResultParams{ID: ref.ID, InputsHash: hash, Policy: policy, Headcount: count, AddsUpTo: addsUpTo}); err != nil {
+		if err := store.SavePayrollResult.Run(ctx, store.SavePayrollResultParams{ID: ref.ID, InputsHash: hash, Policy: policy, Headcount: count, AddsUpTo: addsUpTo, Settled: b.settledIDs()}); err != nil {
 			return err
 		}
 		if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_computed", audit.Ref(ref), map[string]any{"employees": len(b.Employees), "sources": len(b.Sources)}); err != nil {
@@ -373,7 +380,7 @@ func (s *Service) sourcesChanged(ctx context.Context, p store.GetPayrollRow) (bo
 		// A timesheet cancelled since, for one, is a changed source; computing again says which.
 		if e, ok := errors.AsType[*platform.Error](err); ok &&
 			slices.Contains([]string{"payroll_timesheets_missing", errLegalParamMissing, errPolicyChangesWithinPeriod, ErrSeparateUnsupported.Code,
-				ErrLeavingUnsupported.Code, ErrNotLeft.Code, ErrLeavingRehired.Code, ErrSettled.Code, "payroll_period_closed"}, e.Code) {
+				ErrLeavingUnsupported.Code, ErrNotLeft.Code, ErrLeavingRehired.Code, ErrEntrySettled.Code, "payroll_period_closed"}, e.Code) {
 			return true, nil
 		}
 		return false, err
@@ -600,19 +607,11 @@ func (s *Service) payrollTransition(ctx context.Context, d record.Doc, from reco
 	if err != nil {
 		return err
 	}
-	if monthly {
-		settled, err := store.SettledIn.Run(ctx, store.SettledInParams{LegalEntityID: le, PeriodStart: p.PeriodStart})
-		if err != nil {
-			return err
-		}
-		for _, x := range settled {
-			more, err := s.payrollLines(ctx, x.PayrollID)
-			if err != nil {
-				return err
-			}
-			lines = append(lines, more...)
-		}
+	more, err := s.linesOf(ctx, p.Settled)
+	if err != nil {
+		return err
 	}
+	lines = append(lines, more...)
 	units, err := store.OrgUnitParents.Run(ctx, pgtype.Int8{Int64: le, Valid: true})
 	if err != nil {
 		return err
@@ -1040,7 +1039,16 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		if out.LegalEntity, err = s.entityStanding(ctx, p, d.Status, why, read, salary, sensitive); err != nil {
 			return err
 		}
-		if out.Totals, err = payrollTotals(ctx, lines); err != nil {
+		booked := lines
+		if !salary {
+			// The ledger has those paid as they left: without them here, the difference is their pay.
+			more, err := s.linesOf(ctx, p.Settled)
+			if err != nil {
+				return err
+			}
+			booked = append(booked, more...)
+		}
+		if out.Totals, err = payrollTotals(ctx, booked); err != nil {
 			return err
 		}
 		names, err := elementNames(p.Policy)
@@ -1057,7 +1065,10 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 			}
 		}
 		if p.Kind == payrollLeaving && !salary {
-			out.Totals = []PayrollTotal{} // one person's
+			out.Totals, out.OpenItems = []PayrollTotal{}, []OpenItem{} // one person's
+		}
+		if !p.ComputedAt.Valid && !salary {
+			out.Totals = []PayrollTotal{} // what is left of another computation
 		}
 		out.Columns = payColumns(withEntryNames(names, read...), loc, amountsOf(out.Totals)...)
 		if !salary {

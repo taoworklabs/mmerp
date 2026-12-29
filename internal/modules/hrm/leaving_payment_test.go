@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/taoworklabs/mmerp/internal/core/approval"
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
 	"github.com/taoworklabs/mmerp/internal/platform"
@@ -52,6 +53,7 @@ func (f *reportFixture) d02(month string) string {
 func TestLeavingPaymentIsTheMonthlyPay(t *testing.T) {
 	type outcome struct{ line, ledger, d02, d02Next, people string }
 	outcomes := map[bool]outcome{}
+	viewed := map[bool]string{}
 	for _, early := range []bool{false, true} {
 		f, staff, gone := left(t)
 		week := workdays("2026-08-03", "2026-08-07")
@@ -79,6 +81,14 @@ func TestLeavingPaymentIsTheMonthlyPay(t *testing.T) {
 		} else {
 			paid = august
 		}
+		// Who sees totals only reads the same month either way, as its ledger has it.
+		v, err := f.hrm.Payroll(f.ctxFor("totals", "payroll_viewer@*"), august)
+		f.check(err)
+		d, err := f.rec.Get(f.admin, payrollRef(august))
+		f.check(err)
+		seen, err := json.Marshal([]any{v.Totals, *d.Amount})
+		f.check(err)
+		viewed[early] = string(seen)
 		f.check(f.send(august))
 		l := f.line(paid, gone)
 		if l.Severance == 0 || l.UnusedLeave == 0 || l.Overtime == 0 || l.IncomeTax == 0 || l.SocialInsurance != 0 {
@@ -100,6 +110,9 @@ func TestLeavingPaymentIsTheMonthlyPay(t *testing.T) {
 		rows, _ := f.exportReport(f.rep, "hrm.report.pit_05kk", quarterParams(f.c, "2026-Q3"))
 		o.d02Next += fmt.Sprint(rows)
 		outcomes[early] = o
+	}
+	if viewed[false] != viewed[true] {
+		t.Errorf("totals tell of who left\n%s\n%s", viewed[false], viewed[true])
 	}
 	if a, b := outcomes[false], outcomes[true]; a != b {
 		t.Errorf("by the monthly payroll\n%+v\nas they left\n%+v", a, b)
@@ -173,7 +186,7 @@ func TestLeavingPaymentLocks(t *testing.T) {
 	raise := must(t)(f.hrm.CreateContract(f.pay, hrm.NewContract{EmployeeID: gone, ParentID: &contract, ContractFields: hrm.ContractFields{StartDate: "2026-08-03",
 		Terms: hrm.ContractTerms{Salary: 50_000_000, Lines: []hrm.ContractLine{}}}}))
 	wantErr(t, errOf(f.rec.Transition(f.pay, record.Ref{Type: "hrm.contract", ID: raise}, 1, record.Posted)), "payroll_employee_settled")
-	wantErr(t, f.payLeavingErr(gone, "2026-08-21"), "leaving_payment_exists")
+	wantErr(t, f.payLeavingErr(gone, "2026-08-21"), "payroll_employee_settled")
 
 	// A bonus of the month's payroll for them would be lost with them.
 	f.timesheet(f.a, "2026-08", attended("2026-08", staff...))
@@ -181,7 +194,7 @@ func TestLeavingPaymentLocks(t *testing.T) {
 	bonus := f.component("Thưởng", "")
 	job, err := f.hrm.SavePayrollEntries(f.pay, august, hrm.PayrollEntries{Version: f.payrollDoc(august).Version, Items: bonuses(bonus, 1_000_000, gone)})
 	f.check(err)
-	f.wantJob(job, "payroll_employee_settled")
+	f.wantJob(job, "payroll_entry_settled")
 	f.enter(august)
 	f.check(f.send(august))
 
@@ -209,6 +222,7 @@ func TestLeavingPaymentRefused(t *testing.T) {
 	_, err := f.hrm.CreatePayroll(f.hr, hrm.NewPayroll{Kind: "leaving", EmployeeID: gone, PayDate: "2026-08-21"})
 	wantErr(t, err, "forbidden")
 	id := f.leavingPay(gone, "2026-08-21")
+	wantErr(t, f.payLeavingErr(gone, "2026-08-24"), "leaving_payment_exists")
 	bonus := f.component("Thưởng", "")
 	_, err = f.hrm.SavePayrollEntries(f.pay, id, hrm.PayrollEntries{Version: f.payrollDoc(id).Version, Items: bonuses(bonus, 1, staff[0])})
 	wantErr(t, err, "invalid_payroll_entry")
@@ -232,7 +246,7 @@ func TestLeavingPaymentHidden(t *testing.T) {
 	id := f.leavingPay(gone, "2026-08-21")
 	v, err := f.hrm.Payroll(f.ctxFor("totals", "payroll_viewer@*"), id)
 	f.check(err)
-	if v.Employee == nil || v.Employee.Code != "G" || len(v.Totals) != 0 || len(v.Columns) != 0 || v.Lines != nil {
+	if v.Employee == nil || v.Employee.Code != "G" || len(v.Totals) != 0 || len(v.Columns) != 0 || len(v.OpenItems) != 0 || v.Lines != nil {
 		raw, _ := json.Marshal(v)
 		t.Errorf("sees %s", raw)
 	}
@@ -345,5 +359,106 @@ func TestLeavingPayBy(t *testing.T) {
 	f.check(f.send(august))
 	if p := pay(f.pay); p.Payroll == nil || p.Payroll.ID != august || p.Payroll.Own || waiting() != "" {
 		t.Errorf("by the month: %+v", p)
+	}
+}
+
+// Who is paid approves neither their payment nor the days it goes by.
+func TestLeavingPaymentNotByThemself(t *testing.T) {
+	f, _, gone := left(t)
+	for _, doc := range []string{"hrm.payroll", "hrm.timesheet"} {
+		f.check(f.appr.SaveRule(f.admin, doc, record.Post, approval.RuleInput{MaxLevels: 1, FallbackProduct: "hrm", FallbackRole: "payroll",
+			Flow: approval.Flow{{Step: &approval.StepDef{Approver: approval.Approver{Kind: "role", Product: "hrm", Role: "payroll"}}}}}))
+	}
+	self := f.ctxFor("g", "payroll@*", "hr@*")
+	f.exec(`UPDATE hrm.employees SET user_id = (SELECT id FROM iam.users WHERE login = 'g') WHERE id = $1`, gone)
+	boss := f.ctxFor("boss", "payroll@*", "hr@*")
+	approve := func(ref record.Ref) {
+		t.Helper()
+		d, err := f.rec.Get(f.admin, ref)
+		f.check(err)
+		if d.Status != "pending_approval" || d.ApprovalTicket == nil {
+			t.Fatalf("%s is %s", ref.Type, d.Status)
+		}
+		if err := f.appr.Approve(self, *d.ApprovalTicket, 1); err == nil {
+			t.Errorf("approved their own %s", ref.Type)
+		}
+		f.check(f.appr.Approve(boss, *d.ApprovalTicket, 1))
+	}
+	approve(record.Ref{Type: "hrm.timesheet", ID: f.ownTimesheet(gone, "2026-08", workdays("2026-08-03", "2026-08-07"))})
+	id := f.leavingPay(gone, "2026-08-21")
+	f.check(f.send(id))
+	approve(payrollRef(id))
+}
+
+// A payroll shows who sees totals only what it was computed as, whatever was paid beside it since: the
+// difference would be one person's pay.
+func TestLeavingPaymentNotByDifference(t *testing.T) {
+	f, staff, gone := left(t)
+	viewer := f.ctxFor("totals", "payroll_viewer@*")
+	seen := func(id int64) string {
+		v, err := f.hrm.Payroll(viewer, id)
+		f.check(err)
+		raw, err := json.Marshal(v.Totals)
+		f.check(err)
+		return string(raw)
+	}
+	days := attended("2026-08", staff...)
+	days[gone] = workdays("2026-08-03", "2026-08-07")
+	f.timesheet(f.a, "2026-08", days)
+	stale, dropped := f.paidOn("2026-08", "2026-08-31"), f.paidOn("2026-08", "2026-08-31")
+	was := seen(stale)
+	f.check(f.send(dropped))
+	f.check(f.cancelPayroll(dropped))
+	id := f.leavingPay(gone, "2026-08-21")
+	f.check(f.send(id))
+	if seen(stale) != was || seen(dropped) != was {
+		t.Errorf("computed before, it moved from\n%s\nto\n%s\nand\n%s", was, seen(stale), seen(dropped))
+	}
+	p, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: "2026-08", PayDate: "2026-08-31"})
+	f.check(err)
+	if got := seen(p.ID); got != "[]" {
+		t.Errorf("not computed, it shows %s", got)
+	}
+	f.wantJob(p.JobID, "completed")
+	after := seen(p.ID)
+	f.check(f.cancelPayroll(id))
+	if got := seen(p.ID); got != after {
+		t.Errorf("with the payment cancelled it moved from\n%s\nto\n%s", after, got)
+	}
+}
+
+// Sent again, the same form returns the payment it made.
+func TestLeavingPaymentRetried(t *testing.T) {
+	f, _, gone := left(t)
+	f.ownTimesheet(gone, "2026-08", workdays("2026-08-03", "2026-08-07"))
+	in := hrm.NewPayroll{RequestID: "0b8e7f7e-5d0c-4f0e-9c55-0d5a6d1b1c11", Kind: "leaving", EmployeeID: gone, PayDate: "2026-08-21"}
+	a, err := f.hrm.CreatePayroll(f.pay, in)
+	f.check(err)
+	b, err := f.hrm.CreatePayroll(f.pay, in)
+	f.check(err)
+	if a.ID != b.ID {
+		t.Errorf("made %d and %d", a.ID, b.ID)
+	}
+}
+
+// After a move within the month, days on the first unit's open timesheet are waited for.
+func TestLeavingPaymentAfterMove(t *testing.T) {
+	f, _ := staffed(t)
+	x := f.hire("X", f.a, "2026-01-05", 22_000_000)
+	first := must(t)(f.hrm.CreateTimesheet(f.hr, hrm.NewTimesheet{OrgUnitID: f.a, Month: "2026-08"}))
+	lines := []hrm.TimesheetLine{}
+	for _, d := range []string{"2026-08-03", "2026-08-04", "2026-08-05"} {
+		lines = append(lines, hrm.TimesheetLine{EmployeeID: x, Date: d, Days: "1"})
+	}
+	f.check(f.hrm.SaveTimesheet(f.hr, first, hrm.TimesheetUpdate{Version: 1, Month: "2026-08", Lines: lines}))
+	f.exec(`INSERT INTO hrm.work_history (employee_id, from_date, org_unit_id) VALUES ($1, '2026-08-06', $2)`, x, f.b)
+	f.exec(`UPDATE hrm.employees SET org_unit_id = $2 WHERE id = $1`, x, f.b)
+	f.terminate(x, "2026-08-07", "employee_resignation", 0)
+	f.timesheet(f.b, "2026-08", map[int64][]string{x: {"2026-08-06", "2026-08-07"}})
+	wantErr(t, f.payLeavingErr(x, "2026-08-21"), "payroll_timesheets_missing")
+	f.ownTimesheet(x, "2026-08", nil) // copies the days of both
+	id := f.leavingPay(x, "2026-08-21")
+	if l := f.line(id, x); l.PaidDays != "5" {
+		t.Errorf("paid %s days", l.PaidDays)
 	}
 }

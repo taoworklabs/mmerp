@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/taoworklabs/mmerp/internal/core/audit"
 	"github.com/taoworklabs/mmerp/internal/core/record"
@@ -374,6 +375,16 @@ func (s *Service) terminationTransition(ctx context.Context, d record.Doc, from 
 	}
 	if legalEntity != d.LegalEntityID {
 		return ErrTerminationLegalEntity
+	}
+	if !posted {
+		// It has their days up to the day they were to leave only, and goes before their unit's.
+		own, err := store.OwnTimesheetOf.Run(ctx, store.OwnTimesheetOfParams{EmployeeID: pgtype.Int8{Int64: e.ID, Valid: true}, OnDate: platform.NullDate(&d.Date)})
+		if err != nil {
+			return err
+		}
+		for _, number := range own {
+			return &platform.Error{Status: ErrOwnTimesheet.Status, Code: ErrOwnTimesheet.Code, Params: map[string]any{"number": number}}
+		}
 	}
 	next := t.PreviousDate
 	if posted {

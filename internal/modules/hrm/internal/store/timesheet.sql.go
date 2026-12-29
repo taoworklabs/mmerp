@@ -196,6 +196,69 @@ func (q *Queries) LinesElsewhere(ctx context.Context, arg LinesElsewhereParams) 
 	return items, nil
 }
 
+const openTimesheetsWith = `-- name: OpenTimesheetsWith :many
+SELECT DISTINCT t.org_unit_id FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id JOIN record.documents d ON d.id = t.id
+WHERE l.employee_id = $1 AND t.period_start = $2 AND t.active AND t.employee_id IS NULL AND d.status <> 'posted'
+  AND NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start AND o.active)
+`
+
+type OpenTimesheetsWithParams struct {
+	EmployeeID  int64
+	PeriodStart pgtype.Date
+}
+
+// Units whose timesheet of the period is not posted and has days of an employee without one of their own.
+func (q *Queries) OpenTimesheetsWith(ctx context.Context, arg OpenTimesheetsWithParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, openTimesheetsWith, arg.EmployeeID, arg.PeriodStart)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var org_unit_id int64
+		if err := rows.Scan(&org_unit_id); err != nil {
+			return nil, err
+		}
+		items = append(items, org_unit_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ownTimesheetOf = `-- name: OwnTimesheetOf :many
+SELECT d.number FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
+WHERE t.employee_id = $1 AND t.active AND $2::date BETWEEN t.period_start AND t.period_end
+`
+
+type OwnTimesheetOfParams struct {
+	EmployeeID pgtype.Int8
+	OnDate     pgtype.Date
+}
+
+// The timesheet an employee has of their own for the month of a day.
+func (q *Queries) OwnTimesheetOf(ctx context.Context, arg OwnTimesheetOfParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, ownTimesheetOf, arg.EmployeeID, arg.OnDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var number string
+		if err := rows.Scan(&number); err != nil {
+			return nil, err
+		}
+		items = append(items, number)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ownTimesheets = `-- name: OwnTimesheets :many
 SELECT t.employee_id::bigint AS employee_id, (d.status = 'posted')::bool AS posted FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
 WHERE t.period_start = $1 AND t.active AND t.employee_id = ANY($2::bigint[])
@@ -233,21 +296,56 @@ func (q *Queries) OwnTimesheets(ctx context.Context, arg OwnTimesheetsParams) ([
 }
 
 const postedTimesheetOver = `-- name: PostedTimesheetOver :one
-SELECT d.number FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-WHERE t.org_unit_id = $1 AND t.period_start = $2 AND t.employee_id IS NULL AND d.status = 'posted'
+SELECT (EXISTS (SELECT 1 FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
+                WHERE t.org_unit_id = $1 AND t.period_start = $2 AND t.employee_id IS NULL AND d.status = 'posted')
+    AND NOT EXISTS (SELECT 1 FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id JOIN record.documents d ON d.id = t.id
+                    WHERE l.employee_id = $3 AND t.period_start = $2 AND t.active AND d.status <> 'posted'))::bool
 `
 
 type PostedTimesheetOverParams struct {
 	OrgUnitID   int64
 	PeriodStart pgtype.Date
+	EmployeeID  int64
 }
 
-// The posted timesheet of a unit for a period.
-func (q *Queries) PostedTimesheetOver(ctx context.Context, arg PostedTimesheetOverParams) (string, error) {
-	row := q.db.QueryRow(ctx, postedTimesheetOver, arg.OrgUnitID, arg.PeriodStart)
-	var number string
-	err := row.Scan(&number)
-	return number, err
+// Whether a unit's timesheet for a period is posted, and no other still open has days of an employee.
+func (q *Queries) PostedTimesheetOver(ctx context.Context, arg PostedTimesheetOverParams) (bool, error) {
+	row := q.db.QueryRow(ctx, postedTimesheetOver, arg.OrgUnitID, arg.PeriodStart, arg.EmployeeID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const sentTimesheetOver = `-- name: SentTimesheetOver :many
+SELECT d.number FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
+WHERE t.org_unit_id = $1 AND t.period_start = $2 AND t.employee_id IS NULL AND d.status IN ('posted', 'pending_approval')
+`
+
+type SentTimesheetOverParams struct {
+	OrgUnitID   int64
+	PeriodStart pgtype.Date
+}
+
+// The timesheets of the period sent or posted without someone because they have one of their own: that of
+// the unit they end it in.
+func (q *Queries) SentTimesheetOver(ctx context.Context, arg SentTimesheetOverParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, sentTimesheetOver, arg.OrgUnitID, arg.PeriodStart)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var number string
+		if err := rows.Scan(&number); err != nil {
+			return nil, err
+		}
+		items = append(items, number)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const timesheetEmployees = `-- name: TimesheetEmployees :many

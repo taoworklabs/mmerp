@@ -209,7 +209,7 @@ func (s *Service) readBasis(ctx context.Context, p store.GetPayrollRow) (payroll
 			Hire: *platform.DatePtr(e.HireDate), Leave: platform.DatePtr(e.TerminationDate)})
 	}
 	if !b.separate() {
-		if err := missingTimesheets(ctx, b.Employees, pgStart); err != nil {
+		if err := missingTimesheets(ctx, b, pgStart); err != nil {
 			return b, err
 		}
 	}
@@ -332,7 +332,8 @@ func (s *Service) readBasis(ctx context.Context, p store.GetPayrollRow) (payroll
 
 // missingTimesheets refuses a payroll while an employee has no posted timesheet: their own, when they
 // have one, or their unit's.
-func missingTimesheets(ctx context.Context, employees []basisEmployee, start pgtype.Date) error {
+func missingTimesheets(ctx context.Context, b payrollBasis, start pgtype.Date) error {
+	employees := b.Employees
 	units, err := store.PostedTimesheetUnits.Run(ctx, start)
 	if err != nil {
 		return err
@@ -354,9 +355,21 @@ func missingTimesheets(ctx context.Context, employees []basisEmployee, start pgt
 	for _, e := range employees {
 		switch posted, has := own[e.ID]; {
 		case has && !posted:
-			list = append(list, map[string]any{"id": e.OrgUnitID, "name": e.Code + " · " + e.Name})
+			// Whose it is would tell who is leaving.
+			missing = append(missing, e.OrgUnitID)
 		case !has && !slices.Contains(units, e.OrgUnitID) && !slices.Contains(missing, e.OrgUnitID):
 			missing = append(missing, e.OrgUnitID)
+		}
+	}
+	if b.leaving() {
+		// After a move, another unit's may still have days of theirs, which the monthly payroll would wait
+		// for with its own people.
+		for _, e := range employees {
+			open, err := store.OpenTimesheetsWith.Run(ctx, store.OpenTimesheetsWithParams{EmployeeID: e.ID, PeriodStart: start})
+			if err != nil {
+				return err
+			}
+			missing = append(missing, open...)
 		}
 	}
 	names, err := store.OrgUnitNames.Run(ctx, missing)

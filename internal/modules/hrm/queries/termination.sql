@@ -29,13 +29,16 @@ ORDER BY d.id LIMIT 1;
 -- data:base
 SELECT t.id, d.number, d.status, d.org_unit_id, d.date, t.employee_id, e.code AS employee_code, e.full_name AS employee_name,
        u.name AS org_unit_name, t.reason, d.legal_entity_id,
-       -- Nothing closed pays their last month yet. One before the first month closed here was paid elsewhere.
+       -- Nothing closed pays their last month yet. One before the first month closed here was paid
+       -- elsewhere, as is everyone where there are no payrolls.
        (d.status = 'posted'
         AND NOT EXISTS (SELECT 1 FROM hrm.payroll_settlements s WHERE s.employee_id = t.employee_id AND d.date BETWEEN s.period_start AND s.period_end)
         AND NOT EXISTS (SELECT 1 FROM hrm.payroll_periods p WHERE p.legal_entity_id = d.legal_entity_id AND p.posted_payroll_id IS NOT NULL
                           AND d.date BETWEEN p.period_start AND p.period_end)
         AND d.date >= coalesce((SELECT min(p.period_start) FROM hrm.payroll_periods p
-                                WHERE p.legal_entity_id = d.legal_entity_id AND p.posted_payroll_id IS NOT NULL), d.date))::bool AS unpaid
+                                WHERE p.legal_entity_id = d.legal_entity_id AND p.posted_payroll_id IS NOT NULL),
+                               (SELECT min(p.period_start) FROM hrm.payrolls p JOIN record.documents x ON x.id = p.id
+                                WHERE x.legal_entity_id = d.legal_entity_id AND x.status <> 'cancelled'), 'infinity'))::bool AS unpaid
 FROM hrm.terminations t
 JOIN record.documents d ON d.id = t.id
 JOIN hrm.employees e ON e.id = t.employee_id
@@ -91,10 +94,12 @@ SELECT p.id, d.number, d.status, p.kind, p.pay_date FROM hrm.payrolls p JOIN rec
 WHERE p.period_start = @period_start AND d.legal_entity_id = @legal_entity_id AND d.status <> 'cancelled'
   AND (p.employee_id = @employee_id OR p.kind = 'monthly' AND d.status = 'posted'
        AND EXISTS (SELECT 1 FROM hrm.payroll_lines l WHERE l.payroll_id = p.id AND l.employee_id = @employee_id))
-ORDER BY p.employee_id NULLS LAST, p.id LIMIT 1;
+ORDER BY d.status = 'posted' DESC, p.id LIMIT 1;
 
 -- name: TimesheetsOf :many
--- The timesheets someone's days of a period are on: their own, or their unit's.
-SELECT t.id, d.number, d.status, (t.employee_id IS NOT NULL)::bool AS own FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-WHERE t.active AND t.period_start = @period_start AND (t.employee_id = @employee_id OR t.employee_id IS NULL AND t.org_unit_id = @org_unit_id)
-ORDER BY own DESC;
+-- The timesheets someone's days of a period are on: their own, or their unit's and others with days of
+-- theirs, those not posted first.
+SELECT t.id, t.org_unit_id, d.number, d.status, (t.employee_id IS NOT NULL)::bool AS own FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
+WHERE t.active AND t.period_start = @period_start AND (t.employee_id = @employee_id OR t.employee_id IS NULL AND (t.org_unit_id = @org_unit_id
+    OR EXISTS (SELECT 1 FROM hrm.timesheet_lines l WHERE l.timesheet_id = t.id AND l.employee_id = @employee_id)))
+ORDER BY own DESC, d.status = 'posted', t.id;

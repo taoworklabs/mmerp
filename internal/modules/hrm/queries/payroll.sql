@@ -25,6 +25,12 @@ SELECT s.employee_id, s.payroll_id, d.number, e.code, e.full_name, e.org_unit_id
 FROM hrm.payroll_settlements s JOIN hrm.payrolls p ON p.id = s.payroll_id JOIN record.documents d ON d.id = p.id JOIN hrm.employees e ON e.id = s.employee_id
 WHERE s.legal_entity_id = @legal_entity_id AND s.period_start = @period_start ORDER BY lower(e.code);
 
+-- name: LeavingPayments :many
+-- Leaving payments and whom they pay.
+SELECT p.id, d.number, p.pay_date, p.headcount, e.id AS employee_id, e.code, e.full_name, e.org_unit_id, e.termination_date
+FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id JOIN hrm.employees e ON e.id = p.employee_id
+WHERE p.id = ANY(@ids::bigint[]) ORDER BY lower(e.code);
+
 -- name: AddSettlement :exec
 INSERT INTO hrm.payroll_settlements (employee_id, period_start, period_end, legal_entity_id, payroll_id)
 VALUES (@employee_id, @period_start, @period_end, @legal_entity_id, @payroll_id);
@@ -126,7 +132,7 @@ JOIN iam.org_units u ON u.id = d.legal_entity_id
 LEFT JOIN hrm.employees e ON e.id = p.employee_id;
 
 -- name: SavePayrollResult :exec
-UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = @inputs_hash, policy = @policy, headcount = @headcount, adds_up_to = @adds_up_to WHERE id = @id;
+UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = @inputs_hash, policy = @policy, headcount = @headcount, adds_up_to = @adds_up_to, settled = @settled WHERE id = @id;
 
 -- name: ClearPayrollComputed :exec
 UPDATE hrm.payrolls SET computed_at = NULL WHERE id = $1;

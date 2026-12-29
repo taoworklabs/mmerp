@@ -19,6 +19,9 @@ CREATE TABLE hrm.payroll_settlements (
 );
 CREATE INDEX payroll_settlements_legal_entity_idx ON hrm.payroll_settlements (legal_entity_id, period_start);
 
+-- The leaving payments a monthly payroll was computed around: whom it counts and books, and does not pay.
+ALTER TABLE hrm.payrolls ADD COLUMN settled bigint[] NOT NULL DEFAULT '{}';
+
 -- A timesheet of one person who leaves, posted before their unit's. The unit's then leaves them out.
 ALTER TABLE hrm.timesheets ADD COLUMN employee_id bigint REFERENCES hrm.employees;
 DROP INDEX hrm.timesheets_org_unit_period_key;

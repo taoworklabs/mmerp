@@ -20,12 +20,15 @@ import { useListParams } from '@/shared/url/listParams'
 import { valueColumn } from '@/shared/value'
 import { usePayrollActions } from '../hooks/usePayroll'
 import { hrmKeys, payrollDocType } from '../keys'
+import { employee, personOf } from '../values'
 import { suggestPayDate } from '../payDate'
 
 const defaults = { filters: { month: '', legal_entity_id: '', status: '', kind: '' }, sort: '', sorts: [], pageSize: 50 }
 
 type Kind = PayrollListItem['kind']
-const kinds: Kind[] = ['monthly', 'separate']
+const kinds: Kind[] = ['monthly', 'separate', 'leaving']
+// A leaving payment starts from the termination, which knows whom it pays.
+const started: Kind[] = ['monthly', 'separate']
 
 export function PayrollsPage() {
   const { t } = useTranslation()
@@ -60,6 +63,7 @@ export function PayrollsPage() {
     valueColumn(docNumber.as('primary'), { key: 'number', header: t('hrm.payroll.number'), role: 'title', value: (p) => ({ id: p.id, code: p.number }) }),
     valueColumn(orgUnit.as('reference'), { key: 'legal_entity', header: t('hrm.payroll.legal_entity'), role: 'meta', value: (p) => ({ id: p.legal_entity_id, name: p.legal_entity_name }) }),
     { key: 'kind', header: t('hrm.payroll.kind'), role: 'meta', render: (p) => t(`hrm.payroll.kind.${p.kind}`) },
+    valueColumn(employee.as('reference'), { key: 'employee', header: t('hrm.payroll.employee'), role: 'hidden', value: (p) => personOf(p.employee) }),
     { key: 'month', header: t('hrm.payroll.month'), role: 'meta', kind: 'date', render: (p) => formatMonthShort(p.period_start.slice(0, 7)) },
     { key: 'pay_date', header: t('hrm.payroll.pay_date'), role: 'meta', kind: 'date', render: (p) => formatDate(p.pay_date) },
     statusColumn,
@@ -151,7 +155,7 @@ function NewPayroll({ onClose }: { onClose: () => void }) {
   return (
     <FormModal open title={t('hrm.payrolls.create')} onOpenChange={onClose}>
       <Form form={form} onSubmit={create} errorFields={{ payroll_timesheets_missing: 'month', invalid_pay_date: 'pay_date', separate_payroll_unsupported: 'pay_date' }}>
-        <RadioField name="kind" label={t('hrm.payroll.kind')} required data={kinds.map((k) => ({ value: k, label: t(`hrm.payroll.kind.${k}`), description: t(`hrm.payroll.kind_hint.${k}`) }))} />
+        <RadioField name="kind" label={t('hrm.payroll.kind')} required data={started.map((k) => ({ value: k, label: t(`hrm.payroll.kind.${k}`), description: t(`hrm.payroll.kind_hint.${k}`) }))} />
         <LegalEntityField name="legal_entity_id" label={t('hrm.payroll.legal_entity')} product="hrm" permission="hrm.payroll.edit" required />
         {!separate && <MonthField name="month" label={t('hrm.payroll.month')} description={t('hrm.payroll.month_hint')} required />}
         <DateField name="pay_date" label={t('hrm.payroll.pay_date')} description={t(separate ? 'hrm.payroll.separate_pay_date_hint' : 'hrm.payroll.pay_date_hint')} required />

@@ -2,11 +2,9 @@ package hrm
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/shopspring/decimal"
 
@@ -36,9 +34,29 @@ func (s *Service) timesheetTransition(ctx context.Context, d record.Doc, from re
 		return err
 	}
 	if d.Status == record.Cancelled {
+		if err := checkOwnNeeded(ctx, t); err != nil {
+			return err
+		}
 		return store.DeactivateTimesheet.Run(ctx, d.ID)
 	}
 	return nil
+}
+
+// checkOwnNeeded refuses to take away someone's own timesheet once their unit's went on without them:
+// nobody would notice that it has no days of theirs.
+func checkOwnNeeded(ctx context.Context, t store.GetTimesheetRow) error {
+	if !t.EmployeeID.Valid {
+		return nil
+	}
+	at, err := store.PlaceOn.Run(ctx, store.PlaceOnParams{EmployeeID: t.EmployeeID.Int64, OnDate: t.PeriodEnd})
+	if err != nil {
+		return err
+	}
+	sent, err := store.SentTimesheetOver.Run(ctx, store.SentTimesheetOverParams{OrgUnitID: at.OrgUnitID, PeriodStart: t.PeriodStart})
+	if err != nil || len(sent) == 0 {
+		return err
+	}
+	return &platform.Error{Status: ErrTimesheetUnitSent.Status, Code: ErrTimesheetUnitSent.Code, Params: map[string]any{"number": sent[0]}}
 }
 
 // checkUnitTimesheet refuses to change a unit's timesheet its period was paid on, for all or for one.
@@ -207,6 +225,10 @@ func (s *Service) ownTimesheetUnit(ctx context.Context, employee int64, start, e
 	if err != nil {
 		return 0, err
 	}
+	// Who keeps timesheets may know who leaves, nobody else.
+	if err := s.require(ctx, PermTimesheetEdit, e.OrgUnitID); err != nil {
+		return 0, err
+	}
 	if !e.TerminationDate.Valid || e.TerminationDate.Time.Before(start.Time) || e.TerminationDate.Time.After(end.Time) {
 		return 0, ErrTimesheetNotLeaving
 	}
@@ -214,11 +236,11 @@ func (s *Service) ownTimesheetUnit(ctx context.Context, employee int64, start, e
 	if err != nil {
 		return 0, err
 	}
-	_, err = store.PostedTimesheetOver.Run(ctx, store.PostedTimesheetOverParams{OrgUnitID: at.OrgUnitID, PeriodStart: start})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return at.OrgUnitID, nil
+	posted, err := store.PostedTimesheetOver.Run(ctx, store.PostedTimesheetOverParams{OrgUnitID: at.OrgUnitID, PeriodStart: start, EmployeeID: employee})
+	if err != nil || posted {
+		return 0, platform.OrErr(err, ErrTimesheetExists)
 	}
-	return 0, platform.OrErr(err, ErrTimesheetExists)
+	return at.OrgUnitID, nil
 }
 
 // refOf is who a row is of alone, null for none.
@@ -363,7 +385,9 @@ func (s *Service) FillTimesheet(ctx context.Context, id int64, version int32) er
 // everyone without one of their own.
 func onTimesheet(ctx context.Context, t store.GetTimesheetRow, unit []store.AttendanceEmployeesRow) ([]store.AttendanceEmployeesRow, error) {
 	if t.EmployeeID.Valid {
-		return slices.DeleteFunc(unit, func(e store.AttendanceEmployeesRow) bool { return e.ID != t.EmployeeID.Int64 }), nil
+		// Wherever they have moved since it was filed.
+		e, err := store.GetEmployee.Run(ctx, t.EmployeeID.Int64)
+		return []store.AttendanceEmployeesRow{{ID: e.ID, Code: e.Code, FullName: e.FullName, HireDate: e.HireDate, TerminationDate: e.TerminationDate}}, err
 	}
 	ids := make([]int64, len(unit))
 	for i, e := range unit {
@@ -376,6 +400,13 @@ func onTimesheet(ctx context.Context, t store.GetTimesheetRow, unit []store.Atte
 }
 
 func deleteTimesheet(ctx context.Context, id int64) error {
+	t, err := store.GetTimesheet.Run(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := checkOwnNeeded(ctx, t); err != nil {
+		return err
+	}
 	return store.DeleteTimesheet.Run(ctx, id)
 }
 

@@ -34,7 +34,7 @@ export function TimesheetPage() {
       docType={timesheetDocType}
       doc={ts}
       list={{ label: t('hrm.timesheets.title'), to: '/hrm/timesheets' }}
-      subtitle={[ts.org_unit_name, formatMonth(ts.period_start.slice(0, 7))]}
+      subtitle={[...(ts.employee ? [`${ts.employee.code} · ${ts.employee.full_name}`] : []), ts.org_unit_name, formatMonth(ts.period_start.slice(0, 7))]}
       extraActions={() => (
         <>
           {can('fill') && (
