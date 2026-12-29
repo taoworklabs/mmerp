@@ -12,7 +12,7 @@ export ENCRYPTION_KEYS ?= 1:bW1lcnAgZGV2IGtleSAtIG5ldmVyIHByb2R1Y3Rpb24=
 # Dev-only first password of the root account, also used by e2e.
 export ROOT_PASSWORD ?= 1234@Abcd
 
-.PHONY: gen lint test e2e dev storybook test-storybook image smoke db reset-db seed migration
+.PHONY: gen lint test test-go test-web typecheck e2e dev storybook test-storybook image smoke db reset-db seed migration
 
 # web links ../packages/ui, whose own dependencies must be installed first.
 web/node_modules: web/package.json web/pnpm-lock.yaml packages/ui/node_modules
@@ -32,6 +32,7 @@ gen: web/node_modules
 lint: web/node_modules
 	$(GOLANGCI) run ./...
 	GOLANGCI='$(GOLANGCI)' scripts/check-go-lint-fixtures.sh
+	node scripts/check-go-test.mjs
 	go vet -tags perf ./internal/modules/hrm/ ./internal/platform/data/...
 	pnpm -C web typecheck
 	pnpm -C web lint
@@ -43,9 +44,18 @@ lint: web/node_modules
 db:
 	@if [ -z "$$TEST_DATABASE_URL" ]; then docker compose up -d --wait postgres; fi
 
-test: db web/node_modules
-	go test ./...
-	pnpm -C web test
+test: test-go test-web
+
+# make test-go pkg=./internal/modules/hrm run=TestX runs only that, and fails when no test passed.
+test-go: db
+	$(if $(value pkg)$(value run),node scripts/go-test.mjs $(if $(value run),-run '$(value run)') $(or $(pkg),./...),go test ./...)
+
+# make test-web file=src/hrm/foo.test.ts runs only the files whose path matches.
+test-web: web/node_modules
+	pnpm -C web test $(file)
+
+typecheck: web/node_modules
+	pnpm -C web typecheck
 
 # Builds the app, serves it on a fresh mmerp_e2e database and runs Playwright;
 # make e2e file=payroll runs only the files whose name matches. CI runs the whole suite.
