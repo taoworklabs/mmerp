@@ -1,14 +1,18 @@
 name: CI
 
 on:
+  pull_request:
+    branches: [main]
   push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# gen, lint, test and e2e run side by side; check is the one status the ruleset requires.
+# The jobs run side by side and check covers them all. The ruleset requires check and image, and
+# takes a skipped job for a passed one: never give image an if.
 jobs:
   gen:
     runs-on: ubuntu-latest
@@ -121,11 +125,11 @@ jobs:
           path: web/test-results/
 
   check:
-    needs: [gen, lint, test, e2e]
+    needs: [gen, lint, test, e2e, image]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ join(needs.*.result, ',') }}" = "success,success,success,success"
+      - run: test "${{ join(needs.*.result, ',') }}" = "success,success,success,success,success"
 
   image:
     runs-on: ubuntu-latest

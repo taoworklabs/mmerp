@@ -1,8 +1,10 @@
 name: UI kit
 on:
   push:
+    branches: [main]
     paths: ['packages/ui/**', '.github/workflows/ui.yml']
   pull_request:
+    branches: [main]
     paths: ['packages/ui/**', '.github/workflows/ui.yml']
   workflow_dispatch:
 concurrency:
