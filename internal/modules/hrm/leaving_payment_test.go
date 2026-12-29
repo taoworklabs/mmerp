@@ -467,7 +467,11 @@ func TestLeavingPaymentAfterMove(t *testing.T) {
 
 // settledTax is the bundle with what the law leaves open of income tax taken as it is computed.
 func settledTax(t *testing.T) pay.Bundle {
-	b := must(t)(vn.Bundle())
+	t.Helper()
+	b, err := vn.Bundle()
+	if err != nil {
+		t.Fatal(err)
+	}
 	b.Elements = slices.Clone(b.Elements)
 	for i := range b.Elements {
 		if b.Elements[i].ID != vn.IncomeTax {

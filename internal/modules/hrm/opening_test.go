@@ -56,8 +56,8 @@ func (f *payrollFixture) importOpening(ctx context.Context, id int64, kind, want
 	return j
 }
 
-// opened puts opening figures in force.
-func (f *payrollFixture) opened(entity int64, first string, pays, people [][]any) int64 {
+// statePays puts opening figures in force.
+func (f *payrollFixture) statePays(entity int64, first string, pays, people [][]any) int64 {
 	f.t.Helper()
 	id := must(f.t)(f.hrm.CreateOpening(f.pay, hrm.NewOpening{LegalEntityID: entity, FirstMonth: first, NothingPaid: len(pays) == 0}))
 	if len(pays) > 0 {
@@ -91,7 +91,7 @@ func TestOpeningAddsUp(t *testing.T) {
 	pay := func(code string, tax int64) []any {
 		return []any{code, "", "09/2026", "Lũy tiến", 30_000_000, 0, 3_150_000, 15_500_000, 0, 0, tax}
 	}
-	id := f.opened(f.c, "2026-09", [][]any{pay("E", 635_000), pay("V", 535_000), pay("W", 5_000_000)}, nil)
+	id := f.statePays(f.c, "2026-09", [][]any{pay("E", 635_000), pay("V", 535_000), pay("W", 5_000_000)}, nil)
 	if !f.payrollDoc(alone).SourcesChanged || f.payrollDoc(alone).OpeningMissing {
 		t.Error("the draft does not see what was paid before")
 	}
@@ -122,7 +122,7 @@ func TestOpeningOvertime(t *testing.T) {
 	t.Parallel()
 	f, staff := staffed(t)
 	f.unopened()
-	f.opened(f.c, "2026-09", nil, [][]any{{"E", "", 30_000_000, 190}})
+	f.statePays(f.c, "2026-09", nil, [][]any{{"E", "", 30_000_000, 190}})
 	for _, d := range []string{"2026-09-07", "2026-09-08", "2026-09-09", "2026-09-10", "2026-09-11"} {
 		o := must(t)(f.hrm.CreateOvertime(f.hr, hrm.NewOvertime{EmployeeID: &f.emp, OvertimeFields: ot(d, "weekday", "4", "0")}))
 		f.post(record.Ref{Type: "hrm.overtime_request", ID: o}, 1)
@@ -213,7 +213,7 @@ func TestOpeningDocument(t *testing.T) {
 		t.Errorf("back again\n%s\nwas\n%s", b, a)
 	}
 
-	// Moved to start in May, March is still before it; in February it is not.
+	// Moved to start in January, March is not before it.
 	update := func(first string, nothing bool) {
 		t.Helper()
 		f.check(f.hrm.UpdateOpening(f.pay, id, hrm.OpeningUpdate{Version: f.openingVersion(id), FirstMonth: first, NothingPaid: nothing}))
@@ -224,7 +224,7 @@ func TestOpeningDocument(t *testing.T) {
 	second := must(t)(f.hrm.CreateOpening(f.pay, hrm.NewOpening{LegalEntityID: f.c, FirstMonth: "2026-09", NothingPaid: true}))
 	f.check(f.moveOpening(id, record.Posted))
 	wantErr(t, f.moveOpening(second, record.Posted), "payroll_opening_exists")
-	f.importOpening(f.pay, id, "pays", "forbidden", good)
+	f.importOpening(f.pay, id, "pays", "document_not_editable", good)
 	_, err = f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: "2026-08", PayDate: "2026-08-31"})
 	wantErr(t, err, "payroll_before_opening")
 
@@ -258,7 +258,7 @@ func TestOpeningReturns(t *testing.T) {
 		}
 		months := []string{"2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"}
 		if !starts {
-			f.opened(f.c, "2026-07", nil, nil)
+			f.statePays(f.c, "2026-07", nil, nil)
 		}
 		var pays, people [][]any
 		for _, m := range months {
@@ -271,12 +271,12 @@ func TestOpeningReturns(t *testing.T) {
 				f.exec(`UPDATE record.documents SET status = 'cancelled' WHERE doc_type = 'hrm.payroll'`)
 				f.exec(`UPDATE hrm.payroll_periods SET posted_payroll_id = NULL`)
 				f.exec(`UPDATE record.documents SET status = 'cancelled' WHERE doc_type = 'hrm.payroll_opening'`)
-				f.opened(f.c, "2026-09", pays, people)
+				f.statePays(f.c, "2026-09", pays, people)
 			}
 			// Paid on the 5th of the next month, but December's.
 			date := map[string]string{"2026-07": "2026-08-05", "2026-08": "2026-09-05", "2026-09": "2026-10-05", "2026-10": "2026-11-05", "2026-11": "2026-12-05", "2026-12": "2026-12-31"}[m]
 			if starts && m == "2026-07" {
-				f.opened(f.c, "2026-07", nil, nil)
+				f.statePays(f.c, "2026-07", nil, nil)
 			}
 			id := f.paidOn(m, date)
 			f.check(f.send(id))
@@ -335,13 +335,12 @@ func TestOpeningFirstQuarter(t *testing.T) {
 	for _, code := range []string{"E", "V", "W"} {
 		rows = append(rows, []any{code, "", "01/2027", "Lũy tiến", 30_000_000, 0, 3_150_000, 15_500_000, 0, 0, 635_000})
 	}
-	f.opened(f.c, "2027-01", rows, nil)
+	f.statePays(f.c, "2027-01", rows, nil)
 	f.timesheet(f.a, "2027-01", attended("2027-01", staff...))
-	f.timesheet(f.a, "2027-02", attended("2027-02", staff...))
-	f.check(f.send(f.paidOn("2027-01", "2027-02-05")))
-	f.check(f.send(f.paidOn("2027-02", "2027-03-05")))
+	// So late that February's belongs to the next quarter.
+	f.check(f.send(f.paidOn("2027-01", "2027-03-31")))
 	got, _ := f.exportReport(f.rep, "hrm.report.pit_05kk", quarterParams(f.c, "2027-Q1"))
-	if v := indicators(t, got); v["[21]"] != "270000000" || v["[35]"] != "5715000" || v["[15]"] != "3" || v["[16]"] != "3" {
+	if v := indicators(t, got); v["[21]"] != "180000000" || v["[35]"] != "3810000" || v["[15]"] != "3" || v["[16]"] != "3" {
 		t.Errorf("first quarter %v", v)
 	}
 	// The year before is still not here.
