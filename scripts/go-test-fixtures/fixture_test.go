@@ -9,6 +9,8 @@ func TestPass(t *testing.T) {
 	t.Run("sub/with slash", func(*testing.T) {})
 }
 
+func TestLeaf(*testing.T) {}
+
 func TestFail(t *testing.T) { t.Fatal("planted failure") }
 
 // More than a pipe holds, so a runner that exits early loses the end.
