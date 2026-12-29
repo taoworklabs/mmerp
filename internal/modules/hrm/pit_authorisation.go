@@ -136,7 +136,7 @@ func (s *Service) pitJudged(ctx context.Context, legalEntity int64, year int, on
 	if !on.Valid {
 		return s.pitPeople(ctx, legalEntity, year, on, rules, nil, nil)
 	}
-	months, err := yearPaid(ctx, legalEntity, year)
+	months, err := s.yearPaid(ctx, legalEntity, year)
 	if err != nil {
 		return nil, err
 	}

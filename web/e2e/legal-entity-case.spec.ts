@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from './test'
-import { created, createUser, employee, ok, runId, signedInApi } from './api'
+import { created, createUser, employee, ok, paidNobodyBefore, runId, signedInApi } from './api'
 import { as } from './helpers'
 
 // One run: Old was paying people before Decree 424/2026 took effect, New was not. Both have a
@@ -19,6 +19,7 @@ const workdays = (month: string, last: number) =>
 // company has one person on 20,000,000; pay computes a month of theirs, and posts one before the decree.
 async function company(name: string, code: string) {
   const c = await created(api.post('/api/org-units', { data: { parent_id: null, kind: 'company', name } }))
+  await paidNobodyBefore(api, c)
   const unit = await created(api.post('/api/org-units', { data: { parent_id: c, kind: 'department', name: `${name} P` } }))
   const emp = await created(api.post('/api/hrm/employees', { data: employee(code, unit, { hire_date: '2027-01-01' }) }))
   const kind = await created(api.post('/api/hrm/contract-types', { data: { name: `Không thời hạn ${name}`, fixed_term: false, active: true, category: 'employment' } }))

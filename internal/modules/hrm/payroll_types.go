@@ -159,6 +159,9 @@ type Payroll struct {
 	// Whom a leaving payment is of; null on other payrolls, and while their last day is still to come
 	// without hrm.termination.view.
 	Employee *PersonRef `json:"employee"`
+	// The legal entity's first payroll here, sent only once someone stated what it paid before it used
+	// mmerp in the year, or that it paid nothing.
+	OpeningMissing bool `json:"opening_missing"`
 	// Who is not on a monthly payroll as they were paid when they left, the same way.
 	Settled []SettledEmployee `json:"settled" nullable:"false"`
 	// edit, delete, submit, withdraw, cancel, compute, adjust, export.

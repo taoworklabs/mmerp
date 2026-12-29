@@ -27,6 +27,9 @@ func (f *jobsFixture) payrollSetup() *client {
 			"terms":{"salary":22000000,"lines":[]}}`, e, kind))
 		f.ok(c, "POST", fmt.Sprintf("/api/documents/hrm.contract/%d/transitions", id), `{"to":"posted","version":1}`, 200)
 	}
+	// Asked before the first payroll closes.
+	opening := f.id(c, "/api/hrm/payroll-openings", fmt.Sprintf(`{"legal_entity_id":%d,"first_month":"2026-01","nothing_paid":true}`, f.legalEntity()))
+	f.ok(c, "POST", fmt.Sprintf("/api/documents/hrm.payroll_opening/%d/transitions", opening), `{"to":"posted","version":1}`, 200)
 	return c
 }
 

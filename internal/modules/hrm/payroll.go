@@ -121,6 +121,9 @@ func (s *Service) CreatePayroll(ctx context.Context, in NewPayroll) (PayrollJob,
 	if err := s.require(ctx, PermSalaryView, p.LegalEntityID); err != nil {
 		return out, err
 	}
+	if err := afterOpening(ctx, p); err != nil {
+		return out, err
+	}
 	// Fail now rather than in the job when a timesheet or a parameter is missing.
 	b, err := s.readBasis(ctx, p)
 	if err != nil {
@@ -401,6 +404,9 @@ func (s *Service) payrollBeforeSubmit(ctx context.Context, d record.Doc) error {
 	if !p.ComputedAt.Valid {
 		return ErrPayrollNotComputed
 	}
+	if err := requireOpening(ctx, p); err != nil {
+		return err
+	}
 	if changed, err := s.sourcesChanged(ctx, p); err != nil || changed {
 		return platform.OrErr(err, ErrPayrollSourceChanged)
 	}
@@ -584,6 +590,9 @@ func (s *Service) payrollTransition(ctx context.Context, d record.Doc, from reco
 	}
 	if changed, err := s.sourcesChanged(ctx, p); err != nil || changed {
 		return platform.OrErr(err, ErrPayrollSourceChanged)
+	}
+	if err := requireOpening(ctx, p); err != nil {
+		return err
 	}
 	// An answer may have changed while it waited for approval.
 	if err := s.requireAnswers(ctx, p); err != nil {
@@ -1008,6 +1017,12 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		}
 		if d.Status == record.Draft || d.Status == record.PendingApproval {
 			if out.OpenQuestions, err = s.openQuestions(ctx, p); err != nil {
+				return err
+			}
+			switch err := requireOpening(ctx, p); {
+			case errors.Is(err, ErrOpeningMissing):
+				out.OpeningMissing = true
+			case err != nil:
 				return err
 			}
 		}

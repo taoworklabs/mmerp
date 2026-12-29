@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from './test'
-import { created, createUser, employee, ok, runId, signedInApi } from './api'
+import { created, createUser, employee, ok, paidNobodyBefore, runId, signedInApi } from './api'
 import { as } from './helpers'
 
 // One run: a company paying three people in December 2026. Long has a contract of a year, Short
@@ -34,6 +34,7 @@ test.beforeAll(async ({ baseURL }) => {
 // paid makes a company that hired people on the first of the month and closed its payroll.
 async function paid(name: string, month: string, last: number, people: [code: string, kind: number, end: string][]) {
   const company = await created(api.post('/api/org-units', { data: { parent_id: null, kind: 'company', name } }))
+  await paidNobodyBefore(api, company)
   const unit = await created(api.post('/api/org-units', { data: { parent_id: company, kind: 'department', name: `Phòng ${name}` } }))
   const days = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`).filter((d) => ![0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay()))
   const lines = []

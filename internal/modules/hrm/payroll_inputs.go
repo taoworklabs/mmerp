@@ -96,6 +96,8 @@ type payrollBasis struct {
 	Entity *entityBasis `json:"entity,omitempty"`
 	// The leaving payments closed for the period, whose people a monthly payroll counts and does not pay.
 	Settled []int64 `json:"settled,omitempty"`
+	// Overtime hours of the year from before the legal entity used mmerp, by employee.
+	OvertimeBefore map[int64]string `json:"overtime_before,omitempty"`
 
 	employer employer
 
@@ -327,6 +329,10 @@ func (s *Service) readBasis(ctx context.Context, p store.GetPayrollRow) (payroll
 		b.Overtime = append(b.Overtime, basisOvertime{EmployeeID: o.EmployeeID, OvertimeDay: vn.OvertimeDay{Date: *platform.DatePtr(o.Date), DayKind: o.DayKind,
 			DayHours: decimal.RequireFromString(o.DayHours), NightHours: decimal.RequireFromString(o.NightHours)}})
 	}
+	if err != nil {
+		return b, err
+	}
+	b.OvertimeBefore, err = overtimeBefore(ctx, legalEntity, start, ids)
 	return b, err
 }
 
@@ -506,6 +512,9 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		}
 		if err := stateOnPayDate(ctx, b.policy, &x, e.PayDay, b.onPayDate[by]); err != nil {
 			return nil, nil, err
+		}
+		if hours, ok := record.ParseNumber(b.OvertimeBefore[e.ID]); ok {
+			x.OvertimeHoursBefore = hours
 		}
 		for _, o := range b.Overtime {
 			if o.EmployeeID != e.ID {

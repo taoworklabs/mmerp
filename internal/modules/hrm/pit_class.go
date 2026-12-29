@@ -85,6 +85,12 @@ func (s *Service) readPITClasses(ctx context.Context, entity int64, months []rep
 		}
 	}
 	for _, m := range months {
+		if m.Class != "" { // as it was stated, and approved
+			for id := range m.Lines {
+				out[lineKey{m.ID, id}] = lineClass{Class: m.Class, Told: true}
+			}
+			continue
+		}
 		told, untold := map[int64]payrollLine{}, []int64{}
 		for id, l := range m.Lines {
 			c := lineClass{Class: vn.Progressive}
@@ -273,7 +279,7 @@ func (s *Service) pitClassBasis(ctx context.Context, entity int64, year int) ([]
 	if err := s.require(ctx, PermSalaryView, entity); err != nil {
 		return nil, nil, nil, err
 	}
-	months, err := yearPaid(ctx, entity, year)
+	months, err := s.yearPaid(ctx, entity, year)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -325,6 +331,9 @@ func (s *Service) PITClasses(ctx context.Context, entity int64, year int) (PITCl
 	if len(out.Lines) > 0 {
 		if err := platform.InTx(ctx, func(ctx context.Context) error {
 			for _, m := range months {
+				if m.Class != "" {
+					continue // audited as it was read
+				}
 				if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_lines_viewed", audit.Ref{Type: payrollType, ID: m.ID}, nil); err != nil {
 					return err
 				}

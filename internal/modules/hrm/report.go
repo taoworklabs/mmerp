@@ -44,6 +44,8 @@ type reportMonth struct {
 	Number string
 	// Paid is its pay date; only the reports by pay date have it.
 	Paid time.Time
+	// Class is that of every line, of months from before mmerp: no payroll is behind them.
+	Class string
 	// Separate is a payroll beside the month's own.
 	Separate bool
 	Lines    map[int64]payrollLine
@@ -76,8 +78,20 @@ func (s *Service) reportBasis(ctx context.Context, entityID int64, first time.Ti
 		return b, err
 	}
 	var missing []time.Time
+	opening, err := openingOf(ctx, entityID)
+	if err != nil {
+		return b, err
+	}
 	for m := range months {
 		start := first.AddDate(0, m, 0)
+		if opening != nil && start.Equal(opening.First.AddDate(0, -1, 0)) {
+			before, err := s.insuredOpening(ctx, *opening)
+			if err != nil {
+				return b, err
+			}
+			b.Months = append(b.Months, before)
+			continue
+		}
 		id, err := store.PostedPayroll.Run(ctx, store.PostedPayrollParams{LegalEntityID: entityID, PeriodStart: pgtype.Date{Time: start, Valid: true}})
 		if errors.Is(err, pgx.ErrNoRows) || err == nil && !id.Valid {
 			missing = append(missing, start)
@@ -120,12 +134,33 @@ func (s *Service) paidBasis(ctx context.Context, entityID int64, first time.Time
 	if err != nil {
 		return b, err
 	}
+	opening, err := openingOf(ctx, entityID)
+	if err != nil {
+		return b, err
+	}
 	paid, missing := paidIn(all, first, months)
-	if missing != nil {
+	missing = slices.DeleteFunc(missing, func(m time.Time) bool { return opening.covers(m, first) })
+	if len(missing) > 0 {
 		return b, payrollsMissing(missing)
 	}
-	b.Months, err = paidMonths(ctx, paid)
+	b.Months, err = s.withOpening(ctx, opening, paid, first, months)
 	return b, err
+}
+
+// withOpening reads the payrolls paid in months months from first, after what the legal entity paid in
+// them before it used mmerp.
+func (s *Service) withOpening(ctx context.Context, opening *openingInForce, paid []store.PayDatesRow, first time.Time, months int) ([]reportMonth, error) {
+	before, err := s.openingMonths(ctx, opening, first, months)
+	if err != nil {
+		return nil, err
+	}
+	after, err := paidMonths(ctx, paid)
+	if err != nil {
+		return nil, err
+	}
+	out := append(before, after...)
+	slices.SortStableFunc(out, func(a, b reportMonth) int { return a.Paid.Compare(b.Paid) })
+	return out, nil
 }
 
 func paidMonths(ctx context.Context, paid []store.PayDatesRow) ([]reportMonth, error) {
@@ -141,13 +176,18 @@ func paidMonths(ctx context.Context, paid []store.PayDatesRow) ([]reportMonth, e
 }
 
 // yearPaid reads the posted payrolls paid in a year, whether or not all of it is there.
-func yearPaid(ctx context.Context, entityID int64, year int) ([]reportMonth, error) {
+func (s *Service) yearPaid(ctx context.Context, entityID int64, year int) ([]reportMonth, error) {
 	all, err := store.PayDates.Run(ctx, entityID)
 	if err != nil {
 		return nil, err
 	}
-	paid, _ := paidIn(all, time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC), 12)
-	return paidMonths(ctx, paid)
+	opening, err := openingOf(ctx, entityID)
+	if err != nil {
+		return nil, err
+	}
+	first := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC)
+	paid, _ := paidIn(all, first, 12)
+	return s.withOpening(ctx, opening, paid, first, 12)
 }
 
 // maxPayDelay is how many months after its period a payroll may pay at most, as payDate allows.

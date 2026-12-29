@@ -26,6 +26,9 @@ WITH RECURSIVE pays AS (
     SELECT l.employee_id, d.legal_entity_id, p.pay_date FROM hrm.payrolls p
       JOIN record.documents d ON d.id = p.id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
     WHERE d.status = 'posted' AND p.pay_date BETWEEN make_date(@year::int, 1, 1) AND make_date(@year::int, 12, 31)
+    UNION ALL
+    SELECT o.employee_id, d.legal_entity_id, o.month FROM hrm.payroll_opening_pays o JOIN record.documents d ON d.id = o.opening_id
+    WHERE d.status = 'posted' AND o.month BETWEEN make_date(@year::int, 1, 1) AND make_date(@year::int, 12, 31)
 ), up (paid, id, previous_id) AS (
     SELECT e.id, e.id, e.previous_id FROM hrm.employees e
     WHERE e.id IN (SELECT y.employee_id FROM pays y WHERE y.legal_entity_id = @legal_entity_id::bigint)

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from './test'
-import { created, createUser, employee, ok, runId, signedInApi, toFlow } from './api'
+import { created, createUser, employee, ok, paidNobodyBefore, runId, signedInApi, toFlow } from './api'
 import { as } from './helpers'
 
 // One run: a company of its own with department P and employee PRE01 under contract, March
@@ -13,6 +13,7 @@ let emp: number
 test.beforeAll(async ({ baseURL }) => {
   api = await signedInApi(baseURL!)
   const c = await created(api.post('/api/org-units', { data: { parent_id: null, kind: 'company', name: company } }))
+  await paidNobodyBefore(api, c)
   const p = await created(api.post('/api/org-units', { data: { parent_id: c, kind: 'department', name: `Phòng P ${run}` } }))
   emp = await created(api.post('/api/hrm/employees', { data: employee(`PRE${run}`, p, { hire_date: '2026-01-05' }) }))
   await createUser(api, login.pay, [

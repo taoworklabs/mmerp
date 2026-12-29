@@ -35,6 +35,13 @@ export async function createUser(api: APIRequestContext, login: string, grants: 
   return id
 }
 
+// paidNobodyBefore states that a company paid nobody in the year before month, its first here: asked
+// before its first payroll closes.
+export async function paidNobodyBefore(api: APIRequestContext, company: number, month = '2026-01') {
+  const id = await created(api.post('/api/hrm/payroll-openings', { data: { legal_entity_id: company, first_month: month, nothing_paid: true } }))
+  await ok(api.post(`/api/documents/hrm.payroll_opening/${id}/transitions`, { data: { to: 'posted', version: 1 } }))
+}
+
 // toFlow turns {approver, condition?} rule steps into a flow: a plain step, or a
 // choose-one split of a single branch with no otherwise when there is a condition.
 export function toFlow(steps: readonly { approver: unknown; condition?: unknown }[]) {

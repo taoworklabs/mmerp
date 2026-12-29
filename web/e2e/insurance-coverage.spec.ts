@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from './test'
-import { created, createUser, employee, ok, runId, signedInApi } from './api'
+import { created, createUser, employee, ok, paidNobodyBefore, runId, signedInApi } from './api'
 import { as } from './helpers'
 
 // Two companies in March 2026: one with someone drawing a pension, which the law settles, one with
@@ -15,6 +15,7 @@ const days = Array.from({ length: 31 }, (_, i) => `2026-03-${String(i + 1).padSt
 
 async function payroll(name: string, people: [string, number][], state?: (ids: Record<string, number>) => Promise<unknown>) {
   const c = await created(api.post('/api/org-units', { data: { parent_id: null, kind: 'company', name: `${name} ${run}` } }))
+  await paidNobodyBefore(api, c)
   const unit = await created(api.post('/api/org-units', { data: { parent_id: c, kind: 'department', name: `${name} P ${run}` } }))
   const ids: Record<string, number> = {}
   for (const [who, kind] of people) {

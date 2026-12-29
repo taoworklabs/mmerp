@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test'
-import { created, signedInApi, toFlow } from './api'
+import { created, paidNobodyBefore, signedInApi, toFlow } from './api'
 
 // The Demo demo company, built from an empty database (make reset-db) through the API:
 // org chart, accounts and roles, employees with sensitive data and dependents, leave types and
@@ -520,6 +520,7 @@ test('seed the Demo demo company', async ({ baseURL }) => {
   const pgd = sessions['pgd.nhansu']!
   const waitJob = (id: number) =>
     expect.poll(async () => (await get<{ state: string }>(pgd, `/api/jobs/${id}`)).state, { timeout: 180_000, intervals: [500] }).toBe('completed')
+  for (const c of [cp, lg]) await paidNobodyBefore(admin, c, '2026-07')
   for (const [c, month, outcome] of [
     [cp, '2026-07', 'approved'],
     [lg, '2026-07', 'approved'],

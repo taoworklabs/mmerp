@@ -143,6 +143,12 @@ func NewService(d Deps) *Service {
 		Subjects: s.payrollSubjects,
 		OnDelete: deletePayroll,
 	})
+	// Its figures are each person's pay, for who may see it.
+	d.Record.Register(record.Type{
+		Code: openingType, Product: "hrm", Kind: record.Document, NumberPrefix: "DK",
+		Perms:        record.Perms{View: PermPayrollView, Edit: PermPayrollEdit},
+		OnTransition: s.openingTransition, BeforeSubmit: s.openingBeforeSubmit, OnDelete: deleteOpening,
+	})
 	// Papers (the signed decision, the resignation letter) carry no amount.
 	d.Record.Register(record.Type{
 		Code: terminationType, Product: "hrm", Kind: record.Document, NumberPrefix: "NV",

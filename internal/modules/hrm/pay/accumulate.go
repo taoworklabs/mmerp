@@ -91,7 +91,7 @@ type Chosen struct {
 }
 
 // Prior is what a payment leaves to the later ones. The engine writes it in a result and reads it
-// back; nothing else makes one.
+// back; nothing else makes one, not even for a payment made elsewhere: see Opening.
 type Prior struct {
 	Account Account `json:"account"`
 	Element string  `json:"element"`
@@ -114,6 +114,43 @@ type Prior struct {
 	Given    decimal.Decimal  `json:"given"`
 	Employee Paid             `json:"employee"`
 	Employer Paid             `json:"employer"`
+}
+
+// Opened is a payment made before the policy was computed with, as someone states it: what of it was
+// recognised, what was taken off, and what was withheld.
+type Opened struct {
+	On       string
+	Amount   decimal.Decimal
+	Deducted int64
+	Taken    map[string]int64 // by the fact each allowance is per
+	Withheld int64
+}
+
+// Opening is what such a payment leaves to the later ones of a window that is open: it counts by the
+// rules the window has now, before any payment of its day. It is refused where the price of a rule
+// turns on more than was stated.
+func (p *Policy) Opening(o Open, by Account, in Opened) (Prior, error) {
+	for _, e := range p.elements {
+		if e.id != o.Element {
+			continue
+		}
+		for _, r := range e.rules {
+			a := r.running
+			if a == nil || a.Pool != o.Pool {
+				continue
+			}
+			if r.per != "" || in.On < a.from || in.On > a.to {
+				return Prior{}, &Unsupported{Code: AccumulationMissing, Object: e.id}
+			}
+			given := in.Amount.Sub(decimal.NewFromInt(in.Deducted))
+			for _, n := range in.Taken {
+				given = given.Sub(decimal.NewFromInt(n))
+			}
+			return Prior{Account: by, Element: e.id, Scope: a.scope, Place: r.price.place, Pool: a.Pool, From: a.from, To: a.to, On: in.On, Shape: a.shape, Price: r.price.key,
+				Amount: in.Amount, Deducted: in.Deducted, Taken: in.Taken, Given: decimal.Max(given, decimal.Zero), Employee: Paid{Withheld: in.Withheld}}, nil
+		}
+	}
+	return Prior{}, &Unsupported{Code: AccumulationMissing, Object: o.Element}
 }
 
 // Paid is what one payment did for one side.

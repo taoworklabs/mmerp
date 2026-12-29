@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from './test'
-import { created, createUser, employee, ok, runId, signedInApi } from './api'
+import { created, createUser, employee, ok, paidNobodyBefore, runId, signedInApi } from './api'
 import { as } from './helpers'
 
 // One run: a company of three under contract since January 2026, July paid. One of them leaves on 7 August.
@@ -17,6 +17,7 @@ const workdays = (last: number, month = '2026-08') =>
 test.beforeAll(async ({ baseURL }) => {
   api = await signedInApi(baseURL!)
   company = await created(api.post('/api/org-units', { data: { parent_id: null, kind: 'company', name: `Công ty LV ${run}` } }))
+  await paidNobodyBefore(api, company)
   unit = await created(api.post('/api/org-units', { data: { parent_id: company, kind: 'department', name: `Phòng LV ${run}` } }))
   await createUser(api, pay, [
     { role: 'hrm.payroll', unit: company },
