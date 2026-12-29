@@ -11,6 +11,60 @@ WHERE legal_entity_id = @legal_entity_id AND posted_payroll_id IS NOT NULL
   AND period_end >= @from_date::date AND (sqlc.narg(to_date)::date IS NULL OR period_start <= sqlc.narg(to_date))
 ORDER BY period_start;
 
+-- name: Settlements :many
+-- Leaving payments closed for periods overlapping [@from, @to], a null @to being open-ended: those of
+-- an employee, or of anyone in the legal entity.
+SELECT s.employee_id, s.payroll_id, d.number FROM hrm.payroll_settlements s JOIN record.documents d ON d.id = s.payroll_id
+WHERE s.legal_entity_id = @legal_entity_id AND (sqlc.narg(employee_id)::bigint IS NULL OR s.employee_id = sqlc.narg(employee_id))
+  AND s.period_end >= @from_date::date AND (sqlc.narg(to_date)::date IS NULL OR s.period_start <= sqlc.narg(to_date))
+ORDER BY d.number;
+
+-- name: SettledIn :many
+-- Whom leaving payments have paid for a period of a legal entity.
+SELECT s.employee_id, s.payroll_id, d.number, e.code, e.full_name, e.org_unit_id, e.termination_date, p.pay_date, p.headcount
+FROM hrm.payroll_settlements s JOIN hrm.payrolls p ON p.id = s.payroll_id JOIN record.documents d ON d.id = p.id JOIN hrm.employees e ON e.id = s.employee_id
+WHERE s.legal_entity_id = @legal_entity_id AND s.period_start = @period_start ORDER BY lower(e.code);
+
+-- name: AddSettlement :exec
+INSERT INTO hrm.payroll_settlements (employee_id, period_start, period_end, legal_entity_id, payroll_id)
+VALUES (@employee_id, @period_start, @period_end, @legal_entity_id, @payroll_id);
+
+-- name: DeleteSettlement :exec
+DELETE FROM hrm.payroll_settlements WHERE payroll_id = $1;
+
+-- name: LeavingPaymentsOf :many
+-- The leaving payments of an employee for a period that are not cancelled.
+SELECT p.id, d.number FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+WHERE p.employee_id = @employee_id AND p.period_start = @period_start AND d.status <> 'cancelled' ORDER BY d.number;
+
+-- name: OtherProfileInPeriod :one
+-- Whether the legal entity employs the person on another profile in the period too: their insurance is
+-- of both.
+WITH RECURSIVE back (id, previous_id) AS (
+    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = @employee_id
+    UNION ALL
+    SELECT e.id, e.previous_id FROM back b JOIN hrm.employees e ON e.id = b.previous_id
+), forth (id) AS (
+    SELECT @employee_id::bigint
+    UNION ALL
+    SELECT e.id FROM forth f JOIN hrm.employees e ON e.previous_id = f.id
+)
+SELECT EXISTS (SELECT 1 FROM hrm.employees e JOIN hrm.contracts c ON c.employee_id = e.id AND c.parent_id IS NULL
+                 JOIN record.documents d ON d.id = c.id AND d.status = 'posted' AND d.legal_entity_id = @legal_entity_id
+               WHERE e.id <> @employee_id AND (e.id IN (SELECT id FROM back) OR e.id IN (SELECT id FROM forth))
+                 AND e.hire_date <= @period_end::date AND (e.termination_date IS NULL OR e.termination_date >= @period_start::date));
+
+-- name: SettledOnTimesheet :many
+-- Leaving payments closed on what a unit's timesheet says of the person: those with none of their own.
+SELECT s.payroll_id, d.number FROM hrm.payroll_settlements s JOIN record.documents d ON d.id = s.payroll_id
+  JOIN hrm.timesheets t ON t.id = @timesheet_id AND t.period_start = s.period_start
+WHERE NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = s.employee_id AND o.period_start = s.period_start AND o.active)
+  AND (EXISTS (SELECT 1 FROM hrm.timesheet_lines l WHERE l.timesheet_id = t.id AND l.employee_id = s.employee_id)
+       OR t.org_unit_id = (SELECT h.org_unit_id FROM hrm.work_history h
+                           WHERE h.employee_id = s.employee_id AND (h.from_date IS NULL OR h.from_date <= t.period_end)
+                           ORDER BY h.from_date DESC NULLS LAST LIMIT 1))
+ORDER BY d.number;
+
 -- name: ClosedPeriodsPaid :many
 -- Periods of the legal entity's closed payrolls paid in [@from_date, @to_date]; a null @to_date is
 -- open-ended.
@@ -45,7 +99,7 @@ WHERE d.legal_entity_id = @legal_entity_id AND d.status <> 'cancelled' AND p.kin
 ORDER BY p.period_start, p.id;
 
 -- name: CreatePayroll :exec
-INSERT INTO hrm.payrolls (id, kind, period_start, period_end, pay_date) VALUES ($1, $2, $3, $4, $5);
+INSERT INTO hrm.payrolls (id, kind, period_start, period_end, pay_date, employee_id) VALUES ($1, $2, $3, $4, $5, $6);
 
 -- name: SetPayDate :exec
 -- The payroll counts as not computed until it is computed again.
@@ -64,10 +118,12 @@ DELETE FROM hrm.payrolls WHERE id = $1;
 -- name: PayrollListBase :many
 -- data:base
 SELECT p.id, d.number, d.status, p.kind, d.legal_entity_id, u.name AS legal_entity_name,
-       p.period_start, p.period_end, p.pay_date, p.computed_at
+       p.period_start, p.period_end, p.pay_date, p.computed_at,
+       p.employee_id, e.code AS employee_code, e.full_name AS employee_name, e.org_unit_id AS employee_unit_id, e.termination_date
 FROM hrm.payrolls p
 JOIN record.documents d ON d.id = p.id
-JOIN iam.org_units u ON u.id = d.legal_entity_id;
+JOIN iam.org_units u ON u.id = d.legal_entity_id
+LEFT JOIN hrm.employees e ON e.id = p.employee_id;
 
 -- name: SavePayrollResult :exec
 UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = @inputs_hash, policy = @policy, headcount = @headcount, adds_up_to = @adds_up_to WHERE id = @id;
@@ -123,7 +179,8 @@ UPDATE hrm.payroll_periods SET posted_payroll_id = $3 WHERE legal_entity_id = $1
 -- name: PayrollEmployees :many
 -- Employees of the period: a posted original contract with the legal entity overlapping it,
 -- employed during it; and anyone with an adjustment or an entry on the payroll. A separate payroll
--- has only these. The org unit is the one they were in at the end of the period, which carries the
+-- has only these; a leaving payment has only the one it is of, and once it is closed the monthly
+-- payroll of the period leaves them out. The org unit is the one they were in at the end of the period, which carries the
 -- whole period.
 SELECT e.id, e.code, e.full_name, w.org_unit_id, e.hire_date, e.termination_date
 FROM hrm.employees e
@@ -132,17 +189,19 @@ JOIN LATERAL (
     WHERE h.employee_id = e.id AND (h.from_date IS NULL OR h.from_date <= @period_end::date)
     ORDER BY h.from_date DESC NULLS LAST LIMIT 1
 ) w ON true
-WHERE (NOT @separate::bool AND e.hire_date <= @period_end::date AND (e.termination_date IS NULL OR e.termination_date >= @period_start::date)
+WHERE CASE WHEN sqlc.narg(leaving)::bigint IS NOT NULL THEN e.id = sqlc.narg(leaving) ELSE (NOT @separate::bool AND e.hire_date <= @period_end::date AND (e.termination_date IS NULL OR e.termination_date >= @period_start::date)
        AND EXISTS (SELECT 1 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id
                    WHERE c.employee_id = e.id AND c.parent_id IS NULL AND d.status = 'posted' AND d.legal_entity_id = @legal_entity_id
-                     AND c.start_date <= @period_end AND (c.end_date IS NULL OR c.end_date >= @period_start)))
+                     AND c.start_date <= @period_end AND (c.end_date IS NULL OR c.end_date >= @period_start))
+       AND NOT EXISTS (SELECT 1 FROM hrm.payroll_settlements s WHERE s.employee_id = e.id AND s.period_start = @period_start))
    OR e.id IN (SELECT a.employee_id FROM hrm.payroll_adjustments a WHERE a.payroll_id = @payroll_id)
-   OR e.id IN (SELECT x.employee_id FROM hrm.payroll_entries x WHERE x.payroll_id = @payroll_id)
+   OR e.id IN (SELECT x.employee_id FROM hrm.payroll_entries x WHERE x.payroll_id = @payroll_id) END
 ORDER BY lower(e.code);
 
 -- name: PayrollSourceDocs :many
 -- Posted documents of the legal entity a payroll of [@period_start, @period_end] reads: contracts
--- and appendices in force over it, its timesheets and leave, and overtime since @year_start.
+-- and appendices in force over it, its timesheets and leave, and overtime since @year_start. Of a
+-- leaving payment, only those of the one it is of: what others do makes it out of date for nothing.
 SELECT d.doc_type, d.id, d.version FROM record.documents d
 WHERE d.legal_entity_id = @legal_entity_id AND d.status = 'posted' AND (
        (d.doc_type = 'hrm.contract' AND EXISTS (
@@ -163,19 +222,31 @@ WHERE d.legal_entity_id = @legal_entity_id AND d.status = 'posted' AND (
               AND c.start_date <= td.date
               AND (coalesce(p.end_date, c.end_date) IS NULL
                    OR coalesce(p.end_date, c.end_date) >= (date_trunc('month', td.date) - interval '6 months')::date))))
+  AND (sqlc.narg(leaving)::bigint IS NULL OR sqlc.narg(leaving) IN (
+           SELECT c.employee_id FROM hrm.contracts c WHERE c.id = d.id
+           UNION ALL SELECT r.employee_id FROM hrm.leave_requests r WHERE r.id = d.id
+           UNION ALL SELECT o.employee_id FROM hrm.overtime_requests o WHERE o.id = d.id
+           UNION ALL SELECT t.employee_id FROM hrm.terminations t WHERE t.id = d.id
+           UNION ALL SELECT t.employee_id FROM hrm.timesheets t WHERE t.id = d.id)
+       OR EXISTS (SELECT 1 FROM hrm.timesheets t WHERE t.id = d.id AND t.employee_id IS NULL
+           AND NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = sqlc.narg(leaving) AND o.period_start = t.period_start AND o.active)
+           AND (t.org_unit_id = sqlc.narg(unit)::bigint OR EXISTS (
+                SELECT 1 FROM hrm.timesheet_lines l WHERE l.timesheet_id = t.id AND l.employee_id = sqlc.narg(leaving)))))
 ORDER BY d.doc_type, d.id;
 
 -- name: PostedTimesheetUnits :many
 SELECT t.org_unit_id FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-WHERE d.status = 'posted' AND t.period_start = $1;
+WHERE d.status = 'posted' AND t.period_start = $1 AND t.employee_id IS NULL;
 
 -- name: OrgUnitNames :many
 SELECT id, name FROM iam.org_units WHERE id = ANY(@ids::bigint[]) ORDER BY name;
 
 -- name: PayrollWorkedDays :many
+-- Someone with a timesheet of their own is paid by that one only.
 SELECT l.employee_id, l.date, l.days::text AS days
 FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id JOIN record.documents d ON d.id = t.id
 WHERE d.status = 'posted' AND t.period_start = @period_start AND l.employee_id = ANY(@ids::bigint[])
+  AND (t.employee_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start AND o.active))
 ORDER BY l.employee_id, l.date;
 
 -- name: PayrollLeaves :many
@@ -333,6 +404,7 @@ WHERE e.termination_date IS NOT NULL
           SELECT 1 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id
           WHERE c.employee_id = o.id AND d.status = 'posted' AND d.legal_entity_id = @legal_entity_id))
   AND NOT EXISTS (SELECT 1 FROM closed WHERE e.termination_date BETWEEN period_start AND period_end)
+  AND NOT EXISTS (SELECT 1 FROM hrm.payroll_settlements s WHERE s.employee_id = e.id AND e.termination_date BETWEEN s.period_start AND s.period_end)
   AND e.termination_date >= coalesce((SELECT min(period_start) FROM closed), e.termination_date)
 ORDER BY lower(e.code);
 

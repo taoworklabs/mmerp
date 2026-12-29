@@ -61,14 +61,27 @@ func (s *Service) Terminations(ctx context.Context, f TerminationFilter) (Termin
 	if err != nil {
 		return out, err
 	}
-	page, err := terminationList.Run(ctx, terminationQuery(sc, f))
+	today, err := s.d.Setting.Today(ctx)
+	if err != nil {
+		return out, err
+	}
+	page, err := terminationList.Run(ctx, terminationQuery(sc, f, today))
 	if err != nil {
 		return out, err
 	}
 	out.Total = page.Total
 	for _, r := range page.Items {
+		var by *string
+		if r.Unpaid {
+			day, err := payBy(ctx, r.LegalEntityID, r.Date.Time)
+			if err != nil {
+				return out, err
+			}
+			by = &day
+		}
 		out.Items = append(out.Items, TerminationListItem{
-			ID: r.ID, Number: r.Number, Status: r.Status, EmployeeID: r.EmployeeID, EmployeeCode: r.EmployeeCode,
+			PayBy: by,
+			ID:    r.ID, Number: r.Number, Status: r.Status, EmployeeID: r.EmployeeID, EmployeeCode: r.EmployeeCode,
 			EmployeeName: r.EmployeeName, OrgUnitName: r.OrgUnitName, TerminationDate: *platform.DatePtr(r.Date), Reason: r.Reason,
 		})
 	}
@@ -111,6 +124,11 @@ func (s *Service) Termination(ctx context.Context, id int64) (Termination, error
 			for _, p := range payrolls {
 				code := map[bool]string{true: "paid_on_other_standing", false: "payroll_to_recompute"}[p.Paid]
 				out.Warnings = append(out.Warnings, TerminationWarning{Code: code, Params: map[string]any{"number": p.Number, "date": p.PayDate}})
+			}
+		}
+		if d.Status == record.Posted {
+			if out.Payment, err = s.leavingPay(ctx, d, r); err != nil {
+				return err
 			}
 		}
 		out.Allowance, err = s.allowancePreview(ctx, d, r)
@@ -337,11 +355,11 @@ func (s *Service) terminationTransition(ctx context.Context, d record.Doc, from 
 	if !ok {
 		return nil
 	}
-	if err := checkPayrollPeriods(ctx, d.LegalEntityID, d.Date, nil); err != nil {
-		return err
-	}
 	t, err := store.GetTermination.Run(ctx, d.ID)
 	if err != nil {
+		return err
+	}
+	if err := checkEmployeePeriods(ctx, d.LegalEntityID, t.EmployeeID, d.Date, nil); err != nil {
 		return err
 	}
 	e, err := store.LockEmployee.Run(ctx, t.EmployeeID)
@@ -373,12 +391,12 @@ func (s *Service) terminationTransition(ctx context.Context, d record.Doc, from 
 	// The date replaced or restored may be earlier: the pay changes from there on. The
 	// payroll lock is already held, so checking again keeps the lock order.
 	if was := platform.DatePtr(e.TerminationDate); was != nil && *was < d.Date {
-		if err := checkPayrollPeriods(ctx, d.LegalEntityID, *was, nil); err != nil {
+		if err := checkEmployeePeriods(ctx, d.LegalEntityID, e.ID, *was, nil); err != nil {
 			return err
 		}
 	}
 	if now := platform.DatePtr(next); now != nil && *now < d.Date {
-		if err := checkPayrollPeriods(ctx, d.LegalEntityID, *now, nil); err != nil {
+		if err := checkEmployeePeriods(ctx, d.LegalEntityID, e.ID, *now, nil); err != nil {
 			return err
 		}
 	}

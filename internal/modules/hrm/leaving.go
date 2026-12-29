@@ -39,6 +39,15 @@ func (l leaving) date(unit int64, date pgtype.Date) *string {
 	return platform.DatePtr(date)
 }
 
+// who names the one a leaving payment is of, but while their last day is still to come to who may not
+// know of it.
+func (l leaving) who(id pgtype.Int8, code, name pgtype.Text, unit pgtype.Int8, last pgtype.Date) *PersonRef {
+	if l.coming(last) && !l.sc.Has(unit.Int64) {
+		return nil
+	}
+	return refOf(id, code, name)
+}
+
 // employeeHistoryHides keeps the last day out of the history of someone still here, a termination
 // since cancelled included, for who may not know of it.
 func (s *Service) employeeHistoryHides(ctx context.Context, id int64) ([]string, error) {

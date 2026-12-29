@@ -14,8 +14,9 @@ type Period struct {
 type NewPayroll struct {
 	RequestID     string `json:"request_id,omitempty" format:"uuid" doc:"Generated once per form: sending it again returns the first document"`
 	LegalEntityID int64  `json:"legal_entity_id"`
-	Kind          string `json:"kind,omitempty" enum:"monthly,separate" doc:"monthly, when left out: the pay of a period, one closed for each; separate: only what is entered on it, any number of them, closing no period"`
-	Month         string `json:"month,omitempty" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$" doc:"The payroll period, YYYY-MM. Not read for a separate payroll, which is of the month it is paid in"`
+	Kind          string `json:"kind,omitempty" enum:"monthly,separate,leaving" doc:"monthly, when left out: the pay of a period, one closed for each; separate: only what is entered on it, any number of them, closing no period; leaving: all that one person who left is owed for their last month, closing it for them alone"`
+	EmployeeID    int64  `json:"employee_id,omitempty" doc:"Of a leaving payment: who it pays. Its legal entity and period are then theirs"`
+	Month         string `json:"month,omitempty" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$" doc:"The payroll period, YYYY-MM. Of a monthly payroll only: a separate one is of the month it is paid in"`
 	PayDate       string `json:"pay_date" format:"date" doc:"The day the pay is handed over, from the first day of the period: income tax is recognised and reported by it"`
 }
 
@@ -99,11 +100,21 @@ type LeavingEmployee struct {
 	LastDay      string `json:"last_day" format:"date"`
 }
 
+// SettledEmployee is someone a leaving payment has paid for the period of a monthly payroll.
+type SettledEmployee struct {
+	Employee  PersonRef `json:"employee"`
+	LastDay   string    `json:"last_day" format:"date"`
+	PayrollID int64     `json:"payroll_id"`
+	Number    string    `json:"number"`
+	PayDate   string    `json:"pay_date" format:"date"`
+	OtherRate bool      `json:"other_rate" doc:"Computed before the month's people were known, by another rate of the employer's than the month came to"`
+}
+
 type Payroll struct {
 	ID              int64  `json:"id"`
 	Number          string `json:"number"`
 	Status          string `json:"status" enum:"draft,pending_approval,posted,cancelled"`
-	Kind            string `json:"kind" enum:"monthly,separate"`
+	Kind            string `json:"kind" enum:"monthly,separate,leaving"`
 	Version         int32  `json:"version"`
 	LegalEntityID   int64  `json:"legal_entity_id"`
 	LegalEntityName string `json:"legal_entity_name"`
@@ -145,21 +156,28 @@ type Payroll struct {
 	// Who on a separate payroll not closed yet has left, or is to, in a month not closed; null without
 	// hrm.salary.view. A last day still to come only with hrm.termination.view.
 	Leaving []LeavingEmployee `json:"leaving"`
+	// Whom a leaving payment is of; null on other payrolls, and while their last day is still to come
+	// without hrm.termination.view.
+	Employee *PersonRef `json:"employee"`
+	// Who is not on a monthly payroll as they were paid when they left, the same way.
+	Settled []SettledEmployee `json:"settled" nullable:"false"`
 	// edit, delete, submit, withdraw, cancel, compute, adjust, export.
 	AllowedActions []string `json:"allowed_actions" nullable:"false"`
 }
 
 type PayrollListItem struct {
-	ID              int64   `json:"id"`
-	Number          string  `json:"number"`
-	Status          string  `json:"status" enum:"draft,pending_approval,posted,cancelled"`
-	Kind            string  `json:"kind" enum:"monthly,separate"`
-	LegalEntityID   int64   `json:"legal_entity_id"`
-	LegalEntityName string  `json:"legal_entity_name"`
-	PeriodStart     string  `json:"period_start" format:"date"`
-	PeriodEnd       string  `json:"period_end" format:"date"`
-	PayDate         string  `json:"pay_date" format:"date"`
-	ComputedAt      *string `json:"computed_at" format:"date-time"`
+	ID              int64  `json:"id"`
+	Number          string `json:"number"`
+	Status          string `json:"status" enum:"draft,pending_approval,posted,cancelled"`
+	Kind            string `json:"kind" enum:"monthly,separate,leaving"`
+	LegalEntityID   int64  `json:"legal_entity_id"`
+	LegalEntityName string `json:"legal_entity_name"`
+	// Whom a leaving payment is of, as on the payroll.
+	Employee    *PersonRef `json:"employee"`
+	PeriodStart string     `json:"period_start" format:"date"`
+	PeriodEnd   string     `json:"period_end" format:"date"`
+	PayDate     string     `json:"pay_date" format:"date"`
+	ComputedAt  *string    `json:"computed_at" format:"date-time"`
 }
 
 type PayrollList struct {
@@ -171,7 +189,7 @@ type PayrollFilter struct {
 	LegalEntityID int64  `query:"legal_entity_id"`
 	Month         string `query:"month" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$"`
 	Status        string `query:"status" enum:"draft,pending_approval,posted,cancelled"`
-	Kind          string `query:"kind" enum:"monthly,separate"`
+	Kind          string `query:"kind" enum:"monthly,separate,leaving"`
 	platform.Paging
 }
 

@@ -330,11 +330,11 @@ func (s *Service) transferTransition(ctx context.Context, d record.Doc, from rec
 	if !ok {
 		return nil
 	}
-	if err := checkPayrollPeriods(ctx, d.LegalEntityID, d.Date, nil); err != nil {
-		return err
-	}
 	t, err := store.GetTransfer.Run(ctx, d.ID)
 	if err != nil {
+		return err
+	}
+	if err := checkEmployeePeriods(ctx, d.LegalEntityID, t.EmployeeID, d.Date, nil); err != nil {
 		return err
 	}
 	e, err := store.LockEmployee.Run(ctx, t.EmployeeID)
@@ -400,7 +400,7 @@ func (s *Service) leaveTransfer(ctx context.Context, d record.Doc, t store.GetTr
 	}
 	// The hire date may have moved back since. The payroll lock is already held, so checking
 	// again keeps the lock order.
-	if err := checkPayrollPeriods(ctx, d.LegalEntityID, min(d.Date, *platform.DatePtr(e.HireDate)), nil); err != nil {
+	if err := checkEmployeePeriods(ctx, d.LegalEntityID, e.ID, min(d.Date, *platform.DatePtr(e.HireDate)), nil); err != nil {
 		return err
 	}
 	return store.RewriteWorkEntry.Run(ctx, store.RewriteWorkEntryParams{ID: last.ID, OrgUnitID: t.PreviousOrgUnitID,

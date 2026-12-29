@@ -125,7 +125,7 @@ func (s *Service) leaveTransition(ctx context.Context, d record.Doc, from record
 	if err != nil {
 		return err
 	}
-	if err := checkPayrollPeriods(ctx, d.LegalEntityID, *platform.DatePtr(r.StartDate), platform.DatePtr(r.EndDate)); err != nil {
+	if err := checkEmployeePeriods(ctx, d.LegalEntityID, r.EmployeeID, *platform.DatePtr(r.StartDate), platform.DatePtr(r.EndDate)); err != nil {
 		return err
 	}
 	if approved {

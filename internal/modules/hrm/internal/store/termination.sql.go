@@ -165,6 +165,56 @@ func (q *Queries) GetTermination(ctx context.Context, id int64) (GetTerminationR
 	return i, err
 }
 
+const lastMonthPaidBy = `-- name: LastMonthPaidBy :many
+SELECT p.id, d.number, d.status, p.kind, p.pay_date FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+WHERE p.period_start = $1 AND d.legal_entity_id = $2 AND d.status <> 'cancelled'
+  AND (p.employee_id = $3 OR p.kind = 'monthly' AND d.status = 'posted'
+       AND EXISTS (SELECT 1 FROM hrm.payroll_lines l WHERE l.payroll_id = p.id AND l.employee_id = $3))
+ORDER BY p.employee_id NULLS LAST, p.id LIMIT 1
+`
+
+type LastMonthPaidByParams struct {
+	PeriodStart   pgtype.Date
+	LegalEntityID int64
+	EmployeeID    pgtype.Int8
+}
+
+type LastMonthPaidByRow struct {
+	ID      int64
+	Number  string
+	Status  string
+	Kind    string
+	PayDate pgtype.Date
+}
+
+// What pays, or is to pay, someone's last month: their leaving payment, or the closed payroll of the
+// period they are on.
+func (q *Queries) LastMonthPaidBy(ctx context.Context, arg LastMonthPaidByParams) ([]LastMonthPaidByRow, error) {
+	rows, err := q.db.Query(ctx, lastMonthPaidBy, arg.PeriodStart, arg.LegalEntityID, arg.EmployeeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LastMonthPaidByRow
+	for rows.Next() {
+		var i LastMonthPaidByRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.Status,
+			&i.Kind,
+			&i.PayDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const openTerminationOf = `-- name: OpenTerminationOf :one
 SELECT d.id, d.number FROM hrm.terminations t JOIN record.documents d ON d.id = t.id
 WHERE t.employee_id = $1 AND t.id <> $2 AND d.status = ANY($3::text[])
@@ -370,7 +420,14 @@ func (q *Queries) TerminationLeavesAfter(ctx context.Context, arg TerminationLea
 
 const terminationListBase = `-- name: TerminationListBase :many
 SELECT t.id, d.number, d.status, d.org_unit_id, d.date, t.employee_id, e.code AS employee_code, e.full_name AS employee_name,
-       u.name AS org_unit_name, t.reason
+       u.name AS org_unit_name, t.reason, d.legal_entity_id,
+       -- Nothing closed pays their last month yet. One before the first month closed here was paid elsewhere.
+       (d.status = 'posted'
+        AND NOT EXISTS (SELECT 1 FROM hrm.payroll_settlements s WHERE s.employee_id = t.employee_id AND d.date BETWEEN s.period_start AND s.period_end)
+        AND NOT EXISTS (SELECT 1 FROM hrm.payroll_periods p WHERE p.legal_entity_id = d.legal_entity_id AND p.posted_payroll_id IS NOT NULL
+                          AND d.date BETWEEN p.period_start AND p.period_end)
+        AND d.date >= coalesce((SELECT min(p.period_start) FROM hrm.payroll_periods p
+                                WHERE p.legal_entity_id = d.legal_entity_id AND p.posted_payroll_id IS NOT NULL), d.date))::bool AS unpaid
 FROM hrm.terminations t
 JOIN record.documents d ON d.id = t.id
 JOIN hrm.employees e ON e.id = t.employee_id
@@ -378,16 +435,18 @@ JOIN iam.org_units u ON u.id = d.org_unit_id
 `
 
 type TerminationListBaseRow struct {
-	ID           int64
-	Number       string
-	Status       string
-	OrgUnitID    int64
-	Date         pgtype.Date
-	EmployeeID   int64
-	EmployeeCode string
-	EmployeeName string
-	OrgUnitName  string
-	Reason       string
+	ID            int64
+	Number        string
+	Status        string
+	OrgUnitID     int64
+	Date          pgtype.Date
+	EmployeeID    int64
+	EmployeeCode  string
+	EmployeeName  string
+	OrgUnitName   string
+	Reason        string
+	LegalEntityID int64
+	Unpaid        bool
 }
 
 // data:base
@@ -411,6 +470,8 @@ func (q *Queries) TerminationListBase(ctx context.Context) ([]TerminationListBas
 			&i.EmployeeName,
 			&i.OrgUnitName,
 			&i.Reason,
+			&i.LegalEntityID,
+			&i.Unpaid,
 		); err != nil {
 			return nil, err
 		}
@@ -449,6 +510,51 @@ func (q *Queries) TerminationOvertimeAfter(ctx context.Context, arg TerminationO
 	for rows.Next() {
 		var i TerminationOvertimeAfterRow
 		if err := rows.Scan(&i.Number, &i.Status, &i.Date); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const timesheetsOf = `-- name: TimesheetsOf :many
+SELECT t.id, d.number, d.status, (t.employee_id IS NOT NULL)::bool AS own FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
+WHERE t.active AND t.period_start = $1 AND (t.employee_id = $2 OR t.employee_id IS NULL AND t.org_unit_id = $3)
+ORDER BY own DESC
+`
+
+type TimesheetsOfParams struct {
+	PeriodStart pgtype.Date
+	EmployeeID  pgtype.Int8
+	OrgUnitID   int64
+}
+
+type TimesheetsOfRow struct {
+	ID     int64
+	Number string
+	Status string
+	Own    bool
+}
+
+// The timesheets someone's days of a period are on: their own, or their unit's.
+func (q *Queries) TimesheetsOf(ctx context.Context, arg TimesheetsOfParams) ([]TimesheetsOfRow, error) {
+	rows, err := q.db.Query(ctx, timesheetsOf, arg.PeriodStart, arg.EmployeeID, arg.OrgUnitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TimesheetsOfRow
+	for rows.Next() {
+		var i TimesheetsOfRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.Status,
+			&i.Own,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

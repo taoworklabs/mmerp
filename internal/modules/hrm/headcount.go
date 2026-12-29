@@ -265,7 +265,7 @@ type entityBasis struct {
 
 // tellEmployer counts the people of a payroll's inputs and gives each input what the policy asks
 // of the legal entity. It returns the count to keep, sealed; nil when the policy asks nothing.
-func tellEmployer(ctx context.Context, b payrollBasis, in []vn.PayInput, last []string) ([]byte, error) {
+func (s *Service) tellEmployer(ctx context.Context, b payrollBasis, in []vn.PayInput, last []string) ([]byte, error) {
 	if b.Entity == nil {
 		return nil, nil
 	}
@@ -273,7 +273,7 @@ func tellEmployer(ctx context.Context, b payrollBasis, in []vn.PayInput, last []
 	for i, e := range b.Employees {
 		ids[i] = e.ID
 	}
-	c, err := counted(ctx, b.policy, in, ids, last, b.End)
+	c, err := s.monthCount(ctx, b, in, ids, last)
 	if err != nil {
 		return nil, err
 	}
@@ -454,9 +454,9 @@ func monthNames(starts []string) []string {
 }
 
 // driftsBefore are the closed months before a payroll that come to another class now; none for a
-// separate one, which counts nobody.
+// separate one, which counts nobody, nor for a leaving payment, whose person is owed the same.
 func (s *Service) driftsBefore(ctx context.Context, p store.GetPayrollRow) ([]monthDrift, error) {
-	if p.Kind == payrollSeparate {
+	if p.Kind != payrollMonthly {
 		return nil, nil
 	}
 	months, err := monthsOf(ctx, p.LegalEntityID)

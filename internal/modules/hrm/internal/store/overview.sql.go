@@ -57,7 +57,7 @@ JOIN LATERAL (
 ) w ON true
 WHERE e.hire_date <= $1::date AND (e.termination_date IS NULL OR e.termination_date >= $2::date)
   AND NOT EXISTS (SELECT 1 FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-                  WHERE t.org_unit_id = w.org_unit_id AND t.period_start = $2 AND d.status = 'posted')
+                  WHERE (t.org_unit_id = w.org_unit_id AND t.employee_id IS NULL OR t.employee_id = e.id) AND t.period_start = $2 AND d.status = 'posted')
 `
 
 type OpenTimesheetUnitsParams struct {

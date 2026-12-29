@@ -10,6 +10,15 @@ type NewTimesheet struct {
 	RequestID string `json:"request_id,omitempty" format:"uuid" doc:"Generated once per form: sending it again returns the first document"`
 	OrgUnitID int64  `json:"org_unit_id"`
 	Month     string `json:"month" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$" doc:"The payroll period, YYYY-MM"`
+	// Its month, unit and first lines are then theirs.
+	EmployeeID int64 `json:"employee_id,omitempty" doc:"Someone who leaves in the month: a timesheet of theirs alone, posted before their unit's, which then leaves them out"`
+}
+
+// PersonRef names an employee a document is of alone.
+type PersonRef struct {
+	ID       int64  `json:"id"`
+	Code     string `json:"code"`
+	FullName string `json:"full_name"`
 }
 
 // TimesheetLine is the days one employee worked on one day; a blank cell has no line.
@@ -37,12 +46,14 @@ type TimesheetEmployee struct {
 }
 
 type Timesheet struct {
-	ID          int64               `json:"id"`
-	Number      string              `json:"number"`
-	Status      string              `json:"status" enum:"draft,pending_approval,posted,cancelled"`
-	Version     int32               `json:"version"`
-	OrgUnitID   int64               `json:"org_unit_id"`
-	OrgUnitName string              `json:"org_unit_name"`
+	ID          int64  `json:"id"`
+	Number      string `json:"number"`
+	Status      string `json:"status" enum:"draft,pending_approval,posted,cancelled"`
+	Version     int32  `json:"version"`
+	OrgUnitID   int64  `json:"org_unit_id"`
+	OrgUnitName string `json:"org_unit_name"`
+	// Whose it is alone; null on the timesheet of a unit.
+	Employee    *PersonRef          `json:"employee"`
 	PeriodStart string              `json:"period_start" format:"date"`
 	PeriodEnd   string              `json:"period_end" format:"date"`
 	Employees   []TimesheetEmployee `json:"employees" nullable:"false"`
@@ -70,8 +81,10 @@ type TimesheetListItem struct {
 	Status      string `json:"status" enum:"draft,pending_approval,posted,cancelled"`
 	OrgUnitID   int64  `json:"org_unit_id"`
 	OrgUnitName string `json:"org_unit_name"`
-	PeriodStart string `json:"period_start" format:"date"`
-	PeriodEnd   string `json:"period_end" format:"date"`
+	// Whose it is alone; null on the timesheet of a unit.
+	Employee    *PersonRef `json:"employee"`
+	PeriodStart string     `json:"period_start" format:"date"`
+	PeriodEnd   string     `json:"period_end" format:"date"`
 }
 
 type TimesheetList struct {

@@ -65,8 +65,10 @@ LOCK TABLE hrm.policy_reviews IN SHARE ROW EXCLUSIVE MODE;
 SELECT id FROM iam.org_units WHERE kind = 'company' ORDER BY id;
 
 -- name: PolicyEntities :many
--- Every legal entity, with the first and last month of its closed payrolls.
-SELECT u.id, u.name, min(p.period_start)::date AS first_closed, max(p.period_end)::date AS last_closed
+-- Every legal entity, with the first and last month of its closed payrolls; a leaving payment has
+-- closed its month for what the legal entity answers.
+SELECT u.id, u.name, min(p.period_start)::date AS first_closed,
+  greatest(max(p.period_end), (SELECT max(s.period_end) FROM hrm.payroll_settlements s WHERE s.legal_entity_id = u.id))::date AS last_closed
 FROM iam.org_units u LEFT JOIN hrm.payroll_periods p ON p.legal_entity_id = u.id AND p.posted_payroll_id IS NOT NULL
 WHERE u.kind = 'company' GROUP BY u.id, u.name ORDER BY lower(u.name), u.id;
 

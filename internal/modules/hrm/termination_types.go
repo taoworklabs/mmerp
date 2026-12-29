@@ -60,6 +60,8 @@ type Termination struct {
 	// What is still open past the termination date; nothing is refused for it.
 	Warnings  []TerminationWarning `json:"warnings" nullable:"false"`
 	Allowance TerminationAllowance `json:"allowance"`
+	// What becomes of their last month's pay; null until the termination is in force.
+	Payment *LeavingPay `json:"payment"`
 	// edit, delete, submit, withdraw, cancel, print.
 	AllowedActions []string `json:"allowed_actions" nullable:"false"`
 }
@@ -74,6 +76,8 @@ type TerminationListItem struct {
 	OrgUnitName     string `json:"org_unit_name"`
 	TerminationDate string `json:"termination_date" format:"date"`
 	Reason          string `json:"reason"`
+	// Until a closed payroll pays their last month; null then, and on one not in force.
+	PayBy *string `json:"pay_by" format:"date" doc:"The day the law wants them paid by"`
 }
 
 type TerminationList struct {
@@ -88,8 +92,28 @@ type TerminationFilter struct {
 	Status     string `query:"status" enum:"draft,pending_approval,posted,cancelled"`
 	OrgUnitID  int64  `query:"org_unit_id"`
 	EmployeeID int64  `query:"employee_id"`
+	Unpaid     bool   `query:"unpaid" doc:"Only those who have left and no closed payroll pays yet"`
 	Sort       string `query:"sort" enum:"date,-date,number,-number" default:"-date"`
 	platform.Paging
+}
+
+// LeavingPay is when someone who leaves is to be paid, and by what.
+type LeavingPay struct {
+	PayBy     string           `json:"pay_by" format:"date" doc:"The 14th working day after their last (Labour Code, Article 48.1)"`
+	Extended  bool             `json:"extended" doc:"For this reason the law allows up to 30 days"`
+	Payroll   *LeavingDocument `json:"payroll" doc:"Null while nothing pays it, and without hrm.payroll.view"`
+	Timesheet *LeavingDocument `json:"timesheet" doc:"The one their days are on; null without one, and without hrm.timesheet.view"`
+	// pay: create their leaving payment; timesheet: create a timesheet of their own.
+	AllowedActions []string `json:"allowed_actions" nullable:"false"`
+}
+
+// LeavingDocument is a payroll or a timesheet of someone's last month.
+type LeavingDocument struct {
+	ID      int64   `json:"id"`
+	Number  string  `json:"number"`
+	Status  string  `json:"status" enum:"draft,pending_approval,posted,cancelled"`
+	Own     bool    `json:"own" doc:"Of them alone"`
+	PayDate *string `json:"pay_date" format:"date" doc:"Of a payroll"`
 }
 
 // TerminationWarning is one thing still open past the termination date: contract_in_force_after,

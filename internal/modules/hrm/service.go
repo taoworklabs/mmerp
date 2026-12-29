@@ -55,6 +55,7 @@ func NewService(d Deps) *Service {
 		"hrm.pay_components_name_key":        ErrPayComponentTaken,
 		"hrm.job_titles_name_key":            ErrJobTitleTaken,
 		"hrm.timesheets_org_unit_period_key": ErrTimesheetExists,
+		"hrm.timesheets_employee_period_key": ErrTimesheetExists,
 		"hrm.policy_changes_pending_key":     ErrPolicyChangeWaiting,
 	})
 	d.Setting.RegisterLegalEntityKey("hrm", SettingWageRegion, "1", []string{"1", "2", "3", "4"})

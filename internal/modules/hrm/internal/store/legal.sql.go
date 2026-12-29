@@ -473,7 +473,8 @@ func (q *Queries) PolicyDeferral(ctx context.Context, digest string) (PolicyDefe
 }
 
 const policyEntities = `-- name: PolicyEntities :many
-SELECT u.id, u.name, min(p.period_start)::date AS first_closed, max(p.period_end)::date AS last_closed
+SELECT u.id, u.name, min(p.period_start)::date AS first_closed,
+  greatest(max(p.period_end), (SELECT max(s.period_end) FROM hrm.payroll_settlements s WHERE s.legal_entity_id = u.id))::date AS last_closed
 FROM iam.org_units u LEFT JOIN hrm.payroll_periods p ON p.legal_entity_id = u.id AND p.posted_payroll_id IS NOT NULL
 WHERE u.kind = 'company' GROUP BY u.id, u.name ORDER BY lower(u.name), u.id
 `
@@ -485,7 +486,8 @@ type PolicyEntitiesRow struct {
 	LastClosed  pgtype.Date
 }
 
-// Every legal entity, with the first and last month of its closed payrolls.
+// Every legal entity, with the first and last month of its closed payrolls; a leaving payment has
+// closed its month for what the legal entity answers.
 func (q *Queries) PolicyEntities(ctx context.Context) ([]PolicyEntitiesRow, error) {
 	rows, err := q.db.Query(ctx, policyEntities)
 	if err != nil {
