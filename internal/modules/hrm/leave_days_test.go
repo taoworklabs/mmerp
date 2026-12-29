@@ -8,6 +8,7 @@ import (
 // A request's days are the working days of its range, less half a day per half flag; the
 // halves fall on the first and last working dates, whatever the range starts or ends on.
 func TestComputedDays(t *testing.T) {
+	t.Parallel()
 	c := allocCalendar()
 	cases := []struct {
 		name, start, end   string

@@ -51,6 +51,7 @@ func said(x hrm.EmployeeFact) string {
 
 // What an employee states is kept as it was made, from a month still open on.
 func TestEmployeeFacts(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	all := f.facts(f.pay, f.emp)
 	var keys []string
@@ -111,6 +112,7 @@ func TestEmployeeFacts(t *testing.T) {
 
 // All of it is sensitive: stored encrypted, read with the permission, every read on record.
 func TestEmployeeFactsAreSensitive(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	f.check(f.hrm.StateEmployeeFact(f.pay, f.emp, hrm.EmployeeFactInput{Key: "vn.pension", Value: "receiving", FromMonth: "2026-06", Note: "QD 77/HT"}))
 	var stored, audited string
@@ -158,6 +160,7 @@ func TestEmployeeFactsAreSensitive(t *testing.T) {
 // Someone's statement is under way when another, read from the same page, comes in: the second
 // waits and is refused.
 func TestEmployeeFactWhileAnotherIsStated(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	in := hrm.EmployeeFactInput{Key: "vn.pension", Value: "eligible", FromMonth: "2026-06", Replaces: f.fact(f.emp, "vn.pension").Last}
 	second := make(chan error, 1)
@@ -181,6 +184,7 @@ func TestEmployeeFactWhileAnotherIsStated(t *testing.T) {
 
 // A statement made for a year says when it ends, and that it has; any other does not end.
 func TestEmployeeFactThatEnds(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.exec(`UPDATE hrm.employees SET hire_date = '2025-01-01' WHERE id = $1`, f.emp)
 	f.check(f.state(f.emp, "vn.tax_commitment", "given", "2025-03"))
@@ -202,6 +206,7 @@ func TestEmployeeFactThatEnds(t *testing.T) {
 // Under a new bundle a statement stands while it still says something of what is asked; those of
 // the bundle waiting can be made already.
 func TestEmployeeFactUnderANewBundle(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	f.payroll("2026-04") // records the bundle in force
 	f.check(f.state(f.emp, "vn.pension", "eligible", "2026-06"))
@@ -230,6 +235,7 @@ func TestEmployeeFactUnderANewBundle(t *testing.T) {
 
 // Back on another profile, someone keeps what is theirs and not what was of the job.
 func TestRehireKeepsFactsOfThePerson(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	f.check(f.state(f.emp, "vn.nationality", "foreign", "2026-05"))
 	f.check(f.state(f.emp, "vn.nationality", "vietnamese", "2026-05"))

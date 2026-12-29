@@ -9,6 +9,7 @@ import (
 )
 
 func TestJobTitles(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	id := must(t)(f.hrm.SaveJobTitle(hr, 0, hrm.JobTitleInput{Name: "Kế toán trưởng", Active: true}))
@@ -22,6 +23,7 @@ func TestJobTitles(t *testing.T) {
 }
 
 func TestEmployeeJobTitle(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	accountant := must(t)(f.hrm.SaveJobTitle(hr, 0, hrm.JobTitleInput{Name: "Kế toán", Active: true}))
@@ -67,6 +69,7 @@ func TestEmployeeJobTitle(t *testing.T) {
 }
 
 func TestEmployeeImportJobTitle(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	id := must(t)(f.hrm.SaveJobTitle(hr, 0, hrm.JobTitleInput{Name: "Kế toán", Active: true}))

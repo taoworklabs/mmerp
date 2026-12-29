@@ -37,6 +37,7 @@ func bk(code int) int { return code - 6 }
 // The whole of 2026 in C: E with a dependant from March is there all year; F, with only a
 // national ID, leaves at the end of June.
 func TestPITYear(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 40_000_000}, "2026-01-01", "2026-12-31")
 	if _, err := f.hrm.SaveDependent(f.pay, f.emp, 0, hrm.DependentInput{FullName: "Con E", Relationship: "child", DeductionFrom: str("2026-03")}); err != nil {
@@ -123,6 +124,7 @@ func pad2(m int) string {
 }
 
 func TestPITYearPeriods(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	for m := 1; m <= 12; m++ {
@@ -144,6 +146,7 @@ func TestPITYearPeriods(t *testing.T) {
 
 // Dependants of 2026: one deducted since 2025, one for part of the year, one ended in 2025.
 func TestPIT05_3BK(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-12-31")
 	for _, d := range []hrm.DependentInput{
@@ -206,6 +209,7 @@ func (f *reportFixture) renew(ids ...int64) {
 // E is paid by C in April, authorises it, and is paid by C2 from then on; X only by C2. One
 // authorises one legal entity a year, and none once two have paid them in it.
 func TestPITAuthorisations(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	c2 := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{Kind: "company", Name: "C2"}))
 	d2 := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{ParentID: &c2, Kind: "department", Name: "D2"}))

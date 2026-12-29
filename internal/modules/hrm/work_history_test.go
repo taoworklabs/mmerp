@@ -17,6 +17,7 @@ func (f *fixture) moves(emp int64, date string, unit int64, title *int64) {
 }
 
 func TestWorkHistory(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	title := must(t)(f.hrm.SaveJobTitle(hr, 0, hrm.JobTitleInput{Name: "Kế toán", Active: true}))
@@ -52,6 +53,7 @@ func TestWorkHistory(t *testing.T) {
 // E moves from A to B on 10 June and is given another title on 1 July: the unit at the end of a
 // month has them for all of it, and a report shows the title of its own month.
 func TestWorkHistoryDecidesPayAndReports(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	titles := f.ctxFor("titles", "hr@*")
 	clerk := must(t)(f.hrm.SaveJobTitle(titles, 0, hrm.JobTitleInput{Name: "Nhân viên kho", Active: true}))

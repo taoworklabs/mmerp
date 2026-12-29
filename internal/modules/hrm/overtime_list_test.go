@@ -70,6 +70,7 @@ func (f *overtimeListFixture) overtimes(ctx context.Context, fl hrm.OvertimeFilt
 }
 
 func TestOvertimeListSearchLiteralPercent(t *testing.T) {
+	t.Parallel()
 	f := newOvertimeListFixture(t)
 	for _, q := range []string{"%", "_", `\`} {
 		if _, total := f.overtimes(f.hr, hrm.OvertimeFilter{Q: q, Sort: "-date", Paging: platform.Paging{Page: 1, PageSize: 20}}); total != 0 {
@@ -81,6 +82,7 @@ func TestOvertimeListSearchLiteralPercent(t *testing.T) {
 // A manager sees their own requests and their reports' at any depth, never a sibling's;
 // the org-unit scope adds to that chain.
 func TestOvertimeListVisibility(t *testing.T) {
+	t.Parallel()
 	f := newOvertimeListFixture(t)
 	idSet := func(codes ...string) []int64 {
 		var ids []int64
@@ -114,6 +116,7 @@ func TestOvertimeListVisibility(t *testing.T) {
 
 // reports=true keeps only the actor's reports, at any depth.
 func TestOvertimeListReports(t *testing.T) {
+	t.Parallel()
 	f := newOvertimeListFixture(t)
 	for actor, reports := range map[string][]string{"M": {"E", "E2", "E3"}, "E": {"E3"}, "E2": nil, "HR_A": nil} {
 		t.Run(actor, func(t *testing.T) {

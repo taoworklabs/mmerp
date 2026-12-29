@@ -84,6 +84,7 @@ func wantTaxed(t *testing.T, name, got, want string) {
 
 // April and May both paid in May owe the tax of 60,000,000, 4,140,000, not twice that of 30,000,000.
 func TestPaymentsOfAMonthAddUp(t *testing.T) {
+	t.Parallel()
 	f := adding(t)
 	april := f.paidBy(f.c, "2026-04", "2026-05-05", "completed")
 	may := f.paidBy(f.c, "2026-05", "2026-05-29", "completed")
@@ -118,6 +119,7 @@ func TestPaymentsOfAMonthAddUp(t *testing.T) {
 
 // May, paid later, closed without April: April cannot come in under it.
 func TestPaidLaterClosedFirst(t *testing.T) {
+	t.Parallel()
 	f := adding(t)
 	may := f.paidBy(f.c, "2026-05", "2026-05-29", "completed")
 	f.check(f.send(may))
@@ -135,6 +137,7 @@ func TestPaidLaterClosedFirst(t *testing.T) {
 
 // The second of two closed at once is refused only when the first moved what it was computed on.
 func TestPayrollsOfAMonthClosedAtOnce(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ name, paid, want string }{
 		{"in one window", "2026-05-29", "payroll_sources_changed"},
 		{"in two windows", "2026-06-05", ""},
@@ -155,6 +158,7 @@ func TestPayrollsOfAMonthClosedAtOnce(t *testing.T) {
 
 // A tenth of each payment is owed whatever else is paid in the month, so nothing of April moves May.
 func TestPayThatDoesNotAddUp(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.hrm.Ship(addingUp(t))
 	f.under(f.emp, f.kind("Dịch vụ", "service", true), "2026-01-05", "2026-12-31")
@@ -174,6 +178,7 @@ func TestPayThatDoesNotAddUp(t *testing.T) {
 // The same person, first under a labour contract: April adds up with nothing of May, and is no
 // reason to compute it again.
 func TestPayOfAnotherKindAddsNothing(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.hrm.Ship(addingUp(t))
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-05-15")
@@ -198,6 +203,7 @@ func TestPayOfAnotherKindAddsNothing(t *testing.T) {
 
 // Someone who left and came back within the month is paid on two profiles, and owes the tax of one.
 func TestTwoProfilesInOnePayroll(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.hrm.Ship(addingUp(t))
 	f.contract(f.emp, sample{salary: 60_000_000}, "2026-01-01", "2026-12-31")
@@ -222,6 +228,7 @@ func TestTwoProfilesInOnePayroll(t *testing.T) {
 
 // What is chosen by the policy itself is nobody's to choose, and no news.
 func TestOverWithheldByThePolicy(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.hrm.Ship(addingUp(t, func(tax *pay.Element, _ *pay.Bundle) {
 		tax.Who[len(tax.Who)-1].Accumulate.OverWithheld = pay.CarryForward
@@ -240,6 +247,7 @@ func TestOverWithheldByThePolicy(t *testing.T) {
 
 // A preview stands where the payroll did: on what was paid before it, not on what was paid since.
 func TestPreviewLeavesOutLaterPayments(t *testing.T) {
+	t.Parallel()
 	f := adding(t)
 	f.check(f.send(f.paidBy(f.c, "2026-05", "2026-05-28", "completed")))
 	f.check(f.send(f.paidBy(f.c, "2026-04", "2026-05-29", "completed")))
@@ -255,6 +263,7 @@ func TestPreviewLeavesOutLaterPayments(t *testing.T) {
 // The preview of rules that add up says of two profiles what computing under them then gives, though
 // the older rules gave the later profile no dependents.
 func TestPreviewOfTwoProfiles(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.contract(f.emp, sample{salary: 60_000_000}, "2026-01-01", "2026-12-31")
 	must(t)(f.hrm.SaveDependent(f.pay, f.emp, 0, hrm.DependentInput{FullName: "Con E", Relationship: "child", DeductionFrom: str("2026-01")}))
@@ -328,6 +337,7 @@ func moved(t *testing.T) (f *payrollFixture, c2, id int64) {
 
 // Two legal entities pay E in May: nobody's deductions count twice, and neither is closed on a guess.
 func TestDeductionsRegistered(t *testing.T) {
+	t.Parallel()
 	f, c2, id := moved(t)
 	a := f.paidBy(f.c, "2026-04", "2026-05-05", "completed")
 	wantTaxed(t, "the only payer", f.placed(a, f.emp), "here only, here only")
@@ -413,6 +423,7 @@ func TestDeductionsRegistered(t *testing.T) {
 // Said to be with C once C closed without them, the deductions stay with C2: nobody else is left to
 // take them.
 func TestDeductionsStatedTooLate(t *testing.T) {
+	t.Parallel()
 	f, c2, id := moved(t)
 	a, b := f.paidBy(f.c, "2026-04", "2026-05-05", "completed"), f.paidBy(c2, "2026-04", "2026-05-06", "completed")
 	for _, key := range []string{"personal_deduction_place", "dependent_deduction_place"} {
@@ -429,6 +440,7 @@ func TestDeductionsStatedTooLate(t *testing.T) {
 
 // Who only works for C learns neither where else the person is employed nor what was said there.
 func TestDeductionPlacesOfAnotherEntity(t *testing.T) {
+	t.Parallel()
 	f, c2, id := moved(t)
 	f.check(f.state(id, "personal_deduction_place", itoa(c2), "2026-05"))
 	narrow := f.ctxFor("narrow", "hr@C", "sensitive_viewer@C")
@@ -454,6 +466,7 @@ func TestDeductionPlacesOfAnotherEntity(t *testing.T) {
 // The first closed while nobody else paid took the deductions of the month: the second has nothing
 // left to ask.
 func TestDeductionsAlreadyTaken(t *testing.T) {
+	t.Parallel()
 	f, c2, id := moved(t)
 	f.check(f.send(f.paidBy(f.c, "2026-04", "2026-05-05", "completed")))
 	f.check(f.state(id, "personal_deduction_place", itoa(c2), "2026-05"))
@@ -467,6 +480,7 @@ func TestDeductionsAlreadyTaken(t *testing.T) {
 
 // Rules that go payment by payment ask nothing of it.
 func TestDeductionsNotRegisteredYet(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	for _, x := range f.facts(f.pay, f.emp).Facts {
@@ -485,6 +499,7 @@ func TestDeductionsNotRegisteredYet(t *testing.T) {
 
 // Two children from May on, told after April's tax was withheld: May owes less than it holds.
 func TestOverWithheld(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.hrm.Ship(addingUp(t))
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-12-31")
@@ -547,6 +562,7 @@ func TestOverWithheld(t *testing.T) {
 
 // A payroll closed under rules that added nothing up leaves its month without a sum.
 func TestPaymentOfOlderRules(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-12-31")
 	for _, m := range []string{"2026-04", "2026-05"} {
@@ -580,6 +596,7 @@ func TestPaymentOfOlderRules(t *testing.T) {
 // Pay for services is free of tax until the person had income of the other kind in the year, from
 // whichever legal entity; a payroll of older rules proves neither.
 func TestIncomeEarlierInTheYear(t *testing.T) {
+	t.Parallel()
 	free := func(tax *pay.Element, b *pay.Bundle) {
 		b.Facts = append(b.Facts, pay.Fact{ID: "vn.progressive_paid", Names: map[string]string{"vi": "Đã có thu nhập lũy tiến", "en": "Had progressive income"}, Kind: pay.NumberFact, Owner: pay.OfPerson,
 			Trial: "0", Earlier: &pay.Earlier{Element: "vn.pit", Pool: "progressive", Window: pay.Window{Every: pay.EveryYear}}})
@@ -627,6 +644,7 @@ func TestIncomeEarlierInTheYear(t *testing.T) {
 
 // Under the older rules April proves nothing of the year: the answer is a person's to give.
 func TestIncomeOfOlderRules(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.under(f.emp, f.kind("Dịch vụ", "service", true), "2026-01-05", "2026-12-31")
 	for _, m := range []string{"2026-04", "2026-05"} {

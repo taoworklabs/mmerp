@@ -36,6 +36,7 @@ func (f *contractFixture) today() time.Time {
 }
 
 func TestContractListExpiringBounds(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	today := f.today()
 	day := func(n int) string { return today.AddDate(0, 0, n).Format(time.DateOnly) }
@@ -61,6 +62,7 @@ func TestContractListExpiringBounds(t *testing.T) {
 }
 
 func TestContractListSearchLiteralPercent(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	f.contractAt(f.emp, nil, "2026-01-01", "", false)
 	l, err := f.hrm.Contracts(f.pay, hrm.ContractFilter{Q: "%", Sort: "-start_date", Paging: platform.Paging{Page: 1, PageSize: 20}})

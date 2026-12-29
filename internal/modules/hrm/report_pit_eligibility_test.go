@@ -13,6 +13,7 @@ import (
 // The year 2026 of people the law treats differently (Decree 253/2026, Article 51.2), judged on
 // the day the year is finalised.
 func TestPITEligibility(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7"))                           // taxes everyone by the schedule: this is about contracts
 	f.rep = f.ctxFor("rephr", "payroll@*", "sensitive_viewer@*", "hr@*") // may know who is about to leave
@@ -163,6 +164,7 @@ func TestPITEligibility(t *testing.T) {
 
 // Moved to another legal entity after the year: it is not there they work when it finalises.
 func TestPITMovedAfterTheYear(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	c2 := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{Kind: "company", Name: "C2"}))
 	d2 := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{ParentID: &c2, Kind: "department", Name: "D2"}))
@@ -181,6 +183,7 @@ func TestPITMovedAfterTheYear(t *testing.T) {
 // Who may not know that someone is about to leave is not told by a refusal: to them the person
 // stays until the last day has passed.
 func TestPITEligibilityHidesLeaving(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	today, err := f.core.Setting.Today(f.hr)
 	f.check(err)

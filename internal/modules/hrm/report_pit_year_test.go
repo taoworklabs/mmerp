@@ -45,6 +45,7 @@ func (f *reportFixture) closeYear(december string, days func(m int, month string
 // Hired in July on 30,000,000, G had six months deducted from six pays. The year gives them
 // twelve, so nothing is due and all that was withheld comes back.
 func TestPITYearOfHalfAYear(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	k := f.hire("K", f.a, "2026-01-01", 30_000_000)
 	g := f.hire("G", f.a, "2026-07-01", 30_000_000)
@@ -88,6 +89,7 @@ func TestPITYearOfHalfAYear(t *testing.T) {
 // December is paid in January, so the year has eleven pays and still twelve months. The bundle in
 // force knew no annual rule: the one that does holds up no payroll, only the finalisation.
 func TestPITYearOfElevenPays(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	now := releasedBundle(t, "2026-12.7")
 	f.hrm.Ship(before(t, func(b *pay.Bundle) {
@@ -130,6 +132,7 @@ func TestPITYearOfElevenPays(t *testing.T) {
 
 // E leaves C in March and is back in May on a second profile: one person, one row, one deduction.
 func TestPITYearRehired(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-12-31")
 	f.child(f.emp, "Con E", "2025-01")

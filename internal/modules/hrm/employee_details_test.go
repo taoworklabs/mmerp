@@ -9,6 +9,7 @@ import (
 // The details beside the sensitive numbers are kept by an import that leaves them empty, and
 // written and exported like the other plain fields.
 func TestEmployeeDetails(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	id := must(t)(f.hrm.CreateEmployee(hr, employee("E1", f.a)))

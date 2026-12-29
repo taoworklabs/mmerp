@@ -42,6 +42,7 @@ func (f *leaveFixture) punchCount() int {
 }
 
 func TestImportPunches(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.check(f.hrm.SetEmployeeAttendance(f.hr, f.emp, hrm.EmployeeAttendance{AttendanceCode: str("0012"), Version: f.version(f.emp)}))
 

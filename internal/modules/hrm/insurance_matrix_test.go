@@ -274,6 +274,7 @@ func marks(all []hrm.LineCoverage) string {
 // Each fund decides on its own whom it takes in. Every case is checked fund by fund: who is in,
 // what the employee and the employer pay, the net pay and the cost.
 func TestInsuranceMatrix(t *testing.T) {
+	t.Parallel()
 	f := newMatrixFixture(t)
 	check := func(payroll int64, c insuranceCase) {
 		t.Run(c.code+" "+c.what, func(t *testing.T) {
@@ -374,6 +375,7 @@ func (f *matrixFixture) blind() context.Context { return f.ctxFor("blind", "payr
 // Who may not see what employees state learns nothing of it from a payroll: not from a fund's
 // reason, nor from what is open, nor from a warning.
 func TestInsuranceKeepsStatements(t *testing.T) {
+	t.Parallel()
 	f := newMatrixFixture(t)
 	blind := f.blind()
 	// Nor does the file, whoever made it.

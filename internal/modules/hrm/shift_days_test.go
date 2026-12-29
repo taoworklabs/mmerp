@@ -9,6 +9,7 @@ import (
 )
 
 func TestEmployeeAttendance(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	x := must(t)(f.hrm.SaveShiftType(f.hr, 0, officeShift()))
 	f.check(f.hrm.SetEmployeeAttendance(f.hr, f.emp, hrm.EmployeeAttendance{ShiftTypeID: &x, AttendanceCode: str(" 0012 "), Version: f.version(f.emp)}))
@@ -40,6 +41,7 @@ func TestEmployeeAttendance(t *testing.T) {
 }
 
 func TestSetDefaultShift(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	x := must(t)(f.hrm.SaveShiftType(f.hr, 0, officeShift()))
 	other := must(t)(f.hrm.CreateEmployee(f.hr, employee("O1", f.a)))
@@ -60,6 +62,7 @@ func TestSetDefaultShift(t *testing.T) {
 }
 
 func TestSetShiftDays(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	y := must(t)(f.hrm.SaveShiftType(f.hr, 0, officeShift()))
 	f.check(f.hrm.SetShiftDays(f.hr, []hrm.ShiftDay{
@@ -89,6 +92,7 @@ func TestSetShiftDays(t *testing.T) {
 }
 
 func TestShiftDaysOutOfScope(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	hrB := f.ctxFor("hrb", "hr@B")
 	if err := f.hrm.SetShiftDays(hrB, []hrm.ShiftDay{{EmployeeID: f.emp, Date: "2026-03-05"}}); !errors.Is(err, platform.ErrForbidden) && errCode(err) != "not_found" {

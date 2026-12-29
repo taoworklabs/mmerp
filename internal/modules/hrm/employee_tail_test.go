@@ -3,6 +3,7 @@ package hrm
 import "testing"
 
 func TestDigitTail(t *testing.T) {
+	t.Parallel()
 	str := func(s string) *string { return &s }
 	for _, c := range []struct {
 		in   *string

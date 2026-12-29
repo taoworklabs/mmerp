@@ -8,6 +8,7 @@ import (
 )
 
 func TestWorkCalendar(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	pay := f.ctxFor("pay", "payroll@*")
 

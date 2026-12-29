@@ -8,6 +8,7 @@ import (
 // Last month: A and B each have an employee, only A has a posted timesheet; the entity's
 // payroll closes once it is posted. Counts are nil without the permission.
 func TestMonthClose(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	mc, err := f.hrm.MonthClose(f.admin)
 	f.check(err)

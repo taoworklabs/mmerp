@@ -15,6 +15,7 @@ func officeShift() hrm.ShiftTypeInput {
 }
 
 func TestShiftTypeSaveAndList(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	in := officeShift()
 	id := must(t)(f.hrm.SaveShiftType(f.hr, 0, in))
@@ -34,6 +35,7 @@ func TestShiftTypeSaveAndList(t *testing.T) {
 }
 
 func TestShiftTypeBreakOutsideShift(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	in := officeShift()
 	in.BreakStart = str("18:00")
@@ -50,6 +52,7 @@ func TestShiftTypeBreakOutsideShift(t *testing.T) {
 }
 
 func TestShiftTypeNeedsPermission(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	viewer := f.ctxFor("viewer", "viewer@*")
 	if _, err := f.hrm.SaveShiftType(viewer, 0, officeShift()); !errors.Is(err, platform.ErrForbidden) {
@@ -61,6 +64,7 @@ func TestShiftTypeNeedsPermission(t *testing.T) {
 }
 
 func TestPunchNetworks(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.check(f.hrm.SavePunchNetworks(f.hr, f.c, []string{"192.168.1.0/24"}))
 	got, err := f.hrm.PunchNetworks(f.hr, f.c)

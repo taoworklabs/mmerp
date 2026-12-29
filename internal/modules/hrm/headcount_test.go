@@ -146,6 +146,7 @@ const zeroRate = "Doanh nghiệp mới từ hợp tác xã, hộ kinh doanh: 0%"
 // Ten people are at 0%, the eleventh ends it for the whole of the month they join in, and leaving
 // again does not bring it back without the law saying so.
 func TestHeadcountEleventhPerson(t *testing.T) {
+	t.Parallel()
 	f := newSmallFixture(t, 10)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7")) // leaves open how the last day's pay is taxed: not what this is about
 	february := f.month("2027-02")
@@ -192,6 +193,7 @@ func TestHeadcountEleventhPerson(t *testing.T) {
 // work in it, or is insured through another employer, still belongs. The law does not say whether
 // these count: only a rate that turns on it waits.
 func TestHeadcountCountsPeople(t *testing.T) {
+	t.Parallel()
 	f := newSmallFixture(t, 10)
 	// The tenth left and was hired again within the month.
 	tenth := f.people[9].id
@@ -244,6 +246,7 @@ func TestHeadcountCountsPeople(t *testing.T) {
 
 // Months before mmerp are stated, each with its basis; none is taken for one below the limit.
 func TestHeadcountStatedMonths(t *testing.T) {
+	t.Parallel()
 	f := newSmallFixture(t, 3)
 	april := f.month("2027-04")
 	f.want(april, 0, "3-3, "+zeroRate+", missing 2027-02, missing 2027-03")
@@ -302,6 +305,7 @@ func TestHeadcountStatedMonths(t *testing.T) {
 // February is done again with an eleventh person after March closed at 0%: March is named with what
 // it lacks, and the next payroll waits until March is done again or put right.
 func TestHeadcountCorrectedBackwards(t *testing.T) {
+	t.Parallel()
 	f := newSmallFixture(t, 10)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	february := f.month("2027-02")
@@ -353,6 +357,7 @@ func TestHeadcountCorrectedBackwards(t *testing.T) {
 
 // Another month's count is stated while that month closes: it waits, and what closed counts.
 func TestHeadcountStatedWhileClosing(t *testing.T) {
+	t.Parallel()
 	f := newSmallFixture(t, 2)
 	f.check(f.send(f.month("2027-02")))
 	march := f.month("2027-03")
@@ -363,6 +368,7 @@ func TestHeadcountStatedWhileClosing(t *testing.T) {
 // A preview goes by the people of the payroll it computes again, and takes as many for each month
 // since: only a limit they are over moves anyone.
 func TestHeadcountPreview(t *testing.T) {
+	t.Parallel()
 	f := newSmallFixture(t, 10)
 	f.check(f.send(f.month("2027-02")))
 	at := func(id, from, value string) func(*pay.Bundle) {

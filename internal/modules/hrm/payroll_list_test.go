@@ -116,6 +116,7 @@ func page1(f hrm.PayrollFilter) hrm.PayrollFilter {
 }
 
 func TestPayrollListScope(t *testing.T) {
+	t.Parallel()
 	f := newPayrollListFixture(t)
 	payLE1 := f.actor("pay_le1", "payroll", &f.le1)
 	payDept := f.actor("pay_dept", "payroll", &f.dept1)
@@ -145,6 +146,7 @@ func TestPayrollListScope(t *testing.T) {
 }
 
 func TestPayrollListFilters(t *testing.T) {
+	t.Parallel()
 	f := newPayrollListFixture(t)
 	for _, c := range []struct {
 		name string
@@ -173,6 +175,7 @@ func TestPayrollListFilters(t *testing.T) {
 }
 
 func TestPayrollListOrder(t *testing.T) {
+	t.Parallel()
 	f := newPayrollListFixture(t)
 	list, err := f.hrm.Payrolls(f.admin, page1(hrm.PayrollFilter{}))
 	if err != nil {
@@ -185,6 +188,7 @@ func TestPayrollListOrder(t *testing.T) {
 }
 
 func TestPayrollListPaging(t *testing.T) {
+	t.Parallel()
 	f := newPayrollListFixture(t)
 	// The fixture has 7 rows; a page of 20 holds all of them.
 	list, err := f.hrm.Payrolls(f.admin, hrm.PayrollFilter{Paging: platform.Paging{Page: 1, PageSize: 20}})

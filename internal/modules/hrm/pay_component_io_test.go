@@ -61,6 +61,7 @@ func (f *payrollFixture) entered(payroll int64) string {
 
 // The file replaces what was entered, computes the payroll, and comes back as it went out.
 func TestImportPayrollEntries(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	bonus, meal := f.component("Thưởng Tết", ""), f.component("Trợ cấp", "Khoản không chịu thuế")
 	id := f.separate("2026-08-10")
@@ -107,6 +108,7 @@ func TestImportPayrollEntries(t *testing.T) {
 
 // A wrong row is named without its amount, and nothing is written.
 func TestImportPayrollEntriesRefused(t *testing.T) {
+	t.Parallel()
 	f, _ := staffed(t)
 	f.component("Thưởng", "")
 	c2 := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{Kind: "company", Name: "C2"}))
@@ -178,6 +180,7 @@ func TestImportPayrollEntriesRefused(t *testing.T) {
 
 // A rule may ask a payroll's kind: here only separate ones wait for someone.
 func TestApprovalByPayrollKind(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	f.ctxFor("second", "payroll@*") // who submits does not approve
 	f.check(f.appr.SaveRule(f.admin, "hrm.payroll", record.Post, kindRule("separate")))

@@ -34,6 +34,7 @@ func (f *leaveFixture) terminationDate(emp int64) string {
 }
 
 func TestTerminationRecordContract(t *testing.T) {
+	t.Parallel()
 	recordtest.Run(t, func(t *testing.T) recordtest.Harness {
 		f := newLeaveFixture(t)
 		head := f.ctxFor("head", "hr@*")
@@ -90,6 +91,7 @@ func TestTerminationRecordContract(t *testing.T) {
 }
 
 func TestTermination(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	id := must(t)(f.hrm.CreateTermination(f.hr, hrm.NewTermination{EmployeeID: f.emp, TerminationFields: quit("2026-04-15", "mutual_agreement")}))
 	d, err := f.rec.Get(f.admin, terminationRef(id))
@@ -143,6 +145,7 @@ func (f *leaveFixture) cancelTermination(id int64) error {
 }
 
 func TestTerminationPost(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	id := must(t)(f.hrm.CreateTermination(f.hr, hrm.NewTermination{EmployeeID: f.emp, TerminationFields: quit("2026-04-15", "mutual_agreement")}))
 	if got := f.terminationDate(f.emp); got != "" {
@@ -158,6 +161,7 @@ func TestTerminationPost(t *testing.T) {
 
 // Two creates for the same employee at once: the employee lock lets one draft through.
 func TestTerminationConcurrentCreates(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
@@ -178,6 +182,7 @@ func TestTerminationConcurrentCreates(t *testing.T) {
 }
 
 func TestTerminationCancel(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	id := must(t)(f.hrm.CreateTermination(f.hr, hrm.NewTermination{EmployeeID: f.emp, TerminationFields: quit("2026-04-15", "mutual_agreement")}))
 	f.check(f.postTermination(id))
@@ -200,6 +205,7 @@ func TestTerminationCancel(t *testing.T) {
 // enters the termination. Posting is refused until March's payroll is cancelled, so the
 // allowance cannot be paid through the system after pay-out.
 func TestTerminationLateEntry(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	id := must(t)(f.hrm.CreateTermination(f.hr, hrm.NewTermination{EmployeeID: f.emp, TerminationFields: quit("2026-03-31", "employee_resignation")}))
 	f.closePeriod("2026-03-01", "2026-03-31", id) // any document stands in for March's payroll
@@ -216,6 +222,7 @@ func TestTerminationLateEntry(t *testing.T) {
 // An employee given a termination date before terminations existed keeps it through a
 // termination posted and cancelled.
 func TestTerminationLegacyDate(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	e := employee("L", f.a)
 	e.TerminationDate = str("2026-05-31")
@@ -237,6 +244,7 @@ func TestTerminationLegacyDate(t *testing.T) {
 }
 
 func TestTerminationLegalEntityChanged(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	id := must(t)(f.hrm.CreateTermination(f.hr, hrm.NewTermination{EmployeeID: f.emp, TerminationFields: quit("2026-04-15", "mutual_agreement")}))
 	other := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{Kind: "company", Name: "D"}))
@@ -247,6 +255,7 @@ func TestTerminationLegalEntityChanged(t *testing.T) {
 // Only a termination changes the date on a profile; creating one may carry it, for former
 // employees loaded without documents.
 func TestEmployeeTerminationDateReadOnly(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	e := employee("L", f.a)
 	e.TerminationDate = str("2026-05-31")
@@ -262,6 +271,7 @@ func TestEmployeeTerminationDateReadOnly(t *testing.T) {
 }
 
 func TestEmployeeImportTerminationDate(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	e := employee("E1", f.a)
@@ -285,6 +295,7 @@ func TestEmployeeImportTerminationDate(t *testing.T) {
 // Replacing or restoring an earlier date changes the pay from that earlier date on, so a
 // closed period there refuses both.
 func TestTerminationEarlierDateInClosedPeriod(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	e := employee("L", f.a)
 	e.TerminationDate = str("2026-02-28")
@@ -298,6 +309,7 @@ func TestTerminationEarlierDateInClosedPeriod(t *testing.T) {
 }
 
 func TestTerminationCancelAfterLegalEntityChanged(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	id := must(t)(f.hrm.CreateTermination(f.hr, hrm.NewTermination{EmployeeID: f.emp, TerminationFields: quit("2026-04-15", "mutual_agreement")}))
 	f.check(f.postTermination(id))
@@ -321,6 +333,7 @@ func leaver(t *testing.T) *contractFixture {
 }
 
 func TestTerminationAllowancePreview(t *testing.T) {
+	t.Parallel()
 	f := leaver(t)
 	in := quit("2026-04-15", "mutual_agreement")
 	in.InsuredMonths = 207
@@ -347,6 +360,7 @@ func TestTerminationAllowancePreview(t *testing.T) {
 }
 
 func TestTerminationWarnings(t *testing.T) {
+	t.Parallel()
 	f := leaver(t)
 	f.grant("4")
 	leave := must(t)(f.hrm.CreateLeave(f.hr, hrm.NewLeave{EmployeeID: &f.emp, LeaveFields: f.fields("2026-04-20", "2026-04-21", "2")}))
@@ -371,6 +385,7 @@ func TestTerminationWarnings(t *testing.T) {
 
 // The profile offers a termination until one stands, then links to it.
 func TestEmployeeTerminationLink(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	e, err := f.hrm.Employee(f.hr, f.emp)
 	f.check(err)
@@ -394,6 +409,7 @@ func TestEmployeeTerminationLink(t *testing.T) {
 // A termination stays filed under the unit it was made in: HR of the employee's new unit
 // neither sees it on the profile nor gets to create a second one.
 func TestEmployeeTerminationLinkAfterMove(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	must(t)(f.hrm.CreateTermination(f.hr, hrm.NewTermination{EmployeeID: f.emp, TerminationFields: quit("2026-04-15", "mutual_agreement")}))
 	f.place(f.emp, f.b)
@@ -406,6 +422,7 @@ func TestEmployeeTerminationLinkAfterMove(t *testing.T) {
 
 // The decision prints who leaves, when and why, and never an amount.
 func TestTerminationPrint(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	in := quit("2026-04-15", "restructuring")
 	in.DecisionDate = str("2026-04-01")

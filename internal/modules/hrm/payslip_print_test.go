@@ -14,6 +14,7 @@ import (
 
 // A payslip frozen before items reads as items with their names.
 func TestReadFrozenPayslip(t *testing.T) {
+	t.Parallel()
 	old := `{"number":"BL-1","period_start":"2026-04-01","employer":{"name":"C","tax_code":null,"address":null},"employee_code":"E","employee_name":"N","org_unit":"A",
 		"standard_days":22,"paid_days":"22","overtime_hours":"0","adjustments":[],
 		"amounts":{"earned":22000000,"gross":22000000,"social_insurance":1760000,"income_tax":205000,"net":20035000,"cost":22000000}}`
@@ -36,6 +37,7 @@ func TestReadFrozenPayslip(t *testing.T) {
 
 // Values entered for months before the bundle's let those months be computed by its rules.
 func TestElementsStartWithTheEarliestValue(t *testing.T) {
+	t.Parallel()
 	b, err := vn.Bundle()
 	if err != nil {
 		t.Fatal(err)
@@ -79,6 +81,7 @@ func TestElementsStartWithTheEarliestValue(t *testing.T) {
 
 // Funds are named in the reader's language; the app names the rest itself.
 func TestPayColumnNames(t *testing.T) {
+	t.Parallel()
 	names, err := elementNames(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -102,6 +105,7 @@ func TestPayColumnNames(t *testing.T) {
 
 // What was entered stands with the income, whoever has it.
 func TestEntryColumns(t *testing.T) {
+	t.Parallel()
 	entry := func(id int64) pay.Amounts {
 		return vn.AmountsV1{}.Amounts().Plus(pay.NewAmounts([]pay.PayItem{{Code: vn.EntryCode(id), Class: pay.EarningItem, Amount: 1}}))
 	}

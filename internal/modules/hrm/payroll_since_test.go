@@ -70,6 +70,7 @@ func (f *reportFixture) warns(termination int64) string {
 // Closed with E at work, paid in ten days: a last day before that makes the tax wrong before anyone
 // is paid, so it waits until the payroll is computed again.
 func TestLeavingBeforeAClosedPayrollIsPaid(t *testing.T) {
+	t.Parallel()
 	f, id := paying(t, true)
 	f.paidIn(id, 10)
 	number := f.payrollDoc(id).Number
@@ -119,6 +120,7 @@ func (f *reportFixture) leavingInstead(id int64, date string) int64 {
 // Told after the pay date, it is written down against the payroll, which stays; the returns ask what
 // class the pay was.
 func TestLeavingToldAfterPay(t *testing.T) {
+	t.Parallel()
 	f, id := paying(t, true)
 	number, withheld := f.payrollDoc(id).Number, f.line(id, f.emp).IncomeTax
 	if got := f.payrollDoc(id).PaidOnOtherFacts; got == nil || len(got) != 0 {
@@ -194,6 +196,7 @@ func (f *reportFixture) since(id, withheld, now int64, changed ...string) {
 // A statement and a contract may change once the period is closed too. What someone stated is not
 // told to who may not read it.
 func TestFactsChangedAfterClosing(t *testing.T) {
+	t.Parallel()
 	f, id := paying(t, true)
 	withheld := f.line(id, f.emp).IncomeTax
 	f.check(f.state(f.emp, "vn.tax_residence", "resident", "2026-05")) // taxed all the same
@@ -234,6 +237,7 @@ func TestFactsChangedAfterClosing(t *testing.T) {
 
 // Closed before any rule asked the pay date, it would be taxed otherwise once computed again.
 func TestLeavingAfterTheRulesCameToAsk(t *testing.T) {
+	t.Parallel()
 	f, id := paying(t, false)
 	f.paidIn(id, 10)
 	f.hrm.Ship(classing(t))
@@ -247,6 +251,7 @@ func TestLeavingAfterTheRulesCameToAsk(t *testing.T) {
 
 // A last day still to come is known to who made it, not to everyone who sees the payroll.
 func TestChangesHideLeaving(t *testing.T) {
+	t.Parallel()
 	f, id := paying(t, true)
 	f.paidIn(id, 10)
 	f.exec(`UPDATE hrm.employees SET termination_date = $2 WHERE id = $1`, f.emp, f.day(5))
@@ -274,6 +279,7 @@ func TestChangesHideLeaving(t *testing.T) {
 
 // Pay for services is taxed at a tenth before leaving and after: nothing to compute again.
 func TestLeavingTaxedAlike(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(classing(t))
 	f.under(f.emp, f.kind("Dịch vụ", "service", true), "2026-01-01", f.day(400))
@@ -290,6 +296,7 @@ func TestLeavingTaxedAlike(t *testing.T) {
 
 // Someone hired again within the month has two lines on the payroll: it is named once.
 func TestLeavingOfTwoProfiles(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(classing(t))
 	f.contract(f.emp, sample{salary: 60_000_000}, "2026-01-01", "2026-12-31")
@@ -313,6 +320,7 @@ func TestLeavingOfTwoProfiles(t *testing.T) {
 
 // What was earned earlier in the year is for the person to say while no payroll here proves it.
 func TestEarlierIncomeStatedAfterClosing(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	b := askingEarlier(t)
 	f.hrm.Ship(b)
@@ -361,6 +369,7 @@ func askingEarlier(t *testing.T) pay.Bundle {
 
 // The rules of 2026-12.7 ask nothing of the pay date, so nothing it closed stands in the way.
 func TestLeavingUnderRulesThatDoNotAsk(t *testing.T) {
+	t.Parallel()
 	f, id := paying(t, false)
 	f.paidIn(id, 10)
 	term := f.leaving(f.day(5))

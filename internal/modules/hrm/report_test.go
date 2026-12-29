@@ -158,6 +158,7 @@ func wantCells(t *testing.T, row []string, want map[int]string) {
 // May to June in C: E's salary rises, T left at the end of May, N joins on 1 June, U works
 // five days of June, too few to contribute.
 func TestD02LTMovements(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	quit := f.hire("T", f.a, "2026-01-05", 15_000_000)
@@ -209,6 +210,7 @@ func TestD02LTMovements(t *testing.T) {
 
 // H joins on 25 May: too few days in May to contribute, so June is the increase, not a return.
 func TestD02LTLateHire(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	late := f.hire("H", f.a, "2026-05-25", 10_000_000)
@@ -221,6 +223,7 @@ func TestD02LTLateHire(t *testing.T) {
 // G joins on 1 May but works too few days to contribute: June is an increase, not a return,
 // since G was never insured here.
 func TestD02LTFirstMonthWaived(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	f.close(f.c, "2026-04", map[int64]map[int64][]string{f.a: {f.emp: full("2026-04")}})
@@ -233,6 +236,7 @@ func TestD02LTFirstMonthWaived(t *testing.T) {
 
 // E moves from C to C2 on 1 June: a decrease for C, an increase for C2.
 func TestD02LTMoveBetweenEntities(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	c2 := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{Kind: "company", Name: "C2"}))
 	d2 := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{ParentID: &c2, Kind: "department", Name: "D2"}))
@@ -258,6 +262,7 @@ func TestD02LTMoveBetweenEntities(t *testing.T) {
 // U, hired before the first posted payroll and below the 14 days in April and May, starts
 // contributing in June: with no history to show otherwise, U counts as insured before mmerp.
 func TestD02LTReturnAtHistoryStart(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	u := f.hire("U", f.a, "2026-01-05", 12_000_000)
@@ -272,6 +277,7 @@ func TestD02LTReturnAtHistoryStart(t *testing.T) {
 // U contributed in February; March has no posted payroll; April and May are below the 14
 // days. The walk back crosses the missing month and June is a return.
 func TestD02LTReturnAcrossMissingMonth(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	u := f.hire("U", f.a, "2026-01-05", 12_000_000)
@@ -286,6 +292,7 @@ func TestD02LTReturnAcrossMissingMonth(t *testing.T) {
 // E contributed to C until April, joins C2 in May below the 14 days and contributes from June:
 // for C2 that is an increase, since E was never insured there.
 func TestD02LTMoverWaivedFirstMonth(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	c2 := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{Kind: "company", Name: "C2"}))
 	d2 := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{ParentID: &c2, Kind: "department", Name: "D2"}))
@@ -305,6 +312,7 @@ func TestD02LTMoverWaivedFirstMonth(t *testing.T) {
 }
 
 func TestD02LTPreviousMonthMissing(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	f.close(f.c, "2026-06", map[int64]map[int64][]string{f.a: {f.emp: full("2026-06")}})
@@ -339,6 +347,7 @@ func (f *reportFixture) twoMonths() {
 }
 
 func TestReportNeedsBothPermissions(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.twoMonths()
 	params := `{"legal_entity_id":` + itoa(f.c) + `,"month":"2026-06"}`
@@ -348,6 +357,7 @@ func TestReportNeedsBothPermissions(t *testing.T) {
 
 // A file closes once the actor may no longer read an employee it holds.
 func TestReportDownloadRechecks(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.twoMonths()
 	actor := f.ctxFor("narrow", "payroll@*", "sensitive_viewer@A")
@@ -365,6 +375,7 @@ func TestReportDownloadRechecks(t *testing.T) {
 }
 
 func TestReportAuditsIdentifiers(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.twoMonths()
 	before := f.auditCount("hrm.employee_sensitive_exported")
@@ -403,6 +414,7 @@ func wantIndicators(t *testing.T, got map[string]string, want map[string]int64) 
 
 // Q3/2026 in C: E is taxed and recovers 1,000,000 in August; L earns too little to be taxed.
 func TestPIT05KK(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-12-31")
 	low := f.hire("L", f.a, "2026-01-05", 6_000_000)
@@ -449,6 +461,7 @@ func TestPIT05KK(t *testing.T) {
 }
 
 func TestPIT05KKPeriods(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	f.close(f.c, "2026-07", map[int64]map[int64][]string{f.a: {f.emp: full("2026-07")}})
@@ -462,6 +475,7 @@ func TestPIT05KKPeriods(t *testing.T) {
 
 // The header rows come from the legal entity: its legal name, tax code and address once set.
 func TestReportEntityHeader(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	for _, m := range []string{"2026-07", "2026-08", "2026-09"} {

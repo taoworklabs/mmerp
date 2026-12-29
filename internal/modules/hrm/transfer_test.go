@@ -42,6 +42,7 @@ func moveTo(date string, unit int64, title, manager *int64) hrm.EmployeeTransfer
 }
 
 func TestTransferRecordContract(t *testing.T) {
+	t.Parallel()
 	recordtest.Run(t, func(t *testing.T) recordtest.Harness {
 		f := newLeaveFixture(t)
 		head := f.ctxFor("head", "hr@*")
@@ -93,6 +94,7 @@ func TestTransferRecordContract(t *testing.T) {
 }
 
 func TestTransfer(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	title := must(t)(f.hrm.SaveJobTitle(f.ctxFor("titles", "hr@*"), 0, hrm.JobTitleInput{Name: "Kế toán", Active: true}))
 	e, err := f.hrm.Employee(f.hr, f.emp)
@@ -166,6 +168,7 @@ func TestTransfer(t *testing.T) {
 
 // From the hire date a transfer corrects the first entry; cancelling gives the old one back.
 func TestTransferFromHireDate(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	fix := must(t)(f.hrm.CreateTransfer(f.hr, hrm.NewEmployeeTransfer{EmployeeID: f.emp, EmployeeTransferFields: moveTo("2026-01-05", f.b, nil, nil)}))
 	f.check(f.postTransfer(fix))
@@ -196,6 +199,7 @@ func TestTransferFromHireDate(t *testing.T) {
 
 // A transfer approved ahead changes the profile only when its date comes, once.
 func TestTransferAheadOfItsDate(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	id := must(t)(f.hrm.CreateTransfer(f.hr, hrm.NewEmployeeTransfer{EmployeeID: f.emp, EmployeeTransferFields: moveTo("2099-03-10", f.b, nil, nil)}))
 	f.check(f.postTransfer(id))
@@ -218,6 +222,7 @@ func TestTransferAheadOfItsDate(t *testing.T) {
 }
 
 func TestTransferManagerCycle(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	boss := must(t)(f.hrm.CreateEmployee(hr, employee("M", f.a)))
@@ -242,6 +247,7 @@ func TestTransferManagerCycle(t *testing.T) {
 }
 
 func TestTransferClosedPeriodAndTermination(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	draft := func(emp int64, date string) (int64, error) {
 		return f.hrm.CreateTransfer(f.hr, hrm.NewEmployeeTransfer{EmployeeID: emp, EmployeeTransferFields: moveTo(date, f.b, nil, nil)})
@@ -260,6 +266,7 @@ func TestTransferClosedPeriodAndTermination(t *testing.T) {
 // Sending and cancelling move the employee as much as drafting does, so each asks the same
 // rights of whoever does it.
 func TestTransferRightsOfEveryActor(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	draft := func(date string, unit int64) int64 {
 		return must(t)(f.hrm.CreateTransfer(f.hr, hrm.NewEmployeeTransfer{EmployeeID: f.emp, EmployeeTransferFields: moveTo(date, unit, nil, nil)}))
@@ -297,6 +304,7 @@ func TestTransferRightsOfEveryActor(t *testing.T) {
 
 // The decision prints both places, and keeps those it was posted with.
 func TestTransferPrint(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	title := must(t)(f.hrm.SaveJobTitle(f.hr, 0, hrm.JobTitleInput{Name: "Kế toán", Active: true}))
 	in := moveTo("2026-03-10", f.b, &title, nil)

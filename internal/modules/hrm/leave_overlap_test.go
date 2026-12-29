@@ -22,6 +22,7 @@ func (f *leaveFixture) holiday() {
 // The entered day count may not exceed the working days of the range, and a range with no
 // working day in it is refused outright.
 func TestLeaveDaysCappedByWorkingDays(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.holiday()
 	f.grant("30")
@@ -55,6 +56,7 @@ func TestLeaveDaysCappedByWorkingDays(t *testing.T) {
 
 // The cap reports how many days the range actually offers, so the employee can correct it.
 func TestLeaveDaysErrorNamesTheWorkingDays(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.grant("12")
 	_, err := f.hrm.CreateLeave(f.e, hrm.NewLeave{LeaveFields: f.fields("2026-04-03", "2026-04-06", "4")})
@@ -69,6 +71,7 @@ func TestLeaveDaysErrorNamesTheWorkingDays(t *testing.T) {
 // The ceiling the form reads is bounded the way the entry is: a range of centuries would
 // otherwise walk every day of it, which is work anyone signed in could ask for repeatedly.
 func TestLeaveWorkingDaysRejectsUnboundedRanges(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	for _, c := range []struct{ start, end, want string }{
 		{"0001-01-01", "9999-12-31", "leave_spans_years"},
@@ -90,6 +93,7 @@ func TestLeaveWorkingDaysRejectsUnboundedRanges(t *testing.T) {
 
 // Editing a draft is held to the same cap as creating one.
 func TestLeaveDaysCapAppliesToEdits(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.grant("12")
 	id := must(t)(f.hrm.CreateLeave(f.e, hrm.NewLeave{LeaveFields: f.fields("2026-04-06", "2026-04-07", "2")}))
@@ -101,6 +105,7 @@ func TestLeaveDaysCapAppliesToEdits(t *testing.T) {
 
 // A holiday added after the draft was saved must not let a stale day count through approval.
 func TestLeaveDaysRecheckedOnApproval(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("12")
@@ -120,6 +125,7 @@ func TestLeaveDaysRecheckedOnApproval(t *testing.T) {
 
 // Approving a request whose dates already hold a day of approved absence is refused.
 func TestLeaveOverlapRefusedOnApproval(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("30")
@@ -158,6 +164,7 @@ func half(l hrm.LeaveFields) hrm.LeaveFields {
 // Half days compose: two halves on one date make a whole day and are allowed; a half plus
 // a whole day are not.
 func TestLeaveOverlapCountsHalfDays(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("30")
@@ -192,6 +199,7 @@ func TestLeaveOverlapCountsHalfDays(t *testing.T) {
 
 // Cancelling the first request frees its dates again.
 func TestLeaveOverlapFreedByCancelling(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("30")
@@ -211,6 +219,7 @@ func TestLeaveOverlapFreedByCancelling(t *testing.T) {
 // Overlap is about absence, not about pay: a type that neither deducts nor is paid still
 // occupies its dates.
 func TestLeaveOverlapCountsEveryType(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("30")
@@ -229,6 +238,7 @@ func TestLeaveOverlapCountsEveryType(t *testing.T) {
 
 // One employee's dates do not block another's.
 func TestLeaveOverlapIsPerEmployee(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("30")
@@ -252,6 +262,7 @@ func TestLeaveOverlapIsPerEmployee(t *testing.T) {
 // Two overlapping requests approved at the same time: the employee lock makes the second
 // wait for the first to commit, then find the date taken, so a date never holds two days.
 func TestOverlappingRequestsApprovedAtOnce(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("30")

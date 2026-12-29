@@ -23,6 +23,7 @@ const policyMigration = "20261223200000_hrm_policy.sql"
 // Every kind of row hrm.legal_params can hold before the upgrade: what tells them apart is who
 // saved them, never whether they equal the bundle.
 func TestMoveLegalParams(t *testing.T) {
+	t.Parallel()
 	pool := pgtest.Empty(t)
 	ctx := t.Context()
 	before, stored, all := fstest.MapFS{}, fstest.MapFS{}, fstest.MapFS{}
@@ -112,6 +113,7 @@ func TestMoveLegalParams(t *testing.T) {
 // The bundle holds what a new database was seeded with: a customer who changed nothing
 // inherits the values they had. What came since is no value of theirs.
 func TestBundleMatchesSeeds(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	rows, _ := f.system.Query(f.admin, `SELECT key || ' ' || effective_from, value FROM hrm.legal_params`)
 	seeded := map[string]string{}
@@ -174,6 +176,7 @@ func (f *payrollFixture) snapshot(payroll int64) (s snapshot, raw []byte) {
 // A payroll keeps the rules it was computed with, the customer's values told from the
 // bundle's, and keeps them when the rules change.
 func TestPayrollKeepsItsPolicy(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	// The same value as the bundle's, saved on purpose: the customer's own all the same.
 	f.change("si_employee", "2026-01-01", "0.08")
@@ -216,6 +219,7 @@ func TestPayrollKeepsItsPolicy(t *testing.T) {
 
 // A value that changes inside a month is not picked for the customer: the payroll says so.
 func TestPolicyChangesWithinPeriod(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	draft := f.payroll("2026-04")
 	f.change("base_salary", "2026-04-15", "2400000")
@@ -239,6 +243,7 @@ func TestPolicyChangesWithinPeriod(t *testing.T) {
 // A payroll posted before items and policies were kept: it opens, exports, prints and reports
 // what it always did.
 func TestPayrollOfTheOldFormat(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	before, err := vn.Seeded()
 	f.check(err)
@@ -309,6 +314,7 @@ func columnNames(p hrm.Payroll) []string {
 
 // The export has the columns it always had, in the same order, and one for each fund.
 func TestPayrollExportColumns(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	head := f.exportedPayroll(f.payroll("2026-04"))[0]
 	want := []string{"Mã NV", "Họ tên", "Phòng ban", "Công chuẩn", "Công hưởng lương", "Giờ tăng ca",

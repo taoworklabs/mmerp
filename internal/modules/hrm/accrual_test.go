@@ -56,6 +56,7 @@ func (f *leaveFixture) setting(key, value string) {
 
 // A run credits every month completed since the last one, once.
 func TestAccrualCatchesUp(t *testing.T) {
+	t.Parallel()
 	f := newAccrualFixture(t, "2023-01-01", nil)
 	f.accrue("2026-04-01")
 	if got := f.balance(); got != "3" {
@@ -76,6 +77,7 @@ func TestAccrualCatchesUp(t *testing.T) {
 
 // A manual legal entity is HR's to grant: the job credits nothing and decides no month.
 func TestAccrualManualUntouched(t *testing.T) {
+	t.Parallel()
 	f := newAccrualFixture(t, "2023-01-01", nil)
 	f.setting(hrm.SettingLeaveAccrual, "manual")
 	f.accrue("2026-04-01")
@@ -89,6 +91,7 @@ func TestAccrualManualUntouched(t *testing.T) {
 
 // Every credit lands in the employee's history with the resulting balance.
 func TestAccrualAudited(t *testing.T) {
+	t.Parallel()
 	f := newAccrualFixture(t, "2023-01-01", nil)
 	f.accrue("2026-04-01")
 	var data string
@@ -103,6 +106,7 @@ func TestAccrualAudited(t *testing.T) {
 
 // Last year is caught up in January, never back-filled later by turning accrual on.
 func TestAccrualNoBackfillAfterJanuary(t *testing.T) {
+	t.Parallel()
 	f := newAccrualFixture(t, "2023-01-01", nil)
 	f.accrue("2026-10-01")
 	if got := f.ledger(2025); len(got) != 0 {
@@ -122,6 +126,7 @@ func TestAccrualNoBackfillAfterJanuary(t *testing.T) {
 
 // A leaver is credited up to the termination month and no further.
 func TestAccrualLeaverStops(t *testing.T) {
+	t.Parallel()
 	f := newAccrualFixture(t, "2023-01-01", new("2026-03-20"))
 	f.accrue("2026-06-01")
 	if got := f.ledger(2026); !slices.Equal(got, []int{1, 2, 3}) {
@@ -134,6 +139,7 @@ func TestAccrualLeaverStops(t *testing.T) {
 
 // An employee hired after the months being decided gets no row for them.
 func TestAccrualFutureHire(t *testing.T) {
+	t.Parallel()
 	f := newAccrualFixture(t, "2026-05-04", nil)
 	f.accrue("2026-04-01")
 	if got := f.ledger(2026); len(got) != 0 {
@@ -176,6 +182,7 @@ func (f *leaveFixture) cancel(id int64) {
 
 // On the new year last year's days move into this year as carried days, once.
 func TestCarryOver(t *testing.T) {
+	t.Parallel()
 	f := newCarryFixture(t, "3", nil)
 	f.accrue("2026-01-02")
 	carried, until := f.carried()
@@ -193,6 +200,7 @@ func TestCarryOver(t *testing.T) {
 
 // Leave dated up to the expiry spends carried days first; what is left lapses after it.
 func TestCarryExpires(t *testing.T) {
+	t.Parallel()
 	f := newCarryFixture(t, "3", nil)
 	f.accrue("2026-01-02")
 	f.approved("2026-03-02", "2026-03-03", "2")
@@ -210,6 +218,7 @@ func TestCarryExpires(t *testing.T) {
 
 // With no carry-over, last year's days lapse on the new year rather than sit unreachable.
 func TestCarryOverZeroLapses(t *testing.T) {
+	t.Parallel()
 	f := newCarryFixture(t, "0", nil)
 	f.accrue("2026-01-02")
 	if f.balanceIn(2025) != "0" || f.balance() != "0" || f.auditCount("hrm.leave_carry_expired") != 1 {
@@ -219,6 +228,7 @@ func TestCarryOverZeroLapses(t *testing.T) {
 
 // Cancelling gives carried days back while they last, and drops them once expired.
 func TestCarriedRefund(t *testing.T) {
+	t.Parallel()
 	// Until the end of 2026: still carried on any day of this test.
 	f := newCarryFixture(t, "12", nil)
 	f.accrue("2026-01-02")
@@ -240,6 +250,7 @@ func TestCarriedRefund(t *testing.T) {
 
 // A hand adjustment below the carried part takes the carried part down with it.
 func TestAdjustBelowCarried(t *testing.T) {
+	t.Parallel()
 	f := newCarryFixture(t, "3", nil)
 	f.accrue("2026-01-02")
 	f.check(f.hrm.AdjustLeaveBalance(f.hr, f.emp, 2026, hrm.BalanceAdjustment{Delta: "-3", Reason: "sửa"}))
@@ -250,6 +261,7 @@ func TestAdjustBelowCarried(t *testing.T) {
 
 // A leaver's balance is final once paid out: no expiry after they left, no carry into a later year.
 func TestLeaverNotCarriedNorExpired(t *testing.T) {
+	t.Parallel()
 	f := newCarryFixture(t, "3", new("2026-03-15"))
 	f.accrue("2026-01-02")
 	f.accrue("2026-04-01")
@@ -264,6 +276,7 @@ func TestLeaverNotCarriedNorExpired(t *testing.T) {
 
 // Leave dated after the carried days lapse cannot spend them.
 func TestCarriedNotForLaterLeave(t *testing.T) {
+	t.Parallel()
 	f := newCarryFixture(t, "3", nil)
 	f.accrue("2026-01-02")
 	f.grant("1")
@@ -278,6 +291,7 @@ func TestCarriedNotForLaterLeave(t *testing.T) {
 // The termination month is credited only after the employee has left, yet the payroll that
 // pays out their untaken leave counts it; crediting it later changes no payroll input.
 func TestPayrollPaysTerminationMonthAccrual(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.setting(hrm.SettingLeaveAccrual, "monthly")
 	x := employee("X", f.a)
@@ -324,6 +338,7 @@ func (f *payrollFixture) balanceOfEmp(emp int64) string {
 // A termination entered after the job credited later months: the payout counts only what the
 // employee earned up to leaving, not the months credited since.
 func TestPayrollLateTerminationTakesBackLaterCredits(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.setting(hrm.SettingLeaveAccrual, "monthly")
 	x := employee("X", f.a)
@@ -354,6 +369,7 @@ func TestPayrollLateTerminationTakesBackLaterCredits(t *testing.T) {
 // Carried days lapse even when they last all year: next year's carry-over expires them
 // first and moves only this year's own days.
 func TestCarriedAllYearLapseAtNextCarry(t *testing.T) {
+	t.Parallel()
 	f := newCarryFixture(t, "12", nil)
 	f.accrue("2026-01-02")
 	f.grant("3")
@@ -365,6 +381,7 @@ func TestCarriedAllYearLapseAtNextCarry(t *testing.T) {
 
 // A disabled product stays read-only, the accrual job included.
 func TestAccrualSkipsDisabledHRM(t *testing.T) {
+	t.Parallel()
 	f := newAccrualFixture(t, "2023-01-01", nil)
 	f.check(f.hrm.AccrueLeave(platform.WithProducts(f.admin, nil), "2026-04-01"))
 	if got := f.ledger(2026); len(got) != 0 || f.auditCount("hrm.leave_accrued") != 0 {
@@ -375,6 +392,7 @@ func TestAccrualSkipsDisabledHRM(t *testing.T) {
 // A termination dated last year but entered after the new year's carry-over gets its days
 // back in the termination year, so that year's payroll pays them out.
 func TestLateTerminationReversesCarry(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	x := employee("X", f.a)
 	x.HireDate = "2023-01-01"

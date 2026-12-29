@@ -76,6 +76,7 @@ func optionalStr(s string) *string {
 }
 
 func TestContractRecordContract(t *testing.T) {
+	t.Parallel()
 	recordtest.Run(t, func(t *testing.T) recordtest.Harness {
 		f := newContractFixture(t)
 		ref := func(id int64, err error) (record.Ref, error) { return record.Ref{Type: "hrm.contract", ID: id}, err }
@@ -111,6 +112,7 @@ func TestContractRecordContract(t *testing.T) {
 // One original from 2026-01-01 and appendices from 03-01 (posted), 05-01 (draft),
 // 06-01 (posted) and 07-01 (cancelled).
 func TestContractAt(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	orig := must(t)(f.original("2026-01-01", "2026-12-31", 10_000_000))
 	f.check(f.post(orig))
@@ -151,6 +153,7 @@ func TestContractAt(t *testing.T) {
 }
 
 func TestContractRules(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	_, err := f.original("2026-02-01", "2026-01-31", 1)
 	wantErr(t, err, "contract_end_before_start")
@@ -196,6 +199,7 @@ func TestContractRules(t *testing.T) {
 }
 
 func TestContractPermissions(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	id := must(t)(f.original("2026-01-01", "", 10_000_000))
 	// HR without payroll sees the contract but not its terms, and may not write one.
@@ -250,6 +254,7 @@ func (f *fixture) auditCount(action string) int {
 
 // A contract without an end date touches every later period; an appendix runs to its original's end.
 func TestContractAffectedRange(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	open := must(t)(f.original("2025-01-01", "", 10_000_000))
 	ended := must(t)(f.original("2026-01-01", "2026-12-31", 10_000_000))
@@ -267,6 +272,7 @@ func TestContractAffectedRange(t *testing.T) {
 
 // Only an original that is not cancelled takes an appendix, and only from someone who may write contracts.
 func TestAddAppendixAction(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	a := must(t)(f.original("2026-01-01", "", 10_000_000))
 	f.check(f.post(a))
@@ -295,6 +301,7 @@ func TestAddAppendixAction(t *testing.T) {
 // A fixed-term kind needs an end date and a kind without a term refuses one; appendices have none.
 // While an original waits for its cancel to be approved, no appendix is added to it or posted.
 func TestAppendixOnHeldContract(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	orig := must(t)(f.original("2026-01-01", "", 10_000_000))
 	f.check(f.post(orig))
@@ -315,6 +322,7 @@ func TestAppendixOnHeldContract(t *testing.T) {
 }
 
 func TestEndDateFollowsTheKind(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	_, err := f.hrm.CreateContract(f.pay, hrm.NewContract{EmployeeID: f.emp, ContractFields: hrm.ContractFields{ContractTypeID: f.fixed, StartDate: "2026-01-01", Terms: terms(1)}})
 	wantErr(t, err, "contract_end_required")
@@ -326,6 +334,7 @@ func TestEndDateFollowsTheKind(t *testing.T) {
 }
 
 func TestContractList(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	loc, err := time.LoadLocation("Asia/Ho_Chi_Minh")
 	f.check(err)
@@ -400,6 +409,7 @@ func equalIDs(got []int64, want ...int64) bool {
 // Two overlapping originals sent into force at once: the employee lock makes the second
 // wait for the first to commit, then refuse.
 func TestOverlappingContractsPostedAtOnce(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	a := must(t)(f.original("2026-01-01", "2026-12-31", 10_000_000))
 	b := must(t)(f.original("2026-06-01", "", 12_000_000))
@@ -416,6 +426,7 @@ func TestOverlappingContractsPostedAtOnce(t *testing.T) {
 }
 
 func TestEmployeeCurrentContract(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	cur := func() *hrm.CurrentContract {
 		e, err := f.hrm.Employee(f.hr, f.emp)
@@ -460,6 +471,7 @@ func TestEmployeeCurrentContract(t *testing.T) {
 }
 
 func TestEmployeeCurrentContractNeedsContractView(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	f.check(f.post(must(t)(f.original("2020-01-01", "", 10_000_000))))
 	e, err := f.hrm.Employee(f.ctxFor("viewer", "viewer@*"), f.emp)
@@ -475,6 +487,7 @@ func TestEmployeeCurrentContractNeedsContractView(t *testing.T) {
 // A contract stays filed under the unit it was made in when the employee moves; a viewer of
 // the new unit only does not see it as current.
 func TestEmployeeCurrentContractFollowsContractScope(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	f.check(f.post(must(t)(f.original("2020-01-01", "", 10_000_000))))
 	f.place(f.emp, f.b)
@@ -491,6 +504,7 @@ func TestEmployeeCurrentContractFollowsContractScope(t *testing.T) {
 
 // What a contract is and what it insures are asked, never guessed.
 func TestContractCoverage(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	_, err := f.hrm.SaveContractType(f.hr, 0, hrm.ContractTypeInput{Name: "Cộng tác viên", Active: true})
 	wantErr(t, err, "invalid_request")

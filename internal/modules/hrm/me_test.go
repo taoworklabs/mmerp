@@ -39,6 +39,7 @@ func (f *payrollFixture) printPayslip(ctx context.Context, payroll, employee int
 
 // An employee with no role prints their own payslip of a posted payroll, and no one else's.
 func TestOwnPayslipPrint(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	id := f.payroll("2026-04")
 	f.check(f.send(id))
@@ -51,6 +52,7 @@ func TestOwnPayslipPrint(t *testing.T) {
 
 // E sees the posted payroll only, with their own net; a cancelled one is gone.
 func TestMyPayslips(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	posted, draft := f.payroll("2026-04"), f.payroll("2026-04")
 	f.check(f.send(posted))
@@ -77,6 +79,7 @@ func TestMyPayslips(t *testing.T) {
 
 // The payslip on screen is the payslip printed.
 func TestMyPayslipMatchesPrint(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	id := f.payroll("2026-04")
 	job, err := f.hrm.SavePayrollAdjustments(f.pay, id, hrm.PayrollAdjustments{Version: 2,
@@ -105,6 +108,7 @@ func TestMyPayslipMatchesPrint(t *testing.T) {
 
 // M has no line on E's payroll: it does not exist for them.
 func TestMyPayslipOtherEmployee(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	id := f.payroll("2026-04")
 	f.check(f.send(id))
@@ -118,6 +122,7 @@ func TestMyPayslipOtherEmployee(t *testing.T) {
 
 // Reading one's payslip is audited on the payroll, without any amount.
 func TestMyPayslipAudited(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	id := f.payroll("2026-04")
 	f.check(f.send(id))
@@ -132,6 +137,7 @@ func TestMyPayslipAudited(t *testing.T) {
 
 // E's June: worked days from the draft timesheet, posted leave and overtime, the calendar.
 func TestMyDays(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.check(f.hrm.SaveHoliday(f.pay, f.c, hrm.Holiday{Date: "2026-06-05", Name: "Lễ"}))
 	f.grant("12")
@@ -182,6 +188,7 @@ func TestMyDays(t *testing.T) {
 
 // The profile holds the ordinary fields and the contract in force, nothing sensitive.
 func TestMyProfile(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.contract(f.emp, sample{salary: 10_000_000}, "2020-01-01", "2099-12-31")
 	p, err := f.hrm.MyProfile(f.e)
@@ -202,6 +209,7 @@ func TestMyProfile(t *testing.T) {
 
 // An account linked to no employee has no personal space.
 func TestMeNotAnEmployee(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	x := f.ctxFor("x")
 	_, err := f.hrm.MyProfile(x)

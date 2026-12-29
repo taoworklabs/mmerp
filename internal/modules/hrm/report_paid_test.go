@@ -14,6 +14,7 @@ import (
 
 // Which payrolls a return by pay date takes, and which periods it cannot do without.
 func TestPaidIn(t *testing.T) {
+	t.Parallel()
 	month := func(s string) time.Time { return dayOf(s + "-01") }
 	// "2026-07 2026-08-05" closed its period; "draft" after it is not posted, "apart" is a separate one.
 	rows := func(all ...string) []store.PayDatesRow {
@@ -71,6 +72,7 @@ func TestPaidIn(t *testing.T) {
 
 // A payroll computed before there were pay dates, now paid on its last day, is not out of date.
 func TestHashWithoutPayDate(t *testing.T) {
+	t.Parallel()
 	b := payrollBasis{Start: "2026-04-01", End: "2026-04-30"}
 	raw, err := json.Marshal(b)
 	if err != nil {
@@ -87,6 +89,7 @@ func TestHashWithoutPayDate(t *testing.T) {
 
 // What moves a payroll is the value it reads, not the date that picked it.
 func TestEffectOfRecognition(t *testing.T) {
+	t.Parallel()
 	b, _, err := shippedBundle()
 	if err != nil {
 		t.Fatal(err)

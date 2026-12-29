@@ -27,6 +27,7 @@ func (f *leaveFixture) postedTimesheets() int {
 }
 
 func TestTimesheetRecordContract(t *testing.T) {
+	t.Parallel()
 	recordtest.Run(t, func(t *testing.T) recordtest.Harness {
 		f := newLeaveFixture(t)
 		approver := f.ctxFor("approver", "hr@*")
@@ -54,6 +55,7 @@ func TestTimesheetRecordContract(t *testing.T) {
 }
 
 func TestTimesheet(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	// Late joins on 10/03; Gone left before March; Other is in department B.
 	late := employee("LATE", f.a)

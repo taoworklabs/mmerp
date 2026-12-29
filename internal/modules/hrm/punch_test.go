@@ -29,6 +29,7 @@ func (f *leaveFixture) punch(at string) int64 {
 }
 
 func TestAddAndDeletePunch(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	id := f.punch("2026-03-02 08:00")
 	_, err := f.hrm.AddPunch(f.hr, f.emp, vnTime(t, "2026-03-02 08:00"))
@@ -46,6 +47,7 @@ func TestAddAndDeletePunch(t *testing.T) {
 }
 
 func TestCheckIn(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	ctx := platform.WithClient(f.e, platform.Client{IP: netip.MustParseAddr("192.168.1.20"), UserAgent: "phone"})
 	p, err := f.hrm.CheckIn(ctx)
@@ -62,6 +64,7 @@ func TestCheckIn(t *testing.T) {
 }
 
 func TestAttendance(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	x := must(t)(f.hrm.SaveShiftType(f.hr, 0, officeShift()))
 	f.check(f.hrm.SetDefaultShift(f.hr, []int64{f.emp}, &x))
@@ -90,6 +93,7 @@ func TestAttendance(t *testing.T) {
 }
 
 func TestAttendanceNeedsView(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	viewer := f.ctxFor("viewer", "viewer@*")
 	if _, err := f.hrm.Attendance(viewer, hrm.AttendanceFilter{OrgUnitID: f.a, Month: "2026-03"}); !errors.Is(err, platform.ErrForbidden) {
@@ -98,6 +102,7 @@ func TestAttendanceNeedsView(t *testing.T) {
 }
 
 func TestMyDaysPunches(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.punch("2026-03-02 08:00")
 	d, err := f.hrm.MyDays(f.e, "2026-03")
@@ -108,6 +113,7 @@ func TestMyDaysPunches(t *testing.T) {
 }
 
 func TestAttendanceShowsOwnShiftAndUnclaimedPunches(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	x := must(t)(f.hrm.SaveShiftType(f.hr, 0, officeShift()))
 	f.check(f.hrm.SetDefaultShift(f.hr, []int64{f.emp}, &x))
@@ -135,6 +141,7 @@ func TestAttendanceShowsOwnShiftAndUnclaimedPunches(t *testing.T) {
 }
 
 func TestCheckInRefusedAfterTermination(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	d, err := f.hrm.MyDays(f.e, "2026-03")
 	f.check(err)

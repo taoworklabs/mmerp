@@ -69,6 +69,7 @@ func tsIDs(l hrm.TimesheetList) []int64 {
 
 // Rows that tie on the sort key order by unit name, then id descending.
 func TestTimesheetListOrgUnitTiebreak(t *testing.T) {
+	t.Parallel()
 	f := newTimesheetListFixture(t)
 	f.number = "BC-SAME"
 	// Same number and period in every unit, plus an inactive twin of Alpha's sheet.

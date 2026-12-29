@@ -61,6 +61,7 @@ func full(salary int64, paid string) vn.PayInput {
 }
 
 func TestCalcItems(t *testing.T) {
+	t.Parallel()
 	p := policy2026(t)
 	night := full(22_000_000, "22") // 125.000/hour
 	night.Overtime = []vn.OvertimeDay{
@@ -93,6 +94,7 @@ func TestCalcItems(t *testing.T) {
 // In both modes the lines add up to the document and the posting lines balance; in total
 // mode each item's sum is the rounded sum of the unrounded amounts.
 func TestCalcRoundingModes(t *testing.T) {
+	t.Parallel()
 	p := policy2026(t)
 	var in []vn.PayInput
 	for _, s := range []int64{10_000_001, 10_000_003, 23_456_789, 31_111_111, 47_000_005} {
@@ -163,6 +165,7 @@ func expenseByUnit(lines []posting.Line) map[int64]int64 {
 }
 
 func TestPostingLinesMinimumGroup(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		pay  map[int64]int
@@ -188,6 +191,7 @@ func TestPostingLinesMinimumGroup(t *testing.T) {
 
 // People with nothing to post do not hide the one who is paid.
 func TestPostingLinesCountOnlyPaidPeople(t *testing.T) {
+	t.Parallel()
 	lines := payInUnits(map[int64]int{3: 3})
 	lines[0].Amounts, lines[1].Amounts = pay.Amounts{}, pay.Amounts{}
 	got := expenseByUnit(postingLines(1, postingTree, lines))
@@ -197,6 +201,7 @@ func TestPostingLinesCountOnlyPaidPeople(t *testing.T) {
 }
 
 func TestPostingLinesConserveAmounts(t *testing.T) {
+	t.Parallel()
 	lines := payInUnits(map[int64]int{1: 1, 2: 2, 3: 1, 4: 5, 5: 2})
 	for i := range lines {
 		lines[i].Gross += int64(i)
