@@ -138,11 +138,6 @@ function Pays({ opening: o, pays }: { opening: PayrollOpening; pays: Pay[] }) {
             valueColumn(employee.as('reference'), { key: 'employee', header: t('hrm.payroll.employee'), role: 'title', value: (x: Pay) => personOf(x.employee) }),
             { key: 'month', header: t('hrm.opening.month'), role: 'meta', kind: 'date', render: (x) => formatMonthShort(x.month) },
             { key: 'class', header: t('hrm.opening.class'), role: 'meta', render: (x) => t(`hrm.opening.class.${x.class}`) },
-            money('taxable'),
-            money('exempt'),
-            money('insurance'),
-            money('personal_deduction'),
-            money('dependent_deduction'),
             money('tax'),
             {
               key: 'due',
@@ -156,6 +151,11 @@ function Pays({ opening: o, pays }: { opening: PayrollOpening; pays: Pay[] }) {
                   </Text>
                 ),
             },
+            money('taxable'),
+            money('exempt'),
+            money('insurance'),
+            money('personal_deduction'),
+            money('dependent_deduction'),
           ]}
         />
       )}

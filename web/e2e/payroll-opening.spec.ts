@@ -74,6 +74,9 @@ test('the first payroll asks what was paid before mmerp, and withholds tax on to
   await hr.goto(`/hrm/payrolls/${payroll}`)
   await hr.getByRole('button', { name: 'Tính lại' }).click()
   await expect(row).toContainText('3.505.000')
+  // Read as the job commits, the page may have the new amounts at the old version until it reads again.
+  await hr.reload()
+  await expect(row).toContainText('3.505.000')
   await hr.getByRole('button', { name: 'Chốt', exact: true }).click()
   await status(hr, 'Đã chốt')
   const number = (await hr.getByRole('heading', { name: /^BL-/ }).textContent())!.match(/BL-\d+-\d+/)![0]

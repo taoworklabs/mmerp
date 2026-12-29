@@ -92,7 +92,9 @@ func TestOpeningAddsUp(t *testing.T) {
 	pay := func(code string, tax int64) []any {
 		return []any{code, "", "09/2026", "Lũy tiến", 30_000_000, 0, 3_150_000, 15_500_000, 0, 0, tax}
 	}
-	id := f.statePays(f.c, "2026-09", [][]any{pay("E", 635_000), pay("V", 535_000), pay("W", 5_000_000)}, nil)
+	id := f.statePays(f.c, "2026-09", [][]any{pay("E", 635_000), pay("V", 535_000), pay("W", 5_000_000),
+		// Taxed at 10%, it stays out of the schedule's sum.
+		{"V", "", "09/2026", "10%", 10_000_000, 0, 0, 0, 0, 0, 1_000_000}}, nil)
 	if !f.payrollDoc(alone).SourcesChanged || f.payrollDoc(alone).OpeningMissing {
 		t.Error("the draft does not see what was paid before")
 	}
