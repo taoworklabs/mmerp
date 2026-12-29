@@ -1,7 +1,8 @@
 // Every migrations/*.sql is named <UTC timestamp>_<module>_<description>.sql, declares no
 // float column (money is bigint minor units, rates numeric), no timestamp without time zone
 // (business dates are date, instants timestamptz) and no tenant column (business data is
-// tenant-unaware). A migration already on the base branch (main) is never edited or deleted.
+// tenant-unaware). A migration already on the base branch (main) is never edited or deleted,
+// and a new one sorts after all of them.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -44,6 +45,18 @@ function changed(cwd, base) {
     .map((l) => `${l.slice(2)}: ${l[0] === 'M' ? 'edited' : 'deleted'} after it landed on ${base}; add a new migration instead`)
 }
 
+// misplaced lists migrations added since the merge base that sort before the newest one on
+// base: a fresh database would run them earlier than an existing one does.
+function misplaced(cwd, base) {
+  const list = (ref) => git(cwd, 'ls-tree', '--name-only', ref, 'migrations/').split('\n').filter((f) => f.endsWith('.sql')).map((f) => f.slice('migrations/'.length))
+  const newest = list(base).sort().at(-1) ?? ''
+  const before = new Set([...list(git(cwd, 'merge-base', 'HEAD', base)), ...list(base)])
+  return readdirSync(join(cwd, 'migrations'))
+    .filter((f) => f.endsWith('.sql') && !before.has(f) && f <= newest)
+    .sort()
+    .map((f) => `migrations/${f}: sorts before ${newest} on ${base}; rename it to a later timestamp`)
+}
+
 // resolveBase picks the branch to compare with: MIGRATIONS_BASE when set (CI sets it and
 // must not skip), else the first main found locally.
 function resolveBase(cwd) {
@@ -61,7 +74,8 @@ function resolveBase(cwd) {
 }
 
 // selfTest builds a throwaway repository with one migration on main, then edits and deletes
-// migrations on a branch, and expects exactly those to be reported.
+// migrations on a branch, adds one too early and one in place, moves main on, and expects
+// exactly the wrong ones to be reported.
 function selfTest() {
   const dir = mkdtempSync(join(tmpdir(), 'check-migrations-'))
   try {
@@ -77,7 +91,16 @@ function selfTest() {
     f('20260101000000_a_one.sql', 'CREATE TABLE a.one (id bigint, x int);\n')
     rmSync(join(dir, 'migrations', '20260101000001_a_two.sql'))
     f('20260101000002_a_three.sql', 'CREATE TABLE a.three (id bigint);\n')
-    return changed(dir, 'main').map((e) => e.replace(/:.*/, ''))
+    f('20260101000004_a_five.sql', 'CREATE TABLE a.five (id bigint);\n')
+    g('add', '.')
+    g('commit', '-q', '-m', 'work')
+    g('checkout', '-q', 'main')
+    f('20260101000003_a_four.sql', 'CREATE TABLE a.four (id bigint);\n')
+    g('add', '.')
+    g('commit', '-q', '-m', 'main moves')
+    g('checkout', '-q', 'work')
+    const names = (errors) => errors.map((e) => e.replace(/:.*/, ''))
+    return [...names(changed(dir, 'main')).map((n) => `${n}: changed`), ...names(misplaced(dir, 'main')).map((n) => `${n}: misplaced`)]
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -93,7 +116,7 @@ const report = (errs) => {
 // The fixtures plant one violation per rule, so the check cannot rot into always passing.
 const fixtures = join(root, 'scripts/migration-fixtures')
 const want = JSON.parse(readFileSync(join(fixtures, 'expected.json'), 'utf8'))
-const got = [...scan(join(fixtures, 'migrations')), ...selfTest().map((n) => `${n}: changed`)]
+const got = [...scan(join(fixtures, 'migrations')), ...selfTest()]
 report([
   ...want.filter((w) => !got.includes(w)).map((m) => `fixture missed: ${m}`),
   ...got.filter((g) => !want.includes(g)).map((x) => `fixture unexpected: ${x}`),
@@ -101,8 +124,8 @@ report([
 
 report(scan(join(root, 'migrations')))
 const base = resolveBase(root)
-if (base) report(changed(root, base))
-else console.log('check-migrations: no main branch to compare with; skipped the edited-migration check')
+if (base) report([...changed(root, base), ...misplaced(root, base)])
+else console.log('check-migrations: no main branch to compare with; skipped the checks against it')
 
 if (failed) process.exit(1)
 console.log(`check-migrations: ok, all ${want.length} planted violations reported`)

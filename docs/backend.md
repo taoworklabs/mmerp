@@ -139,7 +139,7 @@ Rules a tool can enforce are enforced by a tool. For rules no tool can enforce, 
 | Transactions | A write outside `platform.InTx` fails instead of committing on its own | The app pool is read-only outside a transaction; Postgres rejects the write with `25006` |
 | Transactions | No code outside infrastructure holds or passes a `pgx.Tx`; helpers take the transaction's ctx | `forbidigo` forbids `pgx.Tx` outside `platform`, `app`, `cmd`, test helpers and generated stores |
 | Integrations | Business code makes no network call; external calls run in River jobs | `forbidigo` forbids `net/http` clients and requests, `net` dialers, `tls.Dial` and `net/smtp` outside `platform`, `app`, `cmd` and the mail sender |
-| Migrations | Names are `YYYYMMDDHHMMSS_<module>_<description>.sql`; no float or naive `timestamp` columns and no tenant columns; a migration already on `main` is never edited or deleted | `scripts/check-migrations.mjs` in `make lint` |
+| Migrations | Names are `YYYYMMDDHHMMSS_<module>_<description>.sql`; no float or naive `timestamp` columns and no tenant columns; a migration already on `main` is never edited or deleted, and a new one sorts after all of them | `scripts/check-migrations.mjs` in `make lint` |
 | Data engine | List scopes come from `iam.DataScope`, so a module cannot widen its own visibility | `data.Scope`'s fields are unexported; only `iam.(*Service).DataScope` builds a non-zero one |
 
 Dependencies between products are always interfaces, so when testing a module, the other products are replaced with fakes. Dependencies down to `core` and `shared` are direct imports, so tests use the real ones on the same Postgres.
