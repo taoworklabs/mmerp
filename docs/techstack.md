@@ -95,7 +95,7 @@ CI runs on every PR into `main`, on `main` after a merge, and on demand (`gh wor
 | `make dev` | Postgres, the backend on `:8080` and the Vite dev server |
 | `make storybook` | Storybook on `:6006`: the app's components (`web/src/**/*.stories.tsx`) and the kit's primitives, with i18n, the router, a query cache and every API call answered in the browser |
 | `make test-storybook` | The app's stories as browser tests: each renders, passes axe and runs its play function |
-| `make migration name=<module>_<description>` | An empty `migrations/YYYYMMDDHHMMSS_<module>_<description>.sql` named after the current UTC time. Migrations are SQL only, never edited once on `main` and never down-migrated; the schema before 2026-10-23 is one baseline |
+| `make migration name=<module>_<description>` | An empty `migrations/YYYYMMDDHHMMSS_<module>_<description>.sql` named after the current UTC time, or just after the newest migration when that is later. Migrations are SQL only, never edited once on `main` and never down-migrated; the schema before 2026-10-23 is one baseline |
 | `make reset-db` | Drops and recreates the dev database with `root` (password `1234@Abcd`) |
 | `make seed` | The demo company (HRM, then Sales, Purchasing and Accounting) through the API of a running `make dev`, on an empty database; other accounts use `Demo@2026` |
 | `make image`, `make smoke` | The runtime image `mmerp:dev`, and a throwaway compose run of it that waits for `/healthz` |

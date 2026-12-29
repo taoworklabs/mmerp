@@ -4,5 +4,6 @@
   "20260101000003_hrm_tenant.sql:1: tenant column or parameter; business data is tenant-unaware",
   "2026_hrm_bad_name.sql: name is not <YYYYMMDDHHMMSS>_<module>_<description>.sql",
   "migrations/20260101000000_a_one.sql: changed",
-  "migrations/20260101000001_a_two.sql: changed"
+  "migrations/20260101000001_a_two.sql: changed",
+  "migrations/20260101000002_a_three.sql: misplaced"
 ]

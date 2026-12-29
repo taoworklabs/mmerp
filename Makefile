@@ -67,10 +67,12 @@ reset-db: db
 	docker run --rm --network host postgres:18 psql -q '$(subst /mmerp?,/postgres?,$(DATABASE_URL))' -c 'DROP DATABASE IF EXISTS mmerp WITH (FORCE)' -c 'CREATE DATABASE mmerp'
 	echo '1234@Abcd' | DATABASE_URL='$(DATABASE_URL)' ROOT_PASSWORD='1234@Abcd' go run ./cmd/server reset-password root
 
-# Creates an empty migration named after the current UTC time: make migration name=hrm_leave_carryover.
+# Creates an empty migration named after the current UTC time, or just after the newest one when
+# that is later, so it sorts last: make migration name=hrm_leave_carryover.
 migration:
 	@echo '$(name)' | grep -qE '^[a-z]+_[a-z0-9_]+$$' || { echo 'usage: make migration name=<module>_<description> (lowercase, digits, _)'; exit 1; }
-	@f=migrations/$$(date -u +%Y%m%d%H%M%S)_$(name).sql; touch $$f; echo $$f
+	@now=$$(date -u +%Y%m%d%H%M%S); last=$$(ls migrations/*.sql | sort | tail -1 | cut -c12-25); \
+	  [ "$$now" -gt "$$last" ] || now=$$((last + 1)); f=migrations/$${now}_$(name).sql; touch $$f; echo $$f
 
 # Builds the Demo demo company through the API of a running make dev, on an empty
 # database (make reset-db); E2E_ADMIN_LOGIN and E2E_ADMIN_PASSWORD name a tenant administrator.
