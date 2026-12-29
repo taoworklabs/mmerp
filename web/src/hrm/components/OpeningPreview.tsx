@@ -20,6 +20,7 @@ export default function OpeningPreview({ id }: { id: number }) {
           [t('hrm.payroll.legal_entity'), orgUnit.as('reference').render({ name: o.legal_entity_name }, 'detail')],
           [t('hrm.opening.first_month'), formatMonth(o.first_month)],
           o.nothing_paid && [t('hrm.opening.paid_before'), t('hrm.opening.nothing_paid')],
+          o.pays === null && [t('hrm.payroll_opening.name'), t('hrm.opening.cannot_approve')],
           // Only for who may see pay.
           !!o.pays?.length && [t('hrm.opening.people_paid'), figure.render({ value: String(new Set(o.pays.map((x) => x.employee.id)).size) }, 'detail')],
           !!o.pays?.length && [t('hrm.opening.taxable'), amount.render(dong(sum('taxable')), 'detail')],

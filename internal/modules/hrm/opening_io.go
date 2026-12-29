@@ -68,7 +68,7 @@ func (s *Service) registerOpeningIO() {
 				}
 				rows, err := x.rows(ctx, o, loc)
 				if err == nil && len(rows) == 0 {
-					rows, err = openingStaffRows(ctx, o, len(header))
+					rows, err = s.openingStaffRows(ctx, o, len(header))
 				}
 				return dataio.Sheet{Name: platform.Translate(loc, "hrm.import.sheet."+strings.TrimPrefix(x.kind, "hrm."), map[string]any{"number": o.Number}),
 					Header: header, Rows: rows, TextColumns: x.text}, err
@@ -136,9 +136,9 @@ func (s *Service) openingPeopleRows(ctx context.Context, o store.GetOpeningRow, 
 }
 
 // openingStaffRows lists who was employed before the first period, to be filled in.
-func openingStaffRows(ctx context.Context, o store.GetOpeningRow, width int) ([][]any, error) {
+func (s *Service) openingStaffRows(ctx context.Context, o store.GetOpeningRow, width int) ([][]any, error) {
 	first := o.FirstPeriod.Time
-	staff, err := store.OpeningStaff.Run(ctx, store.OpeningStaffParams{LegalEntityID: o.LegalEntityID, FromDate: pgDate(openingInForce{First: first}.from().AddDate(0, -1, 0)), ToDate: pgDate(first.AddDate(0, 0, -1))})
+	staff, err := s.openingStaff(ctx, o.LegalEntityID, openingInForce{First: first}.from().AddDate(0, -1, 0), first.AddDate(0, 0, -1))
 	out := make([][]any, len(staff))
 	for i, e := range staff {
 		out[i] = make([]any, width)
@@ -214,7 +214,8 @@ func (s *Service) importOpeningPays(ctx context.Context, params json.RawMessage,
 			return
 		}
 		if !openingMonth(o.FirstPeriod.Time, month) {
-			wrong("month_outside_opening", map[string]any{"code": code, "month": month.Format("01/2006")})
+			wrong("month_outside_opening", map[string]any{"code": code, "month": month.Format("01/2006"),
+				"from": openingInForce{First: o.FirstPeriod.Time}.from().Format("01/2006"), "to": o.FirstPeriod.Time.AddDate(0, openingTail-1, 0).Format("01/2006")})
 			return
 		}
 		class := cellClass(row[3])

@@ -100,6 +100,8 @@
   "hrm.error.payroll_opening_late": "Kỳ {{month}} đã có bảng lương chốt trong mmerp, nên kỳ đầu tiên không thể muộn hơn.",
   "hrm.error.payroll_opening_empty": "Chưa có số liệu đã trả. Nhập từ Excel, hoặc chọn \"Chưa trả lương cho ai\".",
   "hrm.error.payroll_opening_months": "Có tháng trả nằm ngoài khoảng trước khi dùng mmerp: {{months}}. Sửa kỳ đầu tiên hoặc nhập lại file.",
+  "hrm.error.report_opening_people_missing": "Số liệu đầu kỳ {{number}} chưa có bảng Theo người, nên không biết ai đã đóng BHXH ở tháng trước. Nhập lương đóng BHXH tháng cuối, hoặc lập D02-LT tháng này bằng tay.",
+  "hrm.opening.cannot_approve": "Bạn không có quyền xem lương nên không thể duyệt số liệu này.",
   "hrm.error.payroll_opening_used": "Các bảng lương đã chốt tính thuế dựa trên số liệu này: {{payrolls}}. Hủy các bảng lương đó trước.",
   "hrm.payroll.name": "Bảng lương",
   "hrm.payroll.status.posted": "Đã chốt",

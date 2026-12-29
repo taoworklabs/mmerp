@@ -72,10 +72,11 @@ export function errorText(t: TFunction, err: unknown): string {
 
 // codeText is the message for an error code the API returned inside a body (a line's error in
 // a preview) rather than as the response's error. The API sends dates as YYYY-MM-DD, and months as
-// a list of YYYY-MM.
+// YYYY-MM, one or a list.
 export function codeText(t: TFunction, code: string, params: Record<string, unknown> = {}): string {
   const text = (v: unknown) => {
     if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return formatDate(v)
+    if (typeof v === 'string' && /^\d{4}-\d{2}$/.test(v)) return formatMonthShort(v)
     if (Array.isArray(v) && v.length > 0 && v.every((m) => typeof m === 'string' && /^\d{4}-\d{2}$/.test(m))) return v.map(formatMonthShort).join(', ')
     return v
   }

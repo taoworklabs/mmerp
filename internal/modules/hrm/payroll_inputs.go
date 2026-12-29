@@ -98,6 +98,10 @@ type payrollBasis struct {
 	Settled []int64 `json:"settled,omitempty"`
 	// Overtime hours of the year from before the legal entity used mmerp, by employee.
 	OvertimeBefore map[int64]string `json:"overtime_before,omitempty"`
+	// The first period those hours leave out: theirs are of every day before it.
+	OvertimeFrom string `json:"overtime_from,omitempty"`
+
+	overtimeOf *openingInForce // the opening figures that state them
 
 	employer employer
 
@@ -332,8 +336,13 @@ func (s *Service) readBasis(ctx context.Context, p store.GetPayrollRow) (payroll
 	if err != nil {
 		return b, err
 	}
-	b.OvertimeBefore, err = overtimeBefore(ctx, legalEntity, start, ids)
-	return b, err
+	if b.OvertimeBefore, b.overtimeOf, err = overtimeBefore(ctx, legalEntity, start, ids); err != nil {
+		return b, err
+	}
+	if b.overtimeOf != nil {
+		b.OvertimeFrom = b.overtimeOf.First.Format(time.DateOnly)
+	}
+	return b, nil
 }
 
 // missingTimesheets refuses a payroll while an employee has no posted timesheet: their own, when they
@@ -513,11 +522,13 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		if err := stateOnPayDate(ctx, b.policy, &x, e.PayDay, b.onPayDate[by]); err != nil {
 			return nil, nil, err
 		}
-		if hours, ok := record.ParseNumber(b.OvertimeBefore[e.ID]); ok {
+		hours, stated := record.ParseNumber(b.OvertimeBefore[e.ID])
+		if stated {
 			x.OvertimeHoursBefore = hours
 		}
 		for _, o := range b.Overtime {
-			if o.EmployeeID != e.ID {
+			// What was stated has the requests of those days in it.
+			if o.EmployeeID != e.ID || stated && o.Date < b.OvertimeFrom {
 				continue
 			}
 			if o.Date < b.Start {
@@ -686,4 +697,14 @@ func leaveOn(c calendar, leaves []basisLeave, employee int64, paidOnly bool) map
 		}
 	}
 	return out
+}
+
+// withOvertimeBefore adds the opening figures to what a payroll stands on, where someone on it worked
+// overtime this period and the hours of the year they had before were stated.
+func (b payrollBasis) withOvertimeBefore(sources []payrollSource) []payrollSource {
+	if b.overtimeOf == nil || !slices.ContainsFunc(b.Overtime, func(o basisOvertime) bool { return o.Date >= b.Start && b.OvertimeBefore[o.EmployeeID] != "" }) ||
+		slices.ContainsFunc(sources, func(x payrollSource) bool { return x.DocID == b.overtimeOf.ID }) {
+		return sources
+	}
+	return append(sources, payrollSource{DocType: openingType, DocID: b.overtimeOf.ID, Version: b.overtimeOf.Version})
 }

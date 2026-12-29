@@ -150,6 +150,7 @@ var DeleteOpeningPeople = data.ExecArg("hrm.DeleteOpeningPeople", newQ, (*Querie
 var InsertOpeningPerson = data.ExecArg("hrm.InsertOpeningPerson", newQ, (*Queries).InsertOpeningPerson)
 var ClosedPayrollSpan = data.OneArg("hrm.ClosedPayrollSpan", newQ, (*Queries).ClosedPayrollSpan)
 var OpeningStaff = data.ManyArg("hrm.OpeningStaff", newQ, (*Queries).OpeningStaff)
+var OpenedInMonth = data.ManyArg("hrm.OpenedInMonth", newQ, (*Queries).OpenedInMonth)
 var OpeningUsedBy = data.ManyArg("hrm.OpeningUsedBy", newQ, (*Queries).OpeningUsedBy)
 var GetOvertimeRequest = data.OneArg("hrm.GetOvertimeRequest", newQ, (*Queries).GetOvertimeRequest)
 var CreateOvertimeRequest = data.ExecArg("hrm.CreateOvertimeRequest", newQ, (*Queries).CreateOvertimeRequest)

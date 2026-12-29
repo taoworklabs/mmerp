@@ -53,18 +53,24 @@ DELETE FROM hrm.payroll_opening_people WHERE opening_id = $1;
 INSERT INTO hrm.payroll_opening_people (opening_id, employee_id, data) VALUES ($1, $2, $3);
 
 -- name: ClosedPayrollSpan :one
--- Whether a legal entity has closed payrolls other than one, and the first period a monthly one closed.
+-- Whether a legal entity has closed payrolls other than one, and the first period of any.
 SELECT EXISTS (SELECT 1 FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
                WHERE d.legal_entity_id = @legal_entity_id AND d.status = 'posted' AND p.id <> @payroll_id)::bool AS any,
-  (SELECT min(p.period_start) FROM hrm.payroll_periods p WHERE p.legal_entity_id = @legal_entity_id AND p.posted_payroll_id IS NOT NULL)::date AS first_period;
+  (SELECT min(p.period_start) FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id WHERE d.legal_entity_id = @legal_entity_id AND d.status = 'posted')::date AS first_period;
 
 -- name: OpeningStaff :many
--- Who a legal entity employed under a posted contract at some time in a stretch of days.
+-- Who a legal entity employed under a posted contract at some time in a stretch of days, a last day
+-- after today left aside.
 SELECT DISTINCT e.id, e.code, e.full_name FROM hrm.employees e JOIN hrm.contracts c ON c.employee_id = e.id AND c.parent_id IS NULL
   JOIN record.documents d ON d.id = c.id AND d.status = 'posted'
-WHERE d.legal_entity_id = @legal_entity_id AND e.hire_date <= @to_date::date AND (e.termination_date IS NULL OR e.termination_date >= @from_date::date)
+WHERE d.legal_entity_id = @legal_entity_id AND e.hire_date <= @to_date::date AND (e.termination_date IS NULL OR e.termination_date >= @from_date::date OR e.termination_date > @today::date)
   AND c.start_date <= @to_date AND (c.end_date IS NULL OR c.end_date >= @from_date)
 ORDER BY e.code;
+
+-- name: OpenedInMonth :many
+-- The opening figures in force of a legal entity, if they state pay of the month of @pay_date.
+SELECT DISTINCT d.id, d.number, p.month FROM hrm.payroll_opening_pays p JOIN record.documents d ON d.id = p.opening_id
+WHERE d.legal_entity_id = @legal_entity_id AND d.status = 'posted' AND p.month = date_trunc('month', @pay_date::date)::date;
 
 -- name: OpeningUsedBy :many
 -- The closed payrolls computed on top of opening figures.

@@ -14,7 +14,7 @@ import (
 const closedPayrollSpan = `-- name: ClosedPayrollSpan :one
 SELECT EXISTS (SELECT 1 FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
                WHERE d.legal_entity_id = $1 AND d.status = 'posted' AND p.id <> $2)::bool AS any,
-  (SELECT min(p.period_start) FROM hrm.payroll_periods p WHERE p.legal_entity_id = $1 AND p.posted_payroll_id IS NOT NULL)::date AS first_period
+  (SELECT min(p.period_start) FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id WHERE d.legal_entity_id = $1 AND d.status = 'posted')::date AS first_period
 `
 
 type ClosedPayrollSpanParams struct {
@@ -27,7 +27,7 @@ type ClosedPayrollSpanRow struct {
 	FirstPeriod pgtype.Date
 }
 
-// Whether a legal entity has closed payrolls other than one, and the first period a monthly one closed.
+// Whether a legal entity has closed payrolls other than one, and the first period of any.
 func (q *Queries) ClosedPayrollSpan(ctx context.Context, arg ClosedPayrollSpanParams) (ClosedPayrollSpanRow, error) {
 	row := q.db.QueryRow(ctx, closedPayrollSpan, arg.LegalEntityID, arg.PayrollID)
 	var i ClosedPayrollSpanRow
@@ -146,6 +146,43 @@ type InsertOpeningPersonParams struct {
 func (q *Queries) InsertOpeningPerson(ctx context.Context, arg InsertOpeningPersonParams) error {
 	_, err := q.db.Exec(ctx, insertOpeningPerson, arg.OpeningID, arg.EmployeeID, arg.Data)
 	return err
+}
+
+const openedInMonth = `-- name: OpenedInMonth :many
+SELECT DISTINCT d.id, d.number, p.month FROM hrm.payroll_opening_pays p JOIN record.documents d ON d.id = p.opening_id
+WHERE d.legal_entity_id = $1 AND d.status = 'posted' AND p.month = date_trunc('month', $2::date)::date
+`
+
+type OpenedInMonthParams struct {
+	LegalEntityID int64
+	PayDate       pgtype.Date
+}
+
+type OpenedInMonthRow struct {
+	ID     int64
+	Number string
+	Month  pgtype.Date
+}
+
+// The opening figures in force of a legal entity, if they state pay of the month of @pay_date.
+func (q *Queries) OpenedInMonth(ctx context.Context, arg OpenedInMonthParams) ([]OpenedInMonthRow, error) {
+	rows, err := q.db.Query(ctx, openedInMonth, arg.LegalEntityID, arg.PayDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OpenedInMonthRow
+	for rows.Next() {
+		var i OpenedInMonthRow
+		if err := rows.Scan(&i.ID, &i.Number, &i.Month); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const openingListBase = `-- name: OpeningListBase :many
@@ -401,7 +438,7 @@ func (q *Queries) OpeningPeopleOf(ctx context.Context, arg OpeningPeopleOfParams
 const openingStaff = `-- name: OpeningStaff :many
 SELECT DISTINCT e.id, e.code, e.full_name FROM hrm.employees e JOIN hrm.contracts c ON c.employee_id = e.id AND c.parent_id IS NULL
   JOIN record.documents d ON d.id = c.id AND d.status = 'posted'
-WHERE d.legal_entity_id = $1 AND e.hire_date <= $2::date AND (e.termination_date IS NULL OR e.termination_date >= $3::date)
+WHERE d.legal_entity_id = $1 AND e.hire_date <= $2::date AND (e.termination_date IS NULL OR e.termination_date >= $3::date OR e.termination_date > $4::date)
   AND c.start_date <= $2 AND (c.end_date IS NULL OR c.end_date >= $3)
 ORDER BY e.code
 `
@@ -410,6 +447,7 @@ type OpeningStaffParams struct {
 	LegalEntityID int64
 	ToDate        pgtype.Date
 	FromDate      pgtype.Date
+	Today         pgtype.Date
 }
 
 type OpeningStaffRow struct {
@@ -418,9 +456,15 @@ type OpeningStaffRow struct {
 	FullName string
 }
 
-// Who a legal entity employed under a posted contract at some time in a stretch of days.
+// Who a legal entity employed under a posted contract at some time in a stretch of days, a last day
+// after today left aside.
 func (q *Queries) OpeningStaff(ctx context.Context, arg OpeningStaffParams) ([]OpeningStaffRow, error) {
-	rows, err := q.db.Query(ctx, openingStaff, arg.LegalEntityID, arg.ToDate, arg.FromDate)
+	rows, err := q.db.Query(ctx, openingStaff,
+		arg.LegalEntityID,
+		arg.ToDate,
+		arg.FromDate,
+		arg.Today,
+	)
 	if err != nil {
 		return nil, err
 	}

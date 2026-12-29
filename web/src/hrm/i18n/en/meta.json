@@ -100,6 +100,8 @@
   "hrm.error.payroll_opening_late": "The period {{month}} has a posted payroll in mmerp, so the first period cannot be later.",
   "hrm.error.payroll_opening_empty": "There is no pay yet. Bring it in from Excel, or choose \"Paid nobody\".",
   "hrm.error.payroll_opening_months": "Some pay is of months not before mmerp was used: {{months}}. Change the first period or bring the file in again.",
+  "hrm.error.report_opening_people_missing": "The opening figures {{number}} have no table by person, so nobody knows who was insured the month before. Bring in the insured salaries of that month, or file this month's D02-LT by hand.",
+  "hrm.opening.cannot_approve": "You may not see salaries, so you cannot approve these figures.",
   "hrm.error.payroll_opening_used": "Posted payrolls computed tax on these figures: {{payrolls}}. Cancel those payrolls first.",
   "hrm.payroll.name": "Payroll",
   "hrm.payroll.status.posted": "Closed",

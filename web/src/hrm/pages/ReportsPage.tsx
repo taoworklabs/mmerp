@@ -75,7 +75,7 @@ export function ReportsPage() {
     queryFn: () => unwrap(api.GET('/hrm/payroll-openings', { params: { query: { legal_entity_id: Number(entities.chosen), status: 'posted', page: 1, page_size: 50 } } })),
     enabled: !!entities.chosen,
   })
-  const opening = openings.data?.items.find((o) => !o.nothing_paid && [String(year), quarter.slice(0, 4), month.slice(0, 4)].includes(o.first_month.slice(0, 4)))
+  const opening = openings.data?.items.find((o) => month === o.first_month || (!o.nothing_paid && [String(year), quarter.slice(0, 4)].includes(o.first_month.slice(0, 4))))
 
   const periodParam = (p: Period) => (p === 'month' ? { month } : p === 'quarter' ? { quarter } : { year })
   const periodText = (p: Period) =>

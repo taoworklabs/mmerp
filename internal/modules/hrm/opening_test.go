@@ -10,6 +10,7 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
+	"github.com/taoworklabs/mmerp/internal/core/approval"
 	"github.com/taoworklabs/mmerp/internal/core/dataio"
 	"github.com/taoworklabs/mmerp/internal/core/iam"
 	"github.com/taoworklabs/mmerp/internal/core/record"
@@ -122,16 +123,152 @@ func TestOpeningOvertime(t *testing.T) {
 	t.Parallel()
 	f, staff := staffed(t)
 	f.unopened()
-	f.statePays(f.c, "2026-09", nil, [][]any{{"E", "", 30_000_000, 190}})
-	for _, d := range []string{"2026-09-07", "2026-09-08", "2026-09-09", "2026-09-10", "2026-09-11"} {
+	opening := f.statePays(f.c, "2026-09", nil, [][]any{{"E", "", 30_000_000, 190}})
+	// One recorded in August is among the 190.
+	for _, d := range []string{"2026-08-10", "2026-09-07", "2026-09-08", "2026-09-09", "2026-09-10", "2026-09-11"} {
 		o := must(t)(f.hrm.CreateOvertime(f.hr, hrm.NewOvertime{EmployeeID: &f.emp, OvertimeFields: ot(d, "weekday", "4", "0")}))
 		f.post(record.Ref{Type: "hrm.overtime_request", ID: o}, 1)
 	}
 	f.timesheet(f.a, "2026-09", attended("2026-09", staff...))
-	l := f.line(f.paidOn("2026-09", "2026-09-30"), f.emp)
+	id := f.paidOn("2026-09", "2026-09-30")
+	l := f.line(id, f.emp)
 	if !slices.Contains(l.Warnings, "overtime_year_limit") || l.Exempt*2 != l.Overtime {
 		t.Errorf("exempt %d of %d, %v", l.Exempt, l.Overtime, l.Warnings)
 	}
+	f.check(f.send(id))
+	wantErr(t, f.moveOpening(opening, record.Cancelled), "payroll_opening_used")
+}
+
+// A draft from before the figures were stated is of a period they cover: it is not closed too.
+func TestOpeningBeforeFirst(t *testing.T) {
+	t.Parallel()
+	f, staff := staffed(t)
+	f.unopened()
+	f.timesheet(f.a, "2026-08", attended("2026-08", staff...))
+	august := f.paidOn("2026-08", "2026-09-05")
+	apart := f.separate("2026-09-20")
+	pays := [][]any{}
+	for _, code := range []string{"E", "V", "W"} {
+		pays = append(pays, []any{code, "", "09/2026", "Lũy tiến", 30_000_000, 0, 3_150_000, 15_500_000, 0, 0, 635_000})
+	}
+	// Books locked long since do not keep the figures out.
+	f.check(f.rec.SetPeriodLock(f.admin, f.c, str("2026-10-31")))
+	f.statePays(f.c, "2026-09", pays, nil)
+	f.check(f.rec.SetPeriodLock(f.admin, f.c, nil))
+	f.recompute(august, "completed")
+	wantErr(t, f.send(august), "payroll_before_opening")
+	_, err := f.hrm.SetPayDate(f.pay, apart, hrm.PayDateUpdate{Version: f.payrollDoc(apart).Version, PayDate: "2026-08-20"})
+	wantErr(t, err, "payroll_before_opening")
+}
+
+// Left and hired again within a month, both paid before mmerp: one person, one sum.
+func TestOpeningOfTwoProfiles(t *testing.T) {
+	t.Parallel()
+	f, staff := staffed(t)
+	f.unopened()
+	f.terminate(f.emp, "2026-08-20", "mutual_agreement", 0)
+	again := f.hired("E2", "2026-08-25", f.a, &f.emp)
+	f.contract(again, sample{salary: 30_000_000}, "2026-08-25", "2026-12-31")
+	f.statePays(f.c, "2026-09", [][]any{
+		{"E", "", "09/2026", "Lũy tiến", 20_000_000, 0, 3_150_000, 15_500_000, 0, 0, 0},
+		{"E2", "", "09/2026", "Lũy tiến", 10_000_000, 0, 0, 0, 0, 0, 635_000},
+	}, nil)
+	f.timesheet(f.a, "2026-09", attended("2026-09", again, staff[1], staff[2]))
+	if l := f.line(f.paidOn("2026-09", "2026-09-30"), again); l.IncomeTax != 3_505_000 {
+		t.Errorf("tax %d", l.IncomeTax)
+	}
+}
+
+// The insurance list of the first month: nobody it can compare with refuses it; who was there without
+// being insured comes back, who was not is new, and who had another salary is adjusted.
+func TestOpeningInsuranceList(t *testing.T) {
+	t.Parallel()
+	for _, people := range [][][]any{nil, {{"E", "", 30_000_000, 0}, {"V", "", 0, 0}, {"W", "", 25_000_000, 0}}} {
+		f, staff := staffed(t)
+		f.unopened()
+		fresh := f.hire("N", f.a, "2026-09-01", 20_000_000)
+		for _, id := range append(slices.Clone(staff), fresh) {
+			f.setIdentifiers(id, "012345678"+itoa(id), "800000000"+itoa(id), "00109900000"+itoa(id))
+		}
+		f.statePays(f.c, "2026-09", nil, people)
+		f.timesheet(f.a, "2026-09", attended("2026-09", append(slices.Clone(staff), fresh)...))
+		f.check(f.send(f.paidOn("2026-09", "2026-09-30")))
+		params := `{"legal_entity_id":` + itoa(f.c) + `,"month":"2026-09"}`
+		if people == nil {
+			f.reportJob(f.rep, "hrm.report.d02lt", params, "report_opening_people_missing")
+			continue
+		}
+		rows, _ := f.exportReport(f.rep, "hrm.report.d02lt", params)
+		if len(rows) != 4 {
+			t.Fatalf("rows %v", rows)
+		}
+		for code, kind := range map[string]string{"N": "Tăng lao động", "V": "Đi làm lại", "W": "Điều chỉnh tiền lương"} {
+			wantCells(t, rowOf(t, rows, dName, "Nhân viên "+code), map[int]string{dKind: kind, dEff: "01/09/2026"})
+		}
+	}
+}
+
+// Who may not see pay does not put the figures in force; whoever leaves on a day still to come is told
+// to nobody by the list of who was employed.
+func TestOpeningKeepsToItself(t *testing.T) {
+	t.Parallel()
+	f, _ := staffed(t)
+	f.unopened()
+	f.check(f.appr.SaveRule(f.admin, "hrm.payroll_opening", record.Post, approval.RuleInput{
+		Flow: approval.Flow{{Step: &approval.StepDef{Approver: approval.Approver{Kind: "role", Product: "hrm", Role: "payroll_viewer"}}}}, MaxLevels: 1, FallbackProduct: "hrm", FallbackRole: "payroll_viewer",
+	}))
+	viewer := f.ctxFor("totals", "payroll_viewer@*")
+	id := must(t)(f.hrm.CreateOpening(f.pay, hrm.NewOpening{LegalEntityID: f.c, FirstMonth: "2026-09", NothingPaid: true}))
+	f.check(f.moveOpening(id, record.Posted))
+	d, err := f.rec.Get(f.admin, openingRef(id))
+	f.check(err)
+	wantErr(t, f.appr.Approve(viewer, *d.ApprovalTicket, 1), "forbidden")
+
+	f.exec(`UPDATE hrm.contracts SET end_date = NULL`)
+	f.exec(`UPDATE hrm.employees SET termination_date = '2098-06-30' WHERE id = $1`, f.emp)
+	late := must(t)(f.hrm.CreateOpening(f.pay, hrm.NewOpening{LegalEntityID: f.c, FirstMonth: "2099-09"}))
+	if rows, _ := f.exportReport(f.pay, "hrm.payroll_opening_pays", `{"opening_id":`+itoa(late)+`}`); len(rows) != 4 {
+		t.Errorf("tells who leaves: %q", rows)
+	}
+}
+
+// Rules that tax payment by payment do not add it up: the month's draft warns.
+func TestOpeningOfOlderRules(t *testing.T) {
+	t.Parallel()
+	f := payrollAprilFixture(t)
+	f.unopened()
+	id := f.paidOn("2026-04", "2026-04-30")
+	if n := len(f.payrollDoc(id).PaidSameMonth); n != 0 {
+		t.Errorf("%d payments of the month", n)
+	}
+	f.statePays(f.c, "2026-04", [][]any{{"E", "", "04/2026", "Lũy tiến", 22_000_000, 0, 0, 0, 0, 0, 0}}, nil)
+	if o := f.payrollDoc(id).PaidSameMonth; len(o) != 1 || !strings.HasPrefix(o[0].Number, "DK-") || o[0].PeriodStart != "2026-04-01" {
+		t.Errorf("warns of %+v", o)
+	}
+}
+
+// A legal entity that closed payrolls before anyone asked goes on as it did, and may state its figures.
+func TestOpeningAfterwards(t *testing.T) {
+	t.Parallel()
+	f, staff := staffed(t)
+	f.unopened()
+	f.timesheet(f.a, "2026-08", attended("2026-08", staff...))
+	august := f.paidOn("2026-08", "2026-08-31")
+	first := f.statePays(f.c, "2026-08", nil, nil)
+	f.check(f.send(august))
+	f.check(f.moveOpening(first, record.Cancelled))
+	f.timesheet(f.a, "2026-09", attended("2026-09", staff...))
+	september := f.paidOn("2026-09", "2026-09-30")
+	was := f.line(september, f.emp)
+	f.statePays(f.c, "2026-08", [][]any{{"E", "", "07/2026", "Lũy tiến", 30_000_000, 0, 3_150_000, 15_500_000, 0, 0, 635_000}}, nil)
+	if f.payrollDoc(september).SourcesChanged {
+		t.Error("out of date for the pay of another month")
+	}
+	f.recompute(september, "completed")
+	if now := f.line(september, f.emp); now.IncomeTax != was.IncomeTax || now.Net != was.Net {
+		t.Errorf("tax %d, was %d", now.IncomeTax, was.IncomeTax)
+	}
+	f.check(f.send(september))
 }
 
 func TestOpeningDocument(t *testing.T) {
@@ -158,7 +295,7 @@ func TestOpeningDocument(t *testing.T) {
 		[]any{"X", "", "03/2026", "Lũy tiến", 1}, []any{"E", "", "tháng 3", "Lũy tiến", 1}, []any{"E", "", "12/2025", "Lũy tiến", 1}, []any{"E", "", "11/2026", "Lũy tiến", 1},
 		[]any{"E", "", "03/2026", "khác", 1}, []any{"E", "", "03/2026", "Lũy tiến", "77.000"}, []any{"E", "", "03/2026", "10%", 1, 0, 0, 5}, []any{"E", "", "03/2026", "Lũy tiến", 1, 0, 0, 0, 5, 0},
 		[]any{"E", "", "03/2026", "Lũy tiến", 0, 0, 5}, good, []any{"", "Ai", "03/2026"})
-	parts := []string{"X trong pháp nhân", "không hợp lệ", "ngoài khoảng", "ngoài khoảng", "Diện thuế", "Thu nhập chịu thuế", "không thuộc diện lũy tiến", "số người phụ thuộc", "không có thu nhập", "nhiều dòng", "Thiếu mã"}
+	parts := []string{"X trong pháp nhân", "không hợp lệ", "từ 01/2026 đến 10/2026", "từ 01/2026 đến 10/2026", "Diện thuế", "Thu nhập chịu thuế", "không thuộc diện lũy tiến", "số người phụ thuộc", "không có thu nhập", "nhiều dòng", "Thiếu mã"}
 	if len(j.RowErrors) != len(parts) {
 		t.Fatalf("%d row errors: %+v", len(j.RowErrors), j.RowErrors)
 	}
@@ -322,6 +459,34 @@ func TestOpeningReturns(t *testing.T) {
 	}
 	if !strings.Contains(files[true], "Con E") || !strings.Contains(files[true], "Nhân viên G") {
 		t.Errorf("reports %s", files[true])
+	}
+}
+
+// A month whose pay took no deduction for a dependant is not on the list of dependants, though they
+// are registered from January.
+func TestOpeningDependants(t *testing.T) {
+	t.Parallel()
+	f, staff := staffed(t)
+	f.unopened()
+	f.hrm.Ship(settledTax(t))
+	f.child(f.emp, "Con E", "2026-01")
+	for _, id := range staff {
+		f.setIdentifiers(id, "012345678"+itoa(id), "800000000"+itoa(id), "00109900000"+itoa(id))
+	}
+	pays := [][]any{}
+	for m := 1; m <= 11; m++ {
+		dependants, tax := 1, 0
+		if m <= 3 {
+			dependants, tax = 0, 635_000
+		}
+		pays = append(pays, []any{"E", "", fmt.Sprintf("%02d/2026", m), "Lũy tiến", 30_000_000, 0, 3_150_000, 15_500_000, 6_200_000 * dependants, dependants, tax})
+	}
+	f.statePays(f.c, "2026-12", pays, nil)
+	f.timesheet(f.a, "2026-12", attended("2026-12", staff...))
+	f.check(f.send(f.paidOn("2026-12", "2026-12-31")))
+	rows, _ := f.exportReport(f.rep, "hrm.report.pit_05_3bk", f.yearParams(f.c))
+	if len(rows) != 2 || !slices.Contains(rows[1], "04/2026") || !slices.Contains(rows[1], "12/2026") {
+		t.Errorf("dependants %q", rows)
 	}
 }
 

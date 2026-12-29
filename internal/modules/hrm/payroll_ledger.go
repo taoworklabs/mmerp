@@ -299,10 +299,10 @@ func (l *ledger) entry(ctx context.Context, employee int64) (entry, error) {
 			}
 		}
 	}
-	for _, x := range l.opened {
-		if x.Entity != l.entity || l.person[x.Employee] != who || x.Class != vn.Progressive {
-			continue
-		}
+	theirs := slices.DeleteFunc(slices.Clone(l.opened), func(x openingPay) bool {
+		return x.Entity != l.entity || l.person[x.Employee] != who || x.Class != vn.Progressive
+	})
+	for _, x := range joinedPays(theirs) {
 		for _, o := range l.open {
 			if o.Element != vn.IncomeTax || x.day() < o.From || x.day() > o.To {
 				continue

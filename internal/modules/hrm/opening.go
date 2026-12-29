@@ -44,6 +44,9 @@ var (
 	ErrOpeningEmpty = &platform.Error{Status: http.StatusConflict, Code: "payroll_opening_empty"}
 	// ErrOpeningMonths: pay of months that are not those before the first period; params: months.
 	ErrOpeningMonths = &platform.Error{Status: http.StatusConflict, Code: "payroll_opening_months"}
+	// ErrReportOpeningPeople: the insurance list needs who was insured before the first period, and nobody
+	// said; params: number.
+	ErrReportOpeningPeople = &platform.Error{Status: http.StatusConflict, Code: "report_opening_people_missing"}
 	// ErrOpeningUsed: closed payrolls were computed on top of it; params: payrolls.
 	ErrOpeningUsed = &platform.Error{Status: http.StatusConflict, Code: "payroll_opening_used"}
 )
@@ -76,6 +79,7 @@ type openedPerson struct {
 // openingInForce is the first period of a legal entity in mmerp and what it stands on.
 type openingInForce struct {
 	ID      int64
+	Entity  int64
 	Number  string
 	Version int32
 	First   time.Time
@@ -99,7 +103,16 @@ func openingOf(ctx context.Context, entity int64) (*openingInForce, error) {
 		return nil, err
 	}
 	r := rows[0]
-	return &openingInForce{ID: r.ID, Number: r.Number, Version: r.Version, First: r.FirstPeriod.Time}, nil
+	return &openingInForce{ID: r.ID, Entity: entity, Number: r.Number, Version: r.Version, First: r.FirstPeriod.Time}, nil
+}
+
+// checkOpened refuses a payroll its legal entity's opening figures do not allow to close: none stated,
+// or its period among those paid before.
+func checkOpened(ctx context.Context, p store.GetPayrollRow) error {
+	if err := requireOpening(ctx, p); err != nil {
+		return err
+	}
+	return afterOpening(ctx, p)
 }
 
 // requireOpening refuses the first payroll a legal entity closes here while nobody said what it paid
@@ -148,6 +161,23 @@ func (x openingPay) opened() pay.Opened {
 		Taken: map[string]int64{vn.PersonalAllowances: x.Personal, vn.Dependants: x.Dependent}}
 }
 
+// joinedPays sums the pay of one month to the profiles of one person, as one payment: which came first was
+// not stated.
+func joinedPays(pays []openingPay) []openingPay {
+	var out []openingPay
+	for _, x := range pays {
+		i := slices.IndexFunc(out, func(o openingPay) bool { return o.Month.Equal(x.Month) && o.Class == x.Class && o.of == x.of })
+		if i < 0 {
+			out = append(out, x)
+			continue
+		}
+		a := &out[i]
+		a.Taxable, a.Exempt, a.Insurance, a.Tax = a.Taxable+x.Taxable, a.Exempt+x.Exempt, a.Insurance+x.Insurance, a.Tax+x.Tax
+		a.Personal, a.Dependent, a.Dependents = a.Personal+x.Personal, a.Dependent+x.Dependent, max(a.Dependents, x.Dependents)
+	}
+	return out
+}
+
 // openingPaysOf reads what any legal entity here paid employees before it used mmerp, in the months
 // from one day to another.
 func openingPaysOf(ctx context.Context, ids []int64, from, to string) ([]openingPay, error) {
@@ -188,21 +218,21 @@ func openPerson(ctx context.Context, data []byte) (openedPerson, error) {
 }
 
 // overtimeBefore are the hours of the year employees worked overtime before mmerp, for a payroll of
-// that year; none without any.
-func overtimeBefore(ctx context.Context, entity int64, period time.Time, ids []int64) (map[int64]string, error) {
+// that year, and the opening figures that state them; none without any.
+func overtimeBefore(ctx context.Context, entity int64, period time.Time, ids []int64) (map[int64]string, *openingInForce, error) {
 	o, err := openingOf(ctx, entity)
 	if err != nil || o == nil || o.First.Year() != period.Year() {
-		return nil, err
+		return nil, nil, err
 	}
 	rows, err := store.OpeningPeopleOf.Run(ctx, store.OpeningPeopleOfParams{OpeningID: o.ID, Ids: ids})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var out map[int64]string
 	for _, r := range rows {
 		p, err := openPerson(ctx, r.Data)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if p.Overtime == "" {
 			continue
@@ -212,7 +242,10 @@ func overtimeBefore(ctx context.Context, entity int64, period time.Time, ids []i
 		}
 		out[r.EmployeeID] = p.Overtime
 	}
-	return out, nil
+	if out == nil {
+		return nil, nil, nil
+	}
+	return out, o, nil
 }
 
 // openingMonths reads what a legal entity paid in months months from first before it used mmerp, as the
@@ -263,7 +296,7 @@ func (a OpenedAmounts) line(class string) payrollLine {
 		return pay.PayItem{Code: code, Class: class, Amount: n}
 	}
 	return payrollLine{
-		Input: vn.PayInput{Dependents: a.Dependents, DeductedAtPrevious: a.Dependents == 0 && a.Personal == 0},
+		Input: vn.PayInput{Dependents: a.Dependents, DeductedAtPrevious: a.Dependents == 0},
 		Result: vn.PayResult{Amounts: pay.NewAmounts([]pay.PayItem{
 			item(vn.Earned, pay.EarningItem, a.Taxable+a.Exempt), item(vn.Exempt, pay.TaxBaseItem, a.Exempt), item(vn.SocialInsurance, pay.ContributionItem, a.Insurance),
 			item(vn.PersonalDeduction, pay.TaxBaseItem, a.Personal), item(vn.DependentDeduction, pay.TaxBaseItem, a.Dependent),
@@ -273,11 +306,19 @@ func (a OpenedAmounts) line(class string) payrollLine {
 }
 
 // insuredOpening is the month before the first period here, as the insurance list compares it: who was
-// insured, and on what.
+// insured, and on what. It is refused where people worked that month and nothing was said of any: each
+// would look newly insured.
 func (s *Service) insuredOpening(ctx context.Context, o openingInForce) (reportMonth, error) {
 	out := reportMonth{Number: o.Number, Start: o.First.AddDate(0, -1, 0), Lines: map[int64]payrollLine{}}
 	rows, err := store.OpeningPeople.Run(ctx, o.ID)
 	if err != nil {
+		return out, err
+	}
+	if len(rows) == 0 {
+		staff, err := s.openingStaff(ctx, o.Entity, out.Start, o.First.AddDate(0, 0, -1))
+		if err == nil && len(staff) > 0 {
+			err = &platform.Error{Status: ErrReportOpeningPeople.Status, Code: ErrReportOpeningPeople.Code, Params: map[string]any{"number": o.Number}}
+		}
 		return out, err
 	}
 	for _, r := range rows {
@@ -285,9 +326,7 @@ func (s *Service) insuredOpening(ctx context.Context, o openingInForce) (reportM
 		if err != nil {
 			return out, err
 		}
-		if p.Insured == 0 {
-			continue
-		}
+		// Stated as not insured, they were still there: whoever joins the fund now comes back to it.
 		terms := pay.ContractTerms{Salary: p.Insured}
 		out.Lines[r.EmployeeID] = payrollLine{
 			Input:  vn.PayInput{InsuredTerms: terms, Segments: []vn.PaySegment{{Terms: terms}}},
@@ -297,9 +336,20 @@ func (s *Service) insuredOpening(ctx context.Context, o openingInForce) (reportM
 	return out, s.auditOpening(ctx, o.ID)
 }
 
+// openingStaff is who a legal entity employed at some time in a stretch of days. Whoever leaves on a day
+// still to come counts as staying: not everyone who reads this may know.
+func (s *Service) openingStaff(ctx context.Context, entity int64, from, to time.Time) ([]store.OpeningStaffRow, error) {
+	today, err := s.d.Setting.Today(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return store.OpeningStaff.Run(ctx, store.OpeningStaffParams{LegalEntityID: entity, FromDate: pgDate(from), ToDate: pgDate(to), Today: today})
+}
+
 func openingRef(id int64) record.Ref { return record.Ref{Type: openingType, ID: id} }
 
-// CreateOpening adds a draft of a legal entity's opening figures, with nothing on it yet.
+// CreateOpening adds a draft of a legal entity's opening figures, with nothing on it yet. Its document
+// date is today, not the first period: it books nothing, and locked books must not keep it out.
 func (s *Service) CreateOpening(ctx context.Context, in NewOpening) (int64, error) {
 	first, _, err := platform.MonthPeriod(in.FirstMonth)
 	if err != nil {
@@ -311,9 +361,13 @@ func (s *Service) CreateOpening(ctx context.Context, in NewOpening) (int64, erro
 	if err := s.require(ctx, PermSalaryView, in.LegalEntityID); err != nil {
 		return 0, err
 	}
+	today, err := s.d.Setting.Today(ctx)
+	if err != nil {
+		return 0, err
+	}
 	var id int64
 	err = platform.InTx(ctx, func(ctx context.Context) error {
-		d, err := s.d.Record.Create(ctx, openingType, record.Header{Date: *platform.DatePtr(first), OrgUnitID: in.LegalEntityID, RequestID: in.RequestID})
+		d, err := s.d.Record.Create(ctx, openingType, record.Header{Date: *platform.DatePtr(today), OrgUnitID: in.LegalEntityID, RequestID: in.RequestID})
 		id = d.ID
 		if err != nil || d.Reused {
 			return err
@@ -333,6 +387,10 @@ func (s *Service) UpdateOpening(ctx context.Context, id int64, in OpeningUpdate)
 	if err != nil {
 		return err
 	}
+	today, err := s.d.Setting.Today(ctx)
+	if err != nil {
+		return err
+	}
 	return platform.InTx(ctx, func(ctx context.Context) error {
 		if _, err := s.d.Record.Read(ctx, openingRef(id)); err != nil {
 			return err
@@ -344,7 +402,7 @@ func (s *Service) UpdateOpening(ctx context.Context, id int64, in OpeningUpdate)
 		if err := s.require(ctx, PermSalaryView, o.LegalEntityID); err != nil {
 			return err
 		}
-		if _, err := s.d.Record.Edit(ctx, openingRef(id), in.Version, record.Header{Date: *platform.DatePtr(first), OrgUnitID: o.LegalEntityID}); err != nil {
+		if _, err := s.d.Record.Edit(ctx, openingRef(id), in.Version, record.Header{Date: *platform.DatePtr(today), OrgUnitID: o.LegalEntityID}); err != nil {
 			return err
 		}
 		if err := store.UpdateOpening.Run(ctx, store.UpdateOpeningParams{ID: id, FirstPeriod: first, NothingPaid: in.NothingPaid}); err != nil {
@@ -424,7 +482,23 @@ func (s *Service) openingTransition(ctx context.Context, d record.Doc, from reco
 		}
 		return ofPayrolls(ErrOpeningUsed, by)
 	}
+	// Whoever puts them in force has seen them.
+	if err := s.require(ctx, PermSalaryView, o.LegalEntityID); err != nil {
+		return err
+	}
 	if err := checkOpening(ctx, o); err != nil {
+		return err
+	}
+	// Nor does another legal entity close a payroll of the same people, whose deductions these may take.
+	pays, err := store.OpeningPays.Run(ctx, d.ID)
+	if err != nil {
+		return err
+	}
+	people := make([]int64, len(pays))
+	for i, p := range pays {
+		people[i] = p.EmployeeID
+	}
+	if err := store.LockPersonProfiles.Run(ctx, people); err != nil {
 		return err
 	}
 	rows, err := store.OpeningOf.Run(ctx, o.LegalEntityID)
@@ -535,9 +609,9 @@ func (s *Service) Opening(ctx context.Context, id int64) (Opening, error) {
 			}
 			out.People = append(out.People, OpeningPerson{Employee: PersonRef{ID: r.EmployeeID, Code: r.Code, FullName: r.FullName}, InsuredSalary: p.Insured, OvertimeHours: p.Overtime})
 		}
-		if !o.NothingPaid {
+		if len(pays) > 0 {
 			from := openingInForce{First: o.FirstPeriod.Time}.from()
-			staff, err := store.OpeningStaff.Run(ctx, store.OpeningStaffParams{LegalEntityID: o.LegalEntityID, FromDate: pgDate(from), ToDate: pgDate(o.FirstPeriod.Time.AddDate(0, 0, -1))})
+			staff, err := s.openingStaff(ctx, o.LegalEntityID, from, o.FirstPeriod.Time.AddDate(0, 0, -1))
 			if err != nil {
 				return err
 			}

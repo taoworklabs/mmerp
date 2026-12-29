@@ -54,6 +54,11 @@ export function PayrollOpeningPage() {
         <>
           {o.nothing_paid && <Notice tone="info">{t('hrm.opening.nothing_paid_notice')}</Notice>}
           {o.pays === null && <Notice tone="info">{t('hrm.opening.hidden')}</Notice>}
+          {o.people?.length === 0 && o.status === 'draft' && (
+            <Notice tone="info" title={t('hrm.opening.no_people')}>
+              {t('hrm.opening.no_people_hint')}
+            </Notice>
+          )}
           {off.length > 0 && (
             <Notice tone="warning" title={t('hrm.opening.tax_off')}>
               {t('hrm.opening.tax_off_hint')}
@@ -61,7 +66,11 @@ export function PayrollOpeningPage() {
           )}
           {(o.warnings ?? []).length > 0 && (
             <Notice tone="warning" title={t('hrm.opening.not_paid')}>
-              {o.warnings?.map((w) => `${w.employee.code} · ${w.employee.full_name}`).join(', ')}
+              {o.warnings
+                ?.slice(0, 10)
+                .map((w) => `${w.employee.code} · ${w.employee.full_name}`)
+                .join(', ')}
+              {(o.warnings?.length ?? 0) > 10 && ` ${t('hrm.opening.more_people', { count: (o.warnings?.length ?? 0) - 10 })}`}
             </Notice>
           )}
         </>
