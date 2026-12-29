@@ -27,6 +27,8 @@ interface FieldComponentProps extends FieldProps, Omit<React.ComponentPropsWithR
   // own `aria-describedby` at these, instead of the id Base UI would otherwise generate internally.
   descriptionId?: string
   errorId?: string
+  // Names the label's text alone: an open popup hides the page behind it, and a name read from a
+  // hidden label takes in the required mark.
   labelId?: string
   controlId?: string
   // The label names a set of controls (radios) rather than one, so clicking it chooses nothing.
@@ -72,8 +74,8 @@ export function Field({
       {...props}
     >
       {label !== undefined && (
-        <BaseField.Label id={labelId} {...(group ? { nativeLabel: false, render: <div /> } : { htmlFor: controlId })} className={styles.label}>
-          {label}
+        <BaseField.Label {...(group ? { nativeLabel: false, render: <div /> } : { htmlFor: controlId })} className={styles.label}>
+          <span id={labelId}>{label}</span>
           {required && (
             <span aria-hidden="true" className={styles.required}>
               *
