@@ -30,6 +30,7 @@ ORDER BY l.employee_id DESC LIMIT 1;
 SELECT l.date, l.days::text AS days, d.status
 FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id JOIN record.documents d ON d.id = t.id
 WHERE l.employee_id = @employee_id AND t.period_start = @period_start AND d.status <> 'cancelled'
+  AND (t.employee_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start))
 ORDER BY l.date;
 
 -- name: MyLeaves :many

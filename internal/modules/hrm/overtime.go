@@ -61,17 +61,17 @@ func (s *Service) overtimeTransition(ctx context.Context, d record.Doc, from rec
 	if !ok {
 		return nil
 	}
+	r, err := store.GetOvertimeRequest.Run(ctx, d.ID)
+	if err != nil {
+		return err
+	}
 	if posted {
 		// The calendar may have changed since the request was saved.
-		r, err := store.GetOvertimeRequest.Run(ctx, d.ID)
-		if err != nil {
-			return err
-		}
 		if err := dayKindOn(ctx, d.LegalEntityID, d.Date, r.DayKind); err != nil {
 			return err
 		}
 	}
-	return checkPayrollPeriods(ctx, d.LegalEntityID, d.Date, &d.Date)
+	return checkEmployeePeriods(ctx, d.LegalEntityID, r.EmployeeID, d.Date, &d.Date)
 }
 
 // checkDayKind holds the day kind to the one the unit's work calendar gives the date: it

@@ -200,7 +200,7 @@ func (s *Service) replaceEntries(ctx context.Context, id int64, in PayrollEntrie
 		if err != nil {
 			return err
 		}
-		if err := s.checkEntries(ctx, p.LegalEntityID, before, in.Items); err != nil {
+		if err := s.checkEntries(ctx, p, before, in.Items); err != nil {
 			return err
 		}
 		if err := store.DeletePayrollEntries.Run(ctx, id); err != nil {
@@ -231,7 +231,7 @@ func (s *Service) replaceEntries(ctx context.Context, id int64, in PayrollEntrie
 
 // checkEntries refuses what may not be entered: someone of another legal entity, a component gone
 // or retired since, the same one twice for a person.
-func (s *Service) checkEntries(ctx context.Context, legalEntity int64, before []PayrollEntry, items []PayrollEntryInput) error {
+func (s *Service) checkEntries(ctx context.Context, p store.GetPayrollRow, before []PayrollEntry, items []PayrollEntryInput) error {
 	type key struct{ employee, component int64 }
 	seen, people, kept := map[key]bool{}, map[int64]string{}, map[int64]bool{}
 	for _, x := range before {
@@ -247,7 +247,7 @@ func (s *Service) checkEntries(ctx context.Context, legalEntity int64, before []
 	}
 	for _, x := range items {
 		i := slices.IndexFunc(rows, func(c store.HrmPayComponent) bool { return c.ID == x.ComponentID })
-		if i < 0 || x.Amount <= 0 {
+		if i < 0 || x.Amount <= 0 || p.EmployeeID.Valid && x.EmployeeID != p.EmployeeID.Int64 {
 			return ErrPayrollEntry
 		}
 		c := rows[i]
@@ -263,7 +263,7 @@ func (s *Service) checkEntries(ctx context.Context, legalEntity int64, before []
 			if err != nil {
 				return err
 			}
-			if le, err := s.d.IAM.LegalEntityOf(ctx, e.OrgUnitID); err != nil || le != legalEntity {
+			if le, err := s.d.IAM.LegalEntityOf(ctx, e.OrgUnitID); err != nil || le != p.LegalEntityID {
 				return platform.OrErr(err, ErrPayrollEntry)
 			}
 			people[x.EmployeeID] = e.Code + " · " + e.FullName

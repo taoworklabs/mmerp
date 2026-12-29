@@ -67,7 +67,12 @@ export function PayrollPage() {
       docType={payrollDocType}
       doc={p}
       list={{ label: t('hrm.payrolls.title'), to: '/hrm/payrolls' }}
-      subtitle={[p.legal_entity_name, separate ? t('hrm.payroll.kind.separate') : formatMonth(p.period_start.slice(0, 7)), t('hrm.payroll.paid_on', { date: formatDate(p.pay_date) })]}
+      subtitle={[
+        ...(p.employee ? [`${p.employee.code} · ${p.employee.full_name}`] : []),
+        p.legal_entity_name,
+        ...(p.kind === 'monthly' ? [] : [t(`hrm.payroll.kind.${p.kind}`)]),
+        ...(separate ? [] : [formatMonth(p.period_start.slice(0, 7))]),
+        t('hrm.payroll.paid_on', { date: formatDate(p.pay_date) })]}
       extraActions={(onError) => (
         <>
           {can('compute') && <PayDateButton payroll={p} busy={computing} onQueued={follow} onError={onError} />}
@@ -78,7 +83,7 @@ export function PayrollPage() {
       actions={computing ? [] : p.allowed_actions}
       printLabel={t('hrm.payroll.print_payslips')}
       printKind={payslipTemplate}
-      facts={p.computed_at ? totals(p) : []}
+      facts={p.computed_at && p.totals.length > 0 ? totals(p) : []}
       notice={<PayrollState payroll={p} computing={computing} onQueued={can('adjust') ? follow : undefined} failed={status.data?.state === 'failed' ? jobError(t, status.data) : status.isError ? errorText(t, status.error) : null} />}
       tabs={[
         {
@@ -195,6 +200,18 @@ function PayrollState({ payroll: p, computing, failed, onQueued }: { payroll: Pa
       )}
       {!p.computed_at && !failed && (
         <Notice tone="warning">{t(p.kind === 'separate' && p.entries?.length === 0 ? 'hrm.payroll.separate_empty' : 'hrm.payroll.not_computed')}</Notice>
+      )}
+      {p.settled.length > 0 && (
+        <Notice tone="info" title={t('hrm.payroll.settled')}>
+          {t('hrm.payroll.settled_hint')}
+          {p.settled.map((x) => (
+            <div key={x.payroll_id}>
+              {t('hrm.payroll.settled_item', { who: `${x.employee.code} · ${x.employee.full_name}`, date: formatDate(x.last_day), paid: formatDate(x.pay_date) })}{' '}
+              <Anchor render={<Link to={`/hrm/payrolls/${x.payroll_id}`} />}>{x.number}</Anchor>
+              {x.other_rate && ` · ${t('hrm.payroll.settled_other_rate')}`}
+            </div>
+          ))}
+        </Notice>
       )}
       {(p.leaving ?? []).length > 0 && (
         <Notice tone="warning" title={t('hrm.payroll.leaving')}>

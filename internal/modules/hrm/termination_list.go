@@ -1,6 +1,8 @@
 package hrm
 
 import (
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/internal/store"
 	"github.com/taoworklabs/mmerp/internal/platform/data"
 )
@@ -21,13 +23,14 @@ var terminationList = data.Register(data.List[store.TerminationListBaseRow]{
 	Tiebreak: data.Desc("id"),
 })
 
-func terminationQuery(sc data.Scope, f TerminationFilter) data.Query {
+func terminationQuery(sc data.Scope, f TerminationFilter, today pgtype.Date) data.Query {
 	return data.Query{
 		Scope: sc, Q: f.Q, Sort: f.Sort, Paging: f.Paging,
 		Where: data.And(
 			data.When(f.Status != "", data.Eq("status", f.Status)),
 			data.When(f.OrgUnitID != 0, data.Eq("org_unit_id", f.OrgUnitID)),
 			data.When(f.EmployeeID != 0, data.Eq("employee_id", f.EmployeeID)),
+			data.When(f.Unpaid, data.And(data.Eq("unpaid", true), data.Lte("date", today))),
 		),
 	}
 }

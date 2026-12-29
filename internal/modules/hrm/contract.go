@@ -107,7 +107,7 @@ func (s *Service) contractTransition(ctx context.Context, d record.Doc, from rec
 			return err
 		}
 	}
-	if err := checkPayrollPeriods(ctx, d.LegalEntityID, *platform.DatePtr(r.StartDate), end); err != nil {
+	if err := checkEmployeePeriods(ctx, d.LegalEntityID, r.EmployeeID, *platform.DatePtr(r.StartDate), end); err != nil {
 		return err
 	}
 	if _, err := store.LockEmployee.Run(ctx, r.EmployeeID); err != nil {

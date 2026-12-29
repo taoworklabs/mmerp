@@ -189,7 +189,7 @@ func (s *Service) importEntries(ctx context.Context, params json.RawMessage, row
 				}
 				entities[e.OrgUnitID] = le
 			}
-			ok = le == p.LegalEntityID
+			ok = le == p.LegalEntityID && (!p.EmployeeID.Valid || e.ID == p.EmployeeID.Int64)
 		}
 		c, listed := components[strings.ToLower(name)]
 		amount, whole := cellMoney(row[3])

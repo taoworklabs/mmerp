@@ -678,6 +678,23 @@
         ],
         "type": "object"
       },
+      "ApartEmployee": {
+        "additionalProperties": false,
+        "properties": {
+          "employee": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "timesheet": {
+            "$ref": "#/components/schemas/LeavingDocument",
+            "description": "Null when it was cancelled or deleted: another is needed before they are paid"
+          }
+        },
+        "required": [
+          "employee",
+          "timesheet"
+        ],
+        "type": "object"
+      },
       "ApproveInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -7399,6 +7416,47 @@
         ],
         "type": "object"
       },
+      "LeavingDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "number": {
+            "type": "string"
+          },
+          "own": {
+            "description": "Of them alone",
+            "type": "boolean"
+          },
+          "pay_date": {
+            "description": "Of a payroll",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "pending_approval",
+              "posted",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "own",
+          "pay_date"
+        ],
+        "type": "object"
+      },
       "LeavingEmployee": {
         "additionalProperties": false,
         "properties": {
@@ -7422,6 +7480,42 @@
           "employee_code",
           "employee_name",
           "last_day"
+        ],
+        "type": "object"
+      },
+      "LeavingPay": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "extended": {
+            "description": "For this reason the law allows up to 30 days",
+            "type": "boolean"
+          },
+          "pay_by": {
+            "description": "The 14th working day after their last (Labour Code, Article 48.1)",
+            "format": "date",
+            "type": "string"
+          },
+          "payroll": {
+            "$ref": "#/components/schemas/LeavingDocument",
+            "description": "Null while nothing pays it, and without hrm.payroll.view"
+          },
+          "timesheet": {
+            "$ref": "#/components/schemas/LeavingDocument",
+            "description": "The one their days are on; null without one, and without hrm.timesheet.view"
+          }
+        },
+        "required": [
+          "pay_by",
+          "extended",
+          "payroll",
+          "timesheet",
+          "allowed_actions"
         ],
         "type": "object"
       },
@@ -8876,7 +8970,8 @@
           "kind": {
             "enum": [
               "monthly",
-              "separate"
+              "separate",
+              "leaving"
             ],
             "type": "string"
           },
@@ -8939,7 +9034,8 @@
           "kind": {
             "enum": [
               "monthly",
-              "separate"
+              "separate",
+              "leaving"
             ],
             "type": "string"
           },
@@ -10017,11 +10113,17 @@
             "readOnly": true,
             "type": "string"
           },
+          "employee_id": {
+            "description": "Of a leaving payment: who it pays. Its legal entity and period are then theirs",
+            "format": "int64",
+            "type": "integer"
+          },
           "kind": {
-            "description": "monthly, when left out: the pay of a period, one closed for each; separate: only what is entered on it, any number of them, closing no period",
+            "description": "monthly, when left out: the pay of a period, one closed for each; separate: only what is entered on it, any number of them, closing no period; leaving: all that one person who left is owed for their last month, closing it for them alone",
             "enum": [
               "monthly",
-              "separate"
+              "separate",
+              "leaving"
             ],
             "type": "string"
           },
@@ -10030,7 +10132,7 @@
             "type": "integer"
           },
           "month": {
-            "description": "The payroll period, YYYY-MM. Not read for a separate payroll, which is of the month it is paid in",
+            "description": "The payroll period, YYYY-MM. Of a monthly payroll only: a separate one is of the month it is paid in",
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
             "type": "string"
           },
@@ -10360,6 +10462,11 @@
             "format": "uri",
             "readOnly": true,
             "type": "string"
+          },
+          "employee_id": {
+            "description": "Someone who leaves in the month: a timesheet of theirs alone, posted before their unit's, which then leaves them out",
+            "format": "int64",
+            "type": "integer"
           },
           "month": {
             "description": "The payroll period, YYYY-MM",
@@ -12635,6 +12742,9 @@
               "null"
             ]
           },
+          "employee": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/PayrollEntry"
@@ -12651,7 +12761,8 @@
           "kind": {
             "enum": [
               "monthly",
-              "separate"
+              "separate",
+              "leaving"
             ],
             "type": "string"
           },
@@ -12740,6 +12851,12 @@
             },
             "type": "array"
           },
+          "settled": {
+            "items": {
+              "$ref": "#/components/schemas/SettledEmployee"
+            },
+            "type": "array"
+          },
           "sources_changed": {
             "type": "boolean"
           },
@@ -12799,6 +12916,8 @@
           "unadded",
           "paid_on_other_facts",
           "leaving",
+          "employee",
+          "settled",
           "allowed_actions"
         ],
         "type": "object"
@@ -13158,6 +13277,9 @@
               "null"
             ]
           },
+          "employee": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -13165,7 +13287,8 @@
           "kind": {
             "enum": [
               "monthly",
-              "separate"
+              "separate",
+              "leaving"
             ],
             "type": "string"
           },
@@ -13208,6 +13331,7 @@
           "kind",
           "legal_entity_id",
           "legal_entity_name",
+          "employee",
           "period_start",
           "period_end",
           "pay_date",
@@ -13362,6 +13486,27 @@
           "legal_entity_id",
           "legal_entity_name",
           "locked_until"
+        ],
+        "type": "object"
+      },
+      "PersonRef": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "full_name"
         ],
         "type": "object"
       },
@@ -17962,6 +18107,42 @@
         ],
         "type": "object"
       },
+      "SettledEmployee": {
+        "additionalProperties": false,
+        "properties": {
+          "employee": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "last_day": {
+            "format": "date",
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "other_rate": {
+            "description": "Computed before the month's people were known, by another rate of the employer's than the month came to",
+            "type": "boolean"
+          },
+          "pay_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "payroll_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "employee",
+          "last_day",
+          "payroll_id",
+          "number",
+          "pay_date",
+          "other_rate"
+        ],
+        "type": "object"
+      },
       "ShiftDay": {
         "additionalProperties": false,
         "properties": {
@@ -19096,6 +19277,9 @@
             "minimum": 0,
             "type": "integer"
           },
+          "payment": {
+            "$ref": "#/components/schemas/LeavingPay"
+          },
           "pension_eligible": {
             "description": "Eligible for a pension: no severance allowance",
             "type": "boolean"
@@ -19154,6 +19338,7 @@
           "employee_name",
           "warnings",
           "allowance",
+          "payment",
           "allowed_actions",
           "termination_date",
           "reason",
@@ -19266,6 +19451,14 @@
           "org_unit_name": {
             "type": "string"
           },
+          "pay_by": {
+            "description": "The day the law wants them paid by",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "reason": {
             "type": "string"
           },
@@ -19292,7 +19485,8 @@
           "employee_name",
           "org_unit_name",
           "termination_date",
-          "reason"
+          "reason",
+          "pay_by"
         ],
         "type": "object"
       },
@@ -19441,6 +19635,15 @@
             },
             "type": "array"
           },
+          "apart": {
+            "items": {
+              "$ref": "#/components/schemas/ApartEmployee"
+            },
+            "type": "array"
+          },
+          "employee": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
           "employees": {
             "items": {
               "$ref": "#/components/schemas/TimesheetEmployee"
@@ -19508,12 +19711,14 @@
           "version",
           "org_unit_id",
           "org_unit_name",
+          "employee",
           "period_start",
           "period_end",
           "employees",
           "lines",
           "off_days",
           "warnings",
+          "apart",
           "allowed_actions"
         ],
         "type": "object"
@@ -19610,6 +19815,9 @@
       "TimesheetListItem": {
         "additionalProperties": false,
         "properties": {
+          "employee": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -19648,6 +19856,7 @@
           "status",
           "org_unit_id",
           "org_unit_name",
+          "employee",
           "period_start",
           "period_end"
         ],
@@ -26783,7 +26992,8 @@
             "schema": {
               "enum": [
                 "monthly",
-                "separate"
+                "separate",
+                "leaving"
               ],
               "type": "string"
             }
@@ -28294,6 +28504,16 @@
             "schema": {
               "format": "int64",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Only those who have left and no closed payroll pays yet",
+            "explode": false,
+            "in": "query",
+            "name": "unpaid",
+            "schema": {
+              "description": "Only those who have left and no closed payroll pays yet",
+              "type": "boolean"
             }
           },
           {

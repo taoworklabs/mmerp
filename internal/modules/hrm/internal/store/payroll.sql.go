@@ -11,6 +11,30 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addSettlement = `-- name: AddSettlement :exec
+INSERT INTO hrm.payroll_settlements (employee_id, period_start, period_end, legal_entity_id, payroll_id)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type AddSettlementParams struct {
+	EmployeeID    int64
+	PeriodStart   pgtype.Date
+	PeriodEnd     pgtype.Date
+	LegalEntityID int64
+	PayrollID     int64
+}
+
+func (q *Queries) AddSettlement(ctx context.Context, arg AddSettlementParams) error {
+	_, err := q.db.Exec(ctx, addSettlement,
+		arg.EmployeeID,
+		arg.PeriodStart,
+		arg.PeriodEnd,
+		arg.LegalEntityID,
+		arg.PayrollID,
+	)
+	return err
+}
+
 const addedUpBy = `-- name: AddedUpBy :many
 SELECT d.number FROM hrm.payroll_sources s JOIN record.documents d ON d.id = s.payroll_id
 WHERE s.doc_type = 'hrm.payroll' AND s.doc_id = $1 AND d.status = 'posted' ORDER BY d.number
@@ -209,7 +233,7 @@ func (q *Queries) ClosedPeriodsPaid(ctx context.Context, arg ClosedPeriodsPaidPa
 }
 
 const createPayroll = `-- name: CreatePayroll :exec
-INSERT INTO hrm.payrolls (id, kind, period_start, period_end, pay_date) VALUES ($1, $2, $3, $4, $5)
+INSERT INTO hrm.payrolls (id, kind, period_start, period_end, pay_date, employee_id) VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type CreatePayrollParams struct {
@@ -218,6 +242,7 @@ type CreatePayrollParams struct {
 	PeriodStart pgtype.Date
 	PeriodEnd   pgtype.Date
 	PayDate     pgtype.Date
+	EmployeeID  pgtype.Int8
 }
 
 func (q *Queries) CreatePayroll(ctx context.Context, arg CreatePayrollParams) error {
@@ -227,6 +252,7 @@ func (q *Queries) CreatePayroll(ctx context.Context, arg CreatePayrollParams) er
 		arg.PeriodStart,
 		arg.PeriodEnd,
 		arg.PayDate,
+		arg.EmployeeID,
 	)
 	return err
 }
@@ -308,6 +334,15 @@ func (q *Queries) DeletePayrollSources(ctx context.Context, payrollID int64) err
 	return err
 }
 
+const deleteSettlement = `-- name: DeleteSettlement :exec
+DELETE FROM hrm.payroll_settlements WHERE payroll_id = $1
+`
+
+func (q *Queries) DeleteSettlement(ctx context.Context, payrollID int64) error {
+	_, err := q.db.Exec(ctx, deleteSettlement, payrollID)
+	return err
+}
+
 const ensurePayrollLock = `-- name: EnsurePayrollLock :exec
 INSERT INTO hrm.payroll_locks (legal_entity_id) VALUES ($1) ON CONFLICT DO NOTHING
 `
@@ -334,7 +369,7 @@ func (q *Queries) EnsurePayrollPeriod(ctx context.Context, arg EnsurePayrollPeri
 }
 
 const getPayroll = `-- name: GetPayroll :one
-SELECT p.id, p.period_start, p.period_end, p.computed_at, p.inputs_hash, p.policy, p.pay_date, p.headcount, p.adds_up_to, p.kind, d.legal_entity_id, u.name AS legal_entity_name
+SELECT p.id, p.period_start, p.period_end, p.computed_at, p.inputs_hash, p.policy, p.pay_date, p.headcount, p.adds_up_to, p.kind, p.employee_id, p.settled, d.legal_entity_id, u.name AS legal_entity_name
 FROM hrm.payrolls p
 JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id
@@ -352,6 +387,8 @@ type GetPayrollRow struct {
 	Headcount       []byte
 	AddsUpTo        pgtype.Date
 	Kind            string
+	EmployeeID      pgtype.Int8
+	Settled         []int64
 	LegalEntityID   int64
 	LegalEntityName string
 }
@@ -370,6 +407,8 @@ func (q *Queries) GetPayroll(ctx context.Context, id int64) (GetPayrollRow, erro
 		&i.Headcount,
 		&i.AddsUpTo,
 		&i.Kind,
+		&i.EmployeeID,
+		&i.Settled,
 		&i.LegalEntityID,
 		&i.LegalEntityName,
 	)
@@ -468,27 +507,110 @@ func (q *Queries) LatestPostedPayroll(ctx context.Context, legalEntityID int64) 
 	return i, err
 }
 
+const leavingPayments = `-- name: LeavingPayments :many
+SELECT p.id, d.number, p.pay_date, p.headcount, e.id AS employee_id, e.code, e.full_name, e.org_unit_id, e.termination_date
+FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id JOIN hrm.employees e ON e.id = p.employee_id
+WHERE p.id = ANY($1::bigint[]) ORDER BY lower(e.code)
+`
+
+type LeavingPaymentsRow struct {
+	ID              int64
+	Number          string
+	PayDate         pgtype.Date
+	Headcount       []byte
+	EmployeeID      int64
+	Code            string
+	FullName        string
+	OrgUnitID       int64
+	TerminationDate pgtype.Date
+}
+
+// Leaving payments and whom they pay.
+func (q *Queries) LeavingPayments(ctx context.Context, ids []int64) ([]LeavingPaymentsRow, error) {
+	rows, err := q.db.Query(ctx, leavingPayments, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LeavingPaymentsRow
+	for rows.Next() {
+		var i LeavingPaymentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.PayDate,
+			&i.Headcount,
+			&i.EmployeeID,
+			&i.Code,
+			&i.FullName,
+			&i.OrgUnitID,
+			&i.TerminationDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const leavingPaymentsOf = `-- name: LeavingPaymentsOf :many
+SELECT p.id, d.number FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+WHERE p.employee_id = $1 AND p.period_start = $2 AND d.status <> 'cancelled' ORDER BY d.number
+`
+
+type LeavingPaymentsOfParams struct {
+	EmployeeID  pgtype.Int8
+	PeriodStart pgtype.Date
+}
+
+type LeavingPaymentsOfRow struct {
+	ID     int64
+	Number string
+}
+
+// The leaving payments of an employee for a period that are not cancelled.
+func (q *Queries) LeavingPaymentsOf(ctx context.Context, arg LeavingPaymentsOfParams) ([]LeavingPaymentsOfRow, error) {
+	rows, err := q.db.Query(ctx, leavingPaymentsOf, arg.EmployeeID, arg.PeriodStart)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LeavingPaymentsOfRow
+	for rows.Next() {
+		var i LeavingPaymentsOfRow
+		if err := rows.Scan(&i.ID, &i.Number); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const leftUnpaid = `-- name: LeftUnpaid :many
-WITH RECURSIVE own (id, previous_id, entered) AS (
-    SELECT e.id, e.previous_id, true FROM hrm.employees e WHERE e.id = ANY($2::bigint[])
-    UNION ALL
-    SELECT e.id, e.previous_id, false FROM own o JOIN hrm.employees e ON e.id = o.previous_id
-), closed AS (
-    SELECT period_start, period_end FROM hrm.payroll_periods WHERE legal_entity_id = $1 AND posted_payroll_id IS NOT NULL
+WITH closed AS MATERIALIZED (
+    SELECT period_start, period_end FROM hrm.payroll_periods WHERE legal_entity_id = $3 AND posted_payroll_id IS NOT NULL
 )
 SELECT e.id, e.code, e.full_name, e.org_unit_id, e.termination_date FROM hrm.employees e
 WHERE e.termination_date IS NOT NULL
-  AND e.id IN (SELECT o.id FROM own o WHERE o.entered OR EXISTS (
+  AND (e.id = ANY($1::bigint[]) OR e.id = ANY($2::bigint[]) AND EXISTS (
           SELECT 1 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id
-          WHERE c.employee_id = o.id AND d.status = 'posted' AND d.legal_entity_id = $1))
+          WHERE c.employee_id = e.id AND d.status = 'posted' AND d.legal_entity_id = $3))
   AND NOT EXISTS (SELECT 1 FROM closed WHERE e.termination_date BETWEEN period_start AND period_end)
+  AND NOT EXISTS (SELECT 1 FROM hrm.payroll_settlements s WHERE s.employee_id = e.id AND e.termination_date BETWEEN s.period_start AND s.period_end)
   AND e.termination_date >= coalesce((SELECT min(period_start) FROM closed), e.termination_date)
 ORDER BY lower(e.code)
 `
 
 type LeftUnpaidParams struct {
-	LegalEntityID int64
 	Ids           []int64
+	Earlier       []int64
+	LegalEntityID int64
 }
 
 type LeftUnpaidRow struct {
@@ -500,10 +622,10 @@ type LeftUnpaidRow struct {
 }
 
 // Who left in a month that no payroll of the legal entity has closed yet: that month's payroll pays
-// their allowance and unused leave. Someone hired again may have left on an earlier profile. A month
+// their allowance and unused leave. Someone hired again may have left it on an earlier profile. A month
 // before the first one closed here was paid elsewhere.
 func (q *Queries) LeftUnpaid(ctx context.Context, arg LeftUnpaidParams) ([]LeftUnpaidRow, error) {
-	rows, err := q.db.Query(ctx, leftUnpaid, arg.LegalEntityID, arg.Ids)
+	rows, err := q.db.Query(ctx, leftUnpaid, arg.Ids, arg.Earlier, arg.LegalEntityID)
 	if err != nil {
 		return nil, err
 	}
@@ -599,6 +721,43 @@ func (q *Queries) OrgUnitParents(ctx context.Context, legalEntityID pgtype.Int8)
 		return nil, err
 	}
 	return items, nil
+}
+
+const otherProfileInPeriod = `-- name: OtherProfileInPeriod :one
+WITH RECURSIVE back (id, previous_id) AS (
+    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = $2
+    UNION ALL
+    SELECT e.id, e.previous_id FROM back b JOIN hrm.employees e ON e.id = b.previous_id
+), forth (id) AS (
+    SELECT $2::bigint
+    UNION ALL
+    SELECT e.id FROM forth f JOIN hrm.employees e ON e.previous_id = f.id
+)
+SELECT EXISTS (SELECT 1 FROM hrm.employees e JOIN hrm.contracts c ON c.employee_id = e.id AND c.parent_id IS NULL
+                 JOIN record.documents d ON d.id = c.id AND d.status = 'posted' AND d.legal_entity_id = $1
+               WHERE e.id <> $2 AND (e.id IN (SELECT id FROM back) OR e.id IN (SELECT id FROM forth))
+                 AND e.hire_date <= $3::date AND (e.termination_date IS NULL OR e.termination_date >= $4::date))
+`
+
+type OtherProfileInPeriodParams struct {
+	LegalEntityID int64
+	EmployeeID    int64
+	PeriodEnd     pgtype.Date
+	PeriodStart   pgtype.Date
+}
+
+// Whether the legal entity employs the person on another profile in the period too: their insurance is
+// of both.
+func (q *Queries) OtherProfileInPeriod(ctx context.Context, arg OtherProfileInPeriodParams) (bool, error) {
+	row := q.db.QueryRow(ctx, otherProfileInPeriod,
+		arg.LegalEntityID,
+		arg.EmployeeID,
+		arg.PeriodEnd,
+		arg.PeriodStart,
+	)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const overWithheldChoices = `-- name: OverWithheldChoices :many
@@ -965,17 +1124,19 @@ JOIN LATERAL (
     WHERE h.employee_id = e.id AND (h.from_date IS NULL OR h.from_date <= $1::date)
     ORDER BY h.from_date DESC NULLS LAST LIMIT 1
 ) w ON true
-WHERE (NOT $2::bool AND e.hire_date <= $1::date AND (e.termination_date IS NULL OR e.termination_date >= $3::date)
+WHERE CASE WHEN $2::bigint IS NOT NULL THEN e.id = $2 ELSE (NOT $3::bool AND e.hire_date <= $1::date AND (e.termination_date IS NULL OR e.termination_date >= $4::date)
        AND EXISTS (SELECT 1 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id
-                   WHERE c.employee_id = e.id AND c.parent_id IS NULL AND d.status = 'posted' AND d.legal_entity_id = $4
-                     AND c.start_date <= $1 AND (c.end_date IS NULL OR c.end_date >= $3)))
-   OR e.id IN (SELECT a.employee_id FROM hrm.payroll_adjustments a WHERE a.payroll_id = $5)
-   OR e.id IN (SELECT x.employee_id FROM hrm.payroll_entries x WHERE x.payroll_id = $5)
+                   WHERE c.employee_id = e.id AND c.parent_id IS NULL AND d.status = 'posted' AND d.legal_entity_id = $5
+                     AND c.start_date <= $1 AND (c.end_date IS NULL OR c.end_date >= $4))
+       AND NOT EXISTS (SELECT 1 FROM hrm.payroll_settlements s WHERE s.employee_id = e.id AND s.period_start = $4))
+   OR e.id IN (SELECT a.employee_id FROM hrm.payroll_adjustments a WHERE a.payroll_id = $6)
+   OR e.id IN (SELECT x.employee_id FROM hrm.payroll_entries x WHERE x.payroll_id = $6) END
 ORDER BY lower(e.code)
 `
 
 type PayrollEmployeesParams struct {
 	PeriodEnd     pgtype.Date
+	Leaving       pgtype.Int8
 	Separate      bool
 	PeriodStart   pgtype.Date
 	LegalEntityID int64
@@ -993,11 +1154,13 @@ type PayrollEmployeesRow struct {
 
 // Employees of the period: a posted original contract with the legal entity overlapping it,
 // employed during it; and anyone with an adjustment or an entry on the payroll. A separate payroll
-// has only these. The org unit is the one they were in at the end of the period, which carries the
+// has only these; a leaving payment has only the one it is of, and once it is closed the monthly
+// payroll of the period leaves them out. The org unit is the one they were in at the end of the period, which carries the
 // whole period.
 func (q *Queries) PayrollEmployees(ctx context.Context, arg PayrollEmployeesParams) ([]PayrollEmployeesRow, error) {
 	rows, err := q.db.Query(ctx, payrollEmployees,
 		arg.PeriodEnd,
+		arg.Leaving,
 		arg.Separate,
 		arg.PeriodStart,
 		arg.LegalEntityID,
@@ -1268,10 +1431,12 @@ func (q *Queries) PayrollLines(ctx context.Context, payrollID int64) ([]PayrollL
 
 const payrollListBase = `-- name: PayrollListBase :many
 SELECT p.id, d.number, d.status, p.kind, d.legal_entity_id, u.name AS legal_entity_name,
-       p.period_start, p.period_end, p.pay_date, p.computed_at
+       p.period_start, p.period_end, p.pay_date, p.computed_at,
+       p.employee_id, e.code AS employee_code, e.full_name AS employee_name, e.org_unit_id AS employee_unit_id, e.termination_date
 FROM hrm.payrolls p
 JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id
+LEFT JOIN hrm.employees e ON e.id = p.employee_id
 `
 
 type PayrollListBaseRow struct {
@@ -1285,6 +1450,11 @@ type PayrollListBaseRow struct {
 	PeriodEnd       pgtype.Date
 	PayDate         pgtype.Date
 	ComputedAt      pgtype.Timestamptz
+	EmployeeID      pgtype.Int8
+	EmployeeCode    pgtype.Text
+	EmployeeName    pgtype.Text
+	EmployeeUnitID  pgtype.Int8
+	TerminationDate pgtype.Date
 }
 
 // data:base
@@ -1308,6 +1478,11 @@ func (q *Queries) PayrollListBase(ctx context.Context) ([]PayrollListBaseRow, er
 			&i.PeriodEnd,
 			&i.PayDate,
 			&i.ComputedAt,
+			&i.EmployeeID,
+			&i.EmployeeCode,
+			&i.EmployeeName,
+			&i.EmployeeUnitID,
+			&i.TerminationDate,
 		); err != nil {
 			return nil, err
 		}
@@ -1483,6 +1658,16 @@ WHERE d.legal_entity_id = $1 AND d.status = 'posted' AND (
               AND c.start_date <= td.date
               AND (coalesce(p.end_date, c.end_date) IS NULL
                    OR coalesce(p.end_date, c.end_date) >= (date_trunc('month', td.date) - interval '6 months')::date))))
+  AND ($6::bigint IS NULL OR $6 IN (
+           SELECT c.employee_id FROM hrm.contracts c WHERE c.id = d.id
+           UNION ALL SELECT r.employee_id FROM hrm.leave_requests r WHERE r.id = d.id
+           UNION ALL SELECT o.employee_id FROM hrm.overtime_requests o WHERE o.id = d.id
+           UNION ALL SELECT t.employee_id FROM hrm.terminations t WHERE t.id = d.id
+           UNION ALL SELECT t.employee_id FROM hrm.timesheets t WHERE t.id = d.id)
+       OR EXISTS (SELECT 1 FROM hrm.timesheets t WHERE t.id = d.id AND t.employee_id IS NULL
+           AND NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = $6 AND o.period_start = t.period_start)
+           AND (t.org_unit_id = $7::bigint OR EXISTS (
+                SELECT 1 FROM hrm.timesheet_lines l WHERE l.timesheet_id = t.id AND l.employee_id = $6))))
 ORDER BY d.doc_type, d.id
 `
 
@@ -1492,6 +1677,8 @@ type PayrollSourceDocsParams struct {
 	PrevStart     pgtype.Date
 	PeriodStart   pgtype.Date
 	YearStart     pgtype.Date
+	Leaving       pgtype.Int8
+	Unit          pgtype.Int8
 }
 
 type PayrollSourceDocsRow struct {
@@ -1501,7 +1688,8 @@ type PayrollSourceDocsRow struct {
 }
 
 // Posted documents of the legal entity a payroll of [@period_start, @period_end] reads: contracts
-// and appendices in force over it, its timesheets and leave, and overtime since @year_start.
+// and appendices in force over it, its timesheets and leave, and overtime since @year_start. Of a
+// leaving payment, only those of the one it is of: what others do makes it out of date for nothing.
 func (q *Queries) PayrollSourceDocs(ctx context.Context, arg PayrollSourceDocsParams) ([]PayrollSourceDocsRow, error) {
 	rows, err := q.db.Query(ctx, payrollSourceDocs,
 		arg.LegalEntityID,
@@ -1509,6 +1697,8 @@ func (q *Queries) PayrollSourceDocs(ctx context.Context, arg PayrollSourceDocsPa
 		arg.PrevStart,
 		arg.PeriodStart,
 		arg.YearStart,
+		arg.Leaving,
+		arg.Unit,
 	)
 	if err != nil {
 		return nil, err
@@ -1532,6 +1722,7 @@ const payrollWorkedDays = `-- name: PayrollWorkedDays :many
 SELECT l.employee_id, l.date, l.days::text AS days
 FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id JOIN record.documents d ON d.id = t.id
 WHERE d.status = 'posted' AND t.period_start = $1 AND l.employee_id = ANY($2::bigint[])
+  AND (t.employee_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start))
 ORDER BY l.employee_id, l.date
 `
 
@@ -1546,6 +1737,7 @@ type PayrollWorkedDaysRow struct {
 	Days       string
 }
 
+// Someone with a timesheet of their own is paid by that one only.
 func (q *Queries) PayrollWorkedDays(ctx context.Context, arg PayrollWorkedDaysParams) ([]PayrollWorkedDaysRow, error) {
 	rows, err := q.db.Query(ctx, payrollWorkedDays, arg.PeriodStart, arg.Ids)
 	if err != nil {
@@ -1619,7 +1811,7 @@ func (q *Queries) PostedPayroll(ctx context.Context, arg PostedPayrollParams) (p
 
 const postedTimesheetUnits = `-- name: PostedTimesheetUnits :many
 SELECT t.org_unit_id FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-WHERE d.status = 'posted' AND t.period_start = $1
+WHERE d.status = 'posted' AND t.period_start = $1 AND t.employee_id IS NULL
 `
 
 func (q *Queries) PostedTimesheetUnits(ctx context.Context, periodStart pgtype.Date) ([]int64, error) {
@@ -1635,6 +1827,36 @@ func (q *Queries) PostedTimesheetUnits(ctx context.Context, periodStart pgtype.D
 			return nil, err
 		}
 		items = append(items, org_unit_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const profilesBefore = `-- name: ProfilesBefore :many
+WITH RECURSIVE own (id, previous_id) AS (
+    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = ANY($1::bigint[])
+    UNION
+    SELECT e.id, e.previous_id FROM own o JOIN hrm.employees e ON e.id = o.previous_id
+)
+SELECT DISTINCT previous_id::bigint AS id FROM own WHERE previous_id IS NOT NULL
+`
+
+// The profiles the same people had before those given.
+func (q *Queries) ProfilesBefore(ctx context.Context, ids []int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, profilesBefore, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1702,7 +1924,7 @@ func (q *Queries) SaveOverWithheldChoice(ctx context.Context, arg SaveOverWithhe
 }
 
 const savePayrollResult = `-- name: SavePayrollResult :exec
-UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = $1, policy = $2, headcount = $3, adds_up_to = $4 WHERE id = $5
+UPDATE hrm.payrolls SET computed_at = now(), inputs_hash = $1, policy = $2, headcount = $3, adds_up_to = $4, settled = $5 WHERE id = $6
 `
 
 type SavePayrollResultParams struct {
@@ -1710,6 +1932,7 @@ type SavePayrollResultParams struct {
 	Policy     []byte
 	Headcount  []byte
 	AddsUpTo   pgtype.Date
+	Settled    []int64
 	ID         int64
 }
 
@@ -1719,6 +1942,7 @@ func (q *Queries) SavePayrollResult(ctx context.Context, arg SavePayrollResultPa
 		arg.Policy,
 		arg.Headcount,
 		arg.AddsUpTo,
+		arg.Settled,
 		arg.ID,
 	)
 	return err
@@ -1759,6 +1983,144 @@ type SetPostedPayrollParams struct {
 func (q *Queries) SetPostedPayroll(ctx context.Context, arg SetPostedPayrollParams) error {
 	_, err := q.db.Exec(ctx, setPostedPayroll, arg.LegalEntityID, arg.PeriodStart, arg.PostedPayrollID)
 	return err
+}
+
+const settledIn = `-- name: SettledIn :many
+SELECT s.employee_id, s.payroll_id, d.number, e.code, e.full_name, e.org_unit_id, e.termination_date, p.pay_date, p.headcount
+FROM hrm.payroll_settlements s JOIN hrm.payrolls p ON p.id = s.payroll_id JOIN record.documents d ON d.id = p.id JOIN hrm.employees e ON e.id = s.employee_id
+WHERE s.legal_entity_id = $1 AND s.period_start = $2 ORDER BY lower(e.code)
+`
+
+type SettledInParams struct {
+	LegalEntityID int64
+	PeriodStart   pgtype.Date
+}
+
+type SettledInRow struct {
+	EmployeeID      int64
+	PayrollID       int64
+	Number          string
+	Code            string
+	FullName        string
+	OrgUnitID       int64
+	TerminationDate pgtype.Date
+	PayDate         pgtype.Date
+	Headcount       []byte
+}
+
+// Whom leaving payments have paid for a period of a legal entity.
+func (q *Queries) SettledIn(ctx context.Context, arg SettledInParams) ([]SettledInRow, error) {
+	rows, err := q.db.Query(ctx, settledIn, arg.LegalEntityID, arg.PeriodStart)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SettledInRow
+	for rows.Next() {
+		var i SettledInRow
+		if err := rows.Scan(
+			&i.EmployeeID,
+			&i.PayrollID,
+			&i.Number,
+			&i.Code,
+			&i.FullName,
+			&i.OrgUnitID,
+			&i.TerminationDate,
+			&i.PayDate,
+			&i.Headcount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const settledOnTimesheet = `-- name: SettledOnTimesheet :many
+SELECT s.payroll_id, d.number FROM hrm.payroll_settlements s JOIN record.documents d ON d.id = s.payroll_id
+  JOIN hrm.timesheets t ON t.id = $1 AND t.period_start = s.period_start
+WHERE NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = s.employee_id AND o.period_start = s.period_start)
+  AND (EXISTS (SELECT 1 FROM hrm.timesheet_lines l WHERE l.timesheet_id = t.id AND l.employee_id = s.employee_id)
+       OR t.org_unit_id = (SELECT h.org_unit_id FROM hrm.work_history h
+                           WHERE h.employee_id = s.employee_id AND (h.from_date IS NULL OR h.from_date <= t.period_end)
+                           ORDER BY h.from_date DESC NULLS LAST LIMIT 1))
+ORDER BY d.number
+`
+
+type SettledOnTimesheetRow struct {
+	PayrollID int64
+	Number    string
+}
+
+// Leaving payments closed on what a unit's timesheet says of the person: those with none of their own.
+func (q *Queries) SettledOnTimesheet(ctx context.Context, timesheetID int64) ([]SettledOnTimesheetRow, error) {
+	rows, err := q.db.Query(ctx, settledOnTimesheet, timesheetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SettledOnTimesheetRow
+	for rows.Next() {
+		var i SettledOnTimesheetRow
+		if err := rows.Scan(&i.PayrollID, &i.Number); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const settlements = `-- name: Settlements :many
+SELECT s.employee_id, s.payroll_id, d.number FROM hrm.payroll_settlements s JOIN record.documents d ON d.id = s.payroll_id
+WHERE s.legal_entity_id = $1 AND ($2::bigint IS NULL OR s.employee_id = $2)
+  AND s.period_end >= $3::date AND ($4::date IS NULL OR s.period_start <= $4)
+ORDER BY d.number
+`
+
+type SettlementsParams struct {
+	LegalEntityID int64
+	EmployeeID    pgtype.Int8
+	FromDate      pgtype.Date
+	ToDate        pgtype.Date
+}
+
+type SettlementsRow struct {
+	EmployeeID int64
+	PayrollID  int64
+	Number     string
+}
+
+// Leaving payments closed for periods overlapping [@from, @to], a null @to being open-ended: those of
+// an employee, or of anyone in the legal entity.
+func (q *Queries) Settlements(ctx context.Context, arg SettlementsParams) ([]SettlementsRow, error) {
+	rows, err := q.db.Query(ctx, settlements,
+		arg.LegalEntityID,
+		arg.EmployeeID,
+		arg.FromDate,
+		arg.ToDate,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SettlementsRow
+	for rows.Next() {
+		var i SettlementsRow
+		if err := rows.Scan(&i.EmployeeID, &i.PayrollID, &i.Number); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const sharePayrollLock = `-- name: SharePayrollLock :exec

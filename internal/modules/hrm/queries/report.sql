@@ -69,7 +69,8 @@ WITH RECURSIVE pays AS (
 )
 SELECT e.id, e.code, e.full_name, n.profiles, y.months::int AS months_paid,
   EXISTS (SELECT 1 FROM hrm.payroll_periods dp JOIN hrm.payroll_lines dl ON dl.payroll_id = dp.posted_payroll_id
-    WHERE dp.legal_entity_id = @legal_entity_id::bigint AND dp.period_start = make_date(@year::int, 12, 1) AND dl.employee_id = ANY(n.profiles))::bool AS december,
+    WHERE dp.legal_entity_id = @legal_entity_id::bigint AND dp.period_start = make_date(@year::int, 12, 1) AND dl.employee_id = ANY(n.profiles)
+    UNION ALL SELECT 1 FROM hrm.payroll_settlements s WHERE s.legal_entity_id = @legal_entity_id AND s.period_start = make_date(@year::int, 12, 1) AND s.employee_id = ANY(n.profiles))::bool AS december,
   (a.root IS NOT NULL)::bool AS authorised, (o.root IS NOT NULL)::bool AS elsewhere,
   a.finalised_on, a.other_income, a.arrived_month, coalesce(a.review_reasons, '{}')::text[] AS review_reasons, a.review_note,
   y.elsewhere::bool AS paid_elsewhere,
