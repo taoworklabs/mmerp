@@ -71,7 +71,8 @@ WITH last AS (
 INSERT INTO hrm.timesheet_lines (timesheet_id, employee_id, date, days)
 SELECT $1::bigint, l.employee_id, l.date, max(l.days) FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id
 WHERE l.employee_id = $2 AND t.period_start = $3 AND ($4::date IS NULL OR l.date <= $4)
-  AND CASE WHEN EXISTS (SELECT 1 FROM last) THEN t.id = (SELECT id FROM last) ELSE t.active AND t.id <> $1 END
+  AND (t.id = (SELECT id FROM last) OR t.active AND t.employee_id IS NULL
+       AND l.date > coalesce((SELECT max(x.date) FROM hrm.timesheet_lines x WHERE x.timesheet_id = (SELECT id FROM last)), '-infinity'))
 GROUP BY l.employee_id, l.date
 `
 
@@ -82,8 +83,9 @@ type CopyTimesheetLinesParams struct {
 	LastDay     pgtype.Date
 }
 
-// What a new timesheet of one person starts with: the days of the last they had of their own, or those
-// other timesheets of the period have of them.
+// What a new timesheet of one person starts with: the days of the last they had of their own, and after
+// those what other timesheets of the period have of them, since it may have stopped at a last day that
+// has moved.
 func (q *Queries) CopyTimesheetLines(ctx context.Context, arg CopyTimesheetLinesParams) error {
 	_, err := q.db.Exec(ctx, copyTimesheetLines,
 		arg.TimesheetID,
@@ -319,7 +321,6 @@ func (q *Queries) OpenTimesheetsWith(ctx context.Context, arg OpenTimesheetsWith
 const ownTimesheetOf = `-- name: OwnTimesheetOf :many
 SELECT d.number FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
 WHERE t.employee_id = $1 AND t.active AND $2::date BETWEEN t.period_start AND t.period_end
-  AND d.status IN ('posted', 'pending_approval')
 `
 
 type OwnTimesheetOfParams struct {
@@ -327,7 +328,7 @@ type OwnTimesheetOfParams struct {
 	OnDate     pgtype.Date
 }
 
-// The timesheet an employee has of their own for the month of a day, once sent.
+// The timesheet an employee has of their own for the month of a day.
 func (q *Queries) OwnTimesheetOf(ctx context.Context, arg OwnTimesheetOfParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, ownTimesheetOf, arg.EmployeeID, arg.OnDate)
 	if err != nil {

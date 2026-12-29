@@ -393,22 +393,27 @@ SELECT payroll_id, employee_id, data FROM hrm.payroll_lines WHERE payroll_id = A
 SELECT d.number FROM hrm.payroll_sources s JOIN record.documents d ON d.id = s.payroll_id
 WHERE s.doc_type = 'hrm.payroll' AND s.doc_id = $1 AND d.status = 'posted' ORDER BY d.number;
 
+-- name: ProfilesBefore :many
+-- The profiles the same people had before those given.
+WITH RECURSIVE own (id, previous_id) AS (
+    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = ANY(@ids::bigint[])
+    UNION
+    SELECT e.id, e.previous_id FROM own o JOIN hrm.employees e ON e.id = o.previous_id
+)
+SELECT DISTINCT previous_id::bigint AS id FROM own WHERE previous_id IS NOT NULL;
+
 -- name: LeftUnpaid :many
 -- Who left in a month that no payroll of the legal entity has closed yet: that month's payroll pays
--- their allowance and unused leave. Someone hired again may have left on an earlier profile. A month
+-- their allowance and unused leave. Someone hired again may have left it on an earlier profile. A month
 -- before the first one closed here was paid elsewhere.
-WITH RECURSIVE own (id, previous_id, entered) AS (
-    SELECT e.id, e.previous_id, true FROM hrm.employees e WHERE e.id = ANY(@ids::bigint[])
-    UNION ALL
-    SELECT e.id, e.previous_id, false FROM own o JOIN hrm.employees e ON e.id = o.previous_id
-), closed AS (
+WITH closed AS MATERIALIZED (
     SELECT period_start, period_end FROM hrm.payroll_periods WHERE legal_entity_id = @legal_entity_id AND posted_payroll_id IS NOT NULL
 )
 SELECT e.id, e.code, e.full_name, e.org_unit_id, e.termination_date FROM hrm.employees e
 WHERE e.termination_date IS NOT NULL
-  AND e.id IN (SELECT o.id FROM own o WHERE o.entered OR EXISTS (
+  AND (e.id = ANY(@ids::bigint[]) OR e.id = ANY(@earlier::bigint[]) AND EXISTS (
           SELECT 1 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id
-          WHERE c.employee_id = o.id AND d.status = 'posted' AND d.legal_entity_id = @legal_entity_id))
+          WHERE c.employee_id = e.id AND d.status = 'posted' AND d.legal_entity_id = @legal_entity_id))
   AND NOT EXISTS (SELECT 1 FROM closed WHERE e.termination_date BETWEEN period_start AND period_end)
   AND NOT EXISTS (SELECT 1 FROM hrm.payroll_settlements s WHERE s.employee_id = e.id AND e.termination_date BETWEEN s.period_start AND s.period_end)
   AND e.termination_date >= coalesce((SELECT min(period_start) FROM closed), e.termination_date)

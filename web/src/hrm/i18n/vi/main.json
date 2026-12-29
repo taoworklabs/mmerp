@@ -312,7 +312,7 @@
   "hrm.timesheet.no_employees": "Đơn vị không có nhân viên nào làm việc trong kỳ này.",
   "hrm.timesheet.invalid_cells": "Có ô không hợp lệ: mỗi ô chỉ nhận 0,5 hoặc 1.",
   "hrm.timesheet.apart": "Có bảng công riêng",
-  "hrm.timesheet.apart_hint": "Những người này nghỉ việc và đã có bảng công riêng, nên không có trong bảng này. Chỉ bảng công riêng được tính lương cho họ trong tháng.",
+  "hrm.timesheet.apart_hint": "Những người này không có trong bảng này. Trong tháng, lương của họ chỉ tính theo bảng công riêng đã chốt.",
   "hrm.timesheet.apart_missing": "chưa có bảng công nào còn hiệu lực",
   "hrm.timesheet.apart_again": "Lập lại",
   "hrm.timesheet.import": "Nhập từ Excel",

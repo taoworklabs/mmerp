@@ -93,14 +93,14 @@ WHERE l.employee_id = @employee_id AND t.period_start = @period_start AND t.acti
   AND NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start);
 
 -- name: OwnTimesheetOf :many
--- The timesheet an employee has of their own for the month of a day, once sent.
+-- The timesheet an employee has of their own for the month of a day.
 SELECT d.number FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-WHERE t.employee_id = @employee_id AND t.active AND @on_date::date BETWEEN t.period_start AND t.period_end
-  AND d.status IN ('posted', 'pending_approval');
+WHERE t.employee_id = @employee_id AND t.active AND @on_date::date BETWEEN t.period_start AND t.period_end;
 
 -- name: CopyTimesheetLines :exec
--- What a new timesheet of one person starts with: the days of the last they had of their own, or those
--- other timesheets of the period have of them.
+-- What a new timesheet of one person starts with: the days of the last they had of their own, and after
+-- those what other timesheets of the period have of them, since it may have stopped at a last day that
+-- has moved.
 WITH last AS (
     SELECT t.id FROM hrm.timesheets t WHERE t.employee_id = @employee_id AND t.period_start = @period_start AND t.id <> @timesheet_id
     ORDER BY t.id DESC LIMIT 1
@@ -108,7 +108,8 @@ WITH last AS (
 INSERT INTO hrm.timesheet_lines (timesheet_id, employee_id, date, days)
 SELECT @timesheet_id::bigint, l.employee_id, l.date, max(l.days) FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id
 WHERE l.employee_id = @employee_id AND t.period_start = @period_start AND (sqlc.narg(last_day)::date IS NULL OR l.date <= sqlc.narg(last_day))
-  AND CASE WHEN EXISTS (SELECT 1 FROM last) THEN t.id = (SELECT id FROM last) ELSE t.active AND t.id <> @timesheet_id END
+  AND (t.id = (SELECT id FROM last) OR t.active AND t.employee_id IS NULL
+       AND l.date > coalesce((SELECT max(x.date) FROM hrm.timesheet_lines x WHERE x.timesheet_id = (SELECT id FROM last)), '-infinity'))
 GROUP BY l.employee_id, l.date;
 
 -- name: OwnTimesheets :many

@@ -210,6 +210,7 @@ var PaymentsBetween = data.ManyArg("hrm.PaymentsBetween", newQ, (*Queries).Payme
 var PayrollPeople = data.ManyArg("hrm.PayrollPeople", newQ, (*Queries).PayrollPeople)
 var PaymentLines = data.ManyArg("hrm.PaymentLines", newQ, (*Queries).PaymentLines)
 var AddedUpBy = data.ManyArg("hrm.AddedUpBy", newQ, (*Queries).AddedUpBy)
+var ProfilesBefore = data.ManyArg("hrm.ProfilesBefore", newQ, (*Queries).ProfilesBefore)
 var LeftUnpaid = data.ManyArg("hrm.LeftUnpaid", newQ, (*Queries).LeftUnpaid)
 var OverWithheldChoices = data.ManyArg("hrm.OverWithheldChoices", newQ, (*Queries).OverWithheldChoices)
 var SaveOverWithheldChoice = data.ExecArg("hrm.SaveOverWithheldChoice", newQ, (*Queries).SaveOverWithheldChoice)

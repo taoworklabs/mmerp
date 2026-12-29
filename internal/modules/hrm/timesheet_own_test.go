@@ -46,7 +46,7 @@ func onSheet(ts hrm.Timesheet) (codes []string, days map[int64]int) {
 }
 
 // Someone who leaves has a timesheet of their own, with what their unit's draft had of them; the
-// unit's leaves them out, and gets them back when theirs is cancelled.
+// unit's leaves them out, and never counts for them again.
 func TestOwnTimesheet(t *testing.T) {
 	f, staff := staffed(t)
 	v := staff[1]
@@ -100,6 +100,8 @@ func TestOwnTimesheet(t *testing.T) {
 	if !f.payrollDoc(id).SourcesChanged {
 		t.Error("the payroll does not miss their days")
 	}
+	_, err = f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: "2026-08", PayDate: "2026-08-31"})
+	wantErr(t, err, "payroll_timesheets_missing")
 	ts, err = f.hrm.Timesheet(f.hr, unit)
 	f.check(err)
 	if len(ts.Apart) != 1 || ts.Apart[0].Employee.Code != "V" || ts.Apart[0].Timesheet != nil {
@@ -111,7 +113,7 @@ func TestOwnTimesheet(t *testing.T) {
 		t.Errorf("on another of their own: %s days", a.PaidDays)
 	}
 
-	// It stops at their last day, so it goes before the termination; then theirs has the whole month.
+	// It stops at their last day, so it goes before the termination; a draft of it too; then theirs goes on.
 	var term int64
 	f.check(f.system.QueryRow(f.admin, `SELECT id FROM hrm.terminations WHERE employee_id = $1`, v).Scan(&term))
 	cancelTermination := func() error {
@@ -122,9 +124,9 @@ func TestOwnTimesheet(t *testing.T) {
 	wantErr(t, cancelTermination(), "termination_own_timesheet")
 	f.check(f.cancelTimesheet(again))
 	f.check(cancelTermination())
-	f.ownTimesheet(v, "2026-08", full("2026-08"))
+	f.ownTimesheet(v, "2026-08", nil) // the days of theirs, and the 20th from the unit's
 	f.recompute(id, "completed")
-	if a := f.line(id, v); a.PaidDays != "21" {
+	if a := f.line(id, v); a.PaidDays != "3" {
 		t.Errorf("staying: %s days", a.PaidDays)
 	}
 }

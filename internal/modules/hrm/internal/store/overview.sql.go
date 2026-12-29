@@ -57,7 +57,9 @@ JOIN LATERAL (
 ) w ON true
 WHERE e.hire_date <= $1::date AND (e.termination_date IS NULL OR e.termination_date >= $2::date)
   AND NOT EXISTS (SELECT 1 FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-                  WHERE (t.org_unit_id = w.org_unit_id AND t.employee_id IS NULL OR t.employee_id = e.id) AND t.period_start = $2 AND d.status = 'posted')
+                  WHERE t.period_start = $2 AND d.status = 'posted'
+                    AND CASE WHEN EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = e.id AND o.period_start = $2)
+                        THEN t.employee_id = e.id ELSE t.org_unit_id = w.org_unit_id AND t.employee_id IS NULL END)
 `
 
 type OpenTimesheetUnitsParams struct {
@@ -66,7 +68,7 @@ type OpenTimesheetUnitsParams struct {
 }
 
 // Org units with an employee at the end of the period, employed during it, and no posted
-// timesheet for it.
+// timesheet for it: theirs, where they are on timesheets of their own.
 func (q *Queries) OpenTimesheetUnits(ctx context.Context, arg OpenTimesheetUnitsParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, openTimesheetUnits, arg.PeriodEnd, arg.PeriodStart)
 	if err != nil {

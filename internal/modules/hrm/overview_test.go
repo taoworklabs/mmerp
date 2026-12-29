@@ -25,11 +25,18 @@ func TestMonthClose(t *testing.T) {
 			t.Fatalf("%s: got %v, want %v", ctx_, got, want)
 		}
 	}
-	one, zero := 1, 0
+	one, two, zero := 1, 2, 0
 	mc, err = f.hrm.MonthClose(f.pay)
 	f.check(err)
 	check("timesheets", mc.OpenTimesheetUnits, &one)
 	check("payrolls", mc.OpenPayrollEntities, &one)
+
+	// Someone on timesheets of their own is not covered by their unit's.
+	f.exec(`INSERT INTO hrm.own_timesheets (employee_id, period_start) VALUES ($1, $2)`, f.emp, mc.PeriodStart)
+	mc, err = f.hrm.MonthClose(f.pay)
+	f.check(err)
+	check("timesheets of one person", mc.OpenTimesheetUnits, &two)
+	f.exec(`DELETE FROM hrm.own_timesheets`)
 
 	f.check(f.send(f.payroll(month)))
 	mc, err = f.hrm.MonthClose(f.pay)

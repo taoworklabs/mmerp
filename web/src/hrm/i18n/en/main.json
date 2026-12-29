@@ -312,7 +312,7 @@
   "hrm.timesheet.no_employees": "No employee of this org unit works during this period.",
   "hrm.timesheet.invalid_cells": "Some cells are not valid: each takes 0.5 or 1 only.",
   "hrm.timesheet.apart": "On timesheets of their own",
-  "hrm.timesheet.apart_hint": "These people leave and have timesheets of their own, so this one leaves them out. Only their own counts for their pay this month.",
+  "hrm.timesheet.apart_hint": "This timesheet leaves these people out. For this month they are paid only by a posted timesheet of their own.",
   "hrm.timesheet.apart_missing": "no timesheet stands",
   "hrm.timesheet.apart_again": "Create again",
   "hrm.timesheet.import": "Import from Excel",

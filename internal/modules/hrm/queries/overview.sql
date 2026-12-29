@@ -1,6 +1,6 @@
 -- name: OpenTimesheetUnits :many
 -- Org units with an employee at the end of the period, employed during it, and no posted
--- timesheet for it.
+-- timesheet for it: theirs, where they are on timesheets of their own.
 SELECT DISTINCT w.org_unit_id FROM hrm.employees e
 JOIN LATERAL (
     SELECT h.org_unit_id FROM hrm.work_history h
@@ -9,7 +9,9 @@ JOIN LATERAL (
 ) w ON true
 WHERE e.hire_date <= @period_end::date AND (e.termination_date IS NULL OR e.termination_date >= @period_start::date)
   AND NOT EXISTS (SELECT 1 FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-                  WHERE (t.org_unit_id = w.org_unit_id AND t.employee_id IS NULL OR t.employee_id = e.id) AND t.period_start = @period_start AND d.status = 'posted');
+                  WHERE t.period_start = @period_start AND d.status = 'posted'
+                    AND CASE WHEN EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = e.id AND o.period_start = @period_start)
+                        THEN t.employee_id = e.id ELSE t.org_unit_id = w.org_unit_id AND t.employee_id IS NULL END);
 
 -- name: OpenPayrollEntities :many
 -- Legal entities with an employee under a posted original contract over the period (as

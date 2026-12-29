@@ -175,7 +175,7 @@
   "hrm.error.policy_update_conflicts": "{{count}} of your own values differ from the new bundle. Settle each one before approving.",
   "hrm.error.legal_param_missing": "No legal parameter \"{{key}}\" is in force on {{date}}.",
   "hrm.error.policy_changes_within_period": "Legal parameter \"{{key}}\" changes on {{date}}, inside the pay period. Make it effective from the first day of a period, then compute again.",
-  "hrm.error.payroll_timesheets_missing": "Some org units have no posted timesheet for this period. Post them before creating the payroll.",
+  "hrm.error.payroll_timesheets_missing": "Some org units have no posted timesheet for this period, or someone on a timesheet of their own has none posted. Post them before creating the payroll.",
   "hrm.error.payroll_not_computed": "The payroll is not computed. Compute it before sending.",
   "hrm.error.payroll_sources_changed": "The source data changed since the computation. Compute again, then send.",
   "hrm.error.invalid_pay_date": "The pay date must be from the first day of the period to a year after it ends. For a separate payroll: at most a year from today. For a leaving payment: from the last day on.",

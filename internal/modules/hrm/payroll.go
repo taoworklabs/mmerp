@@ -1113,15 +1113,21 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 // leavingUnpaid finds who of those entered on a separate payroll left in a month not closed yet, as
 // far as the actor may know: entering their allowance here would pay it twice.
 func (s *Service) leavingUnpaid(ctx context.Context, entity int64, entries []PayrollEntry) ([]LeavingEmployee, error) {
-	ids := make([]int64, len(entries))
-	for i, x := range entries {
-		ids[i] = x.EmployeeID
+	var ids []int64
+	for _, x := range entries {
+		ids = append(ids, x.EmployeeID)
 	}
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
 	l, err := s.leaving(ctx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := store.LeftUnpaid.Run(ctx, store.LeftUnpaidParams{Ids: ids, LegalEntityID: entity})
+	earlier, err := store.ProfilesBefore.Run(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := store.LeftUnpaid.Run(ctx, store.LeftUnpaidParams{Ids: ids, Earlier: earlier, LegalEntityID: entity})
 	out := []LeavingEmployee{}
 	for _, r := range rows {
 		if day := l.date(r.OrgUnitID, r.TerminationDate); day != nil {
