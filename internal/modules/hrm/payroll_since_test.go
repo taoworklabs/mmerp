@@ -20,10 +20,11 @@ func (f *reportFixture) day(n int) string {
 	return today.Time.AddDate(0, 0, n).Format("2006-01-02")
 }
 
-// paying is E's closed payroll of April 2026, by rules that ask the pay date, or by those of the
-// release. It is paid on 5 May.
+// paying is E's closed payroll of April 2026, by rules that ask the pay date, or by those of
+// 2026-12.7, which do not. It is paid on 5 May.
 func paying(t *testing.T, asks bool) (*reportFixture, int64) {
 	f := newReportFixture(t)
+	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	if asks {
 		f.hrm.Ship(classing(t))
 	}
@@ -358,7 +359,7 @@ func askingEarlier(t *testing.T) pay.Bundle {
 	return b
 }
 
-// The release asks nothing of the pay date yet, so nothing it closed stands in the way.
+// The rules of 2026-12.7 ask nothing of the pay date, so nothing it closed stands in the way.
 func TestLeavingUnderRulesThatDoNotAsk(t *testing.T) {
 	f, id := paying(t, false)
 	f.paidIn(id, 10)

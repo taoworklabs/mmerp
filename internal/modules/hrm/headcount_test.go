@@ -147,6 +147,7 @@ const zeroRate = "Doanh nghiệp mới từ hợp tác xã, hộ kinh doanh: 0%"
 // again does not bring it back without the law saying so.
 func TestHeadcountEleventhPerson(t *testing.T) {
 	f := newSmallFixture(t, 10)
+	f.hrm.Ship(releasedBundle(t, "2026-12.7")) // leaves open how the last day's pay is taxed: not what this is about
 	february := f.month("2027-02")
 	f.want(february, 0, "10-10, "+zeroRate)
 	f.check(f.send(february))
@@ -302,6 +303,7 @@ func TestHeadcountStatedMonths(t *testing.T) {
 // it lacks, and the next payroll waits until March is done again or put right.
 func TestHeadcountCorrectedBackwards(t *testing.T) {
 	f := newSmallFixture(t, 10)
+	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	february := f.month("2027-02")
 	f.check(f.send(february))
 	f.check(f.send(f.month("2027-03")))
@@ -317,6 +319,8 @@ func TestHeadcountCorrectedBackwards(t *testing.T) {
 	february = f.month("2027-02")
 	f.want(february, 330_000, "11-11")
 	f.check(f.send(february))
+	// The rules since ask of the pay date what March did not keep: its cost is told all the same.
+	f.shipTaxClasses()
 	f.join("2027-04-01", "2029-12-31", nil)
 	f.sheet("2027-04")
 	f.check(f.payrollJob(april))

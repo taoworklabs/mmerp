@@ -1,6 +1,7 @@
 package hrm
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -366,7 +367,15 @@ func (s *Service) driftCost(ctx context.Context, d monthDrift, entity int64) (*i
 		if err != nil {
 			return nil, err
 		}
-		was[i], now[i] = l.Input, l.Input
+		was[i] = l.Input
+	}
+	if asksPayDay(d.policy) || len(d.policy.Open()) > 0 {
+		if was, err = s.paidDayAgain(ctx, d, entity, rows, was); err != nil {
+			return nil, err
+		}
+	}
+	for i := range was {
+		now[i] = was[i]
 		d.now.tell(d.policy, &now[i])
 	}
 	before, err := vn.Calc(d.policy, mode, was)
@@ -384,6 +393,38 @@ func (s *Service) driftCost(ctx context.Context, d monthDrift, entity int64) (*i
 		out += after[i].Cost - before[i].Cost
 	}
 	return &out, nil
+}
+
+// paidDayAgain gives a closed payroll's inputs what the rules in force ask of the pay date, which
+// those it was computed by may not have. What it kept of the period stays.
+func (s *Service) paidDayAgain(ctx context.Context, d monthDrift, entity int64, rows []store.PayrollLinesRow, in []vn.PayInput) ([]vn.PayInput, error) {
+	read := map[sensitiveRead]bool{}
+	again, _, err := s.restated(ctx, d.policy, entity, d.id, d.at, d.at, rows, in, read)
+	if err != nil {
+		return nil, err
+	}
+	out := slices.Clone(in)
+	for i, x := range again {
+		out[i].StatedOnPayDate, out[i].Before, out[i].Registered, out[i].Dependents, out[i].UnusedLeave = x.StatedOnPayDate, x.Before, x.Registered, x.Dependents, x.UnusedLeave
+	}
+	return out, s.auditReads(ctx, read)
+}
+
+// auditReads records what sensitive data was opened, in a fixed order.
+func (s *Service) auditReads(ctx context.Context, read map[sensitiveRead]bool) error {
+	if len(read) == 0 {
+		return nil
+	}
+	return platform.InTx(ctx, func(ctx context.Context) error {
+		for _, r := range slices.SortedFunc(maps.Keys(read), func(a, b sensitiveRead) int {
+			return cmp.Or(cmp.Compare(a.action, b.action), cmp.Compare(a.of.ID, b.of.ID))
+		}) {
+			if err := s.d.Audit.RecordFor(ctx, r.action, r.of, nil); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // requireMonths refuses a payroll while a closed month before it has come to another class.
@@ -412,8 +453,12 @@ func monthNames(starts []string) []string {
 	return out
 }
 
-// driftsBefore are the closed months before a payroll that come to another class now.
+// driftsBefore are the closed months before a payroll that come to another class now; none for a
+// separate one, which counts nobody.
 func (s *Service) driftsBefore(ctx context.Context, p store.GetPayrollRow) ([]monthDrift, error) {
+	if p.Kind == payrollSeparate {
+		return nil, nil
+	}
 	months, err := monthsOf(ctx, p.LegalEntityID)
 	if err != nil || len(months.closed) == 0 {
 		return nil, err
@@ -442,7 +487,7 @@ func (s *Service) missingMonths(ctx context.Context, p store.GetPayrollRow) ([]s
 	if err != nil {
 		return nil, err
 	}
-	at := pay.Period{Start: *platform.DatePtr(p.PeriodStart), End: *platform.DatePtr(p.PeriodEnd), PayDate: *platform.DatePtr(p.PayDate)}
+	at := periodOf(p.Kind, p.PeriodStart, p.PeriodEnd, p.PayDate)
 	policy, err := r.resolve(at, region)
 	if err != nil {
 		return nil, err
@@ -532,7 +577,7 @@ func monthPeriodOf(start string) pay.Period {
 	return pay.Period{Start: start, End: end, PayDate: end}
 }
 
-// nextPayrollMonth is the latest month a legal entity has a payroll of, or this one.
+// nextPayrollMonth is the latest month a legal entity has a monthly payroll of, or this one.
 func (s *Service) nextPayrollMonth(ctx context.Context, entity int64) (string, error) {
 	last, err := store.LastPayrollMonth.Run(ctx, entity)
 	if err != nil {

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/shopspring/decimal"
 
@@ -35,6 +36,17 @@ type UnusedLeave struct {
 	Salary       int64           `json:"salary"`
 	StandardDays int             `json:"standard_days"`
 	Days         decimal.Decimal `json:"days"`
+	// Of Days, those not sure to be of the leave the law gives, when the policy asks: given by the
+	// company on top, or carried over.
+	Beyond decimal.Decimal `json:"beyond,omitzero"`
+}
+
+// Entry is what someone entered for an employee of a pay component: income, never insured.
+type Entry struct {
+	Component int64  `json:"component"`
+	Name      string `json:"name"`
+	Exempt    bool   `json:"exempt,omitempty"`
+	Amount    int64  `json:"amount"`
 }
 
 // PayInput is everything one employee's pay is computed from; it is kept, encrypted, with the result.
@@ -50,6 +62,7 @@ type PayInput struct {
 	UnusedLeave         *UnusedLeave    `json:"unused_leave"`
 	Severance           *Severance      `json:"severance,omitempty"`
 	Adjustment          int64           `json:"adjustment"`
+	Entries             []Entry         `json:"entries,omitempty"`
 	Dependents          int             `json:"dependents"`
 	// Days with both work and approved leave: the leave takes the balance, the work earns nothing.
 	WorkOnLeaveDays int `json:"work_on_leave_days,omitempty"`
@@ -118,7 +131,7 @@ type PayResult struct {
 	// personal and dependent deductions of the month are on the person's earlier profile;
 	// deducted_elsewhere: a deduction of theirs is registered with another payer;
 	// insurance_in_lieu: outside an insurance here, so what the employer would pay may be owed
-	// to them with their pay.
+	// to them with their pay; meal_above_exempt: untaxed meal money over what is free of tax.
 	Warnings []string `json:"warnings"`
 }
 
@@ -225,15 +238,26 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 			out[i].Warnings = append(out[i].Warnings, DeductedElsewhere)
 		}
 	}
+	for i, x := range in {
+		if over, err := mealAbove(policy, x, std[i]); err != nil {
+			return nil, nil, err
+		} else if over {
+			out[i].Warnings = append(out[i].Warnings, MealAboveExempt)
+		}
+	}
 	ot := col(func(i int) decimal.Decimal { return otPay[i] })
 	exemptOT := col(func(i int) decimal.Decimal { return otExempt[i] })
-	leave := col(func(i int) decimal.Decimal {
-		l := in[i].UnusedLeave
-		if l == nil || l.StandardDays == 0 {
-			return decimal.Zero
-		}
-		return decimal.NewFromInt(l.Salary).Mul(l.Days).Div(decimal.NewFromInt(int64(l.StandardDays)))
-	})
+	leavePay := func(days func(*UnusedLeave) decimal.Decimal) []int64 {
+		return col(func(i int) decimal.Decimal {
+			l := in[i].UnusedLeave
+			if l == nil || l.StandardDays == 0 {
+				return decimal.Zero
+			}
+			return decimal.NewFromInt(l.Salary).Mul(days(l)).Div(decimal.NewFromInt(int64(l.StandardDays)))
+		})
+	}
+	leave := leavePay(func(l *UnusedLeave) decimal.Decimal { return l.Days })
+	beyond := leavePay(func(l *UnusedLeave) decimal.Decimal { return l.Beyond })
 
 	// Severance or job-loss allowance: neither insured nor taxed.
 	sev := col(func(i int) decimal.Decimal {
@@ -244,10 +268,16 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 	})
 
 	cases := make([]pay.Case, len(in))
-	exempt := make([]int64, len(in))
+	gross, exempt := make([]int64, len(in)), make([]int64, len(in))
 	for i, x := range in {
-		gross := earned[i] + ot[i] + leave[i] + x.Adjustment + sev[i]
+		gross[i] = earned[i] + ot[i] + leave[i] + x.Adjustment + sev[i]
 		exempt[i] = exemptOT[i] + leave[i] + taxFree[i] + sev[i]
+		for _, e := range x.Entries {
+			gross[i] += e.Amount
+			if e.Exempt {
+				exempt[i] += e.Amount
+			}
+		}
 		for _, s := range x.Segments {
 			out[i].PaidDays = out[i].PaidDays.Add(s.PaidDays)
 		}
@@ -260,7 +290,9 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 			dependents = decimal.NewFromInt(int64(x.Dependents))
 		}
 		cases[i] = caseOf(policy, x)
-		cases[i].Amounts["vn.taxable"] = decimal.NewFromInt(gross - exempt[i])
+		// Free of tax as far as this knows; whether pay for the leave beyond the law's is, a policy says.
+		cases[i].Amounts["vn.taxable"] = decimal.NewFromInt(gross[i] - exempt[i])
+		cases[i].Amounts["vn.leave_beyond"] = decimal.NewFromInt(min(beyond[i], leave[i]))
 		all := []map[string]decimal.Decimal{cases[i].Facts}
 		if on := cases[i].OnPayDate; on != nil {
 			all = append(all, on.Facts)
@@ -269,25 +301,55 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 			facts[PersonalAllowances], facts[Dependants] = personal, dependents
 		}
 	}
+	paidAtOnce(cases, gross)
 	results, err := policy.Compute(mode, cases)
 	if err != nil {
 		return nil, nil, err
 	}
 	for i, x := range in {
-		items := []pay.PayItem{{Code: Earned, Class: pay.EarningItem, Amount: earned[i]}, {Code: Overtime, Class: pay.EarningItem, Amount: ot[i]},
-			{Code: UnusedLeavePay, Class: pay.EarningItem, Amount: leave[i]}, {Code: Adjustment, Class: pay.EarningItem, Amount: x.Adjustment},
-			{Code: Exempt, Class: pay.TaxBaseItem, Amount: exempt[i]}}
+		for _, r := range results[i] {
+			if r.Element == IncomeTax {
+				exempt[i] = gross[i] - r.Amount.IntPart() // whole đồng, like what it is made of
+			}
+		}
+		// What the contract, the attendance and leaving come to is on the period's own payroll.
+		var items []pay.PayItem
+		if !policy.Apart() {
+			items = append(items, pay.PayItem{Code: Earned, Class: pay.EarningItem, Amount: earned[i]}, pay.PayItem{Code: Overtime, Class: pay.EarningItem, Amount: ot[i]},
+				pay.PayItem{Code: UnusedLeavePay, Class: pay.EarningItem, Amount: leave[i]}, pay.PayItem{Code: Adjustment, Class: pay.EarningItem, Amount: x.Adjustment})
+		}
+		for _, e := range x.Entries {
+			items = append(items, pay.PayItem{Code: EntryCode(e.Component), Class: pay.EarningItem, Amount: e.Amount})
+		}
+		items = append(items, pay.PayItem{Code: Exempt, Class: pay.TaxBaseItem, Amount: exempt[i]})
 		var employer []pay.PayItem
 		for _, r := range results[i] {
 			items, employer = append(items, withheld(r)...), append(employer, onTop(r)...)
 		}
-		items = append(append(items, employer...), pay.PayItem{Code: SeverancePay, Class: pay.EarningItem, Amount: sev[i]})
+		items = append(items, employer...)
+		if !policy.Apart() {
+			items = append(items, pay.PayItem{Code: SeverancePay, Class: pay.EarningItem, Amount: sev[i]})
+		}
 		out[i].Amounts = pay.NewAmounts(items)
 		if inLieu(x, results[i]) {
 			out[i].Warnings = append(out[i].Warnings, InLieu)
 		}
 	}
 	return out, results, nil
+}
+
+// paidAtOnce gives each case what the person is paid at once, all and the taxable part: someone on
+// two profiles of a payroll gets one payment.
+func paidAtOnce(cases []pay.Case, gross []int64) {
+	for i, c := range cases {
+		all, taxable := decimal.Zero, decimal.Zero
+		for j, o := range cases {
+			if i == j || c.Before != nil && o.Before != nil && c.Before.Account == o.Before.Account {
+				all, taxable = all.Add(decimal.NewFromInt(gross[j])), taxable.Add(o.Amounts["vn.taxable"])
+			}
+		}
+		c.Amounts["vn.paid"], c.Amounts["vn.paid_taxable"] = all, taxable
+	}
 }
 
 // caseOf is what a policy may ask of an employee before anything of their pay is computed.
@@ -357,6 +419,31 @@ const InLieu = "insurance_in_lieu"
 
 // DeductedElsewhere warns that another payer takes a deduction of theirs.
 const DeductedElsewhere = "deducted_elsewhere"
+
+// MealAboveExempt is the warning that untaxed meal money is over what is free of tax.
+const MealAboveExempt = "meal_above_exempt"
+
+// mealNames find meal money among the supports, which only have the name HR gave them.
+var mealNames = []string{"tiền ăn", "ăn ca", "ăn trưa", "ăn giữa ca", "suất ăn", "phụ cấp ăn", "hỗ trợ ăn", "meal", "lunch"}
+
+// mealAbove tells that the meal money of a period not marked as taxed is over what is free of tax. It
+// only warns: nothing says for sure what a support is for.
+func mealAbove(p *pay.Policy, x PayInput, std decimal.Decimal) (bool, error) {
+	limit, err := p.Number("$vn.meal_exempt")
+	if u, ok := errors.AsType[*pay.Unsupported](err); ok && u.Code == pay.ParamMissing {
+		return false, nil // rules from before it was one of theirs
+	}
+	sum := decimal.Zero
+	for _, s := range x.Segments {
+		for _, l := range s.Terms.Lines {
+			name := strings.ToLower(l.Name)
+			if l.Kind == "support" && !l.Taxable && slices.ContainsFunc(mealNames, func(m string) bool { return strings.Contains(name, m) }) {
+				sum = sum.Add(decimal.NewFromInt(l.Amount).Mul(s.PaidDays).Div(std))
+			}
+		}
+	}
+	return sum.GreaterThan(limit), err
+}
 
 // otherEmployer is who covers someone insured under another contract.
 const otherEmployer = "vn.other_employer"

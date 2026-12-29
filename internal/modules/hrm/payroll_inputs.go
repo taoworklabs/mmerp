@@ -40,6 +40,8 @@ type basisEmployee struct {
 	Dependents []byte `json:"dependents"`
 	// Unused leave of an employee leaving during the period.
 	LeaveBalance string `json:"leave_balance"`
+	// The part of it not sure to be the law's, when the policy asks and there is any.
+	LeaveBeyond string `json:"leave_beyond,omitempty"`
 	// Allowance inputs of a termination posted in the period.
 	Allowance *allowanceBasis `json:"allowance,omitempty"`
 	// The statements the policy asks for, by ID: one is never edited.
@@ -72,6 +74,8 @@ type payrollBasis struct {
 	LegalEntity int64  `json:"legal_entity"`
 	Start       string `json:"start"`
 	End         string `json:"end"`
+	// Left out of a monthly payroll, which keeps the hash it had before there were others.
+	Kind string `json:"kind,omitempty"`
 	// Set by hash, and left out when it is the period's last day: a payroll computed before
 	// there were pay dates keeps its hash.
 	PayDate  string            `json:"pay_date,omitempty"`
@@ -112,21 +116,45 @@ func (b payrollBasis) hash() ([]byte, error) {
 
 // period is the dates the rules go by.
 func (b payrollBasis) period() pay.Period {
-	return pay.Period{Start: b.Start, End: b.End, PayDate: b.paid}
+	return pay.Period{Start: b.Start, End: b.End, PayDate: b.paid, Apart: b.separate()}
 }
+
+func (b payrollBasis) separate() bool { return b.Kind == payrollSeparate }
+
+// date is the document's: the ledger has a monthly payroll in its period, a separate one on the
+// day it is paid.
+func (b payrollBasis) date() string {
+	if b.separate() {
+		return b.paid
+	}
+	return b.End
+}
+
+// periodOf is the dates the rules go by for a payroll of a kind.
+func periodOf(kind string, start, end, paid pgtype.Date) pay.Period {
+	return pay.Period{Start: *platform.DatePtr(start), End: *platform.DatePtr(end), PayDate: *platform.DatePtr(paid), Apart: kind == payrollSeparate}
+}
+
+// leaveBeyondTag is the pay for unused leave beyond what the law gives.
+const leaveBeyondTag = "vn.leave_beyond"
 
 func dayOf(s string) time.Time {
 	t, _ := time.Parse(time.DateOnly, s)
 	return t
 }
 
-// readBasis gathers a payroll's non-sensitive inputs; payrollID adds the employees of its
-// adjustments (0 for none). Every org unit of the employees needs a posted timesheet.
-func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, start, end, payDate time.Time) (payrollBasis, error) {
+// readBasis gathers a payroll's non-sensitive inputs; its ID adds the employees of its adjustments
+// and entries (0 for none). Every org unit of the employees needs a posted timesheet, but for a
+// separate payroll: that one reads neither contract pay nor attendance.
+func (s *Service) readBasis(ctx context.Context, p store.GetPayrollRow) (payrollBasis, error) {
+	legalEntity, start, end := p.LegalEntityID, p.PeriodStart.Time, p.PeriodEnd.Time
 	ps, pe := start.Format(time.DateOnly), end.Format(time.DateOnly)
 	prevStart := start.AddDate(0, -1, 0)
 	yearStart := time.Date(start.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
-	b := payrollBasis{LegalEntity: legalEntity, Start: ps, End: pe, paid: payDate.Format(time.DateOnly), Engine: pay.EngineVersion, Worked: map[string]string{}}
+	b := payrollBasis{LegalEntity: legalEntity, Start: ps, End: pe, paid: p.PayDate.Time.Format(time.DateOnly), Engine: pay.EngineVersion, Worked: map[string]string{}}
+	if p.Kind == payrollSeparate {
+		b.Kind = p.Kind
+	}
 	var err error
 	if b.Rounding, err = s.d.Setting.RoundingOf(ctx, legalEntity); err != nil {
 		return b, err
@@ -140,6 +168,10 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 	if b.policy, err = b.rules.resolve(b.period(), b.region); err != nil {
 		return b, err
 	}
+	// Deductions taken anew by each payment would withhold too little, knowingly.
+	if _, ok := deductionWindow(b.policy.Open()); b.separate() && !ok {
+		return b, &platform.Error{Status: ErrSeparateUnsupported.Status, Code: ErrSeparateUnsupported.Code, Params: map[string]any{"date": b.paid}}
+	}
 	if b.Policy, err = pay.Digest(b.policy.Resolved()); err != nil {
 		return b, err
 	}
@@ -149,12 +181,14 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 		}
 		b.Entity = &entityBasis{Choices: b.employer.choices, Facts: b.employer.facts}
 	}
-	if b.Calendar, err = workCalendar(ctx, legalEntity, prevStart.Format(time.DateOnly), pe); err != nil {
-		return b, err
+	if !b.separate() {
+		if b.Calendar, err = workCalendar(ctx, legalEntity, prevStart.Format(time.DateOnly), pe); err != nil {
+			return b, err
+		}
 	}
 	pgStart, pgEnd, pgPrev, pgYear := platform.NullDate(&ps), platform.NullDate(&pe), pgDate(prevStart), pgDate(yearStart)
 
-	emps, err := store.PayrollEmployees.Run(ctx, store.PayrollEmployeesParams{PeriodStart: pgStart, PeriodEnd: pgEnd, LegalEntityID: legalEntity, PayrollID: payrollID})
+	emps, err := store.PayrollEmployees.Run(ctx, store.PayrollEmployeesParams{PeriodStart: pgStart, PeriodEnd: pgEnd, LegalEntityID: legalEntity, PayrollID: p.ID, Separate: b.separate()})
 	if err != nil {
 		return b, err
 	}
@@ -168,8 +202,10 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 			units = append(units, e.OrgUnitID)
 		}
 	}
-	if err := missingTimesheets(ctx, units, pgStart); err != nil {
-		return b, err
+	if !b.separate() {
+		if err := missingTimesheets(ctx, units, pgStart); err != nil {
+			return b, err
+		}
 	}
 
 	if asksContract(b.policy) {
@@ -185,7 +221,7 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 	if b.statements, err = statementsOn(ctx, b.policy, pay.ByPeriod, ids, ps); err != nil {
 		return b, err
 	}
-	paid, onPayDate, err := readPayDays(ctx, b.policy, legalEntity, ids, b.period(), b.paid)
+	paid, onPayDate, err := readPayDays(ctx, b.policy, legalEntity, ids, b.period(), b.paid, nil)
 	if err != nil {
 		return b, err
 	}
@@ -223,7 +259,8 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 			}
 		}
 		e.DeductedAtPrevious = !registered && slices.Contains(deducted, e.ID)
-		if e.Leave != nil && *e.Leave <= pe {
+		// Who left before the period was paid for their leave then; they are here for something else.
+		if e.Leave != nil && ps <= *e.Leave && *e.Leave <= pe && !b.separate() {
 			for _, bal := range balances {
 				if bal.EmployeeID == e.ID {
 					e.LeaveBalance = bal.Days
@@ -237,9 +274,21 @@ func (s *Service) readBasis(ctx context.Context, legalEntity, payrollID int64, s
 				// In the balance's own text form, so the sum reads the same once the job credits it.
 				e.LeaveBalance = decimal.RequireFromString(cmp.Or(e.LeaveBalance, "0")).Add(earned).StringFixed(1)
 			}
+			if days, ok := record.ParseNumber(e.LeaveBalance); ok && days.IsPositive() && b.policy.AsksAmount(leaveBeyondTag) {
+				beyond, err := leaveBeyond(ctx, legalEntity, e.ID, e.Hire, *e.Leave, days)
+				if err != nil {
+					return b, err
+				}
+				if beyond.IsPositive() {
+					e.LeaveBeyond = beyond.String()
+				}
+			}
 		}
 	}
 
+	if b.separate() {
+		return b, nil
+	}
 	if err := addAllowances(ctx, b.Employees, ids, pgStart, pgEnd); err != nil {
 		return b, err
 	}
@@ -326,7 +375,7 @@ func dependentsIn(ctx context.Context, ids []int64, month string) (map[int64]int
 	return out, nil
 }
 
-// payInputs decrypts what the basis cannot hold (contract terms, dependents, adjustments)
+// payInputs decrypts what the basis cannot hold (contract terms, dependents, adjustments, entries)
 // and builds each employee's input, in the basis's employee order, with the last day each was under
 // the kind of contract the month goes by. Each contract whose terms are read is audited.
 func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64) ([]vn.PayInput, []string, error) {
@@ -342,6 +391,9 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		return nil, nil, err
 	}
 	for _, id := range ids {
+		if b.separate() {
+			break // their pay is not read
+		}
 		for i, c := range contracts[id] {
 			if err := s.d.Audit.RecordFor(ctx, "hrm.contract_terms_viewed", audit.Ref{Type: contractType, ID: c.ID}, nil); err != nil {
 				return nil, nil, err
@@ -367,8 +419,15 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		return nil, nil, err
 	}
 
-	cal := b.Calendar
-	std := cal.standardDays(start, end)
+	entries, err := s.entries(ctx, payrollID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	cal, std := b.Calendar, 0
+	if !b.separate() {
+		std = cal.standardDays(start, end)
+	}
 	out, last := make([]vn.PayInput, len(b.Employees)), make([]string, len(b.Employees))
 	for i, e := range b.Employees {
 		x := vn.PayInput{StandardDays: std, Dependents: dependents[e.ID], Overtime: []vn.OvertimeDay{}, DeductedAtPrevious: e.DeductedAtPrevious}
@@ -380,57 +439,18 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 				x.Adjustment += a.Amount
 			}
 		}
-		cs := contracts[e.ID]
-		leaveDays := leaveByDay(b, e.ID)
-		anyLeave := leaveOn(b.Calendar, b.Leaves, e.ID, false)
-		from, to := start, end
-		if h := dayOf(e.Hire); h.After(from) {
-			from = h
+		for _, a := range entries {
+			if a.EmployeeID == e.ID {
+				x.Entries = append(x.Entries, vn.Entry{Component: a.ComponentID, Name: a.ComponentName, Exempt: !a.Taxable, Amount: a.Amount})
+			}
 		}
+		cs := contracts[e.ID]
+		to := end
 		if e.Leave != nil && dayOf(*e.Leave).Before(to) {
 			to = dayOf(*e.Leave)
 		}
-		paidTotal := decimal.Zero
-		for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
-			c := termsAt(cs, d.Format(time.DateOnly))
-			if c == nil {
-				continue
-			}
-			day := d.Format(time.DateOnly)
-			paid := decimal.Zero
-			switch {
-			case cal.weeklyOff(d):
-			case cal.holiday(d):
-				paid = one
-			default:
-				w, _ := record.ParseNumber(b.Worked[fmt.Sprintf("%d:%s", e.ID, day)])
-				paid = decimal.Min(one, w.Add(leaveDays[day]))
-				if w.IsPositive() && anyLeave[day].IsPositive() {
-					x.WorkOnLeaveDays++
-				}
-			}
-			if n := len(x.Segments); n > 0 && x.Segments[n-1].Contract == c.ID {
-				x.Segments[n-1].To, x.Segments[n-1].PaidDays = day, x.Segments[n-1].PaidDays.Add(paid)
-			} else {
-				x.Segments = append(x.Segments, vn.PaySegment{From: day, To: day, Terms: c.Terms, PaidDays: paid, Contract: c.ID})
-			}
-			paidTotal = paidTotal.Add(paid)
-		}
-		// A month with more working days than the standard (capped at 26) pays at most the
-		// standard: the excess comes off the last segments.
-		for excess := paidTotal.Sub(decimal.NewFromInt(int64(std))); excess.IsPositive(); {
-			s := &x.Segments[len(x.Segments)-1]
-			for i := len(x.Segments) - 1; i >= 0 && !s.PaidDays.IsPositive(); i-- {
-				s = &x.Segments[i]
-			}
-			take := decimal.Min(excess, s.PaidDays)
-			s.PaidDays, excess, paidTotal = s.PaidDays.Sub(take), excess.Sub(take), paidTotal.Sub(take)
-		}
-		x.UnpaidDays = decimal.NewFromInt(int64(std)).Sub(paidTotal)
-		if c := termsAt(cs, to.Format(time.DateOnly)); c != nil {
-			x.InsuredTerms = c.Terms
-		} else if n := len(x.Segments); n > 0 {
-			x.InsuredTerms = x.Segments[n-1].Terms
+		if !b.separate() {
+			attend(&x, b, e, cs, to)
 		}
 		var viewed []int64
 		if len(b.statements[e.ID]) > 0 {
@@ -468,6 +488,9 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 			}
 			if c != nil {
 				x.UnusedLeave = &vn.UnusedLeave{Salary: c.Terms.Salary, StandardDays: cal.standardDays(prevStart, prevEnd), Days: days}
+				if beyond, ok := record.ParseNumber(e.LeaveBeyond); ok {
+					x.UnusedLeave.Beyond = beyond
+				}
 			}
 		}
 		if e.Allowance != nil && e.Allowance.kind() != vn.AllowanceNone {
@@ -478,6 +501,59 @@ func (s *Service) payInputs(ctx context.Context, b payrollBasis, payrollID int64
 		out[i] = x
 	}
 	return out, last, nil
+}
+
+// attend gives an input the days paid under each contract, to the last day employed in the period, and
+// the terms that set the insured salary.
+func attend(x *vn.PayInput, b payrollBasis, e basisEmployee, cs []payContract, to time.Time) {
+	cal, std, from := b.Calendar, x.StandardDays, dayOf(b.Start)
+	leaveDays := leaveByDay(b, e.ID)
+	anyLeave := leaveOn(b.Calendar, b.Leaves, e.ID, false)
+	if h := dayOf(e.Hire); h.After(from) {
+		from = h
+	}
+	paidTotal := decimal.Zero
+	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
+		c := termsAt(cs, d.Format(time.DateOnly))
+		if c == nil {
+			continue
+		}
+		day := d.Format(time.DateOnly)
+		paid := decimal.Zero
+		switch {
+		case cal.weeklyOff(d):
+		case cal.holiday(d):
+			paid = one
+		default:
+			w, _ := record.ParseNumber(b.Worked[fmt.Sprintf("%d:%s", e.ID, day)])
+			paid = decimal.Min(one, w.Add(leaveDays[day]))
+			if w.IsPositive() && anyLeave[day].IsPositive() {
+				x.WorkOnLeaveDays++
+			}
+		}
+		if n := len(x.Segments); n > 0 && x.Segments[n-1].Contract == c.ID {
+			x.Segments[n-1].To, x.Segments[n-1].PaidDays = day, x.Segments[n-1].PaidDays.Add(paid)
+		} else {
+			x.Segments = append(x.Segments, vn.PaySegment{From: day, To: day, Terms: c.Terms, PaidDays: paid, Contract: c.ID})
+		}
+		paidTotal = paidTotal.Add(paid)
+	}
+	// A month with more working days than the standard (capped at 26) pays at most the
+	// standard: the excess comes off the last segments.
+	for excess := paidTotal.Sub(decimal.NewFromInt(int64(std))); excess.IsPositive(); {
+		s := &x.Segments[len(x.Segments)-1]
+		for i := len(x.Segments) - 1; i >= 0 && !s.PaidDays.IsPositive(); i-- {
+			s = &x.Segments[i]
+		}
+		take := decimal.Min(excess, s.PaidDays)
+		s.PaidDays, excess, paidTotal = s.PaidDays.Sub(take), excess.Sub(take), paidTotal.Sub(take)
+	}
+	x.UnpaidDays = decimal.NewFromInt(int64(std)).Sub(paidTotal)
+	if c := termsAt(cs, to.Format(time.DateOnly)); c != nil {
+		x.InsuredTerms = c.Terms
+	} else if n := len(x.Segments); n > 0 {
+		x.InsuredTerms = x.Segments[n-1].Terms
+	}
 }
 
 // payContract is a posted contract or appendix with its terms; an appendix runs to its original's end.

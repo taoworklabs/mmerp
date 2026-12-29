@@ -15,12 +15,16 @@ import (
 // Which payrolls a return by pay date takes, and which periods it cannot do without.
 func TestPaidIn(t *testing.T) {
 	month := func(s string) time.Time { return dayOf(s + "-01") }
-	// "2026-07 2026-08-05" is posted, with "draft" after it is not.
+	// "2026-07 2026-08-05" closed its period; "draft" after it is not posted, "apart" is a separate one.
 	rows := func(all ...string) []store.PayDatesRow {
 		var out []store.PayDatesRow
 		for i, s := range all {
 			f := strings.Fields(s)
-			out = append(out, store.PayDatesRow{ID: int64(i), PeriodStart: pgDate(month(f[0])), PayDate: pgDate(dayOf(f[1])), Posted: len(f) == 2})
+			kind := payrollMonthly
+			if strings.Contains(s, "apart") {
+				kind = payrollSeparate
+			}
+			out = append(out, store.PayDatesRow{ID: int64(i), Kind: kind, PeriodStart: pgDate(month(f[0])), PayDate: pgDate(dayOf(f[1])), Posted: f[len(f)-1] != "draft", Locks: len(f) == 2})
 		}
 		return out
 	}
@@ -45,6 +49,10 @@ func TestPaidIn(t *testing.T) {
 		{"a quarter with two", rows("2026-08 2026-08-31", "2026-09 2026-09-30", "2026-10 2026-11-05", "2026-11 2026-12-05"), "2026-10", 3, "2026-10 2026-11", ""},
 		{"two in one month, in the order paid", rows("2026-12 2026-12-31", "2027-01 2027-02-05", "2027-02 2027-02-03", "2027-03 2027-03-31"), "2027-01", 3, "2027-02 2027-01 2027-03", ""},
 		{"December paid in January is next year's", rows("2026-11 2026-12-05", "2026-12 2027-01-05"), "2027-01", 1, "2026-12", ""},
+		{"one apart is reported too", rows("2026-07 2026-07-31", "2026-08 2026-08-15 apart", "2026-08 2026-08-31", "2026-09 2026-09-30"), "2026-07", 3, "2026-07 2026-08 2026-08 2026-09", ""},
+		{"and does not stand in for the period's own", rows("2026-07 2026-07-31", "2026-08 2026-08-15 apart", "2026-09 2026-09-30"), "2026-07", 3, "2026-07 2026-08 2026-09", "2026-08"},
+		{"nor tells when that one pays", rows("2026-06 2026-07-05", "2026-07 2026-07-20 apart"), "2026-07", 1, "2026-06 2026-07", ""},
+		{"a draft apart tells nothing of when its month's own pays", rows("2026-08 2026-09-05", "2026-09 2026-10-05", "2026-10 2026-11-05", "2026-11 2026-12-05", "2026-12 2026-12-20 apart draft"), "2026-10", 3, "2026-09 2026-10 2026-11", ""},
 		{"nine months late", rows("2026-01 2026-10-31", "2026-02 2026-10-31"), "2026-10", 1, "2026-01 2026-02", ""},
 	} {
 		paid, missing := paidIn(c.all, month(c.first), c.months)

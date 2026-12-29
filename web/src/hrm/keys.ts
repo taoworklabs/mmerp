@@ -13,7 +13,7 @@ export type EmployeeQuery = { q: string; status: string; org_unit_id: string; jo
 export type LeaveQuery = { q: string; status: string; orgUnit: string; month: string; sort: string; page: number; pageSize: number }
 export type OvertimeQuery = LeaveQuery
 export type TimesheetQuery = { month: string; org_unit_id: string; status: string; sort: string; page: number; pageSize: number }
-export type PayrollQuery = { month: string; legal_entity_id: string; status: string; page: number; pageSize: number }
+export type PayrollQuery = { month: string; legal_entity_id: string; status: string; kind: string; page: number; pageSize: number }
 export type TerminationQuery = { q: string; status: string; org_unit_id: string; sort: string; page: number; pageSize: number }
 export type TransferQuery = TerminationQuery
 export type ContractQuery = { q: string; status: string; contract_type_id: string; org_unit_id: string; expiring: string; sort: string; page: number; pageSize: number }
@@ -113,4 +113,5 @@ export const hrmKeys = {
   },
   jobTitles: () => ['hrm', 'job-titles'] as const,
   contractTypes: () => ['hrm', 'contract-types'] as const,
+  payComponents: () => ['hrm', 'pay-components'] as const,
 }

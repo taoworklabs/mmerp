@@ -65,6 +65,14 @@ type HrmLeaveType struct {
 	RequiresAttachment bool
 }
 
+type HrmPayComponent struct {
+	ID      int64
+	Name    string
+	Taxable bool
+	Basis   pgtype.Text
+	Active  bool
+}
+
 type HrmShiftDay struct {
 	EmployeeID  int64
 	Date        pgtype.Date

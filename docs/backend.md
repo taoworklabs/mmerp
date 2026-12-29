@@ -267,7 +267,7 @@ No country seam is built before a second country needs it: an interface with one
 
 When a second country arrives, each affected module moves its Vietnamese logic into its own package behind one interface, chosen by the legal entity's country (a setting), and currency gets its number of decimal places.
 
-**Payroll goes first.** Its boundary is drawn already, checked by two countries that exist only in tests: a pure engine (`hrm/pay`) and a pack per country (`hrm/localisation/<country>`), neither of which may import `hrm`. There the *Logic* rule is narrower: which method applies to whom, on what base, is typed policy data in the country's bundle; the methods stay Go, and there is no formula language ([hrm.md](../products/hrm.md#payroll-engine)). Currency, pay frequency and the choice of country still wait for a second country. What comes next, in Vietnamese: [payroll-localisation.md](./payroll-localisation.md).
+**Payroll goes first.** Its boundary is drawn already, checked by two countries that exist only in tests: a pure engine (`hrm/pay`) and a pack per country (`hrm/localisation/<country>`), neither of which may import `hrm`. There the *Logic* rule is narrower: which method applies to whom, on what base, is typed policy data in the country's bundle; the methods stay Go, and there is no formula language ([hrm.md](../products/hrm.md#payroll-engine)). Currency, pay frequency and the choice of country still wait for a second country. The decisions behind it and what comes next: [payroll-localisation.md](./payroll-localisation.md).
 
 ## Rules for every change
 

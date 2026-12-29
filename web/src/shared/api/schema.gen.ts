@@ -1461,6 +1461,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/pay-components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list-pay-components"];
+        put?: never;
+        post: operations["create-pay-component"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/pay-components/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Errors: pay_component_used when a payroll has it and taxable would change. */
+        put: operations["update-pay-component"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/payrolls": {
         parameters: {
             query?: never;
@@ -1470,7 +1503,7 @@ export interface paths {
         };
         get: operations["list-payrolls"];
         put?: never;
-        /** @description Creates a draft and queues its computation; follow job_id. Errors: invalid_pay_date, payroll_timesheets_missing, legal_param_missing, policy_changes_within_period. */
+        /** @description Creates a draft and queues its computation; follow job_id. A separate payroll is computed once something is entered on it. Errors: invalid_pay_date, payroll_timesheets_missing, legal_param_missing, policy_changes_within_period, separate_payroll_unsupported when the rules in force on the pay date do not add payments up. */
         post: operations["create-payroll"];
         delete?: never;
         options?: never;
@@ -1540,6 +1573,23 @@ export interface paths {
         put?: never;
         /** @description Queues a computation of a draft from the current sources. */
         post: operations["compute-payroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/payrolls/{id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Replaces every entry of a draft (what is paid beside the contract and the attendance) and queues a computation. Errors: invalid_payroll_entry, payroll_entry_twice, pay_component_inactive. */
+        put: operations["save-payroll-entries"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5535,6 +5585,10 @@ export interface components {
             open: boolean;
             /** @description Set when the new rules cannot price them; no amounts then */
             problem: components["schemas"]["ImpactProblem"];
+            /** @description The class their income is newly taxed by; null when it stays, or may not be told */
+            tax_class: string | null;
+            /** @description Closed payrolls of the same window by rules that added nothing up: until they are computed again, a payroll with this person is not sent */
+            unadded: string[];
         };
         ImpactProblem: {
             code: string;
@@ -5878,6 +5932,8 @@ export interface components {
             id: number;
             /** @description e.g. dataio.import */
             kind: string;
+            /** Format: int64 */
+            next_job: number | null;
             row_errors: components["schemas"]["RowMessage"][];
             /** Format: int64 */
             rows: number | null;
@@ -5902,7 +5958,10 @@ export interface components {
              * @example /api/schemas/JobOutputBody.json
              */
             readonly $schema?: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 0 when a separate payroll has nothing entered to compute
+             */
             job_id: number;
         };
         JobTitle: {
@@ -6183,6 +6242,14 @@ export interface components {
             readonly $schema?: string;
             /** Format: int64 */
             working_days: number;
+        };
+        LeavingEmployee: {
+            employee_code: string;
+            /** Format: int64 */
+            employee_id: number;
+            employee_name: string;
+            /** Format: date */
+            last_day: string;
         };
         Ledger: {
             /**
@@ -6645,6 +6712,8 @@ export interface components {
             employee_id: number;
             /** @description The legal entity that paid */
             employer_name: string;
+            /** @enum {string} */
+            kind: "monthly" | "separate";
             number: string;
             overtime_hours: string;
             paid_days: string;
@@ -6665,8 +6734,12 @@ export interface components {
             employee_id: number;
             /** @description The legal entity that paid */
             employer_name: string;
+            /** @enum {string} */
+            kind: "monthly" | "separate";
             /** Format: int64 */
             net: number;
+            /** Format: date */
+            pay_date: string;
             /** Format: int64 */
             payroll_id: number;
             /** Format: date */
@@ -7054,10 +7127,15 @@ export interface components {
              * @example /api/schemas/NewPayroll.json
              */
             readonly $schema?: string;
+            /**
+             * @description monthly, when left out: the pay of a period, one closed for each; separate: only what is entered on it, any number of them, closing no period
+             * @enum {string}
+             */
+            kind?: "monthly" | "separate";
             /** Format: int64 */
             legal_entity_id: number;
-            /** @description The payroll period, YYYY-MM */
-            month: string;
+            /** @description The payroll period, YYYY-MM. Not read for a separate payroll, which is of the month it is paid in */
+            month?: string;
             /**
              * Format: date
              * @description The day the pay is handed over, from the first day of the period: income tax is recognised and reported by it
@@ -7885,6 +7963,30 @@ export interface components {
             /** @description A contribution's or tax's name in the actor's language; null for an item the app names itself */
             name: string | null;
         };
+        PayComponent: {
+            active: boolean;
+            basis: string | null;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            taxable: boolean;
+            /** @description On a payroll: whether it is taxable cannot change */
+            used: boolean;
+        };
+        PayComponentInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PayComponentInput.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            /** @description On what ground it is exempt: required then, dropped from a taxable one */
+            basis: string | null;
+            name: string;
+            /** @description Part of the taxable income; fixed once a payroll has it */
+            taxable: boolean;
+        };
         PayDateUpdate: {
             /**
              * Format: uri
@@ -7926,8 +8028,12 @@ export interface components {
             columns: components["schemas"]["PayColumn"][];
             /** Format: date-time */
             computed_at: string | null;
+            entries: components["schemas"]["PayrollEntry"][] | null;
             /** Format: int64 */
             id: number;
+            /** @enum {string} */
+            kind: "monthly" | "separate";
+            leaving: components["schemas"]["LeavingEmployee"][] | null;
             legal_entity: components["schemas"]["EntityStanding"];
             /** Format: int64 */
             legal_entity_id: number;
@@ -7991,6 +8097,47 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        PayrollEntries: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PayrollEntries.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PayrollEntryInput"][];
+            /** Format: int32 */
+            version: number;
+        };
+        PayrollEntry: {
+            /**
+             * Format: int64
+             * @description Đồng
+             */
+            amount: number;
+            /** Format: int64 */
+            component_id: number;
+            component_name: string;
+            employee_code: string;
+            /** Format: int64 */
+            employee_id: number;
+            employee_name: string;
+            /** @description For who works on the payroll; not on the payslip */
+            note: string;
+            taxable: boolean;
+        };
+        PayrollEntryInput: {
+            /**
+             * Format: int64
+             * @description Đồng
+             */
+            amount: number;
+            /** Format: int64 */
+            component_id: number;
+            /** Format: int64 */
+            employee_id: number;
+            /** @description For who works on the payroll; not on the payslip */
+            note: string;
+        };
         PayrollJob: {
             /**
              * Format: uri
@@ -8002,7 +8149,7 @@ export interface components {
             id: number;
             /**
              * Format: int64
-             * @description 0 when a retried request returns the payroll created the first time
+             * @description 0 for a separate payroll, which has nothing to compute yet, and when a retried request returns the payroll created the first time
              */
             job_id: number;
         };
@@ -8052,6 +8199,8 @@ export interface components {
             computed_at: string | null;
             /** Format: int64 */
             id: number;
+            /** @enum {string} */
+            kind: "monthly" | "separate";
             /** Format: int64 */
             legal_entity_id: number;
             legal_entity_name: string;
@@ -14380,12 +14529,108 @@ export interface operations {
             };
         };
     };
+    "list-pay-components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayComponent"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-pay-component": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayComponentInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-pay-component": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayComponentInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "list-payrolls": {
         parameters: {
             query?: {
                 legal_entity_id?: number;
                 month?: string;
                 status?: "draft" | "pending_approval" | "posted" | "cancelled";
+                kind?: "monthly" | "separate";
                 page?: number;
                 page_size?: 20 | 50 | 100;
             };
@@ -14556,6 +14801,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ComputeInputBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "save-payroll-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayrollEntries"];
             };
         };
         responses: {

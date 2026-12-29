@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/taoworklabs/mmerp/internal/core/printing"
@@ -164,10 +165,15 @@ type payslipPrint struct {
 	Coverage []payslipCoverage `json:"coverage,omitempty"`
 	// Amounts that something not settled yet may still move.
 	Trial bool `json:"trial,omitempty"`
+	// Withheld beyond what is due and kept for the settlement of the year, by element: no part of
+	// what this payment withholds.
+	SetAside map[string]int64 `json:"set_aside,omitempty"`
 }
 
 type payslipHeader struct {
-	Number      string `json:"number"`
+	Number string `json:"number"`
+	// Only of a separate payroll.
+	Kind        string `json:"kind,omitempty"`
 	PeriodStart string `json:"period_start"`
 	// Empty on a payslip frozen before there were pay dates.
 	PayDate       string                   `json:"pay_date,omitempty"`
@@ -237,9 +243,20 @@ func (s *Service) payslips(ctx context.Context, id int64) ([]printing.Part, erro
 			if l.OrgUnitID != t.OrgUnitID {
 				continue
 			}
-			slip := payslipPrint{Names: names, Coverage: why.forPayslip(read[i]), Trial: trial, Amounts: l.Amounts, payslipHeader: payslipHeader{Number: d.Number, PeriodStart: *platform.DatePtr(p.PeriodStart), PayDate: *platform.DatePtr(p.PayDate), Employer: employer,
+			slip := payslipPrint{Names: withEntryNames(names, read[i]), Coverage: why.forPayslip(read[i]), Trial: trial, Amounts: l.Amounts, payslipHeader: payslipHeader{Number: d.Number, PeriodStart: *platform.DatePtr(p.PeriodStart), PayDate: *platform.DatePtr(p.PayDate), Employer: employer,
 				EmployeeCode: l.EmployeeCode, EmployeeName: l.EmployeeName, OrgUnit: units[l.OrgUnitID], StandardDays: l.StandardDays,
 				PaidDays: l.PaidDays, OvertimeHours: l.OvertimeHours, Adjustments: []PayrollAdjustmentInput{}}}
+			if p.Kind == payrollSeparate {
+				slip.Kind = p.Kind
+			}
+			for _, r := range read[i].Running {
+				if n := r.Kept.Employee.SetAside; n > 0 {
+					if slip.SetAside == nil {
+						slip.SetAside = map[string]int64{}
+					}
+					slip.SetAside[r.Kept.Element] += n
+				}
+			}
 			for _, a := range adjustments {
 				if a.EmployeeID == l.EmployeeID {
 					slip.Adjustments = append(slip.Adjustments, a.PayrollAdjustmentInput)
@@ -258,9 +275,15 @@ func (s *Service) payslips(ctx context.Context, id int64) ([]printing.Part, erro
 // payslipHead prints whose pay it is and the attendance; it returns the payslip's own words.
 func payslipHead(p *printing.Page, s payslipHeader) func(string) string {
 	t := func(k string) string { return p.T("hrm.print.payslip."+k, nil) }
-	p.Title(t("title"))
-	p.Center(p.T("hrm.print.payslip.period", map[string]any{"month": p.Month(s.PeriodStart)}))
-	p.Center(p.T("hrm.print.payslip.payroll", map[string]any{"number": s.Number}))
+	separate := s.Kind == payrollSeparate
+	if separate {
+		p.Title(t("title_separate"))
+		p.Center(p.T("hrm.print.payslip.payroll_separate", map[string]any{"number": s.Number}))
+	} else {
+		p.Title(t("title"))
+		p.Center(p.T("hrm.print.payslip.period", map[string]any{"month": p.Month(s.PeriodStart)}))
+		p.Center(p.T("hrm.print.payslip.payroll", map[string]any{"number": s.Number}))
+	}
 	p.Gap()
 	p.Field(t("employer"), s.Employer.Name)
 	p.Field(t("employee_name"), s.EmployeeName)
@@ -268,6 +291,9 @@ func payslipHead(p *printing.Page, s payslipHeader) func(string) string {
 	p.Field(t("org_unit"), s.OrgUnit)
 	if s.PayDate != "" {
 		p.Field(t("pay_date"), p.Date(s.PayDate))
+	}
+	if separate {
+		return t
 	}
 	p.Field(t("paid_days"), p.T("hrm.print.payslip.days_of", map[string]any{"paid": p.Decimal(s.PaidDays), "standard": s.StandardDays}))
 	p.Field(t("overtime_hours"), p.Decimal(s.OvertimeHours))
@@ -363,6 +389,9 @@ func payslipLayout2(p *printing.Page, raw json.RawMessage) error {
 			}
 			p.Field(name(c.Element), v)
 		}
+	}
+	for _, code := range slices.Sorted(maps.Keys(s.SetAside)) {
+		p.Text(p.T("hrm.print.payslip.set_aside", map[string]any{"name": name(code), "amount": p.Money(s.SetAside[code])}))
 	}
 	if s.Trial {
 		p.Text(t("trial"))

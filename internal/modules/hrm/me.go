@@ -182,7 +182,7 @@ func (s *Service) MyPayslips(ctx context.Context) ([]MyPayslipSummary, error) {
 			if err != nil {
 				return err
 			}
-			out = append(out, MyPayslipSummary{PayrollID: r.ID, EmployeeID: r.EmployeeID, Employer: r.Employer, PeriodStart: *platform.DatePtr(r.PeriodStart), Net: l.Result.Net})
+			out = append(out, MyPayslipSummary{PayrollID: r.ID, EmployeeID: r.EmployeeID, Employer: r.Employer, Kind: r.Kind, PeriodStart: *platform.DatePtr(r.PeriodStart), PayDate: *platform.DatePtr(r.PayDate), Net: l.Result.Net})
 		}
 		return nil
 	})
@@ -219,7 +219,7 @@ func (s *Service) MyPayslip(ctx context.Context, payrollID, employee int64) (MyP
 		if err != nil {
 			return err
 		}
-		out = MyPayslip{PayrollID: payrollID, EmployeeID: r.EmployeeID, Employer: r.Employer, Number: r.Number, PeriodStart: *platform.DatePtr(r.PeriodStart), PayDate: *platform.DatePtr(r.PayDate), StandardDays: l.Input.StandardDays,
+		out = MyPayslip{PayrollID: payrollID, EmployeeID: r.EmployeeID, Employer: r.Employer, Number: r.Number, Kind: r.Kind, PeriodStart: *platform.DatePtr(r.PeriodStart), PayDate: *platform.DatePtr(r.PayDate), StandardDays: l.Input.StandardDays,
 			PaidDays: l.Result.PaidDays.String(), OvertimeHours: l.Result.OvertimeHours.String(), Amounts: l.Result.Amounts,
 			Adjustments: []PayrollAdjustmentInput{}}
 		names, err := elementNames(r.Policy)
@@ -230,7 +230,7 @@ func (s *Service) MyPayslip(ctx context.Context, payrollID, employee int64) (MyP
 		if err != nil {
 			return err
 		}
-		out.Columns = payColumns(names, loc, out.Amounts)
+		out.Columns = payColumns(withEntryNames(names, l), loc, out.Amounts)
 		why, err := s.reasonsOf(ctx, r.Policy)
 		if err != nil {
 			return err

@@ -16,6 +16,7 @@ import (
 // Policy is a bundle resolved for one period and jurisdiction, ready to compute.
 type Policy struct {
 	jurisdiction string
+	apart        bool
 	resolved     Resolved
 	params       map[string]Param // by the period
 	facts        map[string]Fact
@@ -87,7 +88,12 @@ const (
 func (u *Unsupported) Error() string { return "pay: " + u.Code + ": " + u.Object }
 
 // Period is the days worked and the day they are paid, each YYYY-MM-DD.
-type Period struct{ Start, End, PayDate string }
+type Period struct {
+	Start, End, PayDate string
+	// Apart is a payment beside the period's own payroll: what is owed once for the period is not
+	// owed on it.
+	Apart bool
+}
 
 // Resolve picks what is in force for a period in a jurisdiction: of each object the most
 // specific jurisdiction's, in its latest version. An element recognised by pay date, and the
@@ -98,6 +104,10 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 	}
 	if at.Start == "" || at.Start > at.End || at.PayDate == "" {
 		return nil, fmt.Errorf("pay: period from %q to %q, paid on %q", at.Start, at.End, at.PayDate)
+	}
+	contributions := map[string]bool{}
+	if at.Apart {
+		b, contributions = b.apart(at, jurisdiction)
 	}
 	paramKey := func(p Param) version { return version{p.ID, p.Jurisdiction, p.From} }
 
@@ -116,9 +126,7 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 		}
 	}
 
-	elements, err := inForce(b.Elements, at, jurisdiction, func(e Element) (version, Recognition) {
-		return version{e.ID, e.Jurisdiction, e.From}, e.Recognition
-	})
+	elements, err := inForce(b.Elements, at, jurisdiction, func(e Element) (version, Recognition) { return elementKey(e), e.Recognition })
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +137,7 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 		return nil, err
 	}
 
-	p := &Policy{jurisdiction: jurisdiction, params: map[string]Param{}, facts: b.facts(), classes: map[string]class{}, resolved: Resolved{Jurisdiction: jurisdiction}}
+	p := &Policy{jurisdiction: jurisdiction, apart: at.Apart, params: map[string]Param{}, facts: b.facts(), classes: map[string]class{}, resolved: Resolved{Jurisdiction: jurisdiction}}
 	// What an element recognised by pay date reads.
 	byPayDate := &Policy{jurisdiction: jurisdiction, params: map[string]Param{}}
 	for i, v := range b.Params {
@@ -174,7 +182,6 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 			p.questions = append(p.questions, q)
 		}
 	}
-	contributions := map[string]bool{}
 	for _, class := range []Class{Contribution, Tax} {
 		for _, e := range p.resolved.Elements {
 			if e.Class != class {
@@ -203,6 +210,55 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 	return p, nil
 }
 
+func elementKey(e Element) version { return version{e.ID, e.Jurisdiction, e.From} }
+
+// apart is the bundle less the contributions a payment apart from the period's payroll does not owe,
+// with their IDs: there they come to nothing. What only they ask goes with them, so it is neither
+// asked of anyone nor holds up a payment it does not price.
+func (b Bundle) apart(at Period, jurisdiction string) (Bundle, map[string]bool) {
+	byPeriod, byPayDate := latest(b.Elements, at.End, jurisdiction, elementKey), latest(b.Elements, at.PayDate, jurisdiction, elementKey)
+	gone, owed := map[string]bool{}, Bundle{}
+	for n, e := range b.Elements {
+		i, ok := byPeriod[e.ID]
+		if !ok || b.Elements[i].Recognition == ByPayDate {
+			i, ok = byPayDate[e.ID]
+		}
+		switch {
+		case !ok || i != n:
+		case e.dueApart():
+			owed.Elements = append(owed.Elements, e)
+		default:
+			gone[e.ID] = true
+		}
+	}
+	left := b
+	left.Elements = slices.DeleteFunc(slices.Clone(b.Elements), func(e Element) bool { return gone[e.ID] })
+	left.Classifications = slices.DeleteFunc(slices.Clone(b.Classifications), func(c Classification) bool {
+		asks := func(e Element) bool { return e.classifies(c.ID) }
+		return slices.ContainsFunc(b.Elements, asks) && !slices.ContainsFunc(owed.Elements, asks)
+	})
+	owed.Classifications = left.Classifications
+	left.Params = slices.DeleteFunc(slices.Clone(b.Params), func(p Param) bool { return b.isRead(p.ID) && !owed.isRead(p.ID) })
+	return left, gone
+}
+
+// classifies tells whether a rule turns on a classification.
+func (e Element) classifies(id string) bool {
+	return slices.ContainsFunc(e.Who, func(r Rule) bool {
+		return r.Per != nil && r.Per.Class == id || slices.ContainsFunc(r.When, func(c Condition) bool { return c.Class == id })
+	})
+}
+
+// isRead tells whether a rule of the bundle reads a param; a country's code may read any other.
+func (b Bundle) isRead(param string) bool {
+	return slices.ContainsFunc(b.Elements, func(e Element) bool { return e.reads(param) }) ||
+		slices.ContainsFunc(b.Classifications, func(c Classification) bool { return c.reads(param) })
+}
+
+func (c Classification) reads(param string) bool {
+	return slices.ContainsFunc(c.Rules, func(r ClassRule) bool { return compares(r.When, param) })
+}
+
 // ReadBy tells which dates pick a param's version: the pay date when an element recognised by
 // it reads the param, the period when another does, or none, as a country's code may. No date
 // of a period picks an annual one.
@@ -218,7 +274,7 @@ func (b Bundle) ReadBy(param string) (period, payDate bool) {
 		read(e.Recognition, e.reads(param))
 	}
 	for _, c := range b.Classifications {
-		read(c.Recognition, slices.ContainsFunc(c.Rules, func(r ClassRule) bool { return compares(r.When, param) }))
+		read(c.Recognition, c.reads(param))
 	}
 	return period || !payDate, payDate
 }
@@ -513,3 +569,6 @@ func ValidBrackets(b []Bracket) error {
 
 // Jurisdiction is the one the policy was resolved for.
 func (p *Policy) Jurisdiction() string { return p.jurisdiction }
+
+// Apart tells that it is for a payment beside the period's own payroll.
+func (p *Policy) Apart() bool { return p.apart }

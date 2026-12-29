@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"math/rand/v2"
 	"slices"
+	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/shopspring/decimal"
@@ -81,8 +83,14 @@ func text(t *testing.T, v any) string {
 func ordinary(x vn.PayInput) vn.PayInput {
 	x.Stated = &vn.Stated{Facts: map[string]decimal.Decimal{"part_time": decimal.Zero, "days_outside": x.UnpaidDays, "days_off_longest": x.UnpaidDays, "shortest_months": decimal.NewFromInt(1200)},
 		Choices: map[string]string{"relationship": "employment", "contract_term": "indefinite"}}
+	x.StatedOnPayDate = &vn.Stated{Facts: map[string]decimal.Decimal{"part_time": decimal.Zero, "shortest_months": decimal.NewFromInt(1200), "longest_months": decimal.NewFromInt(1200), "mixed_relationships": decimal.Zero},
+		Choices: map[string]string{"relationship": "employment", "contract_term": "indefinite", "contract_standing": "in_force"}}
+	x.Before = &pay.Before{Account: pay.Account{Subject: strconv.FormatInt(people.Add(1), 10), Payer: "1"}, Seq: 1}
 	return x
 }
+
+// people numbers those of the tests, so that no two are one whose payments add up.
+var people atomic.Int64
 
 // same runs both calculations and compares every field of every person. The bundle shipped now asks
 // more, and for an ordinary labour contract gives the same.

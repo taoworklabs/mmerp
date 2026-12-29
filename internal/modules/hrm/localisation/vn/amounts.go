@@ -1,6 +1,11 @@
 package vn
 
-import "github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
+import (
+	"strconv"
+	"strings"
+
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
+)
 
 // Codes of the items that are not an element's own, as the app names them.
 const (
@@ -15,6 +20,13 @@ const (
 	DependentDeduction = "dependent_deduction"
 	Taxable            = "taxable"
 )
+
+const entryPrefix = "entry."
+
+// EntryCode is the item of a pay component; its name comes with the entry.
+func EntryCode(component int64) string { return entryPrefix + strconv.FormatInt(component, 10) }
+
+func IsEntry(code string) bool { return strings.HasPrefix(code, entryPrefix) }
 
 // Elements of the bundle the reports and the ledger know by name.
 const (

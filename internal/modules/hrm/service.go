@@ -52,6 +52,7 @@ func NewService(d Deps) *Service {
 	data.RegisterConstraints(data.Constraints{
 		"hrm.leave_types_name_key":           ErrLeaveTypeTaken,
 		"hrm.contract_types_name_key":        ErrContractTypeTaken,
+		"hrm.pay_components_name_key":        ErrPayComponentTaken,
 		"hrm.job_titles_name_key":            ErrJobTitleTaken,
 		"hrm.timesheets_org_unit_period_key": ErrTimesheetExists,
 		"hrm.policy_changes_pending_key":     ErrPolicyChangeWaiting,
@@ -66,7 +67,7 @@ func NewService(d Deps) *Service {
 		"viewer":           {PermView},
 		"sensitive_viewer": {PermSensitive},
 		"leave_admin":      {PermBalanceAdjust, PermLeaveTypeManage},
-		"payroll":          {PermSalaryView, PermPayrollView, PermPayrollEdit, PermPolicyEdit, PermCalendarManage},
+		"payroll":          {PermSalaryView, PermPayrollView, PermPayrollEdit, PermPayComponentManage, PermPolicyEdit, PermCalendarManage},
 		// The second person of every statutory change.
 		"policy_approver": {PermPolicyApprove},
 		// Department totals of payrolls, without any person's amounts (e.g. accounting).
@@ -135,6 +136,7 @@ func NewService(d Deps) *Service {
 	// and the export show each person's pay.
 	d.Record.Register(record.Type{
 		Code: payrollType, Product: "hrm", Kind: record.Document, NumberPrefix: "BL",
+		Fields: []record.Field{{Key: "kind", Kind: record.Choice, Label: "hrm.payroll.kind", Options: s.payrollKindOptions}},
 		Perms:  record.Perms{View: PermPayrollView, Edit: PermPayrollEdit},
 		Refine: s.payrollRefine, OnTransition: s.payrollTransition, BeforeSubmit: s.payrollBeforeSubmit,
 		OnDelete: deletePayroll,

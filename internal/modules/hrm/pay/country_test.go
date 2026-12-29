@@ -156,6 +156,114 @@ func TestSingaporeAddsOneMethod(t *testing.T) {
 	}
 }
 
+// apart is Xland's policy for a payment beside the period's own payroll.
+func apart(t *testing.T, b pay.Bundle, ext pay.Extension, start, end, place string) *pay.Policy {
+	t.Helper()
+	p, err := b.Resolve(ext, pay.Period{Start: start, End: end, PayDate: end, Apart: true}, place)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// A contribution is owed once for the period, a tax on every payment: one beside the period's payroll
+// has the taxes alone, and what only the funds ask neither is asked nor stands in its way.
+func TestPaymentApart(t *testing.T) {
+	b := bundle(t, "xland.json", pay.Extension{})
+	in := pay.Case{Jurisdiction: "xx.north", Amounts: map[string]decimal.Decimal{"xx.taxable": dec("400000")},
+		Facts: map[string]decimal.Decimal{"dependents": dec("1"), "personal_allowances": dec("1")}}
+	// The pension rate rises within these days: 400,000 − 80,000 − 25,000 = 295,000.
+	p := apart(t, b, pay.Extension{}, "2026-09-16", "2026-10-15", "xx.north")
+	if got, want := compute(t, p, platform.RoundLine, in)[0], (shares{"xx.national_tax": {30_000, 0}, "xx.local_tax": {4_000, 0}}); !equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if p.Asks("age") {
+		t.Error("asks an age, which only the funds go by")
+	}
+	for _, v := range p.Resolved().Params {
+		if !slices.Contains([]string{"xx.tax_table", "xx.personal_allowance", "xx.dependent_allowance", "xx.local_rate"}, v.ID) {
+			t.Errorf("made of %s, which it does not read", v.ID)
+		}
+	}
+	// A fund still to come keeps nothing in the way either.
+	next := b
+	next.Elements = slices.Clone(b.Elements)
+	fund := b.Elements[slices.IndexFunc(b.Elements, func(e pay.Element) bool { return e.ID == "xx.pension" })]
+	fund.ID, fund.From = "xx.care", "2027-01-01"
+	next.Elements = append(next.Elements, fund)
+	if err := next.Check(pay.Extension{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := apart(t, next, pay.Extension{}, "2026-09-16", "2026-10-15", "xx.north").Resolved(); len(got.Params) != len(p.Resolved().Params) {
+		t.Errorf("made of %v", got.Params)
+	}
+	// Deducting a fund by name is deducting nothing of it.
+	named := b
+	named.Elements = slices.Clone(b.Elements)
+	for i, e := range named.Elements {
+		if e.ID == "xx.local_tax" {
+			named.Elements[i].Base.Deduct = []string{"xx.pension"}
+		}
+	}
+	if err := named.Check(pay.Extension{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := compute(t, apart(t, named, pay.Extension{}, "2026-09-01", "2026-09-30", "xx.north"), platform.RoundLine, in)[0]["xx.local_tax"]; got[0] != 4_000 {
+		t.Errorf("local tax %v", got)
+	}
+}
+
+// CPF is owed on whatever is paid, and its bundle says so.
+func TestContributionDueOnEveryPayment(t *testing.T) {
+	ext := pay.Extension{Methods: map[string]pay.Method{"total_then_split": totalThenSplit}}
+	b := bundle(t, "singapore.json", ext)
+	in := pay.Case{Jurisdiction: "sg", Amounts: map[string]decimal.Decimal{"sg.ordinary_wages": dec("100000")}, Facts: map[string]decimal.Decimal{"age": dec("40")}}
+	owed := func(b pay.Bundle) shares {
+		return compute(t, apart(t, b, ext, "2026-01-01", "2026-01-31", "sg"), platform.RoundLine, in)[0]
+	}
+	if got := owed(b); !equal(got, shares{"sg.cpf": {20_000, 17_000}}) {
+		t.Errorf("got %v", got)
+	}
+
+	// The version in force says: owed on every payment until the law makes it one of the month.
+	later := b
+	later.Elements = append(slices.Clone(b.Elements), b.Elements[0])
+	later.Elements[1].From, later.Elements[1].Due = "2027-01-01", ""
+	if err := later.Check(ext); err != nil {
+		t.Fatal(err)
+	}
+	if got := owed(later); len(got) != 1 {
+		t.Errorf("before the change: %v", got)
+	}
+	if got := compute(t, apart(t, later, ext, "2027-01-01", "2027-01-31", "sg"), platform.RoundLine, in)[0]; len(got) != 0 {
+		t.Errorf("after it: %v", got)
+	}
+
+	// Paid across the change, it goes by the date the element does.
+	for by, want := range map[pay.Recognition]int{pay.ByPeriod: 1, pay.ByPayDate: 0} {
+		later.Elements[0].Recognition, later.Elements[1].Recognition = by, by
+		p, err := later.Resolve(ext, pay.Period{Start: "2026-12-01", End: "2026-12-31", PayDate: "2027-01-05", Apart: true}, "sg")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := compute(t, p, platform.RoundLine, in)[0]; len(got) != want {
+			t.Errorf("by %s: %v", by, got)
+		}
+	}
+
+	for name, change := range map[string]func(*pay.Element){
+		"a word it does not know": func(e *pay.Element) { e.Due = "sometimes" },
+		"a tax":                   func(e *pay.Element) { e.Class = pay.Tax },
+	} {
+		wrong := b
+		wrong.Elements = slices.Clone(b.Elements)
+		change(&wrong.Elements[0])
+		if err := wrong.Check(ext); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}
+
 // What the policy cannot price is an error naming it, never a value in its place.
 func TestUnsupportedIsNamed(t *testing.T) {
 	b := bundle(t, "xland.json", pay.Extension{})

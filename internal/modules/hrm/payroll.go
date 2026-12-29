@@ -28,8 +28,18 @@ import (
 var (
 	// Amounts rest on what nobody stated.
 	ErrAssumptionsUnconfirmed = &platform.Error{Status: http.StatusConflict, Code: "assumptions_unconfirmed"}
+	// The rules in force on the pay date do not add payments up; params: date.
+	ErrSeparateUnsupported = &platform.Error{Status: http.StatusConflict, Code: "separate_payroll_unsupported"}
+	// A separate payroll of so few people would tell the ledger's readers what each was paid; params: min.
+	ErrPayrollTooFew = &platform.Error{Status: http.StatusConflict, Code: "separate_payroll_too_few"}
 	// Amounts rest on a rule the law leaves open.
 	ErrPolicyUnsettled = &platform.Error{Status: http.StatusConflict, Code: "policy_unsettled"}
+)
+
+// What a payroll pays: the period's work, once a period, or only what is entered on it.
+const (
+	payrollMonthly  = "monthly"
+	payrollSeparate = "separate"
 )
 
 const (
@@ -84,15 +94,18 @@ func (s *Service) PayrollActions(ctx context.Context) ([]string, error) {
 	return out, err
 }
 
-// CreatePayroll adds a draft payroll of a legal entity and month and queues its computation.
+// CreatePayroll adds a draft payroll of a legal entity and queues its computation; a separate one
+// has nothing to compute before something is entered on it.
 func (s *Service) CreatePayroll(ctx context.Context, in NewPayroll) (PayrollJob, error) {
 	var out PayrollJob
-	start, end, err := platform.MonthPeriod(in.Month)
-	if err != nil {
-		return out, err
+	p := store.GetPayrollRow{LegalEntityID: in.LegalEntityID, Kind: cmp.Or(in.Kind, payrollMonthly)}
+	var err error
+	if p.Kind == payrollMonthly {
+		if p.PeriodStart, p.PeriodEnd, err = platform.MonthPeriod(in.Month); err != nil {
+			return out, err
+		}
 	}
-	paid, err := payDate(in.PayDate, start, end)
-	if err != nil {
+	if err := s.payOn(ctx, &p, in.PayDate); err != nil {
 		return out, err
 	}
 	if err := s.checkLegalEntity(ctx, in.LegalEntityID); err != nil {
@@ -103,16 +116,17 @@ func (s *Service) CreatePayroll(ctx context.Context, in NewPayroll) (PayrollJob,
 		return out, err
 	}
 	// Fail now rather than in the job when a timesheet or a parameter is missing.
-	if _, err := s.readBasis(ctx, in.LegalEntityID, 0, start.Time, end.Time, paid.Time); err != nil {
+	b, err := s.readBasis(ctx, p)
+	if err != nil {
 		return out, err
 	}
 	err = platform.InTx(ctx, func(ctx context.Context) error {
-		d, err := s.d.Record.Create(ctx, payrollType, record.Header{Date: *platform.DatePtr(end), OrgUnitID: in.LegalEntityID, RequestID: in.RequestID})
+		d, err := s.d.Record.Create(ctx, payrollType, record.Header{Date: b.date(), OrgUnitID: in.LegalEntityID, RequestID: in.RequestID, Fields: approvalFields(p)})
 		out.ID = d.ID
 		if err != nil || d.Reused {
 			return err
 		}
-		if err := store.CreatePayroll.Run(ctx, store.CreatePayrollParams{ID: d.ID, PeriodStart: start, PeriodEnd: end, PayDate: paid}); err != nil {
+		if err := store.CreatePayroll.Run(ctx, store.CreatePayrollParams{ID: d.ID, Kind: p.Kind, PeriodStart: p.PeriodStart, PeriodEnd: p.PeriodEnd, PayDate: p.PayDate}); err != nil || b.separate() {
 			return err
 		}
 		out.JobID, err = platform.Enqueue(ctx, payrollComputeArgs{ID: d.ID, Version: d.Version})
@@ -121,14 +135,47 @@ func (s *Service) CreatePayroll(ctx context.Context, in NewPayroll) (PayrollJob,
 	return out, err
 }
 
-// payDate reads the pay date of a period: not before it begins, since its days are worked by
-// then, nor over a year after it, which is a slip of the keyboard.
-func payDate(v string, start, end pgtype.Date) (pgtype.Date, error) {
-	d := platform.NullDate(&v)
-	if !d.Valid || d.Time.Before(start.Time) || d.Time.After(end.Time.AddDate(1, 0, 0)) {
-		return d, ErrPayDate
+// approvalFields are what an approval rule may ask of a payroll.
+func approvalFields(p store.GetPayrollRow) map[string]string {
+	return map[string]string{"kind": p.Kind}
+}
+
+func (s *Service) payrollKindOptions(ctx context.Context) ([]record.Option, error) {
+	loc, err := s.locale(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return d, nil
+	out := []record.Option{}
+	for _, k := range []string{payrollMonthly, payrollSeparate} {
+		out = append(out, record.Option{Value: k, Label: platform.Translate(loc, "hrm.payroll.kind."+k, nil)})
+	}
+	return out, nil
+}
+
+// payOn sets the pay date of a payroll. A monthly one is not paid before its period begins, since
+// its days are worked by then; the period of a separate one is the month it is paid in. Over a year
+// after the period, or from today, is a slip of the keyboard.
+func (s *Service) payOn(ctx context.Context, p *store.GetPayrollRow, v string) error {
+	d := platform.NullDate(&v)
+	if !d.Valid {
+		return ErrPayDate
+	}
+	last := p.PeriodEnd
+	if p.Kind == payrollSeparate {
+		today, err := s.d.Setting.Today(ctx)
+		if err != nil {
+			return err
+		}
+		last = today
+		if p.PeriodStart, p.PeriodEnd, err = platform.MonthPeriod(v[:7]); err != nil {
+			return err
+		}
+	}
+	if d.Time.Before(p.PeriodStart.Time) || d.Time.After(last.Time.AddDate(1, 0, 0)) {
+		return ErrPayDate
+	}
+	p.PayDate = d
+	return nil
 }
 
 // RecomputePayroll queues a computation of a draft at the version the actor saw.
@@ -142,10 +189,32 @@ func (s *Service) RecomputePayroll(ctx context.Context, id int64, version int32)
 	}
 	var job int64
 	err = platform.InTx(ctx, func(ctx context.Context) (err error) {
-		job, err = platform.Enqueue(ctx, payrollComputeArgs{ID: id, Version: d.Version})
+		job, err = s.queueCompute(ctx, p, d.Version)
 		return err
 	})
 	return job, err
+}
+
+// queueCompute queues the computation of a payroll at a version. A separate one with no entries has
+// nothing to compute: it goes back to how it was created, and there is no job.
+func (s *Service) queueCompute(ctx context.Context, p store.GetPayrollRow, version int32) (int64, error) {
+	if p.Kind == payrollSeparate {
+		entries, err := s.entries(ctx, p.ID)
+		if err != nil {
+			return 0, err
+		}
+		if len(entries) == 0 {
+			h := record.Header{Date: *platform.DatePtr(p.PayDate), OrgUnitID: p.LegalEntityID, Fields: approvalFields(p)}
+			if _, err := s.d.Record.Edit(ctx, record.Ref{Type: payrollType, ID: p.ID}, version, h); err != nil {
+				return 0, err
+			}
+			if err := store.DeletePayrollLines.Run(ctx, p.ID); err != nil {
+				return 0, err
+			}
+			return 0, store.ClearPayrollComputed.Run(ctx, p.ID)
+		}
+	}
+	return platform.Enqueue(ctx, payrollComputeArgs{ID: p.ID, Version: version})
 }
 
 // editablePayroll reads a draft the actor may edit, at the version they saw.
@@ -187,7 +256,7 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		if err := s.require(ctx, PermSalaryView, p.LegalEntityID); err != nil {
 			return err
 		}
-		b, err := s.readBasis(ctx, p.LegalEntityID, ref.ID, p.PeriodStart.Time, p.PeriodEnd.Time, p.PayDate.Time)
+		b, err := s.readBasis(ctx, p)
 		if err != nil {
 			return err
 		}
@@ -211,7 +280,7 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		for i := range b.Employees {
 			cost += res[i].Cost
 		}
-		if _, err := s.d.Record.Edit(ctx, ref, j.Args.Version, record.Header{Date: b.End, OrgUnitID: p.LegalEntityID, Amount: &cost}); err != nil {
+		if _, err := s.d.Record.Edit(ctx, ref, j.Args.Version, record.Header{Date: b.date(), OrgUnitID: p.LegalEntityID, Amount: &cost, Fields: approvalFields(p)}); err != nil {
 			return err
 		}
 		if err := store.DeletePayrollLines.Run(ctx, ref.ID); err != nil {
@@ -266,11 +335,11 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 
 // sourcesChanged reports whether the payroll's sources differ from those it was computed from.
 func (s *Service) sourcesChanged(ctx context.Context, p store.GetPayrollRow) (bool, error) {
-	b, err := s.readBasis(ctx, p.LegalEntityID, p.ID, p.PeriodStart.Time, p.PeriodEnd.Time, p.PayDate.Time)
+	b, err := s.readBasis(ctx, p)
 	if err != nil {
 		// A timesheet cancelled since, for one, is a changed source; computing again says which.
 		if e, ok := errors.AsType[*platform.Error](err); ok &&
-			slices.Contains([]string{"payroll_timesheets_missing", errLegalParamMissing, errPolicyChangesWithinPeriod}, e.Code) {
+			slices.Contains([]string{"payroll_timesheets_missing", errLegalParamMissing, errPolicyChangesWithinPeriod, ErrSeparateUnsupported.Code}, e.Code) {
 			return true, nil
 		}
 		return false, err
@@ -307,7 +376,50 @@ func (s *Service) payrollBeforeSubmit(ctx context.Context, d record.Doc) error {
 	if err := s.requireMonths(ctx, p); err != nil {
 		return err
 	}
-	return s.requireSettled(ctx, p)
+	if err := s.requireSettled(ctx, p); err != nil {
+		return err
+	}
+	return requireEnough(ctx, p)
+}
+
+// requireEnough refuses a separate payroll of fewer people than one line of the ledger may cover, or
+// than the monthly payroll of a smaller legal entity.
+func requireEnough(ctx context.Context, p store.GetPayrollRow) error {
+	if p.Kind != payrollSeparate {
+		return nil
+	}
+	n, err := peopleOn(ctx, p.ID)
+	if err != nil || n >= postingMinLines {
+		return err
+	}
+	least := postingMinLines
+	last, err := store.LatestPostedPayroll.Run(ctx, p.LegalEntityID)
+	if err == nil {
+		if least, err = peopleOn(ctx, last.ID); err != nil {
+			return err
+		}
+		least = min(max(least, 1), postingMinLines)
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if n < least {
+		return &platform.Error{Status: ErrPayrollTooFew.Status, Code: ErrPayrollTooFew.Code, Params: map[string]any{"min": least}}
+	}
+	return nil
+}
+
+// peopleOn counts the people of a payroll: someone on two profiles is one.
+func peopleOn(ctx context.Context, payroll int64) (int, error) {
+	ids, err := store.PayrollPeople.Run(ctx, payroll)
+	if err != nil {
+		return 0, err
+	}
+	rows, err := store.PeopleOf.Run(ctx, ids)
+	people := map[int64]bool{}
+	for _, r := range rows {
+		people[r.Person] = true
+	}
+	return len(people), err
 }
 
 // requireSettled refuses a payroll whose amounts rest on something nobody stated, or on a rule the
@@ -350,8 +462,8 @@ func (s *Service) requireSettled(ctx context.Context, p store.GetPayrollRow) err
 	return nil
 }
 
-// payrollTransition closes the period when a payroll is posted and reopens it when the
-// payroll holding it is cancelled. It holds the legal entity's payroll lock FOR UPDATE, so
+// payrollTransition closes the period when a monthly payroll is posted and reopens it when the
+// payroll holding it is cancelled; a separate one leaves the period as it is. It holds the legal entity's payroll lock FOR UPDATE, so
 // no source changes until commit, and checks the sources again under it.
 func (s *Service) payrollTransition(ctx context.Context, d record.Doc, from record.Status) error {
 	posted, ok := payrollEffect(d, from)
@@ -369,19 +481,25 @@ func (s *Service) payrollTransition(ctx context.Context, d record.Doc, from reco
 	if err := store.LockPayrollLock.Run(ctx, le); err != nil {
 		return err
 	}
-	if err := store.EnsurePayrollPeriod.Run(ctx, store.EnsurePayrollPeriodParams{LegalEntityID: le, PeriodStart: p.PeriodStart, PeriodEnd: p.PeriodEnd}); err != nil {
-		return err
-	}
-	holder, err := store.PostedPayroll.Run(ctx, store.PostedPayrollParams{LegalEntityID: le, PeriodStart: p.PeriodStart})
-	if err != nil {
-		return err
+	monthly := p.Kind == payrollMonthly
+	var holder pgtype.Int8
+	if monthly {
+		if err := store.EnsurePayrollPeriod.Run(ctx, store.EnsurePayrollPeriodParams{LegalEntityID: le, PeriodStart: p.PeriodStart, PeriodEnd: p.PeriodEnd}); err != nil {
+			return err
+		}
+		if holder, err = store.PostedPayroll.Run(ctx, store.PostedPayrollParams{LegalEntityID: le, PeriodStart: p.PeriodStart}); err != nil {
+			return err
+		}
 	}
 	ref := record.Ref{Type: payrollType, ID: d.ID}
 	set := func(id pgtype.Int8) error {
+		if !monthly {
+			return nil
+		}
 		return store.SetPostedPayroll.Run(ctx, store.SetPostedPayrollParams{LegalEntityID: le, PeriodStart: p.PeriodStart, PostedPayrollID: id})
 	}
 	if !posted {
-		if holder.Int64 != d.ID {
+		if monthly && holder.Int64 != d.ID {
 			return ErrPayrollNotHolding
 		}
 		later, err := store.AddedUpBy.Run(ctx, d.ID)
@@ -424,6 +542,9 @@ func (s *Service) payrollTransition(ctx context.Context, d record.Doc, from reco
 		return err
 	}
 	if err := s.requireSettled(ctx, p); err != nil {
+		return err
+	}
+	if err := requireEnough(ctx, p); err != nil {
 		return err
 	}
 	lines, err := s.payrollLines(ctx, d.ID)
@@ -651,19 +772,25 @@ func (s *Service) SetPayDate(ctx context.Context, id int64, in PayDateUpdate) (i
 		if err := s.require(ctx, PermSalaryView, p.LegalEntityID); err != nil {
 			return err
 		}
-		paid, err := payDate(in.PayDate, p.PeriodStart, p.PeriodEnd)
-		if err != nil {
+		was := p.PayDate
+		if err := s.payOn(ctx, &p, in.PayDate); err != nil {
 			return err
 		}
-		if err := store.SetPayDate.Run(ctx, store.SetPayDateParams{ID: id, PayDate: paid}); err != nil {
+		if p.Kind == payrollSeparate {
+			// As on creation: rules that do not add payments up are refused now, not in the job.
+			if _, err := s.readBasis(ctx, p); err != nil {
+				return err
+			}
+		}
+		if err := store.SetPayDate.Run(ctx, store.SetPayDateParams{ID: id, PayDate: p.PayDate, PeriodStart: p.PeriodStart, PeriodEnd: p.PeriodEnd}); err != nil {
 			return err
 		}
 		if err := s.d.Audit.RecordChanges(ctx, "hrm.payroll_pay_date_changed", audit.Ref(ref), []audit.Change{
-			{Field: "pay_date", Old: platform.DatePtr(p.PayDate), New: platform.DatePtr(paid)},
+			{Field: "pay_date", Old: platform.DatePtr(was), New: platform.DatePtr(p.PayDate)},
 		}); err != nil {
 			return err
 		}
-		job, err = platform.Enqueue(ctx, payrollComputeArgs{ID: id, Version: version})
+		job, err = s.queueCompute(ctx, p, version)
 		return err
 	})
 	return job, err
@@ -681,6 +808,9 @@ func (s *Service) SavePayrollAdjustments(ctx context.Context, id int64, in Payro
 		p, err := store.GetPayroll.Run(ctx, id)
 		if err != nil {
 			return err
+		}
+		if p.Kind == payrollSeparate {
+			return ErrAdjustment
 		}
 		version, err := s.d.Record.Touch(ctx, ref, in.Version)
 		if err != nil {
@@ -758,7 +888,7 @@ func (s *Service) Payrolls(ctx context.Context, f PayrollFilter) (PayrollList, e
 	}
 	out.Total = page.Total
 	for _, r := range page.Items {
-		out.Items = append(out.Items, PayrollListItem{ID: r.ID, Number: r.Number, Status: r.Status, LegalEntityID: r.LegalEntityID,
+		out.Items = append(out.Items, PayrollListItem{ID: r.ID, Number: r.Number, Status: r.Status, Kind: r.Kind, LegalEntityID: r.LegalEntityID,
 			LegalEntityName: r.LegalEntityName, PeriodStart: *platform.DatePtr(r.PeriodStart), PeriodEnd: *platform.DatePtr(r.PeriodEnd),
 			PayDate: *platform.DatePtr(r.PayDate), ComputedAt: platform.Instant(r.ComputedAt)})
 	}
@@ -790,12 +920,12 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		if salary && slices.Contains(actions, "edit") {
 			actions = append(actions, "compute", "adjust")
 		}
-		out = Payroll{ID: id, Number: d.Number, Status: string(d.Status), Version: d.Version, LegalEntityID: p.LegalEntityID,
+		out = Payroll{ID: id, Number: d.Number, Status: string(d.Status), Kind: p.Kind, Version: d.Version, LegalEntityID: p.LegalEntityID,
 			LegalEntityName: p.LegalEntityName, PeriodStart: *platform.DatePtr(p.PeriodStart), PeriodEnd: *platform.DatePtr(p.PeriodEnd),
 			PayDate: *platform.DatePtr(p.PayDate), ComputedAt: platform.Instant(p.ComputedAt), PolicyUpdates: []WaitingUpdate{},
 			PaidSameMonth: []OtherPayroll{}, OpenQuestions: []OpenQuestion{}, OpenItems: []OpenItem{}, AllowedActions: actions}
-		// Where the rules add them up there is nothing to warn of.
-		if (d.Status == record.Draft || d.Status == record.PendingApproval) && !p.AddsUpTo.Valid {
+		// Where the rules add them up, as they do for every separate payroll, there is nothing to warn of.
+		if (d.Status == record.Draft || d.Status == record.PendingApproval) && !p.AddsUpTo.Valid && p.Kind == payrollMonthly {
 			others, err := store.PaidSameMonth.Run(ctx, store.PaidSameMonthParams{LegalEntityID: p.LegalEntityID, PeriodStart: p.PeriodStart, PayDate: p.PayDate})
 			if err != nil {
 				return err
@@ -848,7 +978,12 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		if err != nil {
 			return err
 		}
-		out.Columns = payColumns(names, loc, amountsOf(out.Totals)...)
+		if !salary {
+			for i := range out.Totals {
+				out.Totals[i].Amounts = withoutPay(out.Totals[i].Amounts)
+			}
+		}
+		out.Columns = payColumns(withEntryNames(names, read...), loc, amountsOf(out.Totals)...)
 		if !salary {
 			return nil
 		}
@@ -870,9 +1005,45 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 				return err
 			}
 		}
-		out.Adjustments, err = s.adjustments(ctx, id)
+		if out.Adjustments, err = s.adjustments(ctx, id); err != nil {
+			return err
+		}
+		if out.Entries, err = s.entries(ctx, id); err != nil {
+			return err
+		}
+		// Under the name it was computed with, like the lines.
+		computed := withEntryNames(map[string]map[string]string{}, read...)
+		for i, x := range out.Entries {
+			if n := computed[vn.EntryCode(x.ComponentID)]; n != nil && p.ComputedAt.Valid {
+				out.Entries[i].ComponentName = nameIn(n, loc)
+			}
+		}
+		if p.Kind == payrollSeparate && (d.Status == record.Draft || d.Status == record.PendingApproval) {
+			out.Leaving, err = s.leavingUnpaid(ctx, p.LegalEntityID, out.Entries)
+		}
 		return err
 	})
+	return out, err
+}
+
+// leavingUnpaid finds who of those entered on a separate payroll left in a month not closed yet, as
+// far as the actor may know: entering their allowance here would pay it twice.
+func (s *Service) leavingUnpaid(ctx context.Context, entity int64, entries []PayrollEntry) ([]LeavingEmployee, error) {
+	ids := make([]int64, len(entries))
+	for i, x := range entries {
+		ids[i] = x.EmployeeID
+	}
+	l, err := s.leaving(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := store.LeftUnpaid.Run(ctx, store.LeftUnpaidParams{Ids: ids, LegalEntityID: entity})
+	out := []LeavingEmployee{}
+	for _, r := range rows {
+		if day := l.date(r.OrgUnitID, r.TerminationDate); day != nil {
+			out = append(out, LeavingEmployee{EmployeeID: r.ID, EmployeeCode: r.Code, EmployeeName: r.FullName, LastDay: *day})
+		}
+	}
 	return out, err
 }
 
@@ -971,8 +1142,15 @@ func (s *Service) exportPayroll(ctx context.Context, params json.RawMessage) (da
 	if err != nil {
 		return dataio.Sheet{}, err
 	}
-	titles, cells := exportColumns(payColumns(names, loc, amountsOf(totals)...), tr)
-	header := append([]string{tr("code", nil), tr("name", nil), tr("org_unit", nil), tr("standard_days", nil), tr("paid_days", nil), tr("overtime_hours", nil)}, titles...)
+	titles, cells := exportColumns(payColumns(withEntryNames(names, read...), loc, amountsOf(totals)...), tr)
+	// A separate payroll knows no attendance.
+	head, attendance := []string{tr("code", nil), tr("name", nil), tr("org_unit", nil)}, func(cells ...any) []any { return cells }
+	if p.Kind == payrollSeparate {
+		attendance = func(...any) []any { return nil }
+	} else {
+		head = append(head, tr("standard_days", nil), tr("paid_days", nil), tr("overtime_hours", nil))
+	}
+	header := slices.Concat(head, titles)
 	// A column of its own for contributions not simply paid, when anyone has one. A file goes from
 	// hand to hand: it never tells what an employee stated, whoever made it.
 	explained := slices.ContainsFunc(read, func(l payrollLine) bool { return len(why.coverage(l, false)) > 0 })
@@ -1002,14 +1180,14 @@ func (s *Service) exportPayroll(ctx context.Context, params json.RawMessage) (da
 			}
 			paid, _ := record.ParseNumber(l.PaidDays)
 			hours, _ := record.ParseNumber(l.OvertimeHours)
-			rows = append(rows, append([]any{l.EmployeeCode, l.EmployeeName, t.OrgUnitName, int64(l.StandardDays), paid, hours}, cells(l.Amounts)...))
+			rows = append(rows, slices.Concat([]any{l.EmployeeCode, l.EmployeeName, t.OrgUnitName}, attendance(int64(l.StandardDays), paid, hours), cells(l.Amounts)))
 			if explained {
 				rows[len(rows)-1] = append(rows[len(rows)-1], note(read[i]))
 			}
 		}
-		rows = append(rows, append([]any{"", tr("org_unit_total", map[string]any{"name": t.OrgUnitName}), t.OrgUnitName, "", "", ""}, cells(t.Amounts)...))
+		rows = append(rows, slices.Concat([]any{"", tr("org_unit_total", map[string]any{"name": t.OrgUnitName}), t.OrgUnitName}, attendance("", "", ""), cells(t.Amounts)))
 		all = all.Plus(t.Amounts)
 	}
-	rows = append(rows, append([]any{"", tr("total", nil), "", "", "", ""}, cells(all)...))
+	rows = append(rows, slices.Concat([]any{"", tr("total", nil), ""}, attendance("", "", ""), cells(all)))
 	return dataio.Sheet{Name: d.Number, Header: header, Rows: rows}, nil
 }

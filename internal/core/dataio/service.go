@@ -225,8 +225,9 @@ func (s *Service) Job(ctx context.Context, id int64) (Job, error) {
 // jobOutput is the output of every dataio job; other jobs share its error field.
 type jobOutput struct {
 	platform.JobOutput
-	Rows   *int    `json:"rows,omitempty"`
-	FileID *string `json:"file_id,omitempty"`
+	Rows    *int    `json:"rows,omitempty"`
+	NextJob *int64  `json:"next_job,omitempty"`
+	FileID  *string `json:"file_id,omitempty"`
 }
 
 func job(j *rivertype.JobRow) Job {
@@ -247,7 +248,7 @@ func job(j *rivertype.JobRow) Job {
 	case rivertype.JobStateRunning:
 		out.State = "running"
 	case rivertype.JobStateCompleted:
-		out.State, out.Rows, out.FileID = "completed", o.Rows, o.FileID
+		out.State, out.Rows, out.NextJob, out.FileID = "completed", o.Rows, o.NextJob, o.FileID
 	case rivertype.JobStateRetryable:
 		code := lastError(j)
 		out.State, out.ErrorCode = "retrying", &code

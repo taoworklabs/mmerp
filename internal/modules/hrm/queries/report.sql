@@ -23,9 +23,9 @@ SELECT DISTINCT finalised_on FROM hrm.pit_authorisations WHERE legal_entity_id =
 -- (finalised_on) of whether they may. A contract is long on its own term, from contract_months:
 -- those that follow one another are never added up.
 WITH RECURSIVE pays AS (
-    SELECT l.employee_id, pp.legal_entity_id, p.pay_date FROM hrm.payroll_periods pp
-      JOIN hrm.payrolls p ON p.id = pp.posted_payroll_id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
-    WHERE p.pay_date BETWEEN make_date(@year::int, 1, 1) AND make_date(@year::int, 12, 31)
+    SELECT l.employee_id, d.legal_entity_id, p.pay_date FROM hrm.payrolls p
+      JOIN record.documents d ON d.id = p.id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
+    WHERE d.status = 'posted' AND p.pay_date BETWEEN make_date(@year::int, 1, 1) AND make_date(@year::int, 12, 31)
 ), up (paid, id, previous_id) AS (
     SELECT e.id, e.id, e.previous_id FROM hrm.employees e
     WHERE e.id IN (SELECT y.employee_id FROM pays y WHERE y.legal_entity_id = @legal_entity_id::bigint)
@@ -81,9 +81,10 @@ FROM person n JOIN hrm.employees e ON e.id = n.id JOIN pay y ON y.root = n.root
 ORDER BY lower(e.code);
 
 -- name: PayDates :many
--- Every payroll of the legal entity not cancelled, by period, with when it pays; posted is the
--- one that closed its period.
-SELECT p.id, d.number, p.period_start, p.pay_date, coalesce(pp.posted_payroll_id = p.id, false)::bool AS posted
+-- Every payroll of the legal entity not cancelled, by period, with when it pays; locks is
+-- the one that closed its period, without which the period is missing whatever else was paid.
+SELECT p.id, d.number, p.kind, p.period_start, p.pay_date, (d.status = 'posted')::bool AS posted,
+  coalesce(pp.posted_payroll_id = p.id, false)::bool AS locks
 FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
   LEFT JOIN hrm.payroll_periods pp ON pp.legal_entity_id = d.legal_entity_id AND pp.period_start = p.period_start
 WHERE d.legal_entity_id = @legal_entity_id AND d.status <> 'cancelled'

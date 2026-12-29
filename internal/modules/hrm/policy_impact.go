@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"maps"
 	"slices"
 	"time"
 
@@ -85,6 +84,34 @@ type impactPerson struct {
 	open       bool           // the new rules price them on trial only
 	openTold   bool           // and for a reason that tells nothing they stated
 	isAffected bool
+	// Closed payrolls of the same window by rules that added nothing up: the new ones cannot go on
+	// from them.
+	unadded            []string
+	oldClass, newClass string // by which income is taxed; empty where the rules tell none
+}
+
+// taxClassOf is the class a line's income is taxed by.
+func taxClassOf(all []decision) string {
+	for _, d := range all {
+		if d.Element == vn.IncomeTax {
+			return vn.TaxClassOf(d.Why)
+		}
+	}
+	return ""
+}
+
+// taxClass is the change of class to tell, if any: rules that told none taxed everyone by the
+// schedule. That someone is no resident is what they stated.
+func (p impactPerson) taxClass(after pay.Bundle, locale string, sensitive bool) *string {
+	if p.newClass == "" || p.newClass == cmp.Or(p.oldClass, vn.Progressive) || !sensitive && (p.oldClass == vn.NonResident || p.newClass == vn.NonResident) {
+		return nil
+	}
+	for _, c := range after.Classifications {
+		if i := slices.IndexFunc(c.Values, func(v pay.Choice) bool { return v.ID == p.newClass }); c.ID == vn.TaxClass && i >= 0 {
+			return new(nameIn(c.Values[i].Names, locale))
+		}
+	}
+	return nil
 }
 
 // impact computes a legal entity's latest closed payroll again under both sets of rules, for its
@@ -144,15 +171,15 @@ func (s *Service) impact(ctx context.Context, x proposal, entity int64) (store.L
 			continue
 		}
 		period := shifted(p, 0)
-		was, err := s.restated(ctx, before, entity, p.ID, period, at, rows, in, m.read)
+		was, _, err := s.restated(ctx, before, entity, p.ID, period, at, rows, in, m.read)
 		if err != nil {
 			return p, nil, err
 		}
-		is, err := s.restated(ctx, then, entity, p.ID, period, at, rows, in, m.read)
+		is, entries, err := s.restated(ctx, then, entity, p.ID, period, at, rows, in, m.read)
 		if err != nil {
 			return p, nil, err
 		}
-		if m.people, err = compared(before, then, mode, rows, was, is); err != nil {
+		if m.people, err = compared(before, then, mode, rows, was, is, entries); err != nil {
 			return p, nil, err
 		}
 		out = append(out, m)
@@ -212,8 +239,9 @@ func (r policyRules) named(p *ImpactProblem, locale string) *ImpactProblem {
 }
 
 // compared computes everyone under both policies. Whom the new one cannot price is told apart and
-// left out of both, since rounding in total shares amounts among all.
-func compared(before, after *pay.Policy, mode platform.Rounding, rows []store.PayrollLinesRow, old, in []vn.PayInput) ([]impactPerson, error) {
+// left out of both, since rounding in total shares amounts among all. entries are what the other
+// payrolls leave to each row under the new one.
+func compared(before, after *pay.Policy, mode platform.Rounding, rows []store.PayrollLinesRow, old, in []vn.PayInput, entries []entry) ([]impactPerson, error) {
 	out := make([]impactPerson, len(rows))
 	at := make([]int, len(rows))
 	for i := range rows {
@@ -253,9 +281,15 @@ func compared(before, after *pay.Policy, mode platform.Rounding, rows []store.Pa
 				slices.ContainsFunc(now, func(d decision) bool { return of(d) && has.personal(d) })
 		}
 		entity := slices.ContainsFunc(now, has.opensForAll)
-		p.open = entity || slices.ContainsFunc(now, func(d decision) bool { return has.opens(d, true) }) ||
-			len(payrollLine{Input: in[j], Result: is[j], Running: runnings(isWhy[j])}.unplaced()) > 0
-		p.openTold = entity || slices.ContainsFunc(now, func(d decision) bool { return has.opens(d, false) })
+		p.oldClass, p.newClass = taxClassOf(then), taxClassOf(now)
+		line := payrollLine{Input: in[j], Result: is[j], Running: runnings(isWhy[j])}
+		line.keep(entries[i])
+		for _, numbers := range line.Unadded {
+			p.unadded = append(p.unadded, numbers...)
+		}
+		p.open = entity || len(p.unadded) > 0 || slices.ContainsFunc(now, func(d decision) bool { return has.opens(d, true) }) ||
+			len(line.unplaced()) > 0
+		p.openTold = entity || len(p.unadded) > 0 || slices.ContainsFunc(now, func(d decision) bool { return has.opens(d, false) })
 		p.isAffected = p.affected()
 	}
 	return out, nil
@@ -450,12 +484,9 @@ func (s *Service) PolicyImpactPeople(ctx context.Context, change, entity int64, 
 		if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_lines_viewed", audit.Ref{Type: payrollType, ID: p.ID}, nil); err != nil {
 			return err
 		}
-		for _, r := range slices.SortedFunc(maps.Keys(months[i].read), func(a, b sensitiveRead) int {
-			return cmp.Or(cmp.Compare(a.action, b.action), cmp.Compare(a.employee, b.employee))
-		}) {
-			if err := s.d.Audit.RecordFor(ctx, r.action, audit.Ref{Type: employeeType, ID: r.employee}, nil); err != nil {
-				return err
-			}
+		delete(months[i].read, sensitiveRead{"hrm.payroll_lines_viewed", audit.Ref{Type: payrollType, ID: p.ID}}) // recorded above
+		if err := s.auditReads(ctx, months[i].read); err != nil {
+			return err
 		}
 		sensitive, err := s.allowed(ctx, PermSensitive, entity)
 		if err != nil {
@@ -481,7 +512,7 @@ func (s *Service) PolicyImpactPeople(ctx context.Context, change, entity int64, 
 				continue
 			}
 			v := ImpactPerson{EmployeeID: one.row.EmployeeID, Code: one.row.Code, FullName: one.row.FullName, OldNet: one.old.Net, NewNet: one.new.Net, OldCost: one.old.Cost, NewCost: one.new.Cost,
-				Items: []ItemChange{}, Coverage: one.coverage, Problem: x.after.named(one.problem, loc), Open: one.open}
+				Items: []ItemChange{}, Coverage: one.coverage, Problem: x.after.named(one.problem, loc), Open: one.open, TaxClass: one.taxClass(x.after.bundle, loc, sensitive), Unadded: append([]string{}, one.unadded...)}
 			for _, c := range changedItems(one.old, one.new) {
 				v.Items = append(v.Items, ItemChange{Code: c.Code, Class: c.Class, Old: one.old.Of(c.Code, c.Class), New: one.new.Of(c.Code, c.Class)})
 			}
@@ -555,6 +586,8 @@ type ImpactPerson struct {
 	Coverage   []CoverageChange `json:"coverage" nullable:"false"`
 	Problem    *ImpactProblem   `json:"problem" doc:"Set when the new rules cannot price them; no amounts then"`
 	Open       bool             `json:"open" doc:"The new amounts are a trial: something is not stated, or the law leaves it open"`
+	TaxClass   *string          `json:"tax_class" doc:"The class their income is newly taxed by; null when it stays, or may not be told"`
+	Unadded    []string         `json:"unadded" nullable:"false" doc:"Closed payrolls of the same window by rules that added nothing up: until they are computed again, a payroll with this person is not sent"`
 }
 
 type ItemChange struct {

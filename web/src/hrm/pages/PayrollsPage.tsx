@@ -1,5 +1,5 @@
 import { Button } from '@mmerp/ui'
-import { IconBuildingSkyscraper, IconPlus } from '@tabler/icons-react'
+import { IconBuildingSkyscraper, IconCash, IconPlus } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -10,7 +10,7 @@ import { useInvalidateRecord } from '@/shared/area'
 import { DocumentStatusFilter, useStatusColumn, type DocStatus } from '@/shared/document'
 import { formatDate, formatMonthShort } from '@/shared/i18n'
 import { docNumber, orgUnit } from '@/shared/master'
-import { DateField, FilterChip, Form, FormActions, LegalEntityField, MonthField, MonthFilter, useLegalEntities } from '@/shared/ui/form'
+import { DateField, FilterChip, Form, FormActions, LegalEntityField, MonthField, MonthFilter, RadioField, useLegalEntities } from '@/shared/ui/form'
 import { useListView } from '@/shared/ui/ListView'
 import type { ListColumn } from '@/shared/ui/listView'
 import { notifySuccess } from '@/shared/ui/notify'
@@ -22,7 +22,10 @@ import { usePayrollActions } from '../hooks/usePayroll'
 import { hrmKeys, payrollDocType } from '../keys'
 import { suggestPayDate } from '../payDate'
 
-const defaults = { filters: { month: '', legal_entity_id: '', status: '' }, sort: '', sorts: [], pageSize: 50 }
+const defaults = { filters: { month: '', legal_entity_id: '', status: '', kind: '' }, sort: '', sorts: [], pageSize: 50 }
+
+type Kind = PayrollListItem['kind']
+const kinds: Kind[] = ['monthly', 'separate']
 
 export function PayrollsPage() {
   const { t } = useTranslation()
@@ -30,8 +33,8 @@ export function PayrollsPage() {
   const entities = useLegalEntities({ product: 'hrm', permission: 'hrm.payroll.view' }).options
   const [creating, setCreating] = useState(false)
   const [params, set, filterBar] = useListParams(defaults)
-  const { month, legal_entity_id, status } = params.filters as typeof defaults.filters
-  const query = { month, legal_entity_id, status, page: params.page, pageSize: params.pageSize }
+  const { month, legal_entity_id, status, kind } = params.filters as typeof defaults.filters
+  const query = { month, legal_entity_id, status, kind, page: params.page, pageSize: params.pageSize }
   const list = useQuery({
     queryKey: hrmKeys.payrolls.list(query),
     queryFn: () =>
@@ -42,6 +45,7 @@ export function PayrollsPage() {
               month: month || undefined,
               legal_entity_id: legal_entity_id ? Number(legal_entity_id) : undefined,
               status: (status || undefined) as DocStatus | undefined,
+              kind: (kind || undefined) as Kind | undefined,
               page: params.page,
               page_size: params.pageSize as 50,
             },
@@ -55,6 +59,7 @@ export function PayrollsPage() {
   const columns: ListColumn<PayrollListItem>[] = [
     valueColumn(docNumber.as('primary'), { key: 'number', header: t('hrm.payroll.number'), role: 'title', value: (p) => ({ id: p.id, code: p.number }) }),
     valueColumn(orgUnit.as('reference'), { key: 'legal_entity', header: t('hrm.payroll.legal_entity'), role: 'meta', value: (p) => ({ id: p.legal_entity_id, name: p.legal_entity_name }) }),
+    { key: 'kind', header: t('hrm.payroll.kind'), role: 'meta', render: (p) => t(`hrm.payroll.kind.${p.kind}`) },
     { key: 'month', header: t('hrm.payroll.month'), role: 'meta', kind: 'date', render: (p) => formatMonthShort(p.period_start.slice(0, 7)) },
     { key: 'pay_date', header: t('hrm.payroll.pay_date'), role: 'meta', kind: 'date', render: (p) => formatDate(p.pay_date) },
     statusColumn,
@@ -81,6 +86,7 @@ export function PayrollsPage() {
             data={entities}
             {...filterBar.bind('legal_entity_id')}
           />
+          <FilterChip label={t('hrm.payroll.kind')} icon={IconCash} data={kinds.map((k) => ({ value: k, label: t(`hrm.payroll.kind.${k}`) }))} {...filterBar.bind('kind')} />
           <DocumentStatusFilter docType={payrollDocType} {...filterBar.bind('status')} />
           <MonthFilter label={t('hrm.payroll.month')} {...filterBar.bind('month')} />
         </>
@@ -105,10 +111,11 @@ export function PayrollsPage() {
   )
 }
 
-type NewPayrollForm = { legal_entity_id: string | null; month: string | null; pay_date: string | null }
+type NewPayrollForm = { kind: Kind; legal_entity_id: string | null; month: string | null; pay_date: string | null }
 
 // NewPayroll creates a draft for a legal entity and month, then opens it while the job computes it.
-// The pay date follows the legal entity's last payroll until the user picks one.
+// The pay date follows the legal entity's last monthly payroll until the user picks one. A separate
+// payroll is of the month it is paid in, and opens where what it pays is entered.
 function NewPayroll({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   // One id per opened form: sending it twice returns the document made the first time.
@@ -117,35 +124,38 @@ function NewPayroll({ onClose }: { onClose: () => void }) {
   const invalidate = useInvalidateRecord()
   const form = useForm<NewPayrollForm>({
     mode: 'onTouched',
-    defaultValues: { legal_entity_id: null, month: null, pay_date: null },
+    defaultValues: { kind: 'monthly', legal_entity_id: null, month: null, pay_date: null },
   })
-  const [entity, month] = useWatch({ control: form.control, name: ['legal_entity_id', 'month'] })
-  const query = { month: '', legal_entity_id: entity ?? '', status: '', page: 1, pageSize: 50 }
+  const [entity, month, kind] = useWatch({ control: form.control, name: ['legal_entity_id', 'month', 'kind'] })
+  const separate = kind === 'separate'
+  const query = { month: '', legal_entity_id: entity ?? '', status: '', kind: 'monthly', page: 1, pageSize: 50 }
   const earlier = useQuery({
     queryKey: hrmKeys.payrolls.list(query),
-    queryFn: () => unwrap(api.GET('/hrm/payrolls', { params: { query: { legal_entity_id: Number(entity), page_size: 50 } } })),
+    queryFn: () => unwrap(api.GET('/hrm/payrolls', { params: { query: { legal_entity_id: Number(entity), kind: 'monthly', page_size: 50 } } })),
     enabled: !!entity,
   })
-  const suggested = month && earlier.data ? suggestPayDate(month, earlier.data.items) : null
+  const suggested = !separate && month && earlier.data ? suggestPayDate(month, earlier.data.items) : null
   const picked = form.formState.dirtyFields.pay_date
   useEffect(() => {
     if (!picked) form.setValue('pay_date', suggested)
   }, [form, suggested, picked])
 
   async function create(v: NewPayrollForm) {
-    const { id, job_id } = await unwrap(api.POST('/hrm/payrolls', { body: { request_id: requestId, legal_entity_id: Number(v.legal_entity_id), month: v.month ?? '', pay_date: v.pay_date ?? '' } }))
+    const { id, job_id } = await unwrap(api.POST('/hrm/payrolls', { body: { request_id: requestId, kind: v.kind, legal_entity_id: Number(v.legal_entity_id), month: separate ? undefined : (v.month ?? ''), pay_date: v.pay_date ?? '' } }))
     await invalidate(payrollDocType, id)
-    notifySuccess(t('hrm.payrolls.created'))
-    navigate(job_id ? `/hrm/payrolls/${id}?job=${job_id}` : `/hrm/payrolls/${id}`)
+    notifySuccess(t(separate ? 'hrm.payroll.separate_created' : 'hrm.payrolls.created'))
+    if (separate) navigate(`/hrm/payrolls/${id}?tab=entries`)
+    else navigate(job_id ? `/hrm/payrolls/${id}?job=${job_id}` : `/hrm/payrolls/${id}`)
   }
 
   return (
     <FormModal open title={t('hrm.payrolls.create')} onOpenChange={onClose}>
-      <Form form={form} onSubmit={create} errorFields={{ payroll_timesheets_missing: 'month', invalid_pay_date: 'pay_date' }}>
+      <Form form={form} onSubmit={create} errorFields={{ payroll_timesheets_missing: 'month', invalid_pay_date: 'pay_date', separate_payroll_unsupported: 'pay_date' }}>
+        <RadioField name="kind" label={t('hrm.payroll.kind')} required data={kinds.map((k) => ({ value: k, label: t(`hrm.payroll.kind.${k}`), description: t(`hrm.payroll.kind_hint.${k}`) }))} />
         <LegalEntityField name="legal_entity_id" label={t('hrm.payroll.legal_entity')} product="hrm" permission="hrm.payroll.edit" required />
-        <MonthField name="month" label={t('hrm.payroll.month')} description={t('hrm.payroll.month_hint')} required />
-        <DateField name="pay_date" label={t('hrm.payroll.pay_date')} description={t('hrm.payroll.pay_date_hint')} required />
-        <FormActions submitLabel={t('hrm.payrolls.create_compute')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
+        {!separate && <MonthField name="month" label={t('hrm.payroll.month')} description={t('hrm.payroll.month_hint')} required />}
+        <DateField name="pay_date" label={t('hrm.payroll.pay_date')} description={t(separate ? 'hrm.payroll.separate_pay_date_hint' : 'hrm.payroll.pay_date_hint')} required />
+        <FormActions submitLabel={t(separate ? 'hrm.payroll.separate_create' : 'hrm.payrolls.create_compute')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
       </Form>
     </FormModal>
   )

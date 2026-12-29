@@ -1,6 +1,6 @@
 import { Anchor, Button, Loader, Stack } from '@mmerp/ui'
 import { IconCalculator, IconCalendarEvent, IconPrinter } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api, unwrap, type Payroll, type PayrollLine } from '@/shared/api/hrm'
@@ -9,11 +9,11 @@ import { errorText, formatDate, formatDateTime, formatMonth, formatNumber, today
 import { ExportButton, finished, jobError, useJobStatus } from '@/shared/jobs'
 import { useCan, useMe } from '@/shared/auth/me'
 import { Notice } from '@/shared/ui/Notice'
-import { useUnsaved } from '@/shared/ui/form'
 import { FormModal } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
 import { icon } from '@/shared/ui/theme'
 import { AdjustmentsSection } from '../components/AdjustmentsSection'
+import { EntriesSection } from '../components/EntriesSection'
 import { EntityStanding } from '../components/EntityStanding'
 import { OpenItems } from '../components/OpenItems'
 import { OverWithheld } from '../components/OverWithheld'
@@ -23,6 +23,7 @@ import { ModalFooter } from '@/shared/ui/ModalFooter'
 import { PayrollTable } from '../components/PayrollTable'
 import type { Facts } from '@/shared/detail'
 import { usePayroll } from '../hooks/usePayroll'
+import { useSavedFirst } from '../hooks/useSavedFirst'
 import { payrollDocType } from '../keys'
 import { policyName } from '../policy'
 import { employee, employeeOf } from '../values'
@@ -46,7 +47,9 @@ export function PayrollPage() {
   if (!state.ok) return state.fallback
   const p = state.data
   const can = (a: string) => p.allowed_actions.includes(a)
+  const separate = p.kind === 'separate'
   const adjustments = p.adjustments?.length ?? 0
+  const entries = p.entries?.length ?? 0
   const computing = job !== null && !finished(status.data) && !status.isError
   // What an approver reads first: what is paid out, what it costs, and for how many.
   const totals = (x: Payroll): Facts => {
@@ -64,11 +67,11 @@ export function PayrollPage() {
       docType={payrollDocType}
       doc={p}
       list={{ label: t('hrm.payrolls.title'), to: '/hrm/payrolls' }}
-      subtitle={[p.legal_entity_name, formatMonth(p.period_start.slice(0, 7)), t('hrm.payroll.paid_on', { date: formatDate(p.pay_date) })]}
+      subtitle={[p.legal_entity_name, separate ? t('hrm.payroll.kind.separate') : formatMonth(p.period_start.slice(0, 7)), t('hrm.payroll.paid_on', { date: formatDate(p.pay_date) })]}
       extraActions={(onError) => (
         <>
           {can('compute') && <PayDateButton payroll={p} busy={computing} onQueued={follow} onError={onError} />}
-          {can('compute') && <ComputeButton payroll={p} busy={computing} onQueued={follow} onError={onError} />}
+          {can('compute') && !(separate && entries === 0) && <ComputeButton payroll={p} busy={computing} onQueued={follow} onError={onError} />}
           {can('export') && <ExportButton kind={payrollDocType} params={{ payroll_id: p.id }} label={t('hrm.payroll.export')} />}
         </>
       )}
@@ -87,7 +90,16 @@ export function PayrollPage() {
             </Section>
           ),
         },
-        ...(can('adjust') || adjustments > 0
+        ...(can('adjust') || entries > 0
+          ? [
+              {
+                value: 'entries',
+                label: entries ? `${t('hrm.payroll.entries')} (${entries})` : t('hrm.payroll.entries'),
+                content: <EntriesSection payroll={p} editable={can('adjust') && !computing} onQueued={follow} />,
+              },
+            ]
+          : []),
+        ...(!separate && (can('adjust') || adjustments > 0)
           ? [
               {
                 value: 'adjustments',
@@ -112,25 +124,6 @@ export function PayrollPage() {
   )
 }
 
-// useSavedFirst refuses what reloads the payroll over unsaved edits; the message goes once they
-// are saved or dropped.
-function useSavedFirst(onError: (e: string | null) => void) {
-  const { t } = useTranslation()
-  const unsaved = useUnsaved()
-  const [refused, setRefused] = useState(false)
-  useEffect(() => {
-    if (!refused || unsaved) return
-    setRefused(false)
-    onError(null)
-  }, [refused, unsaved, onError])
-  return () => {
-    if (!unsaved) return true
-    setRefused(true)
-    onError(t('hrm.payroll.save_first'))
-    return false
-  }
-}
-
 function PayDateButton({ payroll, busy, onQueued, onError }: { payroll: Payroll; busy: boolean; onQueued: (job: number) => void; onError: (e: string | null) => void }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -146,7 +139,7 @@ function PayDateButton({ payroll, busy, onQueued, onError }: { payroll: Payroll;
 }
 
 // ComputeButton queues a computation from the current sources, at the version on screen. It reloads
-// the payroll, so adjustments not yet saved must be saved first.
+// the payroll, so edits not yet saved must be saved first.
 function ComputeButton({ payroll, busy, onQueued, onError }: { payroll: Payroll; busy: boolean; onQueued: (job: number) => void; onError: (e: string | null) => void }) {
   const { t } = useTranslation()
   const mutation = useDocumentMutation(payrollDocType, payroll.id, payroll.version)
@@ -201,11 +194,19 @@ function PayrollState({ payroll: p, computing, failed, onQueued }: { payroll: Pa
         </Notice>
       )}
       {!p.computed_at && !failed && (
-        <Notice tone="warning">{t('hrm.payroll.not_computed')}</Notice>
+        <Notice tone="warning">{t(p.kind === 'separate' && p.entries?.length === 0 ? 'hrm.payroll.separate_empty' : 'hrm.payroll.not_computed')}</Notice>
+      )}
+      {(p.leaving ?? []).length > 0 && (
+        <Notice tone="warning" title={t('hrm.payroll.leaving')}>
+          {t('hrm.payroll.leaving_hint')}
+          {p.leaving?.map((x) => (
+            <div key={x.employee_id}>{t('hrm.payroll.leaving_item', { who: `${x.employee_code} · ${x.employee_name}`, date: formatDate(x.last_day) })}</div>
+          ))}
+        </Notice>
       )}
       {p.sources_changed && (
         <Notice tone="warning" announce="alert" title={t('hrm.payroll.sources_changed')}>
-          {t('hrm.payroll.sources_changed_hint')}
+          {t(p.kind === 'separate' ? 'hrm.payroll.separate_sources_hint' : 'hrm.payroll.sources_changed_hint')}
         </Notice>
       )}
       {waiting.length > 0 && (

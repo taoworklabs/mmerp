@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -56,7 +57,7 @@ func TestMyPayslips(t *testing.T) {
 	list, err := f.hrm.MyPayslips(f.e)
 	f.check(err)
 	net := f.payrollDoc(posted).Lines[0].Net
-	if len(list) != 1 || list[0] != (hrm.MyPayslipSummary{PayrollID: posted, EmployeeID: f.emp, Employer: "C", PeriodStart: "2026-04-01", Net: net}) {
+	if len(list) != 1 || list[0] != (hrm.MyPayslipSummary{PayrollID: posted, EmployeeID: f.emp, Employer: "C", Kind: "monthly", PeriodStart: "2026-04-01", PayDate: "2026-04-30", Net: net}) {
 		t.Fatalf("payslips %+v, want %d net %d", list, posted, net)
 	}
 	if n := f.auditCount("hrm.own_payslips_viewed"); n != 1 {
@@ -82,6 +83,8 @@ func TestMyPayslipMatchesPrint(t *testing.T) {
 		Items: []hrm.PayrollAdjustmentInput{{EmployeeID: f.emp, Amount: -500_000, SourcePeriod: "2026-03", Reason: "Trả thừa"}}})
 	f.check(err)
 	f.wantJob(job, "completed")
+	bonus := f.component("Thưởng quý", "")
+	f.enter(id, hrm.PayrollEntryInput{EmployeeID: f.emp, ComponentID: bonus, Amount: 700_000})
 	f.check(f.send(id))
 	got, err := f.hrm.MyPayslip(f.e, id, 0)
 	f.check(err)
@@ -93,7 +96,9 @@ func TestMyPayslipMatchesPrint(t *testing.T) {
 	}
 	f.check(json.Unmarshal(parts[0].Data, &want))
 	want.PayrollID, want.EmployeeID, want.Employer, want.Columns, want.Coverage = id, f.emp, "C", got.Columns, []hrm.LineCoverage{}
-	if !reflect.DeepEqual(got, want) || len(got.Adjustments) != 1 {
+	want.Kind = "monthly" // the print names a separate one only
+	named := func(c hrm.PayColumn) bool { return c.Name != nil && *c.Name == "Thưởng quý" }
+	if !reflect.DeepEqual(got, want) || len(got.Adjustments) != 1 || !slices.ContainsFunc(got.Columns, named) {
 		t.Fatalf("payslip %+v, printed %+v", got, want)
 	}
 }

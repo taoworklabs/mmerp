@@ -267,7 +267,7 @@
   "shared.error.import_columns": "The file needs {{expected}} columns but has {{got}}. Use the template, or a file exported from this screen.",
   "shared.error.import_not_excel": "The file cannot be read. Choose an Excel .xlsx file.",
   "shared.error.import_empty": "The file has no data.",
-  "shared.error.import_too_many_rows": "The file has more than {{max}} rows. Split it and import the parts one after another.",
+  "shared.error.import_too_many_rows": "The file has too many rows; at most {{max}} rows of data.",
   "shared.error.import_file_gone": "The imported file is no longer on the server. Choose it again and import once more.",
   "shared.error.file_too_large": "The file is larger than {{max_mb}} MB. Choose a smaller file, or split it into several.",
   "shared.error.file_type_not_allowed": "Only PDF, JPEG, PNG, DOCX and XLSX files are accepted.",

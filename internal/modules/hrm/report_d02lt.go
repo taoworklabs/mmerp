@@ -76,6 +76,8 @@ func (s *Service) exportD02LT(ctx context.Context, params json.RawMessage) (data
 		pl, inPrev := prev[e.ID]
 		cl, inCur := cur[e.ID]
 		pb, cb := base(pl, inPrev), base(cl, inCur)
+		// Paid something without a contract in the month: not one of its staff.
+		inPrev, inCur = inPrev && len(pl.Input.Segments) > 0, inCur && len(cl.Input.Segments) > 0
 		r := d02Row{person: len(listed)}
 		switch {
 		case cb > 0 && pb == 0:

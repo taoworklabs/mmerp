@@ -10,16 +10,16 @@ WITH RECURSIVE own (id, previous_id, depth) AS (
 SELECT own.id FROM own ORDER BY own.depth;
 
 -- name: MyPostedPayrollLines :many
--- The profiles' lines on posted payrolls, newest period first.
-SELECT p.id, l.employee_id, u.name AS employer, p.period_start, l.data
+-- The profiles' lines on posted payrolls, newest period first, the last paid of each first.
+SELECT p.id, l.employee_id, u.name AS employer, p.kind, p.period_start, p.pay_date, l.data
 FROM hrm.payroll_lines l JOIN hrm.payrolls p ON p.id = l.payroll_id JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id
 WHERE l.employee_id = ANY(@ids::bigint[]) AND d.status = 'posted'
-ORDER BY p.period_start DESC, p.id DESC, l.employee_id DESC;
+ORDER BY p.period_start DESC, p.pay_date DESC, p.id DESC, l.employee_id DESC;
 
 -- name: MyPayrollLine :one
 -- The newest of the profiles on the payroll.
-SELECT p.id, l.employee_id, u.name AS employer, d.number, p.period_start, p.pay_date, l.data, p.policy
+SELECT p.id, l.employee_id, u.name AS employer, d.number, p.kind, p.period_start, p.pay_date, l.data, p.policy
 FROM hrm.payroll_lines l JOIN hrm.payrolls p ON p.id = l.payroll_id JOIN record.documents d ON d.id = p.id
 JOIN iam.org_units u ON u.id = d.legal_entity_id
 WHERE l.employee_id = ANY(@ids::bigint[]) AND p.id = @payroll_id AND d.status = 'posted'

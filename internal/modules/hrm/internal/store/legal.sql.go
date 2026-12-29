@@ -12,9 +12,10 @@ import (
 )
 
 const anyPostedPayroll = `-- name: AnyPostedPayroll :one
-SELECT EXISTS (SELECT 1 FROM hrm.payroll_periods WHERE posted_payroll_id IS NOT NULL)
+SELECT EXISTS (SELECT 1 FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id WHERE d.status = 'posted')
 `
 
+// One being closed counts itself; by then its computing has put a bundle in force, so nobody asks.
 func (q *Queries) AnyPostedPayroll(ctx context.Context) (bool, error) {
 	row := q.db.QueryRow(ctx, anyPostedPayroll)
 	var exists bool
@@ -97,10 +98,10 @@ func (q *Queries) InstallPolicyBundle(ctx context.Context, arg InstallPolicyBund
 }
 
 const lastPayrollMonth = `-- name: LastPayrollMonth :one
-SELECT max(p.period_start)::date FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id WHERE d.legal_entity_id = $1
+SELECT max(p.period_start)::date FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id WHERE d.legal_entity_id = $1 AND p.kind = 'monthly'
 `
 
-// The latest month a legal entity has a payroll of, in whatever state.
+// The latest month a legal entity has a monthly payroll of, in whatever state.
 func (q *Queries) LastPayrollMonth(ctx context.Context, legalEntityID int64) (pgtype.Date, error) {
 	row := q.db.QueryRow(ctx, lastPayrollMonth, legalEntityID)
 	var column_1 pgtype.Date

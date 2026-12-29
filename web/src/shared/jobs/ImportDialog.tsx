@@ -20,12 +20,14 @@ type Props = {
   description: string
   // What the import writes, refreshed once it has: a record, or other queries.
   writes: JobWrites
+  // Takes over, once the dialog closes, the job the import queued to work on what it wrote.
+  onNext?: (job: number) => void
   onClose: () => void
 }
 
 // ImportDialog uploads an Excel file, then follows the import job to its end. The import
 // writes all rows or none; a failed one lists the rows to fix.
-export function ImportDialog({ kind, params = {}, title, description, writes, onClose }: Props) {
+export function ImportDialog({ kind, params = {}, title, description, writes, onNext, onClose }: Props) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [job, setJob] = useState<number | null>(null)
@@ -33,8 +35,12 @@ export function ImportDialog({ kind, params = {}, title, description, writes, on
   const status = useJobStatus(job, writes)
   // Closed while the import still runs: follow it from outside, so its result still shows.
   const close = () => {
-    if (job !== null && !finished(status.data) && !status.isError) void followJob(qc, job, refresh)
+    if (job !== null && !finished(status.data) && !status.isError)
+      void followJob(qc, job, refresh).then((done) => {
+        if (done?.next_job) void followJob(qc, done.next_job, refresh)
+      })
     onClose()
+    if (status.data?.next_job) onNext?.(status.data.next_job)
   }
   const form = useForm<{ file: File | null }>({ mode: 'onTouched', defaultValues: { file: null } })
   const json = JSON.stringify(params)

@@ -99,3 +99,15 @@ func TestPayColumnNames(t *testing.T) {
 		}
 	}
 }
+
+// What was entered stands with the income, whoever has it.
+func TestEntryColumns(t *testing.T) {
+	entry := func(id int64) pay.Amounts {
+		return vn.AmountsV1{}.Amounts().Plus(pay.NewAmounts([]pay.PayItem{{Code: vn.EntryCode(id), Class: pay.EarningItem, Amount: 1}}))
+	}
+	c := payColumns(nil, "vi", vn.AmountsV1{}.Amounts(), entry(7), entry(5))
+	at := slices.IndexFunc(c, func(c PayColumn) bool { return c.Code == vn.Adjustment })
+	if c[at+1].Code != "entry.7" || c[at+2].Code != "entry.5" || c[at+3].Code != vn.Exempt {
+		t.Errorf("columns %+v", c)
+	}
+}

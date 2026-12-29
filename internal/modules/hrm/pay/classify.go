@@ -145,6 +145,8 @@ type asking struct {
 	c       Case
 	by      Recognition // of what asks
 	classes map[string]classified
+	// contributed is AllContributions of the case, nil where they were not computed.
+	contributed *decimal.Decimal
 }
 
 type classified struct {
@@ -223,6 +225,9 @@ func (x *asking) value(w test) (v value, why *Trace, unknown *Unsupported, err e
 		return value{choice: c.value, source: Computed}, &c.why, c.unknown, err
 	case ofAmount:
 		n, ok := x.c.Amounts[w.id]
+		if w.id == AllContributions && x.contributed != nil {
+			n, ok = *x.contributed, true
+		}
 		if !ok {
 			return v, nil, nil, &Unsupported{Code: AmountMissing, Object: w.id}
 		}
@@ -303,6 +308,8 @@ func (b Bundle) checkClassification(c Classification, facts map[string]Fact, p *
 			switch {
 			case w.Class != "":
 				p.add(c.ID, "rule %s asks classification %s: there is one layer of them", r.ID, w.Class)
+			case w.Amount == AllContributions:
+				p.add(c.ID, "rule %s asks the contributions, which only a tax comes after", r.ID)
 			case w.Amount != "" && c.Owner != OfEmployment:
 				p.add(c.ID, "rule %s asks an amount, which is of an employment", r.ID)
 			case asksFact && of != nil && !slices.Contains(of, f.Owner):
@@ -359,7 +366,7 @@ func (b Bundle) checkCondition(object, rule string, w Condition, facts map[strin
 	}
 	switch {
 	case w.Amount != "":
-		if !slices.Contains(b.Tags, w.Amount) {
+		if w.Amount != AllContributions && !slices.Contains(b.Tags, w.Amount) {
 			p.add(object, "undeclared tag %q", w.Amount)
 		}
 		numbers()

@@ -30,7 +30,7 @@ func (f *reportFixture) classed(entity int64, class string) {
 // classing is the bundle that says with each payment how it is taxed: at 20% a non-resident's, at
 // 10% whole what is paid after leaving, for services or under a contract of less than three months.
 func classing(t *testing.T) pay.Bundle {
-	return next(t, func(b *pay.Bundle) {
+	return before(t, func(b *pay.Bundle) {
 		is := func(id, class string, when ...pay.Condition) pay.ClassRule {
 			return pay.ClassRule{ID: id, When: when, Is: class}
 		}
@@ -60,6 +60,7 @@ func quarterParams(entity int64, quarter string) string {
 // statement says otherwise of is asked about, and no return is made before.
 func TestPITClassesToConfirm(t *testing.T) {
 	f := newReportFixture(t)
+	f.hrm.Ship(releasedBundle(t, "2026-12.7")) // which told no class
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-12-31")
 	service, probation, labour := f.kind("Dịch vụ", "service", true), f.kind("Thử việc riêng", "probation", true), f.kind("Hợp đồng", "employment", true)
 	ids := map[string]int64{"E": f.emp}
@@ -299,6 +300,7 @@ func TestPITByClass(t *testing.T) {
 // dependants deducted by the schedule stay with it.
 func TestPITClassOfTwoProfiles(t *testing.T) {
 	f := newReportFixture(t)
+	f.hrm.Ship(releasedBundle(t, "2026-12.7")) // which told no class
 	f.contract(f.emp, sample{salary: 60_000_000}, "2026-01-01", "2026-12-31")
 	f.child(f.emp, "Con E", "2026-01")
 	var again int64
@@ -354,6 +356,7 @@ func TestPITClassOfTwoProfiles(t *testing.T) {
 // Paid in July for June, L had left before the quarter: a person of it, with no labour contract in it.
 func TestPITLeftBeforeTheQuarter(t *testing.T) {
 	f := newReportFixture(t)
+	f.hrm.Ship(releasedBundle(t, "2026-12.7")) // which told no class
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-12-31")
 	l := f.hire("L", f.a, "2026-01-05", 30_000_000)
 	f.terminate(l, "2026-06-20", "mutual_agreement", 0)
@@ -370,6 +373,7 @@ func TestPITLeftBeforeTheQuarter(t *testing.T) {
 // A last day still to come speaks of nothing before it has passed, even on pay dated after it.
 func TestPITClassesHideLeaving(t *testing.T) {
 	f := newReportFixture(t)
+	f.hrm.Ship(releasedBundle(t, "2026-12.7")) // which told no class
 	today, err := f.core.Setting.Today(f.hr)
 	f.check(err)
 	day := func(n int) string { return today.Time.AddDate(0, 0, n).Format("2006-01-02") }
