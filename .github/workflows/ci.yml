@@ -124,12 +124,30 @@ jobs:
           name: playwright-traces
           path: web/test-results/
 
+  # The kit's own checks; the jobs above only see it through the app.
+  ui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/ui
+    steps:
+      - *checkout
+      - *setup-pnpm
+      - *setup-node
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm gen && git diff --exit-code -- src/tokens/tokens.css
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test
+      - run: pnpm build-storybook
+
   check:
-    needs: [gen, lint, test, e2e, image]
+    needs: [gen, lint, test, e2e, image, ui]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ join(needs.*.result, ',') }}" = "success,success,success,success,success"
+      - run: test "${{ join(needs.*.result, ',') }}" = "success,success,success,success,success,success"
 
   image:
     runs-on: ubuntu-latest

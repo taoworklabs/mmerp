@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react'
 import { ClearButton } from '../../internal/ClearButton.tsx'
 import { cx } from '../../internal/cx.ts'
 import { ChevronDownIcon } from '../../internal/icons.tsx'
+import { listName } from '../../internal/listName.ts'
 import { mergeRefs } from '../../internal/mergeRefs.ts'
 import { useControllable } from '../../internal/useControllable.ts'
 import { Field, type FieldProps } from './Field.tsx'
@@ -77,6 +78,7 @@ export function Select({
   const triggerRef = useRef<HTMLButtonElement>(null)
   // Opening moves focus into the list; that is not leaving the field, so it is no blur.
   const [open, setOpen] = useState(false)
+  const labelId = useId()
   // The trigger isn't a Field control, so Base UI never links it to the description/error text itself.
   const descriptionId = useId()
   const errorId = useId()
@@ -90,6 +92,7 @@ export function Select({
       disabled={disabled}
       readOnly={readOnly}
       className={className}
+      labelId={labelId}
       descriptionId={descriptionId}
       errorId={errorId}
     >
@@ -135,7 +138,7 @@ export function Select({
                     {nothingFound}
                   </div>
                 )}
-                <BaseSelect.List className={optionStyles.list}>
+                <BaseSelect.List className={optionStyles.list} {...listName(label, labelId, props)}>
                   {data.map((item) => (
                     <BaseSelect.Item key={item.value} value={item.value} disabled={item.disabled} className={optionStyles.option}>
                       {item.label}

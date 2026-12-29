@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react'
 import { ClearButton } from '../../internal/ClearButton.tsx'
 import { cx } from '../../internal/cx.ts'
 import { ChevronDownIcon } from '../../internal/icons.tsx'
+import { listName } from '../../internal/listName.ts'
 import { mergeRefs } from '../../internal/mergeRefs.ts'
 import { useControllable } from '../../internal/useControllable.ts'
 import { Loader } from '../feedback/Loader.tsx'
@@ -78,6 +79,7 @@ export function Combobox({
     setQuery(selectedLabel)
   }
 
+  const labelId = useId()
   const descriptionId = useId()
   const errorId = useId()
   const describedBy = cx(description !== undefined && descriptionId, error !== undefined && errorId) || undefined
@@ -91,6 +93,7 @@ export function Combobox({
       disabled={disabled}
       readOnly={readOnly}
       className={className}
+      labelId={labelId}
       descriptionId={descriptionId}
       errorId={errorId}
     >
@@ -177,7 +180,7 @@ export function Combobox({
             <BaseCombobox.Popup className={optionStyles.popup}>
               <BaseCombobox.Status className={optionStyles.empty}>{loading ? loadingLabel : null}</BaseCombobox.Status>
               <BaseCombobox.Empty className={optionStyles.empty}>{nothingFound}</BaseCombobox.Empty>
-              <BaseCombobox.List className={optionStyles.list}>
+              <BaseCombobox.List className={optionStyles.list} {...listName(label, labelId, props)}>
                 {(item: SelectItem) => (
                   <BaseCombobox.Item key={item.value} value={item.value} disabled={item.disabled} className={optionStyles.option}>
                     {renderOption ? renderOption(item) : item.label}

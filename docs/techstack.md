@@ -80,7 +80,7 @@ Every choice below must satisfy these three constraints:
 
 Everything goes through `make`; the `Makefile` lists every target. `make lint` covers golangci-lint (and its planted violations in `scripts/lint-fixtures/go`), `go vet -tags perf`, `tsc`, ESLint and dependency-cruiser (no errors on `web/src`; every planted violation on `web/lint-fixtures`), the colour-literal scan ([ui.md](./ui.md#enforcement)), the translation key check, the `queries/*.sql` scan and the migration check (`scripts/check-migrations.mjs`), each of the last two proven by its own fixtures. It also proves on planted tests that `make test-go` tells a run without a passed test from a green one.
 
-CI runs on every PR into `main`, on `main` after a merge, and on demand (`gh workflow run ci.yml --ref <branch>`); a push to a branch without a PR runs nothing. It runs `make gen` and fails if the generated code differs from the committed code. `UI kit` (`ui.yml`) tests `packages/ui` when it changes.
+CI runs on every PR into `main`, on `main` after a merge, and on demand (`gh workflow run ci.yml --ref <branch>`); a push to a branch without a PR runs nothing. It runs `make gen` and fails if the generated code differs from the committed code. Its `ui` job runs the kit's own checks in `packages/ui`.
 
 | Command | Does |
 | --- | --- |
@@ -95,7 +95,7 @@ CI runs on every PR into `main`, on `main` after a merge, and on demand (`gh wor
 | `make dev` | Postgres, the backend on `:8080` and the Vite dev server |
 | `make storybook` | Storybook on `:6006`: the app's components (`web/src/**/*.stories.tsx`) and the kit's primitives, with i18n, the router, a query cache and every API call answered in the browser |
 | `make test-storybook` | The app's stories as browser tests: each renders, passes axe and runs its play function |
-| `make migration name=<module>_<description>` | An empty `migrations/YYYYMMDDHHMMSS_<module>_<description>.sql` named after the current UTC time. Migrations are SQL only, never edited once on `main` and never down-migrated; the schema before 2026-10-23 is one baseline |
+| `make migration name=<module>_<description>` | An empty `migrations/YYYYMMDDHHMMSS_<module>_<description>.sql` named after the current UTC time, or just after the newest migration when that is later. Migrations are SQL only, never edited once on `main` and never down-migrated; the schema before 2026-10-23 is one baseline |
 | `make reset-db` | Drops and recreates the dev database with `root` (password `1234@Abcd`) |
 | `make seed` | The demo company (HRM, then Sales, Purchasing and Accounting) through the API of a running `make dev`, on an empty database; other accounts use `Demo@2026` |
 | `make image`, `make smoke` | The runtime image `mmerp:dev`, and a throwaway compose run of it that waits for `/healthz` |
