@@ -80,7 +80,7 @@ Every choice below must satisfy these three constraints:
 
 Everything goes through `make`; the `Makefile` lists every target. `make lint` covers golangci-lint (and its planted violations in `scripts/lint-fixtures/go`), `go vet -tags perf`, `tsc`, ESLint and dependency-cruiser (no errors on `web/src`; every planted violation on `web/lint-fixtures`), the colour-literal scan ([ui.md](./ui.md#enforcement)), the translation key check, the `queries/*.sql` scan and the migration check (`scripts/check-migrations.mjs`), each of the last two proven by its own fixtures. It also proves on planted tests that `make test-go` tells a run without a passed test from a green one.
 
-CI runs on every PR into `main`, on `main` after a merge, and on demand (`gh workflow run ci.yml --ref <branch>`); a push to a branch without a PR runs nothing. It runs `make gen` and fails if the generated code differs from the committed code. `UI kit` (`ui.yml`) tests `packages/ui` when it changes.
+CI runs on every PR into `main`, on `main` after a merge, and on demand (`gh workflow run ci.yml --ref <branch>`); a push to a branch without a PR runs nothing. It runs `make gen` and fails if the generated code differs from the committed code. Its `ui` job runs the kit's own checks in `packages/ui`.
 
 | Command | Does |
 | --- | --- |

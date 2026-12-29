@@ -22,7 +22,7 @@ This repo follows jarviisha/house-style (https://github.com/jarviisha/house-styl
 - Squash merge only. PR title = commit title: `type(scope): summary`.
 - PR body is plain text: short paragraphs and `-` bullets, no `##` headings, no emoji, no "Generated with" line. It becomes the squash commit body.
 - Branches: `type/short-slug`.
-- Workflows: `ci.yml`, plus `ui.yml` for the UI package. No tags or releases yet, so no CHANGELOG.
+- Workflows: `ci.yml` only. No tags or releases yet, so no CHANGELOG.
 - Everything in English.
 
 History before 2026-10-24 does not follow these rules. Do not copy the style of older commits, PR bodies, branches or releases, and do not rewrite or rename them.
