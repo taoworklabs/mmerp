@@ -157,6 +157,31 @@ func (s *Service) entries(ctx context.Context, id int64) ([]PayrollEntry, error)
 func (s *Service) SavePayrollEntries(ctx context.Context, id int64, in PayrollEntries) (int64, error) {
 	var job int64
 	err := platform.InTx(ctx, func(ctx context.Context) error {
+		if err := s.replaceEntries(ctx, id, in); err != nil {
+			return err
+		}
+		var err error
+		job, err = s.computeEntered(ctx, id)
+		return err
+	})
+	return job, err
+}
+
+// computeEntered queues the computation of a payroll whose entries were just replaced.
+func (s *Service) computeEntered(ctx context.Context, id int64) (int64, error) {
+	p, err := store.GetPayroll.Run(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	d, err := s.d.Record.Get(ctx, record.Ref{Type: payrollType, ID: id})
+	if err != nil {
+		return 0, err
+	}
+	return s.queueCompute(ctx, p, d.Version)
+}
+
+func (s *Service) replaceEntries(ctx context.Context, id int64, in PayrollEntries) error {
+	return platform.InTx(ctx, func(ctx context.Context) error {
 		ref := record.Ref{Type: payrollType, ID: id}
 		if _, err := s.d.Record.Read(ctx, ref); err != nil {
 			return err
@@ -165,8 +190,7 @@ func (s *Service) SavePayrollEntries(ctx context.Context, id int64, in PayrollEn
 		if err != nil {
 			return err
 		}
-		version, err := s.d.Record.Touch(ctx, ref, in.Version)
-		if err != nil {
+		if _, err := s.d.Record.Touch(ctx, ref, in.Version); err != nil {
 			return err
 		}
 		if err := s.require(ctx, PermSalaryView, p.LegalEntityID); err != nil {
@@ -199,15 +223,10 @@ func (s *Service) SavePayrollEntries(ctx context.Context, id int64, in PayrollEn
 		for i, x := range before {
 			old[i] = x.PayrollEntryInput
 		}
-		if err := s.d.Audit.RecordChanges(ctx, "hrm.payroll_entries_changed", audit.Ref(ref), []audit.Change{
+		return s.d.Audit.RecordChanges(ctx, "hrm.payroll_entries_changed", audit.Ref(ref), []audit.Change{
 			{Field: "entries", Old: old, New: in.Items, Sensitive: true},
-		}); err != nil {
-			return err
-		}
-		job, err = s.queueCompute(ctx, p, version)
-		return err
+		})
 	})
-	return job, err
 }
 
 // checkEntries refuses what may not be entered: someone of another legal entity, a component gone

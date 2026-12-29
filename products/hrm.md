@@ -69,12 +69,12 @@ Departments and branches are nodes in the `iam` permission-scope tree, with `kin
 | `hrm.leave_request` | document | Request granted | Leave start date | Deduct from leave balance (cancelling refunds it); payroll period check | `days`, `leave_type` |
 | `hrm.overtime_request` | document | Overtime granted | Overtime date | Payroll period check | `hours`, `day_kind` |
 | `hrm.timesheet` | document | Timesheet closed | `period_end` | Payroll period check | — |
-| `hrm.payroll` | document | Payroll closed | `period_end`; a separate one: `pay_date` | Close the pay period, if monthly; `posting.Record` (cancelling runs `posting.Void` and reopens the period) | — |
+| `hrm.payroll` | document | Payroll closed | `period_end`; a separate one: `pay_date` | Close the pay period, if monthly; `posting.Record` (cancelling runs `posting.Void` and reopens the period) | `kind` |
 | `hrm.transfer` | document | Transfer in force | Effective date | Payroll period check from the date on; write the work history and, once the date has come, the profile (cancelling takes it back) | — |
 | `hrm.termination` | document | Termination in force | Termination date | Payroll period check from the earlier of the new and replaced dates on; set the employee's termination date (cancelling restores the one it replaced) | `reason` |
 
 - Contracts, terminations and employee transfers print with a place for the employee and the company to sign: the place and date are left to fill in by hand, and the seal goes on the company's side. A document first printed before this existed keeps its earlier layout.
-- Every document type uses approval and audit. Employee profiles use audit. Excel import/export through `dataio` currently covers: employee profile export and import (`hrm.employees`: the export's 23 columns are the import template; the employee code is the key, an empty cell keeps the current value, the job title is matched by name, ignoring case, and must already exist, a changed termination date, org unit, job title or manager on an existing employee is a row error (only a termination or a transfer changes them), sensitive columns are exported only on request and need `hrm.employee.sensitive`), timesheet import and export, payroll export, leave balance adjustment import, punch import from a time clock's file (`hrm.punch`).
+- Every document type uses approval and audit. Employee profiles use audit. Excel import/export through `dataio` currently covers: employee profile export and import (`hrm.employees`: the export's 23 columns are the import template; the employee code is the key, an empty cell keeps the current value, the job title is matched by name, ignoring case, and must already exist, a changed termination date, org unit, job title or manager on an existing employee is a row error (only a termination or a transfer changes them), sensitive columns are exported only on request and need `hrm.employee.sensitive`), timesheet import and export, payroll export, [bonuses and other pay](#bonuses-and-other-pay) import and export, leave balance adjustment import, punch import from a time clock's file (`hrm.punch`).
 - Discussion is available on every record type. Attachments are only on contracts, leave and overtime requests, terminations and employee transfers (any viewer of the document; it holds no amount) and employee profiles:
 
   | Type | View attachments | Add attachments |
@@ -97,6 +97,7 @@ Departments and branches are nodes in the `iam` permission-scope tree, with `kin
 | `hrm.overtime_request` | `hours` (number), `day_kind` (list: working day, rest day, public holiday) |
 | `hrm.contract` | `contract_kind` (list) |
 | `hrm.termination` | `reason` (list: the termination reasons) |
+| `hrm.payroll` | `kind` (list: monthly, separate) |
 
 `day_kind` is entered by hand but must be the kind the legal entity's work calendar gives the date (a public holiday wins over a weekly day off), checked on save and again when the request goes into force; otherwise `overtime_day_kind_mismatch` names the right kind. Deriving it from the calendar comes later. Overtime requests record day-shift and night-shift hours separately; `hours` is their sum.
 
@@ -381,6 +382,8 @@ What the company pays beside the contract and the attendance is entered on a dra
 - Once a payroll has a component, whether it is taxable no longer changes (`pay_component_used`): another one is added instead. Its name and ground may change; a computed payroll and its payslips keep the name they were computed with, and need no computing again.
 - A retired component stays on the drafts that have it and goes on no others (`pay_component_inactive`).
 - **Entries** (`PUT /hrm/payrolls/{id}/entries`) replace each other as a whole, like adjustments: `hrm.salary.view` is needed, the change is audited as sensitive, and the payroll is computed again. Each has a positive amount, since taking money back is a [clawback](#back-pay-and-clawback), one per person and component (`payroll_entry_twice`), and an optional note, which no payslip shows.
+- **By Excel** (`hrm.payroll_entries`): one row per person and component (employee code, full name, pay component, amount, note), at most 5,000. The file replaces every entry of the draft, as saving the tab does, and like it is refused when someone changed the payroll since (`version_conflict`). The export has the same layout, to be changed and brought back. The code says who is paid; the name is only there to read. A component is matched by name, ignoring case, and must already be in the catalogue. An amount is a whole number without separators, since `30.000` typed as text could be thirty. A wrong row is named without its amount and nothing is written; a file without rows is refused rather than clearing the payroll. Both ways need `hrm.salary.view`.
+- More than 100 entries are not edited in place, only by Excel.
 - Anyone of the legal entity may get one, also someone who left: their line then has the entry only, since severance and leave left over are paid by the payroll of the period they left in.
 - Someone paid without a contract in the month is not one of its staff for D02-LT.
 - An entry adds to gross income and is never insured. A taxable one is taxed with the rest of the payment, by the class of the pay date.

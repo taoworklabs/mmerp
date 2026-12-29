@@ -6524,6 +6524,13 @@
             "description": "e.g. dataio.import",
             "type": "string"
           },
+          "next_job": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "row_errors": {
             "items": {
               "$ref": "#/components/schemas/RowMessage"
@@ -6563,6 +6570,7 @@
           "created_at",
           "finished_at",
           "rows",
+          "next_job",
           "row_errors",
           "file_id",
           "error_code",

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from './test'
-import { created, createUser, employee, ok, runId, signedInApi } from './api'
+import { created, createUser, employee, ok, runId, signedInApi, toFlow } from './api'
 import { as, signedIn } from './helpers'
 
 // One run: a company with one employee under contract for 30,000,000 and its September timesheet;
@@ -139,4 +139,62 @@ test('a separate payroll: only what is entered, on its own day, not for too few 
   await expect(mine.getByRole('heading', { name: 'Phiếu chi trả 15/10/2026' })).toBeVisible()
   await expect(mine.getByRole('main')).toContainText('29.050.000')
   await expect(mine.getByRole('main')).not.toContainText('Công chuẩn')
+})
+
+test('entries by Excel: taken out, brought back, followed to the computed payroll', async ({ browser }) => {
+  const names = await Promise.all(
+    Array.from({ length: 50 }, async (_, i) => {
+      const name = `Khoản ${i + 1} ${run}`
+      return { name, id: await created(api.post('/api/hrm/pay-components', { data: { name, taxable: true, basis: null, active: true } })) }
+    }),
+  )
+  const people = ((await (await api.get(`/api/hrm/employees?q=${run}`)).json()) as { items: { id: number }[] }).items
+  const entity = ((await (await api.get(`/api/hrm/payrolls/${payroll}`)).json()) as { legal_entity_id: number }).legal_entity_id
+  const id = await created(api.post('/api/hrm/payrolls', { data: { kind: 'separate', legal_entity_id: entity, pay_date: '2026-11-10' } }))
+  const version = async () => ((await (await api.get(`/api/hrm/payrolls/${id}`)).json()) as { version: number }).version
+  const enter = async (items: unknown[]) => expect((await api.put(`/api/hrm/payrolls/${id}/entries`, { data: { version: await version(), items } })).ok()).toBe(true)
+  const computed = () => expect.poll(async () => ((await (await api.get(`/api/hrm/payrolls/${id}`)).json()) as { computed_at: string | null }).computed_at).not.toBeNull()
+  expect(people).toHaveLength(3)
+  // More than are edited in place.
+  await enter(people.flatMap((p) => names.map((c) => ({ employee_id: p.id, component_id: c.id, amount: 100_000, note: '' }))))
+  await computed()
+
+  const hr = await as(browser, pay, `/hrm/payrolls/${id}?tab=entries`)
+  await expect(hr.getByText('Có 150 khoản, quá nhiều để sửa tại chỗ.', { exact: false })).toBeVisible()
+  await expect(hr.getByRole('button', { name: 'Thêm dòng' })).toHaveCount(0)
+  await hr.getByRole('button', { name: 'Tải danh sách Excel' }).click()
+  const download = hr.waitForEvent('download')
+  await hr.getByRole('link', { name: 'Tải file' }).click()
+  const file = `test-results/khoan-${run}.xlsx`
+  await (await download).saveAs(file)
+
+  await enter([{ employee_id: people[0]!.id, component_id: names[0]!.id, amount: 1, note: '' }])
+  await computed()
+  await hr.reload()
+  await expect(hr.getByRole('tab', { name: 'Thưởng, khoản khác (1)' })).toBeVisible()
+  await hr.getByRole('button', { name: 'Nhập từ Excel' }).click()
+  const dialog = hr.getByRole('dialog')
+  await expect(dialog.getByText('File thay toàn bộ 1 khoản đang có', { exact: false })).toBeVisible()
+  await dialog.locator('input[type=file]').setInputFiles(file)
+  await dialog.getByRole('button', { name: 'Nhập', exact: true }).click()
+  await expect(dialog.getByText('Đã nhập 150 dòng.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).last().click()
+  // Goes on to the payroll it computes: 5,000,000 each.
+  await expect(hr.getByRole('tab', { name: 'Thưởng, khoản khác (150)' })).toBeVisible()
+  await expect(hr.getByRole('table', { name: 'Lương từng nhân viên' }).getByRole('row', { name: new RegExp(`^KTE2${run}`) })).toContainText('5.000.000')
+})
+
+test('approval by kind: only the separate payroll waits', async ({ page, browser }) => {
+  await signedIn(page)
+  const boss = await createUser(api, `ktboss_${run}`, [{ role: 'hrm.payroll', unit: null }])
+  const condition = { field: 'kind', op: 'eq', value: 'separate' }
+  await ok(api.put('/api/approval-rules/hrm.payroll', { data: { flow: toFlow([{ condition, approver: { kind: 'user', user_ids: [boss] } }]), max_levels: 1, fallback_product: 'hrm', fallback_role: 'payroll' } }))
+  await page.goto('/hrm/approval-rules/hrm.payroll')
+  await expect(page.getByText('Đợt trả riêng', { exact: false }).first()).toBeVisible()
+  const entity = ((await (await api.get(`/api/hrm/payrolls/${payroll}`)).json()) as { legal_entity_id: number }).legal_entity_id
+  const list = (await (await api.get(`/api/hrm/payrolls?legal_entity_id=${entity}&kind=separate`)).json()) as { items: { id: number; status: string }[] }
+  const hr = await as(browser, pay, `/hrm/payrolls/${list.items.find((p) => p.status === 'draft')!.id}`)
+  await hr.getByRole('button', { name: 'Gửi duyệt' }).click()
+  await expect(hr.getByRole('main').getByText('Chờ duyệt', { exact: true }).first()).toBeVisible()
+  await api.delete('/api/approval-rules/hrm.payroll')
 })

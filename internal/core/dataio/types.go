@@ -20,6 +20,9 @@ type Import struct {
 	// when none is wrong, writes them through the module's services. It runs in one
 	// transaction that is rolled back if any row error is returned.
 	Run func(ctx context.Context, params json.RawMessage, rows [][]string) ([]RowError, error)
+	// Then, when set, queues what the written rows call for, in the same transaction, and returns
+	// its job (0: none), so whoever waits for the import can go on to follow it.
+	Then func(ctx context.Context, params json.RawMessage) (int64, error)
 	// TextColumns (0-based) are text in the template, so Excel keeps a typed 0012 as is.
 	TextColumns []int
 }
@@ -81,6 +84,8 @@ type Job struct {
 	FinishedAt *string `json:"finished_at" format:"date-time"`
 	// Rows written by a completed import.
 	Rows *int `json:"rows"`
+	// The job a completed import queued to work on what it wrote, e.g. compute a payroll.
+	NextJob *int64 `json:"next_job"`
 	// The rows of a failed import (import_rows_invalid), already translated.
 	RowErrors []RowMessage `json:"row_errors" nullable:"false"`
 	// The file of a completed export.

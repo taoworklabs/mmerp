@@ -255,6 +255,7 @@
   "hrm.error.invalid_network": "“{{network}}” is not a valid address or network (e.g. 192.168.1.0/24).",
   "hrm.error.employee_terminated": "You have left the company and can no longer clock in.",
   "hrm.employees.name": "Employee records",
+  "hrm.payroll_entries.name": "Bonuses, other pay",
   "hrm.punch.name": "Punches",
   "hrm.report.d02lt.name": "Social, health and unemployment insurance enrolment and changes",
   "hrm.report.pit_05kk.name": "Quarterly PIT withholding return",

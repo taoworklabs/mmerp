@@ -138,7 +138,17 @@ func (s *Service) runImport(ctx context.Context, j *river.Job[importArgs]) error
 			return errRollback
 		}
 		n := len(data)
-		return platform.CompleteJob(ctx, j, jobOutput{Rows: &n})
+		out := jobOutput{Rows: &n}
+		if imp.Then != nil {
+			next, err := imp.Then(ctx, a.Params)
+			if err != nil {
+				return err
+			}
+			if next != 0 {
+				out.NextJob = &next
+			}
+		}
+		return platform.CompleteJob(ctx, j, out)
 	})
 	if len(rowErrs) > 0 {
 		return s.rowsInvalid(ctx, imp.Product, rowErrs)

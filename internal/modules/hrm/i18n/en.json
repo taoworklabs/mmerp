@@ -241,5 +241,18 @@
   "hrm.import.header.attendance_code": "Attendance code",
   "hrm.import.header.punch_time": "Time",
   "hrm.import.unknown_attendance_code": "No employee has attendance code {code}",
+  "hrm.import.header.component": "Pay component",
+  "hrm.import.header.amount": "Amount",
+  "hrm.import.header.note": "Note",
+  "hrm.import.sheet.payroll_entries": "{number} other pay",
+  "hrm.import.employee_not_in_entity": "No employee with code {code} in the payroll's legal entity",
+  "hrm.import.component_required": "The name of the pay component is missing",
+  "hrm.import.unknown_component": "There is no pay component \"{value}\"; add it to the catalogue first",
+  "hrm.import.component_inactive": "The pay component \"{value}\" is retired",
+  "hrm.import.invalid_amount": "The amount of employee {code} is not valid; enter a whole number above 0, without separators",
+  "hrm.import.entry_twice": "Employee {code} has \"{value}\" on several rows; put them in one",
+  "hrm.payroll.kind": "Payroll kind",
+  "hrm.payroll.kind.monthly": "Monthly payroll",
+  "hrm.payroll.kind.separate": "Separate payroll",
   "hrm.import.invalid_punch_time": "The time \"{value}\" is not valid"
 }

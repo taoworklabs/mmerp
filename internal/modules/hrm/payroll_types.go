@@ -179,3 +179,9 @@ type PayrollFilter struct {
 type PayrollParams struct {
 	PayrollID int64 `json:"payroll_id"`
 }
+
+// EntriesParams names the payroll an import of entries replaces, at the version its reader saw.
+type EntriesParams struct {
+	PayrollParams
+	Version int32 `json:"version"`
+}

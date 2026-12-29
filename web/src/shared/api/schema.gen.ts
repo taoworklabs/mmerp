@@ -5932,6 +5932,8 @@ export interface components {
             id: number;
             /** @description e.g. dataio.import */
             kind: string;
+            /** Format: int64 */
+            next_job: number | null;
             row_errors: components["schemas"]["RowMessage"][];
             /** Format: int64 */
             rows: number | null;

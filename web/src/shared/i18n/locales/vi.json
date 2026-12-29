@@ -267,7 +267,7 @@
   "shared.error.import_columns": "File cần {{expected}} cột nhưng có {{got}} cột. Dùng file mẫu, hoặc file xuất từ chính màn hình này.",
   "shared.error.import_not_excel": "Không đọc được file. Chọn một file Excel .xlsx.",
   "shared.error.import_empty": "File không có dữ liệu.",
-  "shared.error.import_too_many_rows": "File có hơn {{max}} dòng. Chia thành nhiều file rồi nhập lần lượt.",
+  "shared.error.import_too_many_rows": "File có quá nhiều dòng, tối đa {{max}} dòng dữ liệu.",
   "shared.error.import_file_gone": "File đã nhập không còn trên máy chủ. Chọn lại file rồi nhập lần nữa.",
   "shared.error.file_too_large": "File lớn hơn {{max_mb}} MB. Chọn file nhỏ hơn, hoặc chia thành nhiều file.",
   "shared.error.file_type_not_allowed": "Chỉ nhận file PDF, JPEG, PNG, DOCX hoặc XLSX.",
