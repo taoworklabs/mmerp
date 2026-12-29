@@ -312,8 +312,12 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 				exempt[i] = gross[i] - r.Amount.IntPart() // whole đồng, like what it is made of
 			}
 		}
-		items := []pay.PayItem{{Code: Earned, Class: pay.EarningItem, Amount: earned[i]}, {Code: Overtime, Class: pay.EarningItem, Amount: ot[i]},
-			{Code: UnusedLeavePay, Class: pay.EarningItem, Amount: leave[i]}, {Code: Adjustment, Class: pay.EarningItem, Amount: x.Adjustment}}
+		// What the contract, the attendance and leaving come to is on the period's own payroll.
+		var items []pay.PayItem
+		if !policy.Apart() {
+			items = append(items, pay.PayItem{Code: Earned, Class: pay.EarningItem, Amount: earned[i]}, pay.PayItem{Code: Overtime, Class: pay.EarningItem, Amount: ot[i]},
+				pay.PayItem{Code: UnusedLeavePay, Class: pay.EarningItem, Amount: leave[i]}, pay.PayItem{Code: Adjustment, Class: pay.EarningItem, Amount: x.Adjustment})
+		}
 		for _, e := range x.Entries {
 			items = append(items, pay.PayItem{Code: EntryCode(e.Component), Class: pay.EarningItem, Amount: e.Amount})
 		}
@@ -322,7 +326,10 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 		for _, r := range results[i] {
 			items, employer = append(items, withheld(r)...), append(employer, onTop(r)...)
 		}
-		items = append(append(items, employer...), pay.PayItem{Code: SeverancePay, Class: pay.EarningItem, Amount: sev[i]})
+		items = append(items, employer...)
+		if !policy.Apart() {
+			items = append(items, pay.PayItem{Code: SeverancePay, Class: pay.EarningItem, Amount: sev[i]})
+		}
 		out[i].Amounts = pay.NewAmounts(items)
 		if inLieu(x, results[i]) {
 			out[i].Warnings = append(out[i].Warnings, InLieu)

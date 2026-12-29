@@ -47,6 +47,7 @@ export function PayrollPage() {
   if (!state.ok) return state.fallback
   const p = state.data
   const can = (a: string) => p.allowed_actions.includes(a)
+  const separate = p.kind === 'separate'
   const adjustments = p.adjustments?.length ?? 0
   const entries = p.entries?.length ?? 0
   const computing = job !== null && !finished(status.data) && !status.isError
@@ -66,11 +67,11 @@ export function PayrollPage() {
       docType={payrollDocType}
       doc={p}
       list={{ label: t('hrm.payrolls.title'), to: '/hrm/payrolls' }}
-      subtitle={[p.legal_entity_name, formatMonth(p.period_start.slice(0, 7)), t('hrm.payroll.paid_on', { date: formatDate(p.pay_date) })]}
+      subtitle={[p.legal_entity_name, separate ? t('hrm.payroll.kind.separate') : formatMonth(p.period_start.slice(0, 7)), t('hrm.payroll.paid_on', { date: formatDate(p.pay_date) })]}
       extraActions={(onError) => (
         <>
           {can('compute') && <PayDateButton payroll={p} busy={computing} onQueued={follow} onError={onError} />}
-          {can('compute') && <ComputeButton payroll={p} busy={computing} onQueued={follow} onError={onError} />}
+          {can('compute') && !(separate && entries === 0) && <ComputeButton payroll={p} busy={computing} onQueued={follow} onError={onError} />}
           {can('export') && <ExportButton kind={payrollDocType} params={{ payroll_id: p.id }} label={t('hrm.payroll.export')} />}
         </>
       )}
@@ -98,7 +99,7 @@ export function PayrollPage() {
               },
             ]
           : []),
-        ...(can('adjust') || adjustments > 0
+        ...(!separate && (can('adjust') || adjustments > 0)
           ? [
               {
                 value: 'adjustments',
@@ -212,11 +213,19 @@ function PayrollState({ payroll: p, computing, failed, onQueued }: { payroll: Pa
         </Notice>
       )}
       {!p.computed_at && !failed && (
-        <Notice tone="warning">{t('hrm.payroll.not_computed')}</Notice>
+        <Notice tone="warning">{t(p.kind === 'separate' && p.entries?.length === 0 ? 'hrm.payroll.separate_empty' : 'hrm.payroll.not_computed')}</Notice>
+      )}
+      {(p.leaving ?? []).length > 0 && (
+        <Notice tone="warning" title={t('hrm.payroll.leaving')}>
+          {t('hrm.payroll.leaving_hint')}
+          {p.leaving?.map((x) => (
+            <div key={x.employee_id}>{t('hrm.payroll.leaving_item', { who: `${x.employee_code} · ${x.employee_name}`, date: formatDate(x.last_day) })}</div>
+          ))}
+        </Notice>
       )}
       {p.sources_changed && (
         <Notice tone="warning" announce="alert" title={t('hrm.payroll.sources_changed')}>
-          {t('hrm.payroll.sources_changed_hint')}
+          {t(p.kind === 'separate' ? 'hrm.payroll.separate_sources_hint' : 'hrm.payroll.sources_changed_hint')}
         </Notice>
       )}
       {waiting.length > 0 && (

@@ -56,6 +56,19 @@ function moneyColumns<T extends Amounts>(money: Money[]): Column<T>[] {
   }))
 }
 
+const attendance = (t: TFunction): Column<PayrollLine>[] => [
+  { key: 'days', header: t('hrm.payroll.paid_days'), role: 'meta', kind: 'number', band: t('hrm.payroll.band.attendance'), render: (l) => (l.paid_days ? `${formatDecimal(l.paid_days)}/${l.standard_days}` : '') },
+  {
+    key: 'hours',
+    header: t('hrm.payroll.overtime_hours'),
+    role: 'hidden',
+    kind: 'number',
+    band: t('hrm.payroll.band.attendance'),
+    // A total row has none.
+    render: (l) => l.overtime_hours && figure.render({ value: l.overtime_hours }, 'cell'),
+  },
+]
+
 // PayrollTable shows each employee's pay grouped by department, with each department's total
 // and the grand total; without the amounts of persons, only the department totals. With
 // onPrint, each employee's row offers to print their payslip.
@@ -116,16 +129,8 @@ export function PayrollTable({ payroll, onPrint }: { payroll: Payroll; onPrint?:
           l.employee_name
         ),
     },
-    { key: 'days', header: t('hrm.payroll.paid_days'), role: 'meta', kind: 'number', band: t('hrm.payroll.band.attendance'), render: (l) => (l.paid_days ? `${formatDecimal(l.paid_days)}/${l.standard_days}` : '') },
-    {
-      key: 'hours',
-      header: t('hrm.payroll.overtime_hours'),
-      role: 'hidden',
-      kind: 'number',
-      band: t('hrm.payroll.band.attendance'),
-      // A total row has none.
-      render: (l) => l.overtime_hours && figure.render({ value: l.overtime_hours }, 'cell'),
-    },
+    // A separate payroll knows no attendance.
+    ...(payroll.kind === 'separate' ? [] : attendance(t)),
     ...moneyColumns<PayrollLine>(moneyOf(t, shown(payroll.columns, grand), false)),
     // Why a contribution is zero or only a trial; only where someone has one.
     ...(lines.some((l) => l.coverage.length > 0)

@@ -204,7 +204,7 @@ func (s *Service) SavePayrollEntries(ctx context.Context, id int64, in PayrollEn
 		}); err != nil {
 			return err
 		}
-		job, err = platform.Enqueue(ctx, payrollComputeArgs{ID: id, Version: version})
+		job, err = s.queueCompute(ctx, p, version)
 		return err
 	})
 	return job, err

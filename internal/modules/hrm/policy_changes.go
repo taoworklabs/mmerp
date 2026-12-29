@@ -676,6 +676,7 @@ func effect(p *pay.Policy) (string, error) {
 	for i := range r.Elements {
 		r.Elements[i] = rulesOnly(r.Elements[i])
 		r.Elements[i].From, r.Elements[i].Recognition = "", ""
+		r.Elements[i].Due = "" // those not due are not in it
 	}
 	r.Classifications, r.Facts = slices.Clone(r.Classifications), slices.Clone(r.Facts)
 	for i := range r.Classifications {
@@ -688,17 +689,27 @@ func effect(p *pay.Policy) (string, error) {
 	return pay.Digest(r)
 }
 
-// asked is what a bundle asks about a legal entity in a period, whatever it cites. It decides
-// whether a payroll may be sent, so a bundle that asks otherwise moves the payroll too.
-func asked(b pay.Bundle, at pay.Period) []pay.Question {
+// asked is what the rules ask about a legal entity in a period, whatever they cite. It decides
+// whether a payroll may be sent, so a bundle that asks otherwise moves the payroll too. A separate
+// payroll is asked only what the elements it owes turn on.
+func (r policyRules) asked(at pay.Period, region string) ([]pay.Question, error) {
+	questions := r.bundle.Questions
+	if at.Apart {
+		p, err := r.resolve(at, region)
+		if err != nil {
+			_, err := problemOf(err)
+			return nil, err
+		}
+		questions = p.Questions()
+	}
 	var out []pay.Question
-	for _, q := range b.Questions {
+	for _, q := range questions {
 		if q.From <= at.End {
 			q.Basis = ""
 			out = append(out, q)
 		}
 	}
-	return out
+	return out, nil
 }
 
 // waitingUpdates are the statutory changes no one has decided or deferred that would change
@@ -706,7 +717,7 @@ func asked(b pay.Bundle, at pay.Period) []pay.Question {
 // counts too.
 func (s *Service) waitingUpdates(ctx context.Context, p store.GetPayrollRow) ([]WaitingUpdate, error) {
 	out := []WaitingUpdate{}
-	b, err := s.readBasis(ctx, p.LegalEntityID, p.ID, p.PeriodStart.Time, p.PeriodEnd.Time, p.PayDate.Time)
+	b, err := s.readBasis(ctx, p)
 	if err != nil {
 		return nil, err
 	}
@@ -759,9 +770,24 @@ func (s *Service) waitingUpdates(ctx context.Context, p store.GetPayrollRow) ([]
 	if deferred(d.Until) {
 		return out, nil
 	}
-	moved, err := moves(b.rules.over(*b.rules.update, b.rules.updateDigest))
-	if moved || !reflect.DeepEqual(asked(b.rules.bundle, b.period()), asked(*b.rules.update, b.period())) {
+	next, err := b.rules.over(*b.rules.update, b.rules.updateDigest)
+	moved, err := moves(next, err)
+	if err != nil {
+		return nil, err
+	}
+	if !moved {
+		had, err := b.rules.asked(b.period(), b.region)
+		if err != nil {
+			return nil, err
+		}
+		has, err := next.asked(b.period(), b.region)
+		if err != nil {
+			return nil, err
+		}
+		moved = !reflect.DeepEqual(had, has)
+	}
+	if moved {
 		out = append(out, WaitingUpdate{Revision: &b.rules.update.Revision})
 	}
-	return out, err
+	return out, nil
 }

@@ -75,6 +75,12 @@ func (p *payment) on(by pay.Recognition) string {
 	return *platform.DatePtr(p.PeriodEnd)
 }
 
+// owes tells whether an element had anything to count in it: a separate payroll leaves out what is
+// owed once for the period.
+func (p *payment) owes(element string) bool {
+	return p.Kind != payrollSeparate || slices.ContainsFunc(p.rules.Elements, func(e pay.Element) bool { return e.ID == element })
+}
+
 func (p *payment) closed() bool { return p.Status == string(record.Posted) }
 
 // line opens the line of a profile; false without one.
@@ -281,7 +287,7 @@ func (l *ledger) entry(ctx context.Context, employee int64) (entry, error) {
 			}
 		}
 		for _, o := range l.open {
-			if day := p.on(o.By); there && o.From <= day && day <= o.To && !p.rules.Adds(o.Element, o.Pool) {
+			if day := p.on(o.By); there && o.From <= day && day <= o.To && p.owes(o.Element) && !p.rules.Adds(o.Element, o.Pool) {
 				key := windowKey(o.Element, o.Pool)
 				out.unadded[key] = append(out.unadded[key], p.Number)
 			}
@@ -428,6 +434,9 @@ func (l *ledger) paidBefore(ctx context.Context, who int64) (map[string]string, 
 			}
 			for _, profile := range l.profiles[who] {
 				if p.sealed[profile] == nil {
+					continue
+				}
+				if !p.owes(f.Earlier.Element) {
 					continue
 				}
 				if !p.rules.Adds(f.Earlier.Element, f.Earlier.Pool) {
@@ -670,16 +679,24 @@ func explain(err error, entries []entry) error {
 	if says == nil {
 		return err
 	}
-	e, numbers := entries[c.Case], []string{}
-	for i, k := range e.before.Prior {
-		// From is the first payment in the way: those after it are too.
-		if k.Element == c.Element && (u.Code != pay.AccumulationOrder || k.On >= u.From) {
-			numbers = append(numbers, e.from[i].Number)
+	at := entries[c.Case : c.Case+1]
+	if u.Code == pay.AccumulationOrder {
+		at = entries // the first person refused is not always the one paid last
+	}
+	numbers, last := []string{}, ""
+	for _, e := range at {
+		for i, k := range e.before.Prior {
+			// From is the first payment in the way: those after it are too.
+			if k.Element == c.Element && (u.Code != pay.AccumulationOrder || k.On >= u.From) {
+				numbers, last = append(numbers, e.from[i].Number), max(last, k.On)
+			}
 		}
 	}
-	return ofPayrolls(says, numbers)
+	out := ofPayrolls(says, numbers)
+	out.Params["date"] = last // the first day this one may be paid on, after those in the way
+	return out
 }
 
-func ofPayrolls(e *platform.Error, numbers []string) error {
+func ofPayrolls(e *platform.Error, numbers []string) *platform.Error {
 	return &platform.Error{Status: e.Status, Code: e.Code, Params: map[string]any{"payrolls": strings.Join(slices.Compact(slices.Sorted(slices.Values(numbers))), ", ")}}
 }

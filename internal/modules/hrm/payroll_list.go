@@ -23,6 +23,7 @@ func payrollQuery(sc data.Scope, f PayrollFilter, start pgtype.Date) data.Query 
 		Scope: sc, Paging: f.Paging,
 		Where: data.And(
 			data.When(f.Status != "", data.Eq("status", f.Status)),
+			data.When(f.Kind != "", data.Eq("kind", f.Kind)),
 			data.When(f.LegalEntityID != 0, data.Eq("legal_entity_id", f.LegalEntityID)),
 			data.When(start.Valid, data.Eq("period_start", start)),
 		),

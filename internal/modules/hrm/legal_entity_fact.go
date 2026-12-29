@@ -36,15 +36,16 @@ var (
 // and that no answer settles: not answered, or answered with what the policy has no value for.
 func (s *Service) openQuestions(ctx context.Context, p store.GetPayrollRow) ([]OpenQuestion, error) {
 	out := []OpenQuestion{}
-	r, err := s.readPolicy(ctx)
+	r, region, err := s.rulesOf(ctx, p.LegalEntityID)
 	if err != nil {
 		return nil, err
 	}
-	at := pay.Period{Start: *platform.DatePtr(p.PeriodStart), End: *platform.DatePtr(p.PeriodEnd), PayDate: *platform.DatePtr(p.PayDate)}
-	for _, q := range r.bundle.Questions {
-		if at.End < q.From {
-			continue
-		}
+	at := periodOf(p.Kind, p.PeriodStart, p.PeriodEnd, p.PayDate)
+	questions, err := r.asked(at, region)
+	if err != nil {
+		return nil, err
+	}
+	for _, q := range questions {
 		open := OpenQuestion{Key: vn.LegalKey(q.ID, ""), Status: "unconfirmed"}
 		a, o, err := answerOn(ctx, p.LegalEntityID, q, at.Start)
 		if err != nil {

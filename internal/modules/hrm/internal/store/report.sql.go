@@ -272,7 +272,7 @@ func (q *Queries) PITPeople(ctx context.Context, arg PITPeopleParams) ([]PITPeop
 }
 
 const payDates = `-- name: PayDates :many
-SELECT p.id, d.number, p.period_start, p.pay_date, (d.status = 'posted')::bool AS posted,
+SELECT p.id, d.number, p.kind, p.period_start, p.pay_date, (d.status = 'posted')::bool AS posted,
   coalesce(pp.posted_payroll_id = p.id, false)::bool AS locks
 FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
   LEFT JOIN hrm.payroll_periods pp ON pp.legal_entity_id = d.legal_entity_id AND pp.period_start = p.period_start
@@ -283,6 +283,7 @@ ORDER BY p.period_start, p.id
 type PayDatesRow struct {
 	ID          int64
 	Number      string
+	Kind        string
 	PeriodStart pgtype.Date
 	PayDate     pgtype.Date
 	Posted      bool
@@ -303,6 +304,7 @@ func (q *Queries) PayDates(ctx context.Context, legalEntityID int64) ([]PayDates
 		if err := rows.Scan(
 			&i.ID,
 			&i.Number,
+			&i.Kind,
 			&i.PeriodStart,
 			&i.PayDate,
 			&i.Posted,

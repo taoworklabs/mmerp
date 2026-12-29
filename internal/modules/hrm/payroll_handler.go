@@ -22,7 +22,7 @@ type payrollJobOutput struct{ Body PayrollJob }
 
 type jobOutput struct {
 	Body struct {
-		JobID int64 `json:"job_id"`
+		JobID int64 `json:"job_id" doc:"0 when a separate payroll has nothing entered to compute"`
 	}
 }
 
@@ -83,7 +83,7 @@ func registerPayrollHandlers(api huma.API, s *Service) {
 			return out, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "create-payroll", Method: http.MethodPost, Path: "/hrm/payrolls", DefaultStatus: http.StatusCreated,
-		Description: "Creates a draft and queues its computation; follow job_id. Errors: invalid_pay_date, payroll_timesheets_missing, legal_param_missing, policy_changes_within_period."},
+		Description: "Creates a draft and queues its computation; follow job_id. A separate payroll is computed once something is entered on it. Errors: invalid_pay_date, payroll_timesheets_missing, legal_param_missing, policy_changes_within_period, separate_payroll_unsupported when the rules in force on the pay date do not add payments up."},
 		func(ctx context.Context, in *newPayrollInput) (*payrollJobOutput, error) {
 			p, err := s.CreatePayroll(ctx, in.Body)
 			return &payrollJobOutput{Body: p}, err

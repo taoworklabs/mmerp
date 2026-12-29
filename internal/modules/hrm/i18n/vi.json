@@ -118,6 +118,8 @@
   "hrm.print.payslip.title": "PHIẾU LƯƠNG",
   "hrm.print.payslip.period": "Kỳ lương tháng {month}",
   "hrm.print.payslip.payroll": "Bảng lương số {number}",
+  "hrm.print.payslip.title_separate": "PHIẾU CHI TRẢ",
+  "hrm.print.payslip.payroll_separate": "Đợt trả riêng số {number}",
   "hrm.print.payslip.employer": "Đơn vị",
   "hrm.print.payslip.employee_name": "Họ và tên",
   "hrm.print.payslip.employee_code": "Mã nhân viên",

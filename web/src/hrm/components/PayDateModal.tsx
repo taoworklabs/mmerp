@@ -24,8 +24,8 @@ export function PayDateModal({ payroll, onQueued, onClose }: { payroll: Payroll;
   return (
     <>
       <FormModal open title={t('hrm.payroll.change_pay_date')} onOpenChange={onClose}>
-        <Form form={form} onSubmit={save} errorFields={{ invalid_pay_date: 'pay_date' }}>
-          <DateField name="pay_date" label={t('hrm.payroll.pay_date')} description={t('hrm.payroll.pay_date_hint')} required />
+        <Form form={form} onSubmit={save} errorFields={{ invalid_pay_date: 'pay_date', separate_payroll_unsupported: 'pay_date' }}>
+          <DateField name="pay_date" label={t('hrm.payroll.pay_date')} description={t(payroll.kind === 'separate' ? 'hrm.payroll.separate_pay_date_hint' : 'hrm.payroll.pay_date_hint')} required />
           <FormActions submitLabel={t('hrm.payroll.save_compute')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
         </Form>
       </FormModal>
