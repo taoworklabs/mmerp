@@ -47,6 +47,7 @@ func (f *fillFixture) fill(id int64) map[int64]map[string]string {
 }
 
 func TestFillTimesheet(t *testing.T) {
+	t.Parallel()
 	f := newFillFixture(t)
 	f.punchFor(f.emp, "2026-03-02 08:00", "2026-03-02 17:00", "2026-03-03 08:30", "2026-03-03 17:00")
 	// O was in A with a hand-entered day, then moved to B: the line stays.
@@ -82,6 +83,7 @@ func contains(xs []string, x string) bool {
 }
 
 func TestFillRefusesStaleAndPosted(t *testing.T) {
+	t.Parallel()
 	f := newFillFixture(t)
 	ts := f.sheet(f.a, "2026-03")
 	v := f.timesheet(ts).Version
@@ -101,6 +103,7 @@ func TestFillRefusesStaleAndPosted(t *testing.T) {
 }
 
 func TestFillNightShiftAcrossMonthEnd(t *testing.T) {
+	t.Parallel()
 	f := newFillFixture(t)
 	night := must(t)(f.hrm.SaveShiftType(f.hr, 0, hrm.ShiftTypeInput{Name: "Ca đêm", StartTime: "22:00", EndTime: "06:00", Active: true}))
 	f.check(f.hrm.SetDefaultShift(f.hr, []int64{f.emp}, &night))
@@ -116,6 +119,7 @@ func TestFillNightShiftAcrossMonthEnd(t *testing.T) {
 }
 
 func TestFillSkipsOutsideEmployment(t *testing.T) {
+	t.Parallel()
 	f := newFillFixture(t)
 	in := employee("T1", f.a)
 	in.TerminationDate = str("2026-03-10")
@@ -129,6 +133,7 @@ func TestFillSkipsOutsideEmployment(t *testing.T) {
 }
 
 func TestFillNoShiftDay(t *testing.T) {
+	t.Parallel()
 	f := newFillFixture(t)
 	f.check(f.hrm.SetShiftDays(f.hr, []hrm.ShiftDay{{EmployeeID: f.emp, Date: "2026-03-04"}}))
 	f.punchFor(f.emp, "2026-03-04 08:00", "2026-03-04 17:00")
@@ -138,6 +143,7 @@ func TestFillNoShiftDay(t *testing.T) {
 }
 
 func TestFillSkipsDaysOff(t *testing.T) {
+	t.Parallel()
 	f := newFillFixture(t)
 	f.punchFor(f.emp, "2026-03-07 08:00", "2026-03-07 17:00")
 	if got := f.fill(f.sheet(f.a, "2026-03")); len(got[f.emp]) != 0 {
@@ -146,6 +152,7 @@ func TestFillSkipsDaysOff(t *testing.T) {
 }
 
 func TestFillSkipsLinesElsewhere(t *testing.T) {
+	t.Parallel()
 	f := newFillFixture(t)
 	mover := must(t)(f.hrm.CreateEmployee(f.hr, employee("M2", f.b)))
 	f.check(f.hrm.SetDefaultShift(f.hr, []int64{mover}, &f.shift))

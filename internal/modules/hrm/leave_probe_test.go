@@ -46,6 +46,7 @@ func (f *leaveFixture) steps(id int64) string {
 
 // NP-10: a type that neither deducts the balance nor is company-paid.
 func TestProbeNP10UnpaidBalance(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("12")
@@ -66,6 +67,7 @@ func TestProbeNP10UnpaidBalance(t *testing.T) {
 
 // NP-12: the employee has no direct manager, or the manager has no account.
 func TestProbeNP12NoManager(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 
@@ -93,6 +95,7 @@ func TestProbeNP12NoManager(t *testing.T) {
 
 // NP-15: HR files a request for an employee who has no account.
 func TestProbeNP15HRForEmployeeWithoutAccount(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 

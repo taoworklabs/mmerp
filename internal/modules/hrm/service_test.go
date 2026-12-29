@@ -141,6 +141,7 @@ func employee(code string, unit int64) hrm.NewEmployee {
 // An edit made on an older version of the employee is refused and changes nothing, whether it
 // comes from the profile or the attendance card; each saved edit moves the version on.
 func TestEmployeeVersionConflict(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@A")
 	id := must(t)(f.hrm.CreateEmployee(hr, employee("V1", f.a)))
@@ -180,6 +181,7 @@ func TestEmployeeVersionConflict(t *testing.T) {
 // A patch changes only the fields it names: a value sets one, null clears it, a left-out one
 // keeps what is stored, even when another edit saved it after the patch was opened.
 func TestPatchEmployee(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@A", "hr@B")
 	sens := f.ctxFor("sens", "hr@A", "sensitive_viewer@A")
@@ -236,6 +238,7 @@ func TestPatchEmployee(t *testing.T) {
 // An employee saved without a code gets the next one of the series, past typed codes;
 // the code then never changes.
 func TestIssuedEmployeeCodes(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@A")
 	code := func(id int64) string {
@@ -268,6 +271,7 @@ func TestIssuedEmployeeCodes(t *testing.T) {
 }
 
 func TestScopeLimitsEmployees(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hrA := f.ctxFor("hr_a", "hr@A")
 	viewer := f.ctxFor("viewer_all", "viewer@*")
@@ -317,6 +321,7 @@ func TestScopeLimitsEmployees(t *testing.T) {
 }
 
 func TestListFiltersSortAndPages(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	for _, c := range []struct {
@@ -368,6 +373,7 @@ func TestListFiltersSortAndPages(t *testing.T) {
 }
 
 func TestSensitiveFields(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hrA := f.ctxFor("hr_a", "hr@A")
 	sens := f.ctxFor("sens_a", "hr@A", "sensitive_viewer@A")
@@ -440,6 +446,7 @@ func TestSensitiveFields(t *testing.T) {
 }
 
 func TestMoveCannotGrantSensitiveAccess(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	mover := f.ctxFor("mover", "hr@A", "hr@B", "sensitive_viewer@B")
 	id := must(t)(f.hrm.CreateEmployee(mover, employee("A1", f.a)))
@@ -454,6 +461,7 @@ func TestMoveCannotGrantSensitiveAccess(t *testing.T) {
 }
 
 func TestManagerAndAccountLinks(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	f.ctxFor("an")
@@ -513,6 +521,7 @@ func TestManagerAndAccountLinks(t *testing.T) {
 }
 
 func TestDependents(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@A")
 	sens := f.ctxFor("sens", "hr@A", "sensitive_viewer@A")
@@ -547,6 +556,7 @@ func TestDependents(t *testing.T) {
 }
 
 func TestEmployeeActions(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	for _, c := range []struct {
 		ctx  context.Context
@@ -568,6 +578,7 @@ func TestEmployeeActions(t *testing.T) {
 }
 
 func TestRevealFailsWhenItsAuditFails(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	sens := f.ctxFor("sens", "hr@A", "sensitive_viewer@A")
 	in := employee("A1", f.a)
@@ -591,6 +602,7 @@ func TestRevealFailsWhenItsAuditFails(t *testing.T) {
 // The two touch four different rows, so only the manager tree lock makes the second wait
 // for the first to commit and see the cycle.
 func TestManagerCycleFormedAtOnce(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	managed := func(code string, manager *int64) hrm.NewEmployee {

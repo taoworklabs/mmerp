@@ -24,6 +24,7 @@ func (f *payrollFixture) paidDays(id int64) (string, int64) {
 // Work entered on a day off counts for nothing in the payroll, so the timesheet warns about
 // each such cell: a Sunday, and a holiday (paid anyway, the work earns nothing more).
 func TestTimesheetWarnsOfWorkOnDaysOff(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	days := slices.DeleteFunc(workdays("2026-04-01", "2026-04-30", "2026-04-27", "2026-04-30"), func(d string) bool { return d == "2026-04-06" })
@@ -42,6 +43,7 @@ func TestTimesheetWarnsOfWorkOnDaysOff(t *testing.T) {
 // Work and approved leave on one day: the balance loses the day and the payroll pays nothing
 // more, so both the timesheet cell and the payroll line warn.
 func TestWorkOnALeaveDayWarns(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	f.grant("12")
 	id := must(t)(f.hrm.CreateLeave(f.e, hrm.NewLeave{LeaveFields: f.fields("2026-04-06", "2026-04-06", "1")}))
@@ -60,6 +62,7 @@ func TestWorkOnALeaveDayWarns(t *testing.T) {
 // TC-03: a cancelled overtime request is no longer a source; asserted, since only posted
 // documents count as sources under the existing rules.
 func TestCancelledOvertimeLeavesThePayroll(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	id := f.overtime("2026-04-06")
 	f.post(record.Ref{Type: "hrm.overtime_request", ID: id}, 1)
@@ -74,6 +77,7 @@ func TestCancelledOvertimeLeavesThePayroll(t *testing.T) {
 
 // CC-06: saving a draft timesheet replaces every line, so a shorter file drops the rest.
 func TestTimesheetSaveReplacesEveryLine(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	id := must(t)(f.hrm.CreateTimesheet(f.hr, hrm.NewTimesheet{OrgUnitID: f.a, Month: "2026-03"}))
 	line := func(date string) hrm.TimesheetLine {

@@ -118,6 +118,7 @@ func (f *payrollFixture) hired(code, date string, unit int64, previous *int64) i
 
 // The April payroll is paid on 5 May: what goes by the pay date sees each contract as it is then.
 func TestContractOnPayDate(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.hrm.Ship(taxedByPayDay(t))
 	probation, service, open := f.kind("Thử việc", "probation", true), f.kind("Dịch vụ", "service", true), f.kind("Không thời hạn", "employment", false)
@@ -240,6 +241,7 @@ func TestContractOnPayDate(t *testing.T) {
 // Someone whose last contract ended before the period is paid an adjustment: it is still pay after
 // leaving, and one never under a contract here is told apart from nobody.
 func TestLongGoneOnPayDate(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	f.hrm.Ship(taxedByPayDay(t))
 	gone := f.hired("GONE", "2026-01-05", f.a, nil)
@@ -269,6 +271,7 @@ func TestLongGoneOnPayDate(t *testing.T) {
 // Hired again by the pay date, someone's statements are those of the profile whose contract counts,
 // also under rules that ask nothing of the contract.
 func TestStatementsOfWhoIsBack(t *testing.T) {
+	t.Parallel()
 	for _, contract := range []bool{true, false} {
 		t.Run(fmt.Sprint(contract), func(t *testing.T) {
 			f := payrollAprilFixture(t)
@@ -308,6 +311,7 @@ func TestStatementsOfWhoIsBack(t *testing.T) {
 
 // A contract nobody said the nature of keeps what the pay date turns on open too.
 func TestUndeclaredContractOnPayDate(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	f.hrm.Ship(taxedByPayDay(t))
 	f.exec(`UPDATE hrm.contract_types SET category = NULL WHERE id = $1`, f.fixed)
@@ -332,6 +336,7 @@ func TestUndeclaredContractOnPayDate(t *testing.T) {
 // A computed payroll knows when something of the pay date moved, though the period did not; and not
 // under rules that ask nothing of it.
 func TestPayDateMovesPayroll(t *testing.T) {
+	t.Parallel()
 	for _, asks := range []bool{true, false} {
 		t.Run(fmt.Sprint(asks), func(t *testing.T) {
 			f := payrollAprilFixture(t)
@@ -372,6 +377,7 @@ func TestPayDateMovesPayroll(t *testing.T) {
 
 // A commitment made for a year is read on the pay date: December paid in January needs the next one.
 func TestCommitmentEndsWithItsYear(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.hrm.Ship(taxedByPayDay(t))
 	f.under(f.emp, f.fixed, "2026-01-05", "2026-12-20")
@@ -407,6 +413,7 @@ func TestCommitmentEndsWithItsYear(t *testing.T) {
 // Whoever decides on rules that ask the pay date sees what they do to a payroll closed before there
 // were any, with contracts as they were on its own pay date and statements as of each month's.
 func TestPayDatePreview(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	other := f.hired("O", "2026-01-05", f.b, nil)

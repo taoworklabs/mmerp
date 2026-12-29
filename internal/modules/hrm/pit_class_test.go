@@ -59,6 +59,7 @@ func quarterParams(entity int64, quarter string) string {
 // The rules of today tax everyone by the schedule, which proves nothing: whoever a contract or a
 // statement says otherwise of is asked about, and no return is made before.
 func TestPITClassesToConfirm(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7")) // which told no class
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-12-31")
@@ -212,6 +213,7 @@ func cellOf(t *testing.T, got map[string]string, code string) int64 {
 // Payrolls computed under classes need no word from anyone, and each payment is reported under its
 // own: S had a contract of two months, at 10%, then by the schedule.
 func TestPITByClass(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(classing(t))
 	f.contract(f.emp, sample{salary: 40_000_000}, "2026-01-01", "2026-12-31")
@@ -299,6 +301,7 @@ func TestPITByClass(t *testing.T) {
 // Who left and came back within the quarter is one person, whatever they are paid under now: the
 // dependants deducted by the schedule stay with it.
 func TestPITClassOfTwoProfiles(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7")) // which told no class
 	f.contract(f.emp, sample{salary: 60_000_000}, "2026-01-01", "2026-12-31")
@@ -355,6 +358,7 @@ func TestPITClassOfTwoProfiles(t *testing.T) {
 
 // Paid in July for June, L had left before the quarter: a person of it, with no labour contract in it.
 func TestPITLeftBeforeTheQuarter(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7")) // which told no class
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-12-31")
@@ -372,6 +376,7 @@ func TestPITLeftBeforeTheQuarter(t *testing.T) {
 
 // A last day still to come speaks of nothing before it has passed, even on pay dated after it.
 func TestPITClassesHideLeaving(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7")) // which told no class
 	today, err := f.core.Setting.Today(f.hr)

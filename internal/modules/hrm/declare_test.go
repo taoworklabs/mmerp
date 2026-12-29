@@ -25,6 +25,7 @@ func checkCan(t *testing.T, f *fixture, code string, id int64, cases map[string]
 // A contract's signed scan and its print show the salary: both need hrm.salary.view on top
 // of the contract's own permission. Attaching is allowed once posted too.
 func TestContractFiles(t *testing.T) {
+	t.Parallel()
 	f := newContractFixture(t)
 	id := must(t)(f.original("2026-01-01", "", 10_000_000))
 	cases := map[string]canCase{
@@ -48,6 +49,7 @@ func TestContractFiles(t *testing.T) {
 
 // Papers on a profile (an ID card) show what the sensitive fields hold.
 func TestEmployeeFiles(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	sens := f.ctxFor("sens", "hr@*", "sensitive_viewer@*")
 	viewer := f.ctxFor("viewer", "viewer@*", "sensitive_viewer@*")
@@ -70,6 +72,7 @@ func TestEmployeeFiles(t *testing.T) {
 
 // A payroll has no attachments; its payslips need hrm.salary.view.
 func TestPayrollFiles(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	viewer := f.ctxFor("pviewer", "payroll_viewer@*")
 	id := f.payroll("2026-04")

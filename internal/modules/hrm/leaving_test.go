@@ -15,6 +15,7 @@ import (
 // Seeing an employee is not knowing they are about to leave: every read of the last day still to
 // come needs hrm.termination.view at their unit. One already past is what the status says.
 func TestLeavingDateNeedsTerminationView(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	today, err := f.core.Setting.Today(f.hr)
 	f.check(err)
@@ -96,6 +97,7 @@ func TestLeavingDateNeedsTerminationView(t *testing.T) {
 // A file made while the actor could know who is leaving stops downloading once they no longer may;
 // one without such a date keeps downloading.
 func TestLeavingDateInKeptExport(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*", "viewer@*")
 	today, err := f.core.Setting.Today(hr)
@@ -140,6 +142,7 @@ func TestLeavingDateInKeptExport(t *testing.T) {
 // asking for hrm.termination.view: whoever may do either may know. A role that breaks this must
 // first guard those reads (see leaving).
 func TestRolesThatMeetLastDaysMayKnowThem(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	for _, r := range f.iam.Roles() {
 		if r.Product != "hrm" || slices.Contains(r.Permissions, hrm.PermTerminationView) {

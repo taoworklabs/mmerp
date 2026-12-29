@@ -95,6 +95,7 @@ func (f *factFixture) open(payroll int64) string {
 // 424/2026 no data tells. A payroll computes without the answer and is not sent; one of a legal
 // entity that has it, or of an earlier month, is.
 func TestPayrollNeedsTheCase(t *testing.T) {
+	t.Parallel()
 	f := newFactFixture(t)
 	january := f.draft(f.c, f.a, "2027-01")
 	if got := f.open(january); got != "" {
@@ -147,6 +148,7 @@ func TestPayrollNeedsTheCase(t *testing.T) {
 // Every case of Decree 424/2026 is paid at its own rate, the exceptions while they last. The bundle
 // before had no rate for these and held their payrolls up.
 func TestPayrollOfEachCase(t *testing.T) {
+	t.Parallel()
 	f := newFactFixture(t)
 	old := releasedBundle(t, "2026-12.5")
 	f.hrm.Ship(old)
@@ -216,6 +218,7 @@ func releasedBundle(t *testing.T, revision string) pay.Bundle {
 
 // An answer is a new row, from a period still open on; who gave it and on what basis stay.
 func TestLegalEntityAnswers(t *testing.T) {
+	t.Parallel()
 	f := newFactFixture(t)
 	f.check(f.send(f.draft(f.c, f.a, "2027-01")))
 	f.check(f.send(f.draft(f.c2, f.d2, "2027-01")))
@@ -283,6 +286,7 @@ func TestLegalEntityAnswers(t *testing.T) {
 
 // An answer changed while a payroll waits for approval counts when it is approved.
 func TestAnswerChangedWhileWaiting(t *testing.T) {
+	t.Parallel()
 	f := newFactFixture(t)
 	second := f.ctxFor("second", "payroll@*")
 	f.check(f.answer("existing", str("2020-05-06"), f.c))
@@ -313,6 +317,7 @@ func beforeDecree(b *pay.Bundle) {
 
 // The bundle in force decides what a payroll waits for; the one waiting can be answered already.
 func TestQuestionOfABundleNotInForce(t *testing.T) {
+	t.Parallel()
 	f := newFactFixture(t)
 	now := next(t, func(b *pay.Bundle) { b.Revision = "2027-01" })
 	f.hrm.Ship(next(t, beforeDecree))
@@ -335,6 +340,7 @@ func TestQuestionOfABundleNotInForce(t *testing.T) {
 // Someone ticks a list, someone else answers for one of them, then the list is sent: nothing of
 // it is recorded, and the answer given meanwhile stays.
 func TestAnswersFromAnOldList(t *testing.T) {
+	t.Parallel()
 	f := newFactFixture(t)
 	f.check(f.send(f.draft(f.c, f.a, "2027-01")))
 	f.check(f.send(f.draft(f.c2, f.d2, "2027-01")))
@@ -362,6 +368,7 @@ func TestAnswersFromAnOldList(t *testing.T) {
 // Someone's answer is under way when another, read from the same page, comes in: the second waits
 // for the first and is refused.
 func TestAnswerWhileAnotherIsGiven(t *testing.T) {
+	t.Parallel()
 	f := newFactFixture(t)
 	f.check(f.send(f.draft(f.c, f.a, "2027-01")))
 	f.check(f.send(f.draft(f.c2, f.d2, "2027-01")))
@@ -410,6 +417,7 @@ func (f *factFixture) question(change func(*pay.Question)) {
 // An answer stands under a new bundle while it still answers what is asked; what follows from it
 // is the new bundle's to say. Either way it stays in the history as it was given.
 func TestAnswerUnderANewBundle(t *testing.T) {
+	t.Parallel()
 	existing, converted := 0, 3
 	for name, c := range map[string]struct {
 		option string
@@ -461,6 +469,7 @@ func TestAnswerUnderANewBundle(t *testing.T) {
 
 // Answers a new bundle outdated can be given again for several at once; what stands cannot.
 func TestAnswersGivenAgain(t *testing.T) {
+	t.Parallel()
 	f := newFactFixture(t)
 	f.check(f.send(f.draft(f.c, f.a, "2027-01")))
 	f.check(f.send(f.draft(f.c2, f.d2, "2027-01")))
@@ -475,6 +484,7 @@ func TestAnswersGivenAgain(t *testing.T) {
 
 // A bundle that only asks otherwise holds up the payrolls it asks about until it is decided on.
 func TestPayrollWaitsForAQuestion(t *testing.T) {
+	t.Parallel()
 	f := newFactFixture(t)
 	f.check(f.answer("existing", str("2020-05-06"), f.c))
 	january, february := f.draft(f.c, f.a, "2027-01"), f.draft(f.c, f.a, "2027-02")
@@ -500,6 +510,7 @@ func TestPayrollWaitsForAQuestion(t *testing.T) {
 // An organisation with a value of its own: the new rates wait until it settles that value, its
 // own then counts, and a legal entity in an exception still pays the rate of that.
 func TestCaseUnderAnOwnValue(t *testing.T) {
+	t.Parallel()
 	f := newFactFixture(t)
 	f.hrm.Ship(next(t, beforeDecree))
 	f.change("oa_employer", "2026-01-01", "0.003")

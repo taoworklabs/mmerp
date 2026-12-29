@@ -29,6 +29,7 @@ func (f *fixture) heldBy(id int64) int {
 }
 
 func TestPayrollRecordContract(t *testing.T) {
+	t.Parallel()
 	recordtest.Run(t, func(t *testing.T) recordtest.Harness {
 		f := newPayrollFixture(t)
 		approver := f.ctxFor("approver", "payroll@*")
@@ -124,6 +125,7 @@ func (f *payrollFixture) send(id int64) error {
 }
 
 func TestPayrollLifecycle(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	viewer := f.ctxFor("accounting", "payroll_viewer@*")
 
@@ -251,6 +253,7 @@ func (f *payrollFixture) payrollJob(id int64) error {
 
 // A source changing while the payroll awaits approval fails the last approval; the instance stays open.
 func TestPayrollSourcesChangeWhilePending(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	approver := f.ctxFor("approver", "payroll@*")
 	f.check(f.appr.SaveRule(f.admin, "hrm.payroll", record.Post, approval.RuleInput{
@@ -278,6 +281,7 @@ func TestPayrollSourcesChangeWhilePending(t *testing.T) {
 
 // Adjustments are sensitive, recompute the payroll, and leave it uncomputed until then.
 func TestPayrollAdjustments(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	id := f.payroll("2026-04")
 	items := []hrm.PayrollAdjustmentInput{{EmployeeID: f.emp, Amount: -500_000, SourcePeriod: "2026-03", Reason: "Trả thừa"}}
@@ -312,6 +316,7 @@ func TestPayrollAdjustments(t *testing.T) {
 
 // Six working days a week make 27 in July 2026; the standard is capped at 26, and so is the pay.
 func TestPayrollSixDayWeek(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.check(f.hrm.SaveWorkWeek(f.pay, f.c, hrm.WorkWeek{EffectiveFrom: "2026-01-01", OffDays: []int{0}}))
 	f.contract(f.emp, sample{salary: 26_000_000}, "2026-01-01", "2026-12-31")
@@ -346,6 +351,7 @@ func (f *payrollFixture) closing(id int64, other func() error) (otherErr error) 
 // Two payrolls of one period closed at once, after a cancel left the period row in place:
 // the payroll lock makes the second wait and find the period taken.
 func TestPayrollsClosedAtOnce(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	first, second, third := f.payroll("2026-04"), f.payroll("2026-04"), f.payroll("2026-04")
 	f.check(f.send(first))
@@ -360,6 +366,7 @@ func TestPayrollsClosedAtOnce(t *testing.T) {
 // A source approved while the payroll closes: whichever commits first wins, and the other
 // sees it. The closed period refuses the overtime; an overtime in first fails the close.
 func TestSourceApprovedWhilePayrollCloses(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	ot := record.Ref{Type: "hrm.overtime_request", ID: f.overtime("2026-04-06")}
 	first := f.payroll("2026-04")
@@ -384,6 +391,7 @@ func TestSourceApprovedWhilePayrollCloses(t *testing.T) {
 
 // Computing again is only for a draft, and each computation is audited.
 func TestRecomputeOnlyADraft(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	id := f.payroll("2026-04")
 	if n := f.auditCount("hrm.payroll_computed"); n != 1 {

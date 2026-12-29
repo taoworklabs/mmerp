@@ -70,6 +70,7 @@ func (f *payrollFixture) ledgered(id int64) string {
 // A bonus paid on a day of its own comes to the tax it would with the salary, whichever is first, and
 // to that of its own month alone. It is not insured, and leaves the period open.
 func TestSeparatePayrollAddsUp(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	bonus := f.component("Thưởng", "")
 
@@ -148,6 +149,7 @@ func TestSeparatePayrollAddsUp(t *testing.T) {
 // It is refused before a payment already closed, says from which day it may be paid, and goes there
 // with its period and its document.
 func TestSeparatePayrollPaidEarlier(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	bonus := f.component("Thưởng", "")
 	f.timesheet(f.a, "2026-08", attended("2026-08", staff...))
@@ -187,6 +189,7 @@ func TestSeparatePayrollPaidEarlier(t *testing.T) {
 
 // The day it may go to is after every payment in the way of anyone on it.
 func TestSeparatePayrollPaidAfterEveryone(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	bonus := f.component("Thưởng", "")
 	pays := func(date string, to ...int64) int64 {
@@ -215,6 +218,7 @@ func TestSeparatePayrollPaidAfterEveryone(t *testing.T) {
 
 // With nothing entered there is nothing to compute, whatever else is changed on it.
 func TestSeparatePayrollEmpty(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	bonus := f.component("Thưởng", "")
 	id := f.separate("2026-08-10")
@@ -237,6 +241,7 @@ func TestSeparatePayrollEmpty(t *testing.T) {
 
 // The rules add it up, so it is nothing to warn a monthly payroll of, computed or not.
 func TestSeparatePayrollIsNoOtherPeriod(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	apart := f.separate("2026-08-10")
 	f.enter(apart, bonuses(f.component("Thưởng", ""), 1_000_000, staff...)...)
@@ -256,6 +261,7 @@ func TestSeparatePayrollIsNoOtherPeriod(t *testing.T) {
 // Of two legal entities paying a person in a month, a separate payroll takes no deduction the other
 // took.
 func TestSeparatePayrollOfTwoEntities(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	bonus := f.component("Thưởng", "")
 	c2, d2 := f.second()
@@ -275,6 +281,7 @@ func TestSeparatePayrollOfTwoEntities(t *testing.T) {
 
 // What a legal entity has not answered is of its insurance, which a separate payroll owes nothing to.
 func TestSeparatePayrollAsksNothingOfTheEntity(t *testing.T) {
+	t.Parallel()
 	f := newFactFixture(t)
 	monthly, apart := f.draft(f.c, f.a, "2027-03"), f.separate("2027-03-15")
 	f.enter(apart, bonuses(f.component("Thưởng", ""), 1_000_000, f.people[f.a])...)
@@ -286,6 +293,7 @@ func TestSeparatePayrollAsksNothingOfTheEntity(t *testing.T) {
 // Someone who left is taxed as of the pay date, and paid their allowance by the month they left in:
 // until that is closed the payroll says so.
 func TestSeparatePayrollOfWhoLeft(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	bonus := f.component("Thưởng", "")
 	f.terminate(staff[1], "2026-08-14", "mutual_agreement", 0)
@@ -348,6 +356,7 @@ func TestSeparatePayrollOfWhoLeft(t *testing.T) {
 
 // Too few people would tell the ledger what each was paid.
 func TestSeparatePayrollOfFew(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	bonus := f.component("Thưởng", "")
 	id := f.separate("2026-08-10")
@@ -379,6 +388,7 @@ func TestSeparatePayrollOfFew(t *testing.T) {
 
 // Where the rules do not add payments up, it would knowingly withhold too little.
 func TestSeparatePayrollUnsupported(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	refused := func(date string) {
@@ -401,6 +411,7 @@ func TestSeparatePayrollUnsupported(t *testing.T) {
 // Every payment is on the tax return, which still misses a month with no payroll of its own; the
 // insured of a month and their number are those of its monthly payroll.
 func TestReturnsOfSeparatePayrolls(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	bonus := f.component("Thưởng", "")
 	var tax int64
@@ -448,6 +459,7 @@ func TestReturnsOfSeparatePayrolls(t *testing.T) {
 
 // What it pays is for who may see salaries, on paper too, where nothing speaks of attendance.
 func TestSeparatePayrollShown(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	bonus := f.component("Thưởng Tết", "")
 	id := f.separate("2026-08-10")
@@ -489,6 +501,7 @@ func TestSeparatePayrollShown(t *testing.T) {
 
 // Rules that come to ask a fund of every payment move a separate payroll and no monthly one.
 func TestWaitingRulesOfSeparatePayrolls(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	bonus := f.component("Thưởng", "")
 	f.timesheet(f.a, "2026-08", attended("2026-08", staff...))
@@ -513,6 +526,7 @@ func TestWaitingRulesOfSeparatePayrolls(t *testing.T) {
 
 // A fund that adds up a month's payments misses nothing on a payment that owed it nothing.
 func TestSeparatePayrollLeavesFundsAlone(t *testing.T) {
+	t.Parallel()
 	f, staff := staffed(t)
 	b, err := vn.Bundle()
 	f.check(err)

@@ -28,6 +28,7 @@ func (f *payrollFixture) coverage(payroll, emp int64) string {
 // A contract type nobody said the nature of computes as a labour contract, and pays nobody until
 // someone says.
 func TestInsuranceContractUndeclared(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	f.exec(`UPDATE hrm.contract_types SET category = NULL WHERE id = $1`, f.fixed) // from before it was asked
 	id := f.payroll("2026-04")
@@ -57,6 +58,7 @@ func TestInsuranceContractUndeclared(t *testing.T) {
 
 // A contract nobody said the nature of keeps a month open, whatever contract follows it in there.
 func TestInsuranceUndeclaredThenAnother(t *testing.T) {
+	t.Parallel()
 	for _, next := range []string{"service", "employment"} {
 		t.Run(next, func(t *testing.T) {
 			f := newPayrollFixture(t)
@@ -82,6 +84,7 @@ func TestInsuranceUndeclaredThenAnother(t *testing.T) {
 
 // An appendix that says nothing of the hours leaves them as the one before it did.
 func TestInsurancePartTimeByAppendix(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.contract(f.emp, sample{salary: 2_000_000}, "2026-01-01", "2026-12-31")
 	var parent int64
@@ -99,6 +102,7 @@ func TestInsurancePartTimeByAppendix(t *testing.T) {
 
 // What an employee states changes the payroll it counts for, and no other.
 func TestInsuranceStatementMovesPayroll(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	id := f.payroll("2026-04")
 	f.check(f.state(f.emp, "insured_elsewhere", "1", "2026-05"))
@@ -117,6 +121,7 @@ func TestInsuranceStatementMovesPayroll(t *testing.T) {
 // Stated under a question that has come to ask something else, a pension is no longer known: not
 // "none", which silence means.
 func TestInsuranceStatementLapses(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	f.check(f.state(f.emp, "vn.pension", "eligible", "2026-04"))
 	first := f.payroll("2026-04")
@@ -143,6 +148,7 @@ func TestInsuranceStatementLapses(t *testing.T) {
 // Someone insured in May who comes to draw a pension in June leaves the fund while still at work:
 // the report says why, and a pension is no unpaid leave.
 func TestD02LTNoLongerInsured(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	old := f.hire("OLD", f.a, "2026-01-05", 15_000_000)
@@ -176,6 +182,7 @@ func TestD02LTNoLongerInsured(t *testing.T) {
 // An installation keeps the rules it approved: the same amounts and no stale payroll, until it
 // approves the bundle that asks who joins which fund.
 func TestInsuranceUpgrade(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	was, err := vn.Seeded()
 	f.check(err)
@@ -228,6 +235,7 @@ func TestInsuranceUpgrade(t *testing.T) {
 
 // Whoever paid salaries before there were bundles goes on with the rules those had.
 func TestInsuranceUpgradeFromBeforeBundles(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	if got := f.policy(f.pay); got.Update != nil {
 		t.Fatalf("a new installation waits for %+v", got.Update)
@@ -243,6 +251,7 @@ func TestInsuranceUpgradeFromBeforeBundles(t *testing.T) {
 // An own rate of the employer's covers two funds in the old bundle and one in the new: nobody pays
 // the second on top without having said so.
 func TestInsuranceUpgradeWithOwnRate(t *testing.T) {
+	t.Parallel()
 	approve := func(f *payrollFixture) error {
 		return f.hrm.DecidePolicyUpdate(f.approver(), hrm.PolicyUpdateDecision{Digest: f.policy(f.pay).Update.Digest, Decision: "approve"})
 	}
@@ -302,6 +311,7 @@ func TestInsuranceUpgradeWithOwnRate(t *testing.T) {
 
 // What is previewed keeps what employees state from who may not see it, and says who read it.
 func TestInsurancePreviewKeepsStatements(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	pensioner := f.hire("OLD", f.a, "2026-01-05", 15_000_000)

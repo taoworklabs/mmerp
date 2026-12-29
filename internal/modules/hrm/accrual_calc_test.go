@@ -4,6 +4,7 @@ import "testing"
 
 // The worked figures of Decree 145/2020, Article 66 on a Saturday-and-Sunday-off calendar.
 func TestEntitlement(t *testing.T) {
+	t.Parallel()
 	cal := calendar{Holidays: map[string]string{}}
 	str := func(s string) *string { return &s }
 	cases := []struct {

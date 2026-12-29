@@ -20,6 +20,7 @@ func (f *payrollFixture) unlock(id int64) {
 // What was paid counts whether or not it locked the period: what it added up, and what was added
 // on top of it.
 func TestClosedPayrollAddsUpWithoutItsPeriod(t *testing.T) {
+	t.Parallel()
 	f := adding(t)
 	april, may := f.paidBy(f.c, "2026-04", "2026-05-05", "completed"), f.paidBy(f.c, "2026-05", "2026-05-29", "completed")
 	f.check(f.send(april))
@@ -38,6 +39,7 @@ func TestClosedPayrollAddsUpWithoutItsPeriod(t *testing.T) {
 
 // Rules that add nothing up cannot take over a month in which something was.
 func TestRulesChangeAfterAPaymentWithoutItsPeriod(t *testing.T) {
+	t.Parallel()
 	f := adding(t)
 	april := f.paidBy(f.c, "2026-04", "2026-05-05", "completed")
 	f.check(f.send(april))
@@ -50,6 +52,7 @@ func TestRulesChangeAfterAPaymentWithoutItsPeriod(t *testing.T) {
 // A value that goes by the pay date is fixed by any payment made under it, one that goes by the
 // month only by the payroll that locked it.
 func TestPaidPeriodsWithoutALock(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-12-31")
@@ -71,6 +74,7 @@ func TestPaidPeriodsWithoutALock(t *testing.T) {
 }
 
 func TestLeavingBeforeAPaymentWithoutItsPeriod(t *testing.T) {
+	t.Parallel()
 	f, id := paying(t, true)
 	f.paidIn(id, 10)
 	f.unlock(id)
@@ -78,6 +82,7 @@ func TestLeavingBeforeAPaymentWithoutItsPeriod(t *testing.T) {
 }
 
 func TestRulesFromBeforeBundlesWithoutALock(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	f.unlock(f.close(f.c, "2026-04", map[int64]map[int64][]string{f.a: {f.emp: full("2026-04")}}))
@@ -89,6 +94,7 @@ func TestRulesFromBeforeBundlesWithoutALock(t *testing.T) {
 
 // The returns report every payment, and still miss a period that has none of its own.
 func TestReturnsOfPaymentsWithoutAPeriod(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-12-31")

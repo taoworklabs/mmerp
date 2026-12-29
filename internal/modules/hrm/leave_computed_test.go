@@ -9,6 +9,7 @@ import (
 
 // The count comes from the calendar; a client that sends one must send the same.
 func TestLeaveDaysComputedOnSave(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	in := f.fields("2026-04-06", "2026-04-10", "")
 	in.EndHalf = true
@@ -30,6 +31,7 @@ func TestLeaveDaysComputedOnSave(t *testing.T) {
 // A holiday added while the request waited changes its count: approval refuses rather than
 // approve a figure the requester never saw.
 func TestApprovalRefusesChangedCount(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("12")
@@ -44,6 +46,7 @@ func TestApprovalRefusesChangedCount(t *testing.T) {
 
 // A request saved before counts were computed keeps its typed count and the calendar cap.
 func TestLegacyRequestApprovedUnderOldRules(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.grant("12")
 	id := must(t)(f.hrm.CreateLeave(f.e, hrm.NewLeave{LeaveFields: f.fields("2026-04-06", "2026-04-08", "")}))

@@ -70,6 +70,7 @@ func (f *payrollFixture) capturedMonthly(payroll, emp int64) []int64 {
 var april1to15 = workdays("2026-04-01", "2026-04-15")
 
 func TestPayrollSeverance(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	emp := f.leaving("Q1", "2007-07-01", "2025-01-01", 20_000_000, 24_000_000)
 	f.terminate(emp, "2026-04-15", "mutual_agreement", 207)
@@ -86,6 +87,7 @@ func TestPayrollSeverance(t *testing.T) {
 }
 
 func TestPayrollSeveranceStale(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	emp := f.leaving("Q1", "2007-07-01", "2025-01-01", 20_000_000, 24_000_000)
 	f.timesheet(f.a, "2026-04", map[int64][]string{emp: april1to15})
@@ -106,6 +108,7 @@ func TestPayrollSeveranceStale(t *testing.T) {
 }
 
 func TestPayrollSeveranceKinds(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	fired := f.leaving("Q1", "2007-07-01", "2025-01-01", 20_000_000, 0)
 	f.terminate(fired, "2026-04-15", "dismissal", 0)
@@ -125,6 +128,7 @@ func TestPayrollSeveranceKinds(t *testing.T) {
 // A contract that only counts for the six-month average is a source too: an appendix posted
 // on it afterwards changes the allowance, so the draft payroll goes stale.
 func TestPayrollSeveranceWindowIsASource(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	e := employee("Q1", f.a)
 	e.HireDate = "2007-07-01"
@@ -154,6 +158,7 @@ func TestPayrollSeveranceWindowIsASource(t *testing.T) {
 // Hired after 2009 with every month insured, the usual case: no severance is paid, and the
 // termination says so instead of promising one.
 func TestPayrollSeveranceAllInsured(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	emp := f.leaving("Q1", "2015-01-01", "2025-01-01", 20_000_000, 0)
 	f.terminate(emp, "2026-04-15", "mutual_agreement", 135)

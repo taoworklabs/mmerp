@@ -21,6 +21,7 @@ func saigon(t *testing.T) *time.Location {
 }
 
 func TestAttendDay(t *testing.T) {
+	t.Parallel()
 	loc := saigon(t)
 	date := time.Date(2026, 3, 2, 0, 0, 0, 0, loc)
 	at := func(h, m int) time.Time { return date.Add(hm(h, m)) }
@@ -52,6 +53,7 @@ func TestAttendDay(t *testing.T) {
 }
 
 func TestAttendDayNightShift(t *testing.T) {
+	t.Parallel()
 	loc := saigon(t)
 	date := time.Date(2026, 3, 2, 0, 0, 0, 0, loc)
 	night := shiftDef{start: hm(22, 0), end: hm(6, 0)}
@@ -62,6 +64,7 @@ func TestAttendDayNightShift(t *testing.T) {
 }
 
 func TestSplitPunches(t *testing.T) {
+	t.Parallel()
 	loc := saigon(t)
 	d1 := time.Date(2026, 3, 2, 0, 0, 0, 0, loc)
 	d2 := d1.AddDate(0, 0, 1)
@@ -79,6 +82,7 @@ func TestSplitPunches(t *testing.T) {
 }
 
 func TestCellTime(t *testing.T) {
+	t.Parallel()
 	loc := saigon(t)
 	want := time.Date(2026, 3, 2, 18, 0, 0, 0, loc)
 	for _, cell := range []string{"2026-03-02 18:00", "2/3/2026 18:00:00", " 02/03/2026  18:00 ", "46083.75"} {

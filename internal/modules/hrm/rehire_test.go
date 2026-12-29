@@ -14,6 +14,7 @@ import (
 // Someone who left comes back, or goes to another legal entity, on a new profile that follows the
 // old one: it brings their papers and dependants, and the two never overlap.
 func TestRehire(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	hr := f.ctxFor("both", "hr@*", "sensitive_viewer@*")
 	in := employee("R1", f.a)
@@ -88,6 +89,7 @@ func TestRehire(t *testing.T) {
 // The account and the time clock code follow the person to the new profile on its hire date, once;
 // punches from before it stay with the old one.
 func TestRehireTakesAccountAndCode(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	hr := f.ctxFor("both", "hr@*", "sensitive_viewer@*")
 	f.check(f.hrm.SetEmployeeAttendance(f.hr, f.emp, hrm.EmployeeAttendance{AttendanceCode: str("0012"), Version: f.version(f.emp)}))
@@ -145,6 +147,7 @@ func TestRehireTakesAccountAndCode(t *testing.T) {
 // E leaves C on 15 April and starts at C2 on the 16th. April's deductions are C's; E reads both
 // payslips from the new profile, and one legal entity finalises the year.
 func TestRehirePay(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	c2 := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{Kind: "company", Name: "C2"}))
 	d2 := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{ParentID: &c2, Kind: "department", Name: "D2"}))
@@ -242,6 +245,7 @@ func TestRehirePay(t *testing.T) {
 
 // Back at the same legal entity in the month they left, a person has two payslips on one payroll.
 func TestRehireSamePayroll(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 40_000_000}, "2026-01-01", "2026-12-31")
 	f.terminate(f.emp, "2026-04-15", "mutual_agreement", 0)

@@ -112,6 +112,7 @@ func (f *listFixture) newLeaves(ctx context.Context, fl hrm.LeaveFilter) ([]int6
 
 // A "%" in the search matches a literal percent sign, not everything.
 func TestLeaveListSearchLiteralPercent(t *testing.T) {
+	t.Parallel()
 	f := newListFixture(t)
 	for _, q := range []string{"%", "_", `\`} {
 		l, err := f.hrm.Leaves(f.hr, hrm.LeaveFilter{Q: q, Sort: "-start_date", Paging: platform.Paging{Page: 1, PageSize: 20}})
@@ -124,6 +125,7 @@ func TestLeaveListSearchLiteralPercent(t *testing.T) {
 
 // A page past the end has no items but the true total.
 func TestLeaveListPagePastEndTotal(t *testing.T) {
+	t.Parallel()
 	f := newListFixture(t)
 	l, err := f.hrm.Leaves(f.hr, hrm.LeaveFilter{Sort: "-start_date", Paging: platform.Paging{Page: 5, PageSize: 20}})
 	f.check(err)
@@ -134,6 +136,7 @@ func TestLeaveListPagePastEndTotal(t *testing.T) {
 
 // No sort gives the API's default order, newest start first.
 func TestLeaveListDefaultSort(t *testing.T) {
+	t.Parallel()
 	f := newListFixture(t)
 	page := platform.Paging{Page: 1, PageSize: 50}
 	got, _ := f.newLeaves(f.hr, hrm.LeaveFilter{Paging: page})
@@ -148,6 +151,7 @@ func TestLeaveListDefaultSort(t *testing.T) {
 // org-unit scope — never a sibling's, and never the whole company without a
 // tenant-wide grant.
 func TestLeaveListVisibility(t *testing.T) {
+	t.Parallel()
 	f := newListFixture(t)
 	idSet := func(codes ...string) []int64 {
 		var ids []int64
@@ -182,6 +186,7 @@ func TestLeaveListVisibility(t *testing.T) {
 // reports=true keeps only the actor's reports, at any depth: never their own requests,
 // nor those their unit scope adds; has_reports says whether there are any.
 func TestLeaveListReports(t *testing.T) {
+	t.Parallel()
 	f := newListFixture(t)
 	for _, c := range []struct {
 		actor   string
@@ -215,6 +220,7 @@ func TestLeaveListReports(t *testing.T) {
 
 // Several statuses filter as a union; none filters nothing.
 func TestLeaveListSeveralStatuses(t *testing.T) {
+	t.Parallel()
 	f := newListFixture(t)
 	paging := platform.Paging{Page: 1, PageSize: 100}
 	list := func(status ...string) ([]int64, int64) {

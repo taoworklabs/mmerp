@@ -35,6 +35,7 @@ func (f *payrollFixture) enter(payroll int64, items ...hrm.PayrollEntryInput) {
 }
 
 func TestPayComponents(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	gift := "Quà hiện vật"
 	_, err := f.hrm.SavePayComponent(f.hr, 0, hrm.PayComponentInput{Name: "Thưởng", Taxable: true, Active: true})
@@ -81,6 +82,7 @@ func TestPayComponents(t *testing.T) {
 }
 
 func TestPayrollEntryRules(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	bonus := f.component("Thưởng", "")
 	id := f.payroll("2026-04")
@@ -133,6 +135,7 @@ func TestPayrollEntryRules(t *testing.T) {
 // A bonus paid with the salary is taxed with it and insured not at all; an exempt one adds to what
 // is paid only. Someone who left is paid one too, and taxed as one with no contract any more.
 func TestPayrollEntriesPaid(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2027-12-31")
 	gone := f.hire("G", f.a, "2026-01-05", 20_000_000)
@@ -219,6 +222,7 @@ func TestPayrollEntriesPaid(t *testing.T) {
 // Paid a bonus after the contract ran out, someone left the insured staff all the same: they are not
 // on leave without pay.
 func TestD02LTOfBonusAfterContract(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2027-12-31")
@@ -242,6 +246,7 @@ func line(p hrm.Payroll, emp int64) hrm.PayrollLine {
 
 // A component retired or made exempt while someone enters it is one or the other, never both.
 func TestPayComponentChangedWhileEntered(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	bonus := f.component("Thưởng", "")
 	id := f.payroll("2026-04")

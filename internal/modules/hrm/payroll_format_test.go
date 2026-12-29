@@ -15,6 +15,7 @@ const storedLine = `{"input":{"standard_days":22,"segments":[{"from":"2026-04-01
 // A line stored a field per fund reads as items that come to the same, and the engine gives the
 // same again for its inputs.
 func TestStoredLineFormats(t *testing.T) {
+	t.Parallel()
 	old, err := decodeLine([]byte(storedLine))
 	if err != nil {
 		t.Fatal(err)
@@ -50,6 +51,7 @@ func mustJSON(t *testing.T, v any) string {
 
 // A changed hash marks every draft and pending payroll as computed from other sources.
 func TestInputsHashIsStable(t *testing.T) {
+	t.Parallel()
 	b, err := formatBasis().hash()
 	if err != nil {
 		t.Fatal(err)

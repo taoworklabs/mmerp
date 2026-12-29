@@ -225,6 +225,7 @@ func (f *fixture) check(err error) {
 // The payroll samples are the acceptance test of payroll: every money column of every case,
 // to the đồng, computed by the job from data entered as a user would.
 func TestPayrollSamples(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	want := expected(t)
 	holidays := []string{"2026-04-27", "2026-04-30"}

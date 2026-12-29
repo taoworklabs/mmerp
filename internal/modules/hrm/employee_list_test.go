@@ -18,6 +18,7 @@ func dateStr(d pgtype.Date) *string {
 
 // Terminated today is still active: the boundary is termination_date < today.
 func TestEmployeeListTerminatedTodayIsActive(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	today, err := f.core.Setting.Today(hr)
@@ -48,6 +49,7 @@ func TestEmployeeListTerminatedTodayIsActive(t *testing.T) {
 
 // A "%" in the search matches a literal percent sign, not everything.
 func TestEmployeeListSearchLiteralPercent(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	must(t)(f.hrm.CreateEmployee(hr, employee("P1", f.a)))
@@ -62,6 +64,7 @@ func TestEmployeeListSearchLiteralPercent(t *testing.T) {
 
 // The filters combine, and the export holds what the list shows.
 func TestEmployeeListFilters(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	title := must(t)(f.hrm.SaveJobTitle(hr, 0, hrm.JobTitleInput{Name: "Kế toán", Active: true}))

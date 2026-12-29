@@ -32,6 +32,7 @@ func (f *leaveFixture) postedOvertimes() int {
 }
 
 func TestOvertimeRecordContract(t *testing.T) {
+	t.Parallel()
 	recordtest.Run(t, func(t *testing.T) recordtest.Harness {
 		f := newLeaveFixture(t)
 		ref := func(id int64, err error) (record.Ref, error) {
@@ -60,6 +61,7 @@ func TestOvertimeRecordContract(t *testing.T) {
 }
 
 func TestOvertime(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	for _, c := range []struct{ day, night string }{{"0", "0"}, {"20", "4.5"}, {"1.2", "0"}} {
 		_, err := f.hrm.CreateOvertime(f.e, hrm.NewOvertime{OvertimeFields: overtime("2026-03-31", c.day, c.night)})
@@ -88,6 +90,7 @@ func TestOvertime(t *testing.T) {
 
 // Approval rules show the day kinds in the viewer's language.
 func TestDayKindLabels(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	for locale, want := range map[string]string{"vi": "Ngày lễ", "en": "Public holiday"} {
 		f.check(f.iam.SetLocale(f.admin, locale))
@@ -111,6 +114,7 @@ func TestDayKindLabels(t *testing.T) {
 
 // The API enums of day kinds are written by hand; they must list exactly the kinds the service knows.
 func TestDayKindEnums(t *testing.T) {
+	t.Parallel()
 	for _, v := range []any{hrm.OvertimeFields{}, hrm.OvertimeListItem{}} {
 		f, _ := reflect.TypeOf(v).FieldByName("DayKind")
 		if got := strings.Split(f.Tag.Get("enum"), ","); !reflect.DeepEqual(got, hrm.DayKinds) {
@@ -122,6 +126,7 @@ func TestDayKindEnums(t *testing.T) {
 // Paperwork goes with an overtime request as with a leave request: whoever sees the request sees
 // its files, and whoever may edit it adds them.
 func TestOvertimeAttachments(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	id := must(t)(f.hrm.CreateOvertime(f.e, hrm.NewOvertime{OvertimeFields: overtime("2026-03-11", "2", "0")}))
 	for name, c := range map[string]struct {
@@ -145,6 +150,7 @@ func TestOvertimeAttachments(t *testing.T) {
 // the request goes into force, since the calendar may change in between. A holiday wins over
 // a weekly day off.
 func TestDayKindFollowsTheCalendar(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	pay := f.ctxFor("pay", "payroll@*")
 	f.check(f.hrm.SaveHoliday(pay, f.c, hrm.Holiday{Date: "2026-04-30", Name: "Giải phóng miền Nam"}))
@@ -176,6 +182,7 @@ func TestDayKindFollowsTheCalendar(t *testing.T) {
 // Someone who may not create for an employee learns nothing about them: whether the id
 // exists, has an account, or the fields would pass, every refusal is not_found.
 func TestCreateForOthersRefusedAsNotFound(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	noAccount := must(t)(f.hrm.CreateEmployee(f.hr, employee("N", f.a)))
 	missing := int64(1 << 40)
@@ -209,6 +216,7 @@ func TestCreateForOthersRefusedAsNotFound(t *testing.T) {
 // The totals count each request once, by its status, and only the employee's own of the same
 // month and year.
 func TestOvertimeHours(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	post := func(date, day, night string) int64 {
 		t.Helper()

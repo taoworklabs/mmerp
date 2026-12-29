@@ -64,6 +64,7 @@ func codes(rows [][]string) []string {
 }
 
 func TestEmployeeExportColumns(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	e0 := must(t)(f.hrm.CreateEmployee(hr, employee("E0", f.b)))
@@ -91,6 +92,7 @@ func TestEmployeeExportColumns(t *testing.T) {
 // The columns holding digit strings are text in the export and the template, so a value typed
 // there keeps its leading zeros.
 func TestEmployeeSheetTextColumns(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	must(t)(f.hrm.CreateEmployee(hr, employee("E1", f.a)))
@@ -113,6 +115,7 @@ func TestEmployeeSheetTextColumns(t *testing.T) {
 }
 
 func TestEmployeeExportFilters(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	must(t)(f.hrm.CreateEmployee(hr, employee("E1", f.a)))
@@ -137,6 +140,7 @@ func TestEmployeeExportFilters(t *testing.T) {
 }
 
 func TestEmployeeExportSensitive(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	both := f.ctxFor("both", "hr@*", "sensitive_viewer@*")
 	in := employee("E1", f.a)
@@ -173,6 +177,7 @@ func TestEmployeeExportSensitive(t *testing.T) {
 
 // A download asks again: the file with sensitive values closes when the permission is revoked.
 func TestEmployeeExportSensitiveRevoked(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	must(t)(f.hrm.CreateEmployee(hr, employee("E1", f.a)))
@@ -196,6 +201,7 @@ func TestEmployeeExportSensitiveRevoked(t *testing.T) {
 // The download checks the employees the file holds, not who the filter finds now: one
 // moved out of the actor's reach closes the file, sensitive values or not.
 func TestEmployeeExportMovedOutOfReach(t *testing.T) {
+	t.Parallel()
 	for _, params := range []string{`{"include_sensitive":true}`, `{}`} {
 		t.Run(params, func(t *testing.T) {
 			f := newFixture(t)
@@ -219,6 +225,7 @@ func TestEmployeeExportMovedOutOfReach(t *testing.T) {
 
 // An empty export still downloads.
 func TestEmployeeExportEmptyDownloads(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	if rows := f.exportEmployees(f.ctxFor("hr", "hr@A"), `{}`); len(rows) != 1 {
 		t.Fatalf("rows %v", rows)
@@ -226,6 +233,7 @@ func TestEmployeeExportEmptyDownloads(t *testing.T) {
 }
 
 func TestEmployeeExportNeedsView(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	nobody := f.ctxFor("nobody")
 	job, err := f.core.DataIO.StartExport(nobody, "hrm.employees", []byte(`{}`))
@@ -239,6 +247,7 @@ func TestEmployeeExportNeedsView(t *testing.T) {
 }
 
 func TestEmployeeExportWhileProductDisabled(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	must(t)(f.hrm.CreateEmployee(hr, employee("E1", f.a)))
@@ -248,6 +257,7 @@ func TestEmployeeExportWhileProductDisabled(t *testing.T) {
 }
 
 func TestUnitPaths(t *testing.T) {
+	t.Parallel()
 	id := func(i int64) *int64 { return &i }
 	u := func(i int64, parent *int64, name string) iam.OrgUnit {
 		return iam.OrgUnit{ID: i, OrgUnitInput: iam.OrgUnitInput{ParentID: parent, Name: name}}
@@ -268,6 +278,7 @@ func TestUnitPaths(t *testing.T) {
 
 // Unit names with "/" or outer spaces export as they resolve back.
 func TestEmployeeImportUnitNamesRoundTrip(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	slash := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{ParentID: &f.c, Kind: "department", Name: "Hành chính/Nhân sự"}))
@@ -287,6 +298,7 @@ func TestEmployeeImportUnitNamesRoundTrip(t *testing.T) {
 
 // The import keeps the form's length limits, counted in characters.
 func TestEmployeeImportTooLong(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*", "sensitive_viewer@*")
 	j := f.importEmployees(hr, "import_rows_invalid",
@@ -303,6 +315,7 @@ func TestEmployeeImportTooLong(t *testing.T) {
 
 // An org unit removed while the import runs fails the row with a message of its own.
 func TestEmployeeImportNotFoundMessage(t *testing.T) {
+	t.Parallel()
 	newFixture(t) // loads the catalog
 	e, ok := hrm.WriteRowError(0, "E1", "", errors.Join(platform.ErrNotFound, errors.New("fk")))
 	if !ok || e.Code != "not_found" {
@@ -387,6 +400,7 @@ func (f *fixture) employeeByCode(ctx context.Context, code string) hrm.Employee 
 }
 
 func TestEmployeeImportCreatesAndEdits(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	in := employee("E1", f.a)
@@ -413,6 +427,7 @@ func TestEmployeeImportCreatesAndEdits(t *testing.T) {
 }
 
 func TestEmployeeImportAllOrNothing(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	j := f.importEmployees(hr, "import_rows_invalid",
@@ -426,6 +441,7 @@ func TestEmployeeImportAllOrNothing(t *testing.T) {
 
 // A file exported by someone who may view more than they may edit goes back as is.
 func TestEmployeeImportUnchangedExportWritesNothing(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	admin := f.ctxFor("boss", "hr@*")
 	e0 := must(t)(f.hrm.CreateEmployee(admin, employee("E0", f.b)))
@@ -447,6 +463,7 @@ func TestEmployeeImportUnchangedExportWritesNothing(t *testing.T) {
 }
 
 func TestEmployeeImportKeepsSensitiveAndAccount(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	must(t)(f.iam.CreateUser(f.admin, "u1", "u1", "long enough"))
 	both := f.ctxFor("both", "hr@*", "sensitive_viewer@*")
@@ -480,6 +497,7 @@ func TestEmployeeImportKeepsSensitiveAndAccount(t *testing.T) {
 }
 
 func TestEmployeeImportScope(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	must(t)(f.hrm.CreateEmployee(f.ctxFor("boss", "hr@*"), employee("E2", f.b)))
 	hr := f.ctxFor("hr", "hr@A")
@@ -491,6 +509,7 @@ func TestEmployeeImportScope(t *testing.T) {
 }
 
 func TestEmployeeImportDuplicateCode(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	j := f.importEmployees(hr, "import_rows_invalid",
@@ -503,6 +522,7 @@ func TestEmployeeImportDuplicateCode(t *testing.T) {
 }
 
 func TestEmployeeImportDatesAndGender(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	base := map[int]any{1: "X", 3: "nam", 7: "A", 9: "01/02/2026"}
@@ -523,6 +543,7 @@ func TestEmployeeImportDatesAndGender(t *testing.T) {
 }
 
 func TestEmployeeImportRequiredInOrder(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	j := f.importEmployees(hr, "import_rows_invalid", eRow("X1", nil), eRow("X2", nil), eRow("X3", nil))
@@ -538,6 +559,7 @@ func TestEmployeeImportRequiredInOrder(t *testing.T) {
 
 // A typed code the series would issue next is written before the rows that take an issued one.
 func TestEmployeeImportTypedCodesFirst(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	f.importEmployees(hr, "completed",
@@ -550,6 +572,7 @@ func TestEmployeeImportTypedCodesFirst(t *testing.T) {
 
 // A constraint failure aborts the transaction, so the rows after it are not written but the error is the row's.
 func TestEmployeeImportStopsAtConstraintFailure(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	_, err := f.system.Exec(f.admin, `CREATE FUNCTION hrm.test_boom() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -570,6 +593,7 @@ CREATE TRIGGER boom BEFORE INSERT ON hrm.employees FOR EACH ROW EXECUTE FUNCTION
 
 // A form edit committed while the import waits is kept: the import reads the profile under its lock.
 func TestEmployeeImportLocksBeforeReading(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	id := must(t)(f.hrm.CreateEmployee(hr, employee("E1", f.a)))
@@ -594,6 +618,7 @@ func TestEmployeeImportLocksBeforeReading(t *testing.T) {
 }
 
 func TestEmployeeImportManagerInFile(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	f.importEmployees(hr, "completed",
@@ -610,6 +635,7 @@ func TestEmployeeImportManagerInFile(t *testing.T) {
 
 // Only a transfer moves an employee who exists; the same values, or empty cells, are no move.
 func TestEmployeeImportCannotMove(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	must(t)(f.hrm.SaveJobTitle(hr, 0, hrm.JobTitleInput{Name: "Kế toán", Active: true}))
@@ -625,6 +651,7 @@ func TestEmployeeImportCannotMove(t *testing.T) {
 }
 
 func TestEmployeeImportManagerCycle(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	j := f.importEmployees(hr, "import_rows_invalid",
@@ -639,6 +666,7 @@ func TestEmployeeImportManagerCycle(t *testing.T) {
 }
 
 func TestEmployeeImportManagerSelf(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	must(t)(f.hrm.CreateEmployee(hr, employee("E1", f.a)))
@@ -652,6 +680,7 @@ func TestEmployeeImportManagerSelf(t *testing.T) {
 // Putting someone under an employee the import holds does not deadlock with it: the import's
 // row lock lets the foreign key check through. M is read but left as is.
 func TestEmployeeImportNoDeadlockWithManagerEdit(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	hr := f.ctxFor("hr", "hr@*")
 	m := must(t)(f.hrm.CreateEmployee(hr, employee("M", f.a)))

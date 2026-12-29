@@ -21,6 +21,7 @@ func (f *fixture) closePeriod(start, end string, doc int64) {
 
 // A leave from 30/03 to 02/04 touches April, so a closed April refuses it; it stays pending.
 func TestLeaveAcrossTwoMonthsHitsAClosedPeriod(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("12")

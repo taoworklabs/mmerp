@@ -118,6 +118,7 @@ func wantErr(t *testing.T, err error, code string) {
 
 // TestLeaveSampleFlow walks steps 1–7 and 12 of the sample leave flow.
 func TestLeaveSampleFlow(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	// Two approvers for the department: the head and the deputy.
 	f.ctxFor("head", "hr@A")
@@ -227,6 +228,7 @@ func (f *leaveFixture) loginCtx(login string) context.Context {
 
 // Step 12' with a leave request: a pending March request blocks locking March until withdrawn.
 func TestPendingLeaveBlocksPeriodLock(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("12")
@@ -244,6 +246,7 @@ func TestPendingLeaveBlocksPeriodLock(t *testing.T) {
 
 // Adjusting the balance while a request is approved never loses an adjustment nor goes negative.
 func TestBalanceAdjustmentsRaceApproval(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("2")
@@ -270,6 +273,7 @@ func TestBalanceAdjustmentsRaceApproval(t *testing.T) {
 }
 
 func TestLeavePermissions(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("12")
@@ -330,6 +334,7 @@ func TestLeavePermissions(t *testing.T) {
 }
 
 func TestLeaveDaysAndDates(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	for _, c := range []struct{ start, end, days, code string }{
 		{"2026-03-10", "2026-03-09", "1", "leave_end_before_start"},
@@ -347,6 +352,7 @@ func TestLeaveDaysAndDates(t *testing.T) {
 }
 
 func TestLeaveRecordContract(t *testing.T) {
+	t.Parallel()
 	recordtest.Run(t, func(t *testing.T) recordtest.Harness {
 		f := newLeaveFixture(t)
 		// The contract suite picks its own dates and is about the lifecycle, not the
@@ -398,6 +404,7 @@ func equal(got []string, want ...string) bool {
 
 // HR files a request for E; E holds the approving role too, yet never approves their own leave.
 func TestTheEmployeeNeverApprovesTheirOwnLeave(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.grant("12")
 	eID, err := f.iam.UserIDByLogin(f.admin, "e")
@@ -422,6 +429,7 @@ func TestTheEmployeeNeverApprovesTheirOwnLeave(t *testing.T) {
 // Step 7 at once: two requests that do not both fit are approved together; one waits on
 // the balance row, finds too little left and stays pending.
 func TestTwoRequestsApprovedAtOnce(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("12")
@@ -452,6 +460,7 @@ func TestTwoRequestsApprovedAtOnce(t *testing.T) {
 // Taking days away while a request is approved never makes the balance negative: whichever
 // commits second finds too little left.
 func TestNegativeAdjustmentRacesApproval(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("2")
@@ -481,6 +490,7 @@ func TestNegativeAdjustmentRacesApproval(t *testing.T) {
 
 // Cancelling gives back what approving took, even after the kind of leave stopped deducting.
 func TestCancelRefundsWhatWasDeducted(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.grant("12")
 	id := must(t)(f.hrm.CreateLeave(f.e, hrm.NewLeave{LeaveFields: f.fields("2026-03-10", "2026-03-12", "3")}))
@@ -498,6 +508,7 @@ func TestCancelRefundsWhatWasDeducted(t *testing.T) {
 // The employee's timeline shows a viewer neither balance adjustments nor reads of sensitive data;
 // whoever sees sensitive data sees those reads.
 func TestEmployeeHistoryHidesBalancesAndSensitiveReads(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.grant("12")
 	sens := f.ctxFor("sens", "viewer@*", "sensitive_viewer@*")
@@ -524,12 +535,14 @@ func TestEmployeeHistoryHidesBalancesAndSensitiveReads(t *testing.T) {
 
 // The reason is checked by the service, not only by the API: imports reach it directly.
 func TestAdjustBalanceNeedsReason(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	wantErr(t, f.hrm.AdjustLeaveBalance(f.hr, f.emp, 2026, hrm.BalanceAdjustment{Delta: "1", Reason: "  "}), "reason_required")
 }
 
 // "2.0" over a stored 2 is no change in the audit diff.
 func TestLeaveAuditIgnoresNumberSpelling(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	id := must(t)(f.hrm.CreateLeave(f.e, hrm.NewLeave{LeaveFields: f.fields("2026-03-10", "2026-03-11", "2")}))
 	in := f.fields("2026-03-10", "2026-03-11", "2.0")
@@ -545,6 +558,7 @@ func TestLeaveAuditIgnoresNumberSpelling(t *testing.T) {
 // Adjusting a balance needs leave_admin, not HR alone; a cut within what is left goes
 // through, and each adjustment writes who, how much, the result and why on the employee.
 func TestAdjustBalanceIsGuardedAndAudited(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	hrOnly := f.ctxFor("hronly", "hr@*")
 	wantErr(t, f.hrm.AdjustLeaveBalance(hrOnly, f.emp, 2026, hrm.BalanceAdjustment{Delta: "1", Reason: "x"}), "not_found")
@@ -576,6 +590,7 @@ func TestAdjustBalanceIsGuardedAndAudited(t *testing.T) {
 
 // A rejected request goes back to draft without touching the balance, and E may edit and send it again.
 func TestRejectedLeaveReturnsToDraft(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	f.grant("12")
@@ -601,6 +616,7 @@ func TestRejectedLeaveReturnsToDraft(t *testing.T) {
 
 // The template is refused to whoever the import would refuse.
 func TestLeaveBalanceTemplateNeedsAdjustPermission(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	if _, err := f.core.DataIO.Template(f.ctxFor("viewer", "viewer@*"), "hrm.leave_balance", nil); !errors.Is(err, platform.ErrForbidden) {
 		t.Fatalf("got %v, want forbidden", err)

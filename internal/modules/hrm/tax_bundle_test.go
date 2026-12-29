@@ -38,6 +38,7 @@ func (f *payrollFixture) opened(id int64) string {
 // Whoever approves the rules that tax by class sees who is newly taxed otherwise and by how much, and
 // the payrolls after it come to those amounts. What was closed stays, and is not added up with.
 func TestTaxClassesBroughtIn(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	service := f.kind("Dịch vụ", "service", true)
@@ -103,6 +104,7 @@ func TestTaxClassesBroughtIn(t *testing.T) {
 // Paid in one month with a payroll the old rules closed, the next is worked out and not sent. The
 // preview says so of the payroll before it.
 func TestTaxClassesWithinAMonth(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2027-12-31")
@@ -128,6 +130,7 @@ func TestTaxClassesWithinAMonth(t *testing.T) {
 // Leave the company gave on top of the law's is taxed meanwhile, and nobody is paid on it until it is
 // known whether it is; what was taken in the year comes off the law's days first.
 func TestLeaveBeyondTheLaw(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name, given string
 		taken       bool
@@ -176,6 +179,7 @@ func (f *payrollFixture) leaveTaken(kind int64, start, end, days string) {
 // A contract type nobody said the nature of holds the payroll up and does not keep it from being
 // computed: neither its kind nor whether another kind was worked under is known.
 func TestTaxClassOfUndeclaredContract(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2027-12-31")
 	f.exec(`UPDATE hrm.contract_types SET category = NULL WHERE id = $1`, f.fixed)
@@ -193,6 +197,7 @@ func TestTaxClassOfUndeclaredContract(t *testing.T) {
 // Pay for work under a contract of a year and one of two months is open, whichever is in force when
 // it is paid.
 func TestTaxClassOfTwoContracts(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct{ firstEnd, secondEnd, want string }{
 		"the short one last": {"2026-10-15", "2026-12-15", "vn.pit/flat_insured E, vn.tax_class/short_mixed E"},
 		"the long one last":  {"", "2027-10-15", "vn.tax_class/mixed_short E"},
@@ -217,6 +222,7 @@ func TestTaxClassOfTwoContracts(t *testing.T) {
 // What the law leaves open of a non-resident tells that they are one: who may not read statements
 // learns neither who nor why.
 func TestNonResidentStaysUntold(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.exec(`UPDATE hrm.employees SET hire_date = '2026-01-01' WHERE id = $1`, f.emp)
 	f.contract(f.emp, sample{salary: 60_000_000}, "2026-01-01", "2027-12-31")
@@ -245,6 +251,7 @@ func TestNonResidentStaysUntold(t *testing.T) {
 // The preview of new rules tells no last day still to come, and leaves a trace of the other payrolls
 // it read.
 func TestPreviewKeepsToItself(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", f.day(400))
@@ -282,6 +289,7 @@ func TestPreviewKeepsToItself(t *testing.T) {
 // A payroll closed by older rules did not set apart the leave beyond the law's: the preview of new
 // ones works it out, and says that such a payroll could not be sent.
 func TestPreviewOfLeaveBeyond(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7"))
 	f.exec(`UPDATE hrm.employees SET hire_date = '2026-01-01' WHERE id = $1`, f.emp)

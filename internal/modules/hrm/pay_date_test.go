@@ -33,6 +33,7 @@ func (f *payrollFixture) setPayDate(id int64, date string) {
 }
 
 func TestPayDate(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	for _, date := range []string{"", "2026-04", "2026-03-31", "2027-05-01"} {
 		_, err := f.hrm.CreatePayroll(f.pay, hrm.NewPayroll{LegalEntityID: f.c, Month: "2026-04", PayDate: date})
@@ -91,6 +92,7 @@ func TestPayDate(t *testing.T) {
 
 // Two months paid in one: each takes the month's deductions, and the payroll says so.
 func TestPaidSameMonth(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	f.timesheet(f.a, "2026-03", map[int64][]string{f.emp: full("2026-03")})
 	march, april := f.paidOn("2026-03", "2026-04-05"), f.paidOn("2026-04", "2026-05-05")
@@ -121,6 +123,7 @@ func TestPaidSameMonth(t *testing.T) {
 // The deduction rises on 1 May. April's pay takes the old one or the new one by the day it is
 // paid; once paid under the old one, that change can no longer come in.
 func TestTaxValuesGoByPayDate(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	personal := func(id int64) int64 { return f.lines(id)[0].PersonalDeduction }
 	id := f.paidOn("2026-04", "2026-05-05")
@@ -160,6 +163,7 @@ func TestTaxValuesGoByPayDate(t *testing.T) {
 // Paid on 28 April, before the month ends: a tax value of the 29th reaches nothing closed, a
 // contribution's still does.
 func TestTaxValueAfterPayDate(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	f.check(f.send(f.paidOn("2026-04", "2026-04-28")))
 	f.check(failed(f.hrm.ProposePolicyChange(f.pay, law("personal_deduction", "2026-04-29", "17000000"))))
@@ -168,6 +172,7 @@ func TestTaxValueAfterPayDate(t *testing.T) {
 
 // The bundle that brings the pay date in moves no payroll paid within its month.
 func TestRecognitionUpdate(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	old := before(t, func(b *pay.Bundle) {
 		b.Revision = "2026-07"
@@ -189,6 +194,7 @@ func TestRecognitionUpdate(t *testing.T) {
 
 // The quarter's return takes what was paid in it: June to August, paid on the 5th after.
 func TestPIT05KKByPayDate(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 30_000_000}, "2026-01-01", "2026-12-31")
 	raise := map[string]int64{"2026-07": 31_000_000, "2026-08": 32_000_000, "2026-09": 33_000_000}
@@ -234,6 +240,7 @@ func TestPIT05KKByPayDate(t *testing.T) {
 // Who may authorise the year's finalisation are those paid in it; being on December's payroll
 // is told whenever that one pays.
 func TestAuthorisationsByPayDate(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.hrm.Ship(releasedBundle(t, "2026-12.7")) // L's first contract is of a month: how it is taxed is not what this is about
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
@@ -264,6 +271,7 @@ func TestAuthorisationsByPayDate(t *testing.T) {
 }
 
 func TestPayslipShowsPayDate(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	f.exec(`UPDATE hrm.employees SET user_id = (SELECT id FROM iam.users WHERE login = 'pay') WHERE id = $1`, f.emp)
 	id := f.paidOn("2026-04", "2026-05-05")
@@ -277,6 +285,7 @@ func TestPayslipShowsPayDate(t *testing.T) {
 
 // Payrolls from before were taxed in their own month, and stay there.
 func TestPayDateOfOldPayrolls(t *testing.T) {
+	t.Parallel()
 	const added = "20261225080000_hrm_payroll_pay_date.sql"
 	pool, ctx := pgtest.Empty(t), t.Context()
 	before, all := fstest.MapFS{}, fstest.MapFS{}

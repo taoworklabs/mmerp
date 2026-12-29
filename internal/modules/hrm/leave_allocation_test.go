@@ -36,6 +36,7 @@ func total(m map[string]decimal.Decimal) decimal.Decimal {
 }
 
 func TestWorkingDays(t *testing.T) {
+	t.Parallel()
 	c := allocCalendar()
 	cases := []struct {
 		start, end string
@@ -57,6 +58,7 @@ func TestWorkingDays(t *testing.T) {
 }
 
 func TestLeaveAllocation(t *testing.T) {
+	t.Parallel()
 	c := allocCalendar()
 	cases := []struct {
 		name, start, end, days string
@@ -91,6 +93,7 @@ func TestLeaveAllocation(t *testing.T) {
 // The cap on entry is what keeps the allocation whole; without it the remainder is dropped,
 // which is what used to cost an employee balance nobody paid them for.
 func TestLeaveAllocationDropsWhatDoesNotFit(t *testing.T) {
+	t.Parallel()
 	got := leaveAllocation(allocCalendar(), "2026-04-03", "2026-04-06", dec("4"))
 	if total(got).String() != "2" {
 		t.Fatalf("4 days over a Friday-to-Monday range allocate %s, want 2", total(got))
@@ -98,6 +101,7 @@ func TestLeaveAllocationDropsWhatDoesNotFit(t *testing.T) {
 }
 
 func TestLeaveAllocationAddsUpAcrossRequests(t *testing.T) {
+	t.Parallel()
 	b := payrollBasis{Calendar: allocCalendar(), Leaves: []basisLeave{
 		{EmployeeID: 1, Start: "2026-04-06", End: "2026-04-07", Days: dec("2"), Paid: true},
 		{EmployeeID: 1, Start: "2026-04-07", End: "2026-04-08", Days: dec("2"), Paid: true},
@@ -109,6 +113,7 @@ func TestLeaveAllocationAddsUpAcrossRequests(t *testing.T) {
 }
 
 func TestLeaveAllocationSkipsUnpaidInPayroll(t *testing.T) {
+	t.Parallel()
 	b := payrollBasis{Calendar: allocCalendar(), Leaves: []basisLeave{
 		{EmployeeID: 1, Start: "2026-04-06", End: "2026-04-07", Days: dec("2"), Paid: false},
 	}}
@@ -118,6 +123,7 @@ func TestLeaveAllocationSkipsUnpaidInPayroll(t *testing.T) {
 }
 
 func TestWorkingDaysUsesTheWeekVersionInForce(t *testing.T) {
+	t.Parallel()
 	// Sunday only is off from 2026-03-16, so the Saturday after it is a working day.
 	c := calendar{Weeks: []WorkWeek{{EffectiveFrom: "2026-03-16", OffDays: []int{int(time.Sunday)}}}}
 	if got := c.workingDays(dayOf("2026-03-21"), dayOf("2026-03-21")); got != 1 {

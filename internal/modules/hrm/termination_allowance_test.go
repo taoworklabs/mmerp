@@ -7,6 +7,7 @@ import (
 )
 
 func TestReasonAllowanceTable(t *testing.T) {
+	t.Parallel()
 	want := map[string]vn.AllowanceKind{
 		"contract_expired": vn.AllowanceSeverance, "work_completed": vn.AllowanceSeverance, "mutual_agreement": vn.AllowanceSeverance,
 		"imprisonment": vn.AllowanceSeverance, "foreigner_expelled": vn.AllowanceNone, "death": vn.AllowanceSeverance,
@@ -28,6 +29,7 @@ func TestReasonAllowanceTable(t *testing.T) {
 }
 
 func TestMonthsWorked(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		hire, end string
 		want      int
@@ -43,6 +45,7 @@ func TestMonthsWorked(t *testing.T) {
 }
 
 func TestAllowanceYears(t *testing.T) {
+	t.Parallel()
 	for months, want := range map[int]string{0: "0", 1: "0.5", 6: "0.5", 7: "1", 12: "1", 18: "1.5", 19: "2"} {
 		if got := allowanceYears(months); !got.Equal(dec(want)) {
 			t.Errorf("%d months: got %s, want %s", months, got, want)
@@ -51,6 +54,7 @@ func TestAllowanceYears(t *testing.T) {
 }
 
 func TestAllowanceBasis(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		b     allowanceBasis
 		kind  vn.AllowanceKind
@@ -76,6 +80,7 @@ func TestAllowanceBasis(t *testing.T) {
 }
 
 func TestAllowanceAmount(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		kind           vn.AllowanceKind
 		years, average string

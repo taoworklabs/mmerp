@@ -55,6 +55,7 @@ func (f *payrollFixture) impact(ctx context.Context, change, entity int64) strin
 // Whoever decides on an update sees what it does to the latest closed payroll: in its own month,
 // and in each later one something takes effect in. Nothing is saved.
 func TestPolicyImpact(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	low := f.hire("LOW", f.a, "2026-01-05", 6_000_000)
@@ -123,6 +124,7 @@ func TestPolicyImpact(t *testing.T) {
 // A change of who a fund applies to shows as one, and someone the new rules cannot price is told
 // apart instead of hiding everyone else.
 func TestPolicyImpactOfRules(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	low := f.hire("LOW", f.a, "2026-01-05", 6_000_000)
@@ -163,6 +165,7 @@ func TestPolicyImpactOfRules(t *testing.T) {
 // Draft a value, see what it does, approve it, compute the month, post: what was previewed is what
 // is paid, to the đồng, and the payroll keeps the rules it was paid by whatever comes after.
 func TestPolicyFromDraftToPayroll(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"line", "total"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newReportFixture(t)
@@ -235,6 +238,7 @@ func TestPolicyFromDraftToPayroll(t *testing.T) {
 // Who may not see pay gets no amount at all, and no count of one or two. A sum over many people is
 // no protection: the test sets two of them against each other and finds the newcomer's pay.
 func TestPolicyImpactKeepsPayPrivate(t *testing.T) {
+	t.Parallel()
 	f := newReportFixture(t)
 	f.contract(f.emp, sample{salary: 22_000_000}, "2026-01-01", "2026-12-31")
 	days := map[int64][]string{f.emp: nil}

@@ -4,6 +4,7 @@ import "testing"
 
 // The yearly tax is the 2026 monthly schedule with its bounds × 12.
 func TestFinaliseUsesYearSchedule(t *testing.T) {
+	t.Parallel()
 	bundle, _, err := shippedBundle()
 	if err != nil {
 		t.Fatal(err)
@@ -27,6 +28,7 @@ func TestFinaliseUsesYearSchedule(t *testing.T) {
 
 // No more of a deduction is used than there is income left after insurance.
 func TestFinaliseUsesUpToIncome(t *testing.T) {
+	t.Parallel()
 	for income, want := range map[int64]finalised{
 		200_000_000: {Used: 186_000_000, Assessable: 4_000_000},
 		196_000_000: {Used: 186_000_000},
@@ -43,6 +45,7 @@ func TestFinaliseUsesUpToIncome(t *testing.T) {
 // A dependant is listed for the months the payroll deducted them: from a set first month, and
 // only months the employee was paid in.
 func TestDeductedDependents(t *testing.T) {
+	t.Parallel()
 	s := func(v string) *string { return &v }
 	year := []string{"2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"}
 	for _, c := range []struct {
@@ -71,6 +74,7 @@ func TestDeductedDependents(t *testing.T) {
 }
 
 func TestQuarterParam(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]bool{"2026-Q3": true, "2026-Q4": true, "2026-Q31": false, "2026-Q0": false, "2026-Q5": false, "26-Q3": false, "2026-Q3 ": false} {
 		if _, _, err := parseQuarter(in); (err == nil) != want {
 			t.Errorf("%q: %v", in, err)

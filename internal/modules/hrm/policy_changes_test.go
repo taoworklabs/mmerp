@@ -77,6 +77,7 @@ func (f *payrollFixture) value(key, from string) string {
 
 // One person proposes, another decides; nothing changes in between.
 func TestPolicyTakesTwoPeople(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	both := f.ctxFor("both", "payroll@*", "policy_approver@*")
 	id, err := f.hrm.ProposePolicyChange(both, law("si_employee", "2026-01-01", "0.09"))
@@ -136,6 +137,7 @@ func TestPolicyTakesTwoPeople(t *testing.T) {
 
 // Rejecting keeps the value and the reason; withdrawing leaves nothing but the audit.
 func TestPolicyRejectAndWithdraw(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	id := must(t)(f.hrm.ProposePolicyChange(f.pay, law("personal_deduction", "2027-01-01", "17000000")))
 	wantErr(t, f.hrm.DecidePolicyChange(f.approver(), id, hrm.PolicyDecision{Decision: "reject", Reason: " "}), "policy_reason_required")
@@ -158,6 +160,7 @@ func TestPolicyRejectAndWithdraw(t *testing.T) {
 
 // Each approved value replaces the one before it; going back drops the company's own.
 func TestPolicyReplaceAndReturn(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	_, err := f.hrm.ProposePolicyChange(f.pay, back("hi_employee", "2026-01-01"))
 	wantErr(t, err, "policy_nothing_own")
@@ -190,6 +193,7 @@ func TestPolicyReplaceAndReturn(t *testing.T) {
 }
 
 func TestPolicyRefuses(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	steps := func(b ...hrm.PolicyBracket) hrm.NewPolicyChange {
 		c := law("pit_brackets", "2027-01-01", "")
@@ -237,6 +241,7 @@ func TestPolicyRefuses(t *testing.T) {
 // A draft is not sent while a change that would move it waits: it is decided, or put off with
 // a reason until a day. One that would not move it holds nothing up.
 func TestPayrollWaitsForPolicy(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	id := f.payroll("2026-04")
 	for _, c := range []hrm.NewPolicyChange{
@@ -315,6 +320,7 @@ func set(b *pay.Bundle, id, value string) {
 // A new version of the app brings a bundle; payrolls keep to the old one until someone
 // approves it, and are not sent when it would move them.
 func TestPolicyUpdate(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	id := f.payroll("2026-04") // records the bundle in force
 	shipped := f.policy(f.pay).Revision
@@ -364,6 +370,7 @@ func TestPolicyUpdate(t *testing.T) {
 
 // An update that only words things otherwise moves nothing and holds nothing up.
 func TestPolicyUpdateOfWords(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	id := f.payroll("2026-04")
 	f.hrm.Ship(next(t, func(b *pay.Bundle) {
@@ -379,6 +386,7 @@ func TestPolicyUpdateOfWords(t *testing.T) {
 // An update that only has employees state more, with no rule turning on it yet, is shown and
 // moves no payroll.
 func TestPolicyUpdateOfFacts(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	asks, err := vn.Seeded()
 	f.check(err)
@@ -397,6 +405,7 @@ func TestPolicyUpdateOfFacts(t *testing.T) {
 // An update that asks more of a case shows what it asks by, and holds up the payrolls whose rules
 // it changes; the payroll keeps those rules. Until it is approved nothing moves.
 func TestPolicyUpdateOfRules(t *testing.T) {
+	t.Parallel()
 	f := payrollAprilFixture(t)
 	old, err := vn.Seeded() // asks nothing of a contract
 	f.check(err)
@@ -453,6 +462,7 @@ func TestPolicyUpdateOfRules(t *testing.T) {
 // A value of the company's own is never overtaken: it stays where the bundle did not move
 // under it, and any other case waits for someone to choose.
 func TestPolicyUpdateKeepsOwnValues(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		own, value string
 		from       string
@@ -491,6 +501,7 @@ func TestPolicyUpdateKeepsOwnValues(t *testing.T) {
 // A conflict is settled by a value of the company's own on the new date, or by dropping the old
 // one; a value the bundle ended long ago is no conflict.
 func TestPolicyUpdateConflictSettled(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.change("personal_deduction", "2026-01-01", "16000000")
 	f.change("base_salary", "2026-01-01", "2400000") // the bundle's July version ended it
@@ -511,6 +522,7 @@ func TestPolicyUpdateConflictSettled(t *testing.T) {
 
 // An approval says in the audit what was in force and what replaced it.
 func TestPolicyApprovalAudited(t *testing.T) {
+	t.Parallel()
 	f := newPayrollFixture(t)
 	f.change("ui_employer", "2026-01-01", "0.02")
 	var raw []byte

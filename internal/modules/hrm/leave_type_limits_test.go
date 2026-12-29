@@ -16,6 +16,7 @@ func (f *leaveFixture) leaveOf(typeID int64, start, end, days string) hrm.LeaveF
 }
 
 func TestLeaveTypeCapsOneRequest(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	wedding := must(t)(f.hrm.SaveLeaveType(f.hr, 0, hrm.LeaveTypeInput{Name: "Kết hôn", Paid: true, Active: true, MaxDays: str("3")}))
 
@@ -35,6 +36,7 @@ func TestLeaveTypeCapsOneRequest(t *testing.T) {
 }
 
 func TestTighteningACapRefusesTheDraftOnApproval(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	in := hrm.LeaveTypeInput{Name: "Kết hôn", Paid: true, Active: true, MaxDays: str("3")}
 	wedding := must(t)(f.hrm.SaveLeaveType(f.hr, 0, in))
@@ -58,6 +60,7 @@ func (f *leaveFixture) attach(id int64) {
 }
 
 func TestSendingNeedsTheAttachmentTheKindRequires(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	sick := must(t)(f.hrm.SaveLeaveType(f.hr, 0, hrm.LeaveTypeInput{Name: "Ốm", Active: true, RequiresAttachment: true}))
 	// A draft saves without a file.
@@ -74,6 +77,7 @@ func TestSendingNeedsTheAttachmentTheKindRequires(t *testing.T) {
 }
 
 func TestApprovalNeedsTheAttachmentStillThere(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	f.ruleManager()
 	sick := must(t)(f.hrm.SaveLeaveType(f.hr, 0, hrm.LeaveTypeInput{Name: "Ốm", Active: true, RequiresAttachment: true}))
@@ -91,6 +95,7 @@ func TestApprovalNeedsTheAttachmentStillThere(t *testing.T) {
 
 // Kind names are unique regardless of case, on create and on rename.
 func TestKindNameTaken(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	must(t)(f.hrm.SaveLeaveType(f.hr, 0, hrm.LeaveTypeInput{Name: "Kết hôn", Active: true}))
 	other := must(t)(f.hrm.SaveLeaveType(f.hr, 0, hrm.LeaveTypeInput{Name: "Ốm", Active: true}))

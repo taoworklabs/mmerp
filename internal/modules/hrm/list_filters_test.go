@@ -9,6 +9,7 @@ import (
 
 // Lists of requests search by number or employee and filter by org unit; period documents sort.
 func TestListsSearchAndFilter(t *testing.T) {
+	t.Parallel()
 	f := newLeaveFixture(t)
 	page := platform.Paging{Page: 1, PageSize: 20}
 	leave := must(t)(f.hrm.CreateLeave(f.e, hrm.NewLeave{LeaveFields: f.fields("2026-03-10", "2026-03-10", "1")}))
