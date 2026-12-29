@@ -73,7 +73,7 @@ Use a fresh context for every checkpoint review, and for the feature review when
 
 A fresh database runs migrations in file name order; an existing one runs only those it lacks, so the order can differ, and CI tries only the first case.
 
-- Before the PR, and after every merge of `main`, this branch's migrations sort after all of `main`'s. `make migration` uses the current time, which can sort before a file already on `main`.
+- Before the PR, and after every merge of `main`, this branch's migrations sort after all of `main`'s. `make lint` checks it against the `main` you last fetched, and `make migration` names a file after the newest one in the branch.
 - Rename or edit a migration only while it is not on `main` and has run on no database that must be kept: a database that ran the old name refuses to start (`schema_newer_than_binary`). Recreating a dev database deletes its data, so ask first. For a database that must be kept, stop and ask; never edit `schema_migrations`.
 - A migration that converts existing data has an upgrade test: `main`'s schema with old rows, then the migration, then a check of the result.
 
