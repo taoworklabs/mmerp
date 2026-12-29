@@ -30,14 +30,14 @@ WHERE CASE WHEN sqlc.narg(employee_id)::bigint IS NOT NULL THEN e.id = sqlc.narg
   (w.org_unit_id = @org_unit_id::bigint AND e.hire_date <= @period_end::date
        AND (e.termination_date IS NULL OR e.termination_date >= @period_start::date)
    OR e.id IN (SELECT l.employee_id FROM hrm.timesheet_lines l WHERE l.timesheet_id = @timesheet_id))
-  AND NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = e.id AND o.period_start = @period_start AND o.active) END
+  AND NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = e.id AND o.period_start = @period_start) END
 ORDER BY lower(e.code);
 
 -- name: TimesheetLines :many
 -- What a unit's timesheet still says of someone who has one of their own does not count.
 SELECT l.employee_id, l.date, l.days::text AS days FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id
 WHERE t.id = $1 AND (t.employee_id IS NOT NULL
-  OR NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start AND o.active))
+  OR NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start))
 ORDER BY l.employee_id, l.date;
 
 -- name: DeleteTimesheetLines :exec
@@ -71,31 +71,48 @@ SELECT (EXISTS (SELECT 1 FROM hrm.timesheets t JOIN record.documents d ON d.id =
     AND NOT EXISTS (SELECT 1 FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id JOIN record.documents d ON d.id = t.id
                     WHERE l.employee_id = @employee_id AND t.period_start = @period_start AND t.active AND d.status <> 'posted'))::bool;
 
--- name: SentTimesheetOver :many
--- The timesheets of the period sent or posted without someone because they have one of their own: that of
--- the unit they end it in.
-SELECT d.number FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-WHERE t.org_unit_id = @org_unit_id AND t.period_start = @period_start AND t.employee_id IS NULL AND d.status IN ('posted', 'pending_approval');
+-- name: MarkOwnTimesheet :exec
+INSERT INTO hrm.own_timesheets (employee_id, period_start) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: HasOwnTimesheets :one
+SELECT EXISTS (SELECT 1 FROM hrm.own_timesheets WHERE employee_id = $1 AND period_start = $2);
+
+-- name: ApartFromUnit :many
+-- Who of a unit at the end of a period is on timesheets of their own for it, with the one that stands.
+SELECT e.id AS employee_id, e.code, e.full_name, t.id, d.number, d.status FROM hrm.own_timesheets o JOIN hrm.employees e ON e.id = o.employee_id
+  LEFT JOIN hrm.timesheets t ON t.employee_id = o.employee_id AND t.period_start = o.period_start AND t.active LEFT JOIN record.documents d ON d.id = t.id
+WHERE o.period_start = @period_start AND @org_unit_id::bigint = (
+    SELECT h.org_unit_id FROM hrm.work_history h WHERE h.employee_id = e.id AND (h.from_date IS NULL OR h.from_date <= @period_end::date)
+    ORDER BY h.from_date DESC NULLS LAST LIMIT 1)
+ORDER BY lower(e.code);
 
 -- name: OpenTimesheetsWith :many
 -- Units whose timesheet of the period is not posted and has days of an employee without one of their own.
 SELECT DISTINCT t.org_unit_id FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id JOIN record.documents d ON d.id = t.id
 WHERE l.employee_id = @employee_id AND t.period_start = @period_start AND t.active AND t.employee_id IS NULL AND d.status <> 'posted'
-  AND NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start AND o.active);
+  AND NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start);
 
 -- name: OwnTimesheetOf :many
--- The timesheet an employee has of their own for the month of a day.
+-- The timesheet an employee has of their own for the month of a day, once sent.
 SELECT d.number FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-WHERE t.employee_id = @employee_id AND t.active AND @on_date::date BETWEEN t.period_start AND t.period_end;
+WHERE t.employee_id = @employee_id AND t.active AND @on_date::date BETWEEN t.period_start AND t.period_end
+  AND d.status IN ('posted', 'pending_approval');
 
 -- name: CopyTimesheetLines :exec
--- The days other timesheets of the period already have of the person a timesheet is of.
+-- What a new timesheet of one person starts with: the days of the last they had of their own, or those
+-- other timesheets of the period have of them.
+WITH last AS (
+    SELECT t.id FROM hrm.timesheets t WHERE t.employee_id = @employee_id AND t.period_start = @period_start AND t.id <> @timesheet_id
+    ORDER BY t.id DESC LIMIT 1
+)
 INSERT INTO hrm.timesheet_lines (timesheet_id, employee_id, date, days)
 SELECT @timesheet_id::bigint, l.employee_id, l.date, max(l.days) FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id
-WHERE l.employee_id = @employee_id AND t.period_start = @period_start AND t.active AND t.id <> @timesheet_id AND l.date <= @last_day::date
+WHERE l.employee_id = @employee_id AND t.period_start = @period_start AND (sqlc.narg(last_day)::date IS NULL OR l.date <= sqlc.narg(last_day))
+  AND CASE WHEN EXISTS (SELECT 1 FROM last) THEN t.id = (SELECT id FROM last) ELSE t.active AND t.id <> @timesheet_id END
 GROUP BY l.employee_id, l.date;
 
 -- name: OwnTimesheets :many
--- Who has a timesheet of their own for a period, and whether it is posted.
-SELECT t.employee_id::bigint AS employee_id, (d.status = 'posted')::bool AS posted FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-WHERE t.period_start = @period_start AND t.active AND t.employee_id = ANY(@ids::bigint[]);
+-- Who is on timesheets of their own for a period, and whether one is posted.
+SELECT o.employee_id, EXISTS (SELECT 1 FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
+    WHERE t.employee_id = o.employee_id AND t.period_start = o.period_start AND t.active AND d.status = 'posted')::bool AS posted
+FROM hrm.own_timesheets o WHERE o.period_start = @period_start AND o.employee_id = ANY(@ids::bigint[]);

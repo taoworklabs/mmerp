@@ -1067,9 +1067,6 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		if p.Kind == payrollLeaving && !salary {
 			out.Totals, out.OpenItems = []PayrollTotal{}, []OpenItem{} // one person's
 		}
-		if !p.ComputedAt.Valid && !salary {
-			out.Totals = []PayrollTotal{} // what is left of another computation
-		}
 		out.Columns = payColumns(withEntryNames(names, read...), loc, amountsOf(out.Totals)...)
 		if !salary {
 			return nil

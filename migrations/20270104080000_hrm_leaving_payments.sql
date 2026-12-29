@@ -27,3 +27,11 @@ ALTER TABLE hrm.timesheets ADD COLUMN employee_id bigint REFERENCES hrm.employee
 DROP INDEX hrm.timesheets_org_unit_period_key;
 CREATE UNIQUE INDEX timesheets_org_unit_period_key ON hrm.timesheets (org_unit_id, period_start) WHERE active AND employee_id IS NULL;
 CREATE UNIQUE INDEX timesheets_employee_period_key ON hrm.timesheets (employee_id, period_start) WHERE active AND employee_id IS NOT NULL;
+
+-- Who had a timesheet of their own in a month: from then on only such a one counts for them there, and
+-- no unit's. Kept when it is cancelled or deleted, or a unit's posted without them would pay no days.
+CREATE TABLE hrm.own_timesheets (
+    employee_id  bigint NOT NULL REFERENCES hrm.employees,
+    period_start date NOT NULL,
+    PRIMARY KEY (employee_id, period_start)
+);

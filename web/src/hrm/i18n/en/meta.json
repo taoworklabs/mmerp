@@ -189,7 +189,6 @@
   "hrm.error.leaving_payment_unsupported": "The policy in force on the pay date {{date}} does not add up the payments of a month for tax, so paying early would withhold too little. Approve the new policy, or pay with the monthly payroll.",
   "hrm.error.leaving_payment_booked": "The period's monthly payroll is posted and has booked this payment: {{payrolls}}. Cancel that payroll first.",
   "hrm.error.payroll_entry_settled": "This payroll has an entry or adjustment for someone already paid when they left: {{payrolls}}. Take it off; to pay them more, create a separate payroll.",
-  "hrm.error.timesheet_unit_sent": "The unit's timesheet {{number}} was sent or posted without this person. Withdraw or cancel it first, then enter their days on it.",
   "hrm.error.termination_own_timesheet": "The employee has a timesheet of their own, {{number}}, for the month they leave in. Cancel it first.",
   "hrm.error.timesheet_not_leaving": "A timesheet of one person is only for who leaves, in the month of their last day.",
   "hrm.error.separate_payroll_unsupported": "The policy in force on the pay date {{date}} does not add up the payments of a month for tax, so a separate payroll would withhold too little. Approve the new policy, or pay this with the monthly payroll.",

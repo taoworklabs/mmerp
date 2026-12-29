@@ -4071,6 +4071,11 @@ export interface components {
              */
             replaces: number | null;
         };
+        ApartEmployee: {
+            employee: components["schemas"]["PersonRef"];
+            /** @description Null when it was cancelled or deleted: another is needed before they are paid */
+            timesheet: components["schemas"]["LeavingDocument"];
+        };
         ApproveInputBody: {
             /**
              * Format: uri
@@ -10332,6 +10337,7 @@ export interface components {
              */
             readonly $schema?: string;
             allowed_actions: string[];
+            apart: components["schemas"]["ApartEmployee"][];
             employee: components["schemas"]["PersonRef"];
             employees: components["schemas"]["TimesheetEmployee"][];
             /** Format: int64 */

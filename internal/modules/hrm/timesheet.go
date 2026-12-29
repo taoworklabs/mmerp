@@ -34,29 +34,9 @@ func (s *Service) timesheetTransition(ctx context.Context, d record.Doc, from re
 		return err
 	}
 	if d.Status == record.Cancelled {
-		if err := checkOwnNeeded(ctx, t); err != nil {
-			return err
-		}
 		return store.DeactivateTimesheet.Run(ctx, d.ID)
 	}
 	return nil
-}
-
-// checkOwnNeeded refuses to take away someone's own timesheet once their unit's went on without them:
-// nobody would notice that it has no days of theirs.
-func checkOwnNeeded(ctx context.Context, t store.GetTimesheetRow) error {
-	if !t.EmployeeID.Valid {
-		return nil
-	}
-	at, err := store.PlaceOn.Run(ctx, store.PlaceOnParams{EmployeeID: t.EmployeeID.Int64, OnDate: t.PeriodEnd})
-	if err != nil {
-		return err
-	}
-	sent, err := store.SentTimesheetOver.Run(ctx, store.SentTimesheetOverParams{OrgUnitID: at.OrgUnitID, PeriodStart: t.PeriodStart})
-	if err != nil || len(sent) == 0 {
-		return err
-	}
-	return &platform.Error{Status: ErrTimesheetUnitSent.Status, Code: ErrTimesheetUnitSent.Code, Params: map[string]any{"number": sent[0]}}
 }
 
 // checkUnitTimesheet refuses to change a unit's timesheet its period was paid on, for all or for one.
@@ -139,11 +119,25 @@ func (s *Service) Timesheet(ctx context.Context, id int64) (Timesheet, error) {
 	if err != nil {
 		return Timesheet{}, err
 	}
+	apart := []ApartEmployee{}
+	if !t.EmployeeID.Valid {
+		rows, err := store.ApartFromUnit.Run(ctx, store.ApartFromUnitParams{PeriodStart: t.PeriodStart, PeriodEnd: t.PeriodEnd, OrgUnitID: t.OrgUnitID})
+		if err != nil {
+			return Timesheet{}, err
+		}
+		for _, r := range rows {
+			x := ApartEmployee{Employee: PersonRef{ID: r.EmployeeID, Code: r.Code, FullName: r.FullName}}
+			if r.ID.Valid {
+				x.Timesheet = &LeavingDocument{ID: r.ID.Int64, Number: r.Number.String, Status: r.Status.String, Own: true}
+			}
+			apart = append(apart, x)
+		}
+	}
 	warnings, err := timesheetWarnings(ctx, cal, t, emps, lines)
 	return Timesheet{
 		ID: id, Number: d.Number, Status: string(d.Status), Version: d.Version, OrgUnitID: t.OrgUnitID, OrgUnitName: t.OrgUnitName,
 		Employee: refOf(t.EmployeeID, t.EmployeeCode, t.EmployeeName), PeriodStart: start, PeriodEnd: end, Employees: emps, Lines: lines,
-		OffDays: cal.offDays(t.PeriodStart.Time, t.PeriodEnd.Time), Warnings: warnings, AllowedActions: actions,
+		OffDays: cal.offDays(t.PeriodStart.Time, t.PeriodEnd.Time), Warnings: warnings, Apart: apart, AllowedActions: actions,
 	}, err
 }
 
@@ -209,6 +203,9 @@ func (s *Service) CreateTimesheet(ctx context.Context, in NewTimesheet) (int64, 
 		if err := store.CreateTimesheet.Run(ctx, store.CreateTimesheetParams{ID: id, OrgUnitID: in.OrgUnitID, PeriodStart: start, PeriodEnd: end, EmployeeID: own}); err != nil || !own.Valid {
 			return err
 		}
+		if err := store.MarkOwnTimesheet.Run(ctx, store.MarkOwnTimesheetParams{EmployeeID: in.EmployeeID, PeriodStart: start}); err != nil {
+			return err
+		}
 		e, err := store.GetEmployee.Run(ctx, in.EmployeeID)
 		if err != nil {
 			return err
@@ -219,7 +216,8 @@ func (s *Service) CreateTimesheet(ctx context.Context, in NewTimesheet) (int64, 
 }
 
 // ownTimesheetUnit is the unit whose timesheet someone leaving in a period would be on: the one their
-// own is filed under. It is refused once that one is posted, which pays them as it is.
+// own is filed under. It is refused once that one is posted, which pays them as it is. Who had one for
+// the period gets another whatever has become of their leaving: no other timesheet counts for them.
 func (s *Service) ownTimesheetUnit(ctx context.Context, employee int64, start, end pgtype.Date) (int64, error) {
 	e, err := s.visible(ctx, employee)
 	if err != nil {
@@ -229,12 +227,15 @@ func (s *Service) ownTimesheetUnit(ctx context.Context, employee int64, start, e
 	if err := s.require(ctx, PermTimesheetEdit, e.OrgUnitID); err != nil {
 		return 0, err
 	}
-	if !e.TerminationDate.Valid || e.TerminationDate.Time.Before(start.Time) || e.TerminationDate.Time.After(end.Time) {
-		return 0, ErrTimesheetNotLeaving
-	}
 	at, err := store.PlaceOn.Run(ctx, store.PlaceOnParams{EmployeeID: employee, OnDate: end})
 	if err != nil {
 		return 0, err
+	}
+	if had, err := store.HasOwnTimesheets.Run(ctx, store.HasOwnTimesheetsParams{EmployeeID: employee, PeriodStart: start}); err != nil || had {
+		return at.OrgUnitID, err
+	}
+	if !e.TerminationDate.Valid || e.TerminationDate.Time.Before(start.Time) || e.TerminationDate.Time.After(end.Time) {
+		return 0, ErrTimesheetNotLeaving
 	}
 	posted, err := store.PostedTimesheetOver.Run(ctx, store.PostedTimesheetOverParams{OrgUnitID: at.OrgUnitID, PeriodStart: start, EmployeeID: employee})
 	if err != nil || posted {
@@ -400,13 +401,6 @@ func onTimesheet(ctx context.Context, t store.GetTimesheetRow, unit []store.Atte
 }
 
 func deleteTimesheet(ctx context.Context, id int64) error {
-	t, err := store.GetTimesheet.Run(ctx, id)
-	if err != nil {
-		return err
-	}
-	if err := checkOwnNeeded(ctx, t); err != nil {
-		return err
-	}
 	return store.DeleteTimesheet.Run(ctx, id)
 }
 

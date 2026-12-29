@@ -13,6 +13,7 @@ import { FormModal } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
 import { icon } from '@/shared/ui/theme'
 import { useAction } from '@/shared/ui/useAction'
+import { useOwnTimesheet } from '../hooks/useOwnTimesheet'
 import { payrollDocType, timesheetDocType } from '../keys'
 
 type Payment = NonNullable<Termination['payment']>
@@ -22,8 +23,7 @@ type Payment = NonNullable<Termination['payment']>
 export function LeavingPayment({ termination: x, payment: p }: { termination: Termination; payment: Payment }) {
   const { t } = useTranslation()
   const now = today(useMe().timezone)
-  const navigate = useNavigate()
-  const invalidate = useInvalidateRecord()
+  const createTimesheet = useOwnTimesheet()
   const action = useAction()
   const [paying, setPaying] = useState(false)
   const can = (a: string) => p.allowed_actions.includes(a)
@@ -32,19 +32,13 @@ export function LeavingPayment({ termination: x, payment: p }: { termination: Te
   const late = paysLate || (!paid && p.pay_by < now)
   const status = (doc: string, s: string) => t(`${doc}.status.${s}`, { defaultValue: t(`shared.document.status.${s}`) })
 
-  async function timesheet() {
-    const { id } = await unwrap(api.POST('/hrm/timesheets', { body: { employee_id: x.employee_id, org_unit_id: 0, month: x.termination_date.slice(0, 7) } }))
-    await invalidate(timesheetDocType, id)
-    navigate(`/hrm/timesheets/${id}`)
-  }
-
   return (
     <Section
       title={t('hrm.leaving.title')}
       actions={
         <>
           {can('timesheet') && (
-            <Button variant="default" leftSection={<IconTablePlus {...icon.button} />} onClick={() => action.run(timesheet)}>
+            <Button variant="default" leftSection={<IconTablePlus {...icon.button} />} onClick={() => action.run(() => createTimesheet(x.employee_id, x.termination_date.slice(0, 7)))}>
               {t('hrm.leaving.create_timesheet')}
             </Button>
           )}

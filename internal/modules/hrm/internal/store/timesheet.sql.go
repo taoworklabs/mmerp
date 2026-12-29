@@ -11,10 +11,67 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const apartFromUnit = `-- name: ApartFromUnit :many
+SELECT e.id AS employee_id, e.code, e.full_name, t.id, d.number, d.status FROM hrm.own_timesheets o JOIN hrm.employees e ON e.id = o.employee_id
+  LEFT JOIN hrm.timesheets t ON t.employee_id = o.employee_id AND t.period_start = o.period_start AND t.active LEFT JOIN record.documents d ON d.id = t.id
+WHERE o.period_start = $1 AND $2::bigint = (
+    SELECT h.org_unit_id FROM hrm.work_history h WHERE h.employee_id = e.id AND (h.from_date IS NULL OR h.from_date <= $3::date)
+    ORDER BY h.from_date DESC NULLS LAST LIMIT 1)
+ORDER BY lower(e.code)
+`
+
+type ApartFromUnitParams struct {
+	PeriodStart pgtype.Date
+	OrgUnitID   int64
+	PeriodEnd   pgtype.Date
+}
+
+type ApartFromUnitRow struct {
+	EmployeeID int64
+	Code       string
+	FullName   string
+	ID         pgtype.Int8
+	Number     pgtype.Text
+	Status     pgtype.Text
+}
+
+// Who of a unit at the end of a period is on timesheets of their own for it, with the one that stands.
+func (q *Queries) ApartFromUnit(ctx context.Context, arg ApartFromUnitParams) ([]ApartFromUnitRow, error) {
+	rows, err := q.db.Query(ctx, apartFromUnit, arg.PeriodStart, arg.OrgUnitID, arg.PeriodEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ApartFromUnitRow
+	for rows.Next() {
+		var i ApartFromUnitRow
+		if err := rows.Scan(
+			&i.EmployeeID,
+			&i.Code,
+			&i.FullName,
+			&i.ID,
+			&i.Number,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const copyTimesheetLines = `-- name: CopyTimesheetLines :exec
+WITH last AS (
+    SELECT t.id FROM hrm.timesheets t WHERE t.employee_id = $2 AND t.period_start = $3 AND t.id <> $1
+    ORDER BY t.id DESC LIMIT 1
+)
 INSERT INTO hrm.timesheet_lines (timesheet_id, employee_id, date, days)
 SELECT $1::bigint, l.employee_id, l.date, max(l.days) FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id
-WHERE l.employee_id = $2 AND t.period_start = $3 AND t.active AND t.id <> $1 AND l.date <= $4::date
+WHERE l.employee_id = $2 AND t.period_start = $3 AND ($4::date IS NULL OR l.date <= $4)
+  AND CASE WHEN EXISTS (SELECT 1 FROM last) THEN t.id = (SELECT id FROM last) ELSE t.active AND t.id <> $1 END
 GROUP BY l.employee_id, l.date
 `
 
@@ -25,7 +82,8 @@ type CopyTimesheetLinesParams struct {
 	LastDay     pgtype.Date
 }
 
-// The days other timesheets of the period already have of the person a timesheet is of.
+// What a new timesheet of one person starts with: the days of the last they had of their own, or those
+// other timesheets of the period have of them.
 func (q *Queries) CopyTimesheetLines(ctx context.Context, arg CopyTimesheetLinesParams) error {
 	_, err := q.db.Exec(ctx, copyTimesheetLines,
 		arg.TimesheetID,
@@ -136,6 +194,22 @@ func (q *Queries) GetTimesheet(ctx context.Context, id int64) (GetTimesheetRow, 
 	return i, err
 }
 
+const hasOwnTimesheets = `-- name: HasOwnTimesheets :one
+SELECT EXISTS (SELECT 1 FROM hrm.own_timesheets WHERE employee_id = $1 AND period_start = $2)
+`
+
+type HasOwnTimesheetsParams struct {
+	EmployeeID  int64
+	PeriodStart pgtype.Date
+}
+
+func (q *Queries) HasOwnTimesheets(ctx context.Context, arg HasOwnTimesheetsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOwnTimesheets, arg.EmployeeID, arg.PeriodStart)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const insertTimesheetLines = `-- name: InsertTimesheetLines :exec
 INSERT INTO hrm.timesheet_lines (timesheet_id, employee_id, date, days)
 SELECT $1::bigint, unnest($2::bigint[]), unnest($3::date[]), unnest($4::text[])::numeric
@@ -196,10 +270,24 @@ func (q *Queries) LinesElsewhere(ctx context.Context, arg LinesElsewhereParams) 
 	return items, nil
 }
 
+const markOwnTimesheet = `-- name: MarkOwnTimesheet :exec
+INSERT INTO hrm.own_timesheets (employee_id, period_start) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type MarkOwnTimesheetParams struct {
+	EmployeeID  int64
+	PeriodStart pgtype.Date
+}
+
+func (q *Queries) MarkOwnTimesheet(ctx context.Context, arg MarkOwnTimesheetParams) error {
+	_, err := q.db.Exec(ctx, markOwnTimesheet, arg.EmployeeID, arg.PeriodStart)
+	return err
+}
+
 const openTimesheetsWith = `-- name: OpenTimesheetsWith :many
 SELECT DISTINCT t.org_unit_id FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id JOIN record.documents d ON d.id = t.id
 WHERE l.employee_id = $1 AND t.period_start = $2 AND t.active AND t.employee_id IS NULL AND d.status <> 'posted'
-  AND NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start AND o.active)
+  AND NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start)
 `
 
 type OpenTimesheetsWithParams struct {
@@ -231,6 +319,7 @@ func (q *Queries) OpenTimesheetsWith(ctx context.Context, arg OpenTimesheetsWith
 const ownTimesheetOf = `-- name: OwnTimesheetOf :many
 SELECT d.number FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
 WHERE t.employee_id = $1 AND t.active AND $2::date BETWEEN t.period_start AND t.period_end
+  AND d.status IN ('posted', 'pending_approval')
 `
 
 type OwnTimesheetOfParams struct {
@@ -238,7 +327,7 @@ type OwnTimesheetOfParams struct {
 	OnDate     pgtype.Date
 }
 
-// The timesheet an employee has of their own for the month of a day.
+// The timesheet an employee has of their own for the month of a day, once sent.
 func (q *Queries) OwnTimesheetOf(ctx context.Context, arg OwnTimesheetOfParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, ownTimesheetOf, arg.EmployeeID, arg.OnDate)
 	if err != nil {
@@ -260,8 +349,9 @@ func (q *Queries) OwnTimesheetOf(ctx context.Context, arg OwnTimesheetOfParams) 
 }
 
 const ownTimesheets = `-- name: OwnTimesheets :many
-SELECT t.employee_id::bigint AS employee_id, (d.status = 'posted')::bool AS posted FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-WHERE t.period_start = $1 AND t.active AND t.employee_id = ANY($2::bigint[])
+SELECT o.employee_id, EXISTS (SELECT 1 FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
+    WHERE t.employee_id = o.employee_id AND t.period_start = o.period_start AND t.active AND d.status = 'posted')::bool AS posted
+FROM hrm.own_timesheets o WHERE o.period_start = $1 AND o.employee_id = ANY($2::bigint[])
 `
 
 type OwnTimesheetsParams struct {
@@ -274,7 +364,7 @@ type OwnTimesheetsRow struct {
 	Posted     bool
 }
 
-// Who has a timesheet of their own for a period, and whether it is posted.
+// Who is on timesheets of their own for a period, and whether one is posted.
 func (q *Queries) OwnTimesheets(ctx context.Context, arg OwnTimesheetsParams) ([]OwnTimesheetsRow, error) {
 	rows, err := q.db.Query(ctx, ownTimesheets, arg.PeriodStart, arg.Ids)
 	if err != nil {
@@ -316,38 +406,6 @@ func (q *Queries) PostedTimesheetOver(ctx context.Context, arg PostedTimesheetOv
 	return column_1, err
 }
 
-const sentTimesheetOver = `-- name: SentTimesheetOver :many
-SELECT d.number FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-WHERE t.org_unit_id = $1 AND t.period_start = $2 AND t.employee_id IS NULL AND d.status IN ('posted', 'pending_approval')
-`
-
-type SentTimesheetOverParams struct {
-	OrgUnitID   int64
-	PeriodStart pgtype.Date
-}
-
-// The timesheets of the period sent or posted without someone because they have one of their own: that of
-// the unit they end it in.
-func (q *Queries) SentTimesheetOver(ctx context.Context, arg SentTimesheetOverParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, sentTimesheetOver, arg.OrgUnitID, arg.PeriodStart)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var number string
-		if err := rows.Scan(&number); err != nil {
-			return nil, err
-		}
-		items = append(items, number)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const timesheetEmployees = `-- name: TimesheetEmployees :many
 SELECT e.id, e.code, e.full_name, e.hire_date, e.termination_date
 FROM hrm.employees e
@@ -360,7 +418,7 @@ WHERE CASE WHEN $2::bigint IS NOT NULL THEN e.id = $2 ELSE
   (w.org_unit_id = $3::bigint AND e.hire_date <= $1::date
        AND (e.termination_date IS NULL OR e.termination_date >= $4::date)
    OR e.id IN (SELECT l.employee_id FROM hrm.timesheet_lines l WHERE l.timesheet_id = $5))
-  AND NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = e.id AND o.period_start = $4 AND o.active) END
+  AND NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = e.id AND o.period_start = $4) END
 ORDER BY lower(e.code)
 `
 
@@ -417,7 +475,7 @@ func (q *Queries) TimesheetEmployees(ctx context.Context, arg TimesheetEmployees
 const timesheetLines = `-- name: TimesheetLines :many
 SELECT l.employee_id, l.date, l.days::text AS days FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id
 WHERE t.id = $1 AND (t.employee_id IS NOT NULL
-  OR NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start AND o.active))
+  OR NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start))
 ORDER BY l.employee_id, l.date
 `
 

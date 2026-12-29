@@ -94,8 +94,24 @@ func TestOwnTimesheet(t *testing.T) {
 		t.Errorf("lists %+v", mine.Items)
 	}
 
-	// The unit's went on without them: theirs stays, or nobody would see they have no days on it.
-	wantErr(t, f.cancelTimesheet(own), "timesheet_unit_sent")
+	// The unit's went on without them. Theirs cancelled, nothing pays them until there is another, which
+	// starts with the days of the last.
+	f.check(f.cancelTimesheet(own))
+	if !f.payrollDoc(id).SourcesChanged {
+		t.Error("the payroll does not miss their days")
+	}
+	ts, err = f.hrm.Timesheet(f.hr, unit)
+	f.check(err)
+	if len(ts.Apart) != 1 || ts.Apart[0].Employee.Code != "V" || ts.Apart[0].Timesheet != nil {
+		t.Errorf("left out: %+v", ts.Apart)
+	}
+	again := f.ownTimesheet(v, "2026-08", nil)
+	f.recompute(id, "completed")
+	if a := f.line(id, v); a.PaidDays != "2" {
+		t.Errorf("on another of their own: %s days", a.PaidDays)
+	}
+
+	// It stops at their last day, so it goes before the termination; then theirs has the whole month.
 	var term int64
 	f.check(f.system.QueryRow(f.admin, `SELECT id FROM hrm.terminations WHERE employee_id = $1`, v).Scan(&term))
 	cancelTermination := func() error {
@@ -104,13 +120,11 @@ func TestOwnTimesheet(t *testing.T) {
 		return errOf(f.rec.Transition(f.pay, terminationRef(term), d.Version, record.Cancelled))
 	}
 	wantErr(t, cancelTermination(), "termination_own_timesheet")
-	f.check(f.cancelTimesheet(unit))
-	f.check(f.cancelTimesheet(own))
+	f.check(f.cancelTimesheet(again))
 	f.check(cancelTermination())
-	unit = must(t)(f.hrm.CreateTimesheet(f.hr, hrm.NewTimesheet{OrgUnitID: f.a, Month: "2026-08"}))
-	ts, err = f.hrm.Timesheet(f.hr, unit)
-	f.check(err)
-	if codes, _ := onSheet(ts); !slices.Equal(codes, []string{"E", "M", "V", "W"}) {
-		t.Errorf("staying, the unit's has %v", codes)
+	f.ownTimesheet(v, "2026-08", full("2026-08"))
+	f.recompute(id, "completed")
+	if a := f.line(id, v); a.PaidDays != "21" {
+		t.Errorf("staying: %s days", a.PaidDays)
 	}
 }

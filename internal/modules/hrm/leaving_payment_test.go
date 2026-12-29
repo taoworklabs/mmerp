@@ -11,6 +11,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/approval"
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
@@ -460,5 +461,58 @@ func TestLeavingPaymentAfterMove(t *testing.T) {
 	id := f.leavingPay(x, "2026-08-21")
 	if l := f.line(id, x); l.PaidDays != "5" {
 		t.Errorf("paid %s days", l.PaidDays)
+	}
+}
+
+// Insured in their last month, by rules that leave the tax of it settled, and by a legal entity whose
+// rate turns on how many it insures: the month lists and counts them as it would have.
+func TestLeavingPaymentInsured(t *testing.T) {
+	type outcome struct{ d02, next, people string }
+	outcomes := map[bool]outcome{}
+	for _, early := range []bool{false, true} {
+		f := newFactFixture(t)
+		b, err := vn.Bundle()
+		f.check(err)
+		b.Elements = slices.Clone(b.Elements)
+		for i := range b.Elements {
+			if b.Elements[i].ID != vn.IncomeTax {
+				continue
+			}
+			b.Elements[i].Who = slices.Clone(b.Elements[i].Who)
+			for j := range b.Elements[i].Who {
+				b.Elements[i].Who[j].Unsettled = nil
+			}
+		}
+		f.hrm.Ship(b)
+		f.check(f.answer("existing", str("2020-05-06"), f.c))
+		stays, gone := f.people[f.a], f.hire("G", f.a, "2026-12-01", 20_000_000)
+		f.exec(`UPDATE hrm.employees SET termination_date = '2026-12-01' WHERE id NOT IN ($1, $2, $3)`, stays, gone, f.people[f.d2])
+		f.contract(gone, sample{salary: 20_000_000}, "2027-01-01", "2027-12-31")
+		f.timesheet(f.a, "2027-02", attended("2027-02", stays, gone))
+		f.check(f.send(f.paidOn("2027-02", "2027-02-28")))
+		f.terminate(gone, "2027-03-24", "employee_resignation", 3)
+		days := map[int64][]string{stays: full("2027-03"), gone: workdays("2027-03-01", "2027-03-24")}
+		if early {
+			f.ownTimesheet(gone, "2027-03", days[gone])
+			id := f.leavingPay(gone, "2027-04-05")
+			if l := f.line(id, gone); l.SocialInsurance == 0 {
+				t.Errorf("not insured: %+v", l)
+			}
+			f.check(f.send(id))
+			delete(days, gone)
+		}
+		f.timesheet(f.a, "2027-03", days)
+		march := f.paidOn("2027-03", "2027-04-05")
+		var count []byte
+		f.check(f.system.QueryRow(f.admin, `SELECT headcount FROM hrm.payrolls WHERE id = $1`, march).Scan(&count))
+		plain, err := platform.Decrypt(f.admin, "hrm.payrolls.headcount", count)
+		f.check(err)
+		f.check(f.send(march))
+		f.timesheet(f.a, "2027-04", attended("2027-04", stays))
+		f.check(f.send(f.paidOn("2027-04", "2027-04-30")))
+		outcomes[early] = outcome{f.d02("2027-03"), f.d02("2027-04"), string(plain)}
+	}
+	if a, b := outcomes[false], outcomes[true]; a != b || !strings.Contains(a.next, "G") || !strings.Contains(a.people, "2") {
+		t.Errorf("by the monthly payroll\n%+v\nas they left\n%+v", a, b)
 	}
 }

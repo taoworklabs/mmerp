@@ -62,8 +62,16 @@ type Timesheet struct {
 	OffDays []string `json:"off_days" nullable:"false"`
 	// Cells the payroll treats differently from what they say.
 	Warnings []TimesheetWarning `json:"warnings" nullable:"false"`
+	// Of a unit's: whom it leaves out for the month, being on timesheets of their own.
+	Apart []ApartEmployee `json:"apart" nullable:"false"`
 	// edit, delete, submit, withdraw, cancel, export, import, fill.
 	AllowedActions []string `json:"allowed_actions" nullable:"false"`
+}
+
+// ApartEmployee is someone on timesheets of their own for a month.
+type ApartEmployee struct {
+	Employee  PersonRef        `json:"employee"`
+	Timesheet *LeavingDocument `json:"timesheet" doc:"Null when it was cancelled or deleted: another is needed before they are paid"`
 }
 
 // TimesheetWarning flags one cell: work_on_day_off is work on a weekly day off or a holiday,

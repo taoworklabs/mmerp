@@ -189,7 +189,6 @@
   "hrm.error.leaving_payment_unsupported": "Quy định áp dụng cho ngày trả {{date}} chưa cộng dồn thuế của các lần trả trong tháng, nên trả sớm sẽ khấu trừ thiếu. Duyệt bộ quy định mới, hoặc trả bằng bảng lương tháng.",
   "hrm.error.leaving_payment_booked": "Bảng lương tháng của kỳ đã chốt và đã ghi sổ khoản này: {{payrolls}}. Hủy bảng lương đó trước.",
   "hrm.error.payroll_entry_settled": "Bảng lương này có khoản nhập hoặc truy lĩnh, truy thu cho người đã được thanh toán khi nghỉ việc: {{payrolls}}. Bỏ khoản đó khỏi bảng này; muốn trả thêm thì lập đợt trả riêng.",
-  "hrm.error.timesheet_unit_sent": "Bảng công {{number}} của đơn vị đã gửi duyệt hoặc chốt mà không có người này. Rút hoặc hủy bảng công đó trước, rồi nhập công của họ vào đó.",
   "hrm.error.termination_own_timesheet": "Nhân viên có bảng công riêng {{number}} cho tháng nghỉ việc. Hủy bảng công đó trước.",
   "hrm.error.timesheet_not_leaving": "Bảng công riêng chỉ lập cho người nghỉ việc, trong tháng có ngày làm việc cuối.",
   "hrm.error.separate_payroll_unsupported": "Quy định áp dụng cho ngày trả {{date}} chưa cộng dồn thuế của các lần trả trong tháng, nên đợt trả riêng sẽ khấu trừ thiếu. Duyệt bộ quy định mới, hoặc trả khoản này cùng bảng lương tháng.",

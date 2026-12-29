@@ -1668,7 +1668,7 @@ WHERE d.legal_entity_id = $1 AND d.status = 'posted' AND (
            UNION ALL SELECT t.employee_id FROM hrm.terminations t WHERE t.id = d.id
            UNION ALL SELECT t.employee_id FROM hrm.timesheets t WHERE t.id = d.id)
        OR EXISTS (SELECT 1 FROM hrm.timesheets t WHERE t.id = d.id AND t.employee_id IS NULL
-           AND NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = $6 AND o.period_start = t.period_start AND o.active)
+           AND NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = $6 AND o.period_start = t.period_start)
            AND (t.org_unit_id = $7::bigint OR EXISTS (
                 SELECT 1 FROM hrm.timesheet_lines l WHERE l.timesheet_id = t.id AND l.employee_id = $6))))
 ORDER BY d.doc_type, d.id
@@ -1725,7 +1725,7 @@ const payrollWorkedDays = `-- name: PayrollWorkedDays :many
 SELECT l.employee_id, l.date, l.days::text AS days
 FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id JOIN record.documents d ON d.id = t.id
 WHERE d.status = 'posted' AND t.period_start = $1 AND l.employee_id = ANY($2::bigint[])
-  AND (t.employee_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start AND o.active))
+  AND (t.employee_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start))
 ORDER BY l.employee_id, l.date
 `
 
@@ -2015,7 +2015,7 @@ func (q *Queries) SettledIn(ctx context.Context, arg SettledInParams) ([]Settled
 const settledOnTimesheet = `-- name: SettledOnTimesheet :many
 SELECT s.payroll_id, d.number FROM hrm.payroll_settlements s JOIN record.documents d ON d.id = s.payroll_id
   JOIN hrm.timesheets t ON t.id = $1 AND t.period_start = s.period_start
-WHERE NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = s.employee_id AND o.period_start = s.period_start AND o.active)
+WHERE NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = s.employee_id AND o.period_start = s.period_start)
   AND (EXISTS (SELECT 1 FROM hrm.timesheet_lines l WHERE l.timesheet_id = t.id AND l.employee_id = s.employee_id)
        OR t.org_unit_id = (SELECT h.org_unit_id FROM hrm.work_history h
                            WHERE h.employee_id = s.employee_id AND (h.from_date IS NULL OR h.from_date <= t.period_end)

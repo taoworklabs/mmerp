@@ -249,18 +249,20 @@ func (s *Service) leavingPay(ctx context.Context, d record.Doc, r store.GetTermi
 	if err != nil {
 		return nil, err
 	}
-	if sees, err = s.allowed(ctx, PermTimesheetView, at.OrgUnitID); err != nil {
-		return nil, err
-	}
 	// Their own does; of the units', the one they end the month on, and any that has days of theirs.
 	ready := len(sheets) > 0 && sheets[0].Own && sheets[0].Status == string(record.Posted)
 	if len(sheets) > 0 && !sheets[0].Own {
 		ready = slices.ContainsFunc(sheets, func(x store.TimesheetsOfRow) bool { return x.OrgUnitID == at.OrgUnitID }) &&
 			!slices.ContainsFunc(sheets, func(x store.TimesheetsOfRow) bool { return x.Status != string(record.Posted) })
 	}
-	if len(sheets) > 0 && sees {
+	if len(sheets) > 0 {
 		x := sheets[0]
-		out.Timesheet = &LeavingDocument{ID: x.ID, Number: x.Number, Status: x.Status, Own: x.Own}
+		// After a move it may be another unit's than theirs.
+		if ok, err := s.allowed(ctx, PermTimesheetView, x.OrgUnitID); err != nil {
+			return nil, err
+		} else if ok {
+			out.Timesheet = &LeavingDocument{ID: x.ID, Number: x.Number, Status: x.Status, Own: x.Own}
+		}
 	}
 	if !open {
 		return out, nil

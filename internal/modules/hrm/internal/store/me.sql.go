@@ -192,7 +192,7 @@ const myTimesheetLines = `-- name: MyTimesheetLines :many
 SELECT l.date, l.days::text AS days, d.status
 FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id JOIN record.documents d ON d.id = t.id
 WHERE l.employee_id = $1 AND t.period_start = $2 AND d.status <> 'cancelled'
-  AND (t.employee_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start AND o.active))
+  AND (t.employee_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start))
 ORDER BY l.date
 `
 

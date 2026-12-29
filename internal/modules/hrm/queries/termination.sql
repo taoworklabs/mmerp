@@ -100,6 +100,7 @@ ORDER BY d.status = 'posted' DESC, p.id LIMIT 1;
 -- The timesheets someone's days of a period are on: their own, or their unit's and others with days of
 -- theirs, those not posted first.
 SELECT t.id, t.org_unit_id, d.number, d.status, (t.employee_id IS NOT NULL)::bool AS own FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-WHERE t.active AND t.period_start = @period_start AND (t.employee_id = @employee_id OR t.employee_id IS NULL AND (t.org_unit_id = @org_unit_id
+WHERE t.active AND t.period_start = @period_start AND (t.employee_id = @employee_id OR t.employee_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = @employee_id AND o.period_start = t.period_start) AND (t.org_unit_id = @org_unit_id
     OR EXISTS (SELECT 1 FROM hrm.timesheet_lines l WHERE l.timesheet_id = t.id AND l.employee_id = @employee_id)))
 ORDER BY own DESC, d.status = 'posted', t.id;

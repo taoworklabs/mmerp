@@ -64,7 +64,7 @@ SELECT EXISTS (SELECT 1 FROM hrm.employees e JOIN hrm.contracts c ON c.employee_
 -- Leaving payments closed on what a unit's timesheet says of the person: those with none of their own.
 SELECT s.payroll_id, d.number FROM hrm.payroll_settlements s JOIN record.documents d ON d.id = s.payroll_id
   JOIN hrm.timesheets t ON t.id = @timesheet_id AND t.period_start = s.period_start
-WHERE NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = s.employee_id AND o.period_start = s.period_start AND o.active)
+WHERE NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = s.employee_id AND o.period_start = s.period_start)
   AND (EXISTS (SELECT 1 FROM hrm.timesheet_lines l WHERE l.timesheet_id = t.id AND l.employee_id = s.employee_id)
        OR t.org_unit_id = (SELECT h.org_unit_id FROM hrm.work_history h
                            WHERE h.employee_id = s.employee_id AND (h.from_date IS NULL OR h.from_date <= t.period_end)
@@ -235,7 +235,7 @@ WHERE d.legal_entity_id = @legal_entity_id AND d.status = 'posted' AND (
            UNION ALL SELECT t.employee_id FROM hrm.terminations t WHERE t.id = d.id
            UNION ALL SELECT t.employee_id FROM hrm.timesheets t WHERE t.id = d.id)
        OR EXISTS (SELECT 1 FROM hrm.timesheets t WHERE t.id = d.id AND t.employee_id IS NULL
-           AND NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = sqlc.narg(leaving) AND o.period_start = t.period_start AND o.active)
+           AND NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = sqlc.narg(leaving) AND o.period_start = t.period_start)
            AND (t.org_unit_id = sqlc.narg(unit)::bigint OR EXISTS (
                 SELECT 1 FROM hrm.timesheet_lines l WHERE l.timesheet_id = t.id AND l.employee_id = sqlc.narg(leaving)))))
 ORDER BY d.doc_type, d.id;
@@ -252,7 +252,7 @@ SELECT id, name FROM iam.org_units WHERE id = ANY(@ids::bigint[]) ORDER BY name;
 SELECT l.employee_id, l.date, l.days::text AS days
 FROM hrm.timesheet_lines l JOIN hrm.timesheets t ON t.id = l.timesheet_id JOIN record.documents d ON d.id = t.id
 WHERE d.status = 'posted' AND t.period_start = @period_start AND l.employee_id = ANY(@ids::bigint[])
-  AND (t.employee_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM hrm.timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start AND o.active))
+  AND (t.employee_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = l.employee_id AND o.period_start = t.period_start))
 ORDER BY l.employee_id, l.date;
 
 -- name: PayrollLeaves :many

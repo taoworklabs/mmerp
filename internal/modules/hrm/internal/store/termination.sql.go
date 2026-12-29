@@ -525,7 +525,8 @@ func (q *Queries) TerminationOvertimeAfter(ctx context.Context, arg TerminationO
 
 const timesheetsOf = `-- name: TimesheetsOf :many
 SELECT t.id, t.org_unit_id, d.number, d.status, (t.employee_id IS NOT NULL)::bool AS own FROM hrm.timesheets t JOIN record.documents d ON d.id = t.id
-WHERE t.active AND t.period_start = $1 AND (t.employee_id = $2 OR t.employee_id IS NULL AND (t.org_unit_id = $3
+WHERE t.active AND t.period_start = $1 AND (t.employee_id = $2 OR t.employee_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM hrm.own_timesheets o WHERE o.employee_id = $2 AND o.period_start = t.period_start) AND (t.org_unit_id = $3
     OR EXISTS (SELECT 1 FROM hrm.timesheet_lines l WHERE l.timesheet_id = t.id AND l.employee_id = $2)))
 ORDER BY own DESC, d.status = 'posted', t.id
 `

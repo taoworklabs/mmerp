@@ -678,6 +678,23 @@
         ],
         "type": "object"
       },
+      "ApartEmployee": {
+        "additionalProperties": false,
+        "properties": {
+          "employee": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "timesheet": {
+            "$ref": "#/components/schemas/LeavingDocument",
+            "description": "Null when it was cancelled or deleted: another is needed before they are paid"
+          }
+        },
+        "required": [
+          "employee",
+          "timesheet"
+        ],
+        "type": "object"
+      },
       "ApproveInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -19618,6 +19635,12 @@
             },
             "type": "array"
           },
+          "apart": {
+            "items": {
+              "$ref": "#/components/schemas/ApartEmployee"
+            },
+            "type": "array"
+          },
           "employee": {
             "$ref": "#/components/schemas/PersonRef"
           },
@@ -19695,6 +19718,7 @@
           "lines",
           "off_days",
           "warnings",
+          "apart",
           "allowed_actions"
         ],
         "type": "object"
