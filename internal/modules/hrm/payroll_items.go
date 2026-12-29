@@ -28,6 +28,9 @@ type payrollLine struct {
 	Unadded map[string][]string `json:"unadded,omitempty"`
 	// What was paid before, as far as a rule may ask it.
 	Earlier map[string]string `json:"earlier,omitempty"`
+	// On a leaving payment, the last day under the kind of contract the month goes by: the monthly
+	// payroll counts them among the legal entity's people.
+	Last string `json:"last,omitempty"`
 }
 
 // decodeLine reads a stored line of any format.

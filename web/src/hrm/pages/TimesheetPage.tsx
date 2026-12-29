@@ -12,6 +12,7 @@ import { formatMonth } from '@/shared/i18n'
 import { ExportButton, ImportDialog } from '@/shared/jobs'
 import { icon } from '@/shared/ui/theme'
 import { loaded } from '@/shared/ui/loaded'
+import { ApartEmployees } from '../components/ApartEmployees'
 import { TimesheetGrid } from '../components/TimesheetGrid'
 import { useTimesheet } from '../hooks/useTimesheet'
 import { timesheetDocType } from '../keys'
@@ -34,7 +35,7 @@ export function TimesheetPage() {
       docType={timesheetDocType}
       doc={ts}
       list={{ label: t('hrm.timesheets.title'), to: '/hrm/timesheets' }}
-      subtitle={[ts.org_unit_name, formatMonth(ts.period_start.slice(0, 7))]}
+      subtitle={[...(ts.employee ? [`${ts.employee.code} · ${ts.employee.full_name}`] : []), ts.org_unit_name, formatMonth(ts.period_start.slice(0, 7))]}
       extraActions={() => (
         <>
           {can('fill') && (
@@ -61,6 +62,7 @@ export function TimesheetPage() {
       )}
     >
       {action.error && <ErrorState message={action.error} />}
+      <ApartEmployees timesheet={ts} />
       {/* Keyed by version: an import or a reload after a conflict starts from the saved data. */}
       <TimesheetGrid key={ts.version} timesheet={ts} />
       {action.dialog}

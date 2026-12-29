@@ -246,7 +246,7 @@ func (s *Service) payslips(ctx context.Context, id int64) ([]printing.Part, erro
 			slip := payslipPrint{Names: withEntryNames(names, read[i]), Coverage: why.forPayslip(read[i]), Trial: trial, Amounts: l.Amounts, payslipHeader: payslipHeader{Number: d.Number, PeriodStart: *platform.DatePtr(p.PeriodStart), PayDate: *platform.DatePtr(p.PayDate), Employer: employer,
 				EmployeeCode: l.EmployeeCode, EmployeeName: l.EmployeeName, OrgUnit: units[l.OrgUnitID], StandardDays: l.StandardDays,
 				PaidDays: l.PaidDays, OvertimeHours: l.OvertimeHours, Adjustments: []PayrollAdjustmentInput{}}}
-			if p.Kind == payrollSeparate {
+			if p.Kind != payrollMonthly {
 				slip.Kind = p.Kind
 			}
 			for _, r := range read[i].Running {
@@ -280,9 +280,13 @@ func payslipHead(p *printing.Page, s payslipHeader) func(string) string {
 		p.Title(t("title_separate"))
 		p.Center(p.T("hrm.print.payslip.payroll_separate", map[string]any{"number": s.Number}))
 	} else {
-		p.Title(t("title"))
+		title, payroll := t("title"), "hrm.print.payslip.payroll"
+		if s.Kind == payrollLeaving {
+			title, payroll = t("title_leaving"), "hrm.print.payslip.payroll_leaving"
+		}
+		p.Title(title)
 		p.Center(p.T("hrm.print.payslip.period", map[string]any{"month": p.Month(s.PeriodStart)}))
-		p.Center(p.T("hrm.print.payslip.payroll", map[string]any{"number": s.Number}))
+		p.Center(p.T(payroll, map[string]any{"number": s.Number}))
 	}
 	p.Gap()
 	p.Field(t("employer"), s.Employer.Name)

@@ -42,7 +42,7 @@ export function PayslipPage() {
       withBack
       title={separate ? t('hrm.me.payslip.separate_title', { date: formatDate(s.pay_date) }) : t('hrm.me.payslip.title', { month: formatMonthShort(s.period_start.slice(0, 7)) })}
       breadcrumbs={[list]}
-      description={`${s.employer_name} · ${t(separate ? 'hrm.me.payslip.separate_payroll' : 'hrm.print.payslip.payroll', { number: s.number })}`}
+      description={`${s.employer_name} · ${t(separate ? 'hrm.me.payslip.separate_payroll' : s.kind === 'leaving' ? 'hrm.me.payslip.leaving_payroll' : 'hrm.print.payslip.payroll', { number: s.number })}`}
       actions={<ExportButton kind="printing.hrm.payslip" params={{ id, parts: [s.employee_id] }} label={t('hrm.me.payslips.print')} icon={IconPrinter} />}
     >
       <Stack gap="lg">

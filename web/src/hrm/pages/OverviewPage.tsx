@@ -88,6 +88,13 @@ const counts: Count[] = [
     total: async () => (await unwrap(api.GET('/hrm/contracts', { params: { query: { status: 'pending_approval', page_size: 20 } } }))).total,
   },
   {
+    label: 'hrm.overview.unpaid_leavers',
+    permission: 'hrm.termination.view',
+    to: '/hrm/terminations?unpaid=1',
+    key: [...hrmKeys.terminations.all(), 'overview', 'unpaid'],
+    total: async () => (await unwrap(api.GET('/hrm/terminations', { params: { query: { unpaid: true, page_size: 20 } } }))).total,
+  },
+  {
     label: 'hrm.overview.pending_policy',
     permission: 'hrm.policy.approve',
     to: '/hrm/policy',

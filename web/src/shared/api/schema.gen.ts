@@ -4071,6 +4071,11 @@ export interface components {
              */
             replaces: number | null;
         };
+        ApartEmployee: {
+            employee: components["schemas"]["PersonRef"];
+            /** @description Null when it was cancelled or deleted: another is needed before they are paid */
+            timesheet: components["schemas"]["LeavingDocument"];
+        };
         ApproveInputBody: {
             /**
              * Format: uri
@@ -6243,6 +6248,20 @@ export interface components {
             /** Format: int64 */
             working_days: number;
         };
+        LeavingDocument: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** @description Of them alone */
+            own: boolean;
+            /**
+             * Format: date
+             * @description Of a payroll
+             */
+            pay_date: string | null;
+            /** @enum {string} */
+            status: "draft" | "pending_approval" | "posted" | "cancelled";
+        };
         LeavingEmployee: {
             employee_code: string;
             /** Format: int64 */
@@ -6250,6 +6269,20 @@ export interface components {
             employee_name: string;
             /** Format: date */
             last_day: string;
+        };
+        LeavingPay: {
+            allowed_actions: string[];
+            /** @description For this reason the law allows up to 30 days */
+            extended: boolean;
+            /**
+             * Format: date
+             * @description The 14th working day after their last (Labour Code, Article 48.1)
+             */
+            pay_by: string;
+            /** @description Null while nothing pays it, and without hrm.payroll.view */
+            payroll: components["schemas"]["LeavingDocument"];
+            /** @description The one their days are on; null without one, and without hrm.timesheet.view */
+            timesheet: components["schemas"]["LeavingDocument"];
         };
         Ledger: {
             /**
@@ -6713,7 +6746,7 @@ export interface components {
             /** @description The legal entity that paid */
             employer_name: string;
             /** @enum {string} */
-            kind: "monthly" | "separate";
+            kind: "monthly" | "separate" | "leaving";
             number: string;
             overtime_hours: string;
             paid_days: string;
@@ -6735,7 +6768,7 @@ export interface components {
             /** @description The legal entity that paid */
             employer_name: string;
             /** @enum {string} */
-            kind: "monthly" | "separate";
+            kind: "monthly" | "separate" | "leaving";
             /** Format: int64 */
             net: number;
             /** Format: date */
@@ -7128,13 +7161,18 @@ export interface components {
              */
             readonly $schema?: string;
             /**
-             * @description monthly, when left out: the pay of a period, one closed for each; separate: only what is entered on it, any number of them, closing no period
+             * Format: int64
+             * @description Of a leaving payment: who it pays. Its legal entity and period are then theirs
+             */
+            employee_id?: number;
+            /**
+             * @description monthly, when left out: the pay of a period, one closed for each; separate: only what is entered on it, any number of them, closing no period; leaving: all that one person who left is owed for their last month, closing it for them alone
              * @enum {string}
              */
-            kind?: "monthly" | "separate";
+            kind?: "monthly" | "separate" | "leaving";
             /** Format: int64 */
             legal_entity_id: number;
-            /** @description The payroll period, YYYY-MM. Not read for a separate payroll, which is of the month it is paid in */
+            /** @description The payroll period, YYYY-MM. Of a monthly payroll only: a separate one is of the month it is paid in */
             month?: string;
             /**
              * Format: date
@@ -7273,6 +7311,11 @@ export interface components {
              * @example /api/schemas/NewTimesheet.json
              */
             readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Someone who leaves in the month: a timesheet of theirs alone, posted before their unit's, which then leaves them out
+             */
+            employee_id?: number;
             /** @description The payroll period, YYYY-MM */
             month: string;
             /** Format: int64 */
@@ -8028,11 +8071,12 @@ export interface components {
             columns: components["schemas"]["PayColumn"][];
             /** Format: date-time */
             computed_at: string | null;
+            employee: components["schemas"]["PersonRef"];
             entries: components["schemas"]["PayrollEntry"][] | null;
             /** Format: int64 */
             id: number;
             /** @enum {string} */
-            kind: "monthly" | "separate";
+            kind: "monthly" | "separate" | "leaving";
             leaving: components["schemas"]["LeavingEmployee"][] | null;
             legal_entity: components["schemas"]["EntityStanding"];
             /** Format: int64 */
@@ -8052,6 +8096,7 @@ export interface components {
             /** Format: date */
             period_start: string;
             policy_updates: components["schemas"]["WaitingUpdate"][];
+            settled: components["schemas"]["SettledEmployee"][];
             sources_changed: boolean;
             /** @enum {string} */
             status: "draft" | "pending_approval" | "posted" | "cancelled";
@@ -8197,10 +8242,11 @@ export interface components {
         PayrollListItem: {
             /** Format: date-time */
             computed_at: string | null;
+            employee: components["schemas"]["PersonRef"];
             /** Format: int64 */
             id: number;
             /** @enum {string} */
-            kind: "monthly" | "separate";
+            kind: "monthly" | "separate" | "leaving";
             /** Format: int64 */
             legal_entity_id: number;
             legal_entity_name: string;
@@ -8265,6 +8311,12 @@ export interface components {
             legal_entity_name: string;
             /** Format: date */
             locked_until: string | null;
+        };
+        PersonRef: {
+            code: string;
+            full_name: string;
+            /** Format: int64 */
+            id: number;
         };
         Plan: {
             par?: components["schemas"]["Plan"][] | null;
@@ -9769,6 +9821,18 @@ export interface components {
             /** @description 0 to 10 characters, no whitespace */
             prefix: string;
         };
+        SettledEmployee: {
+            employee: components["schemas"]["PersonRef"];
+            /** Format: date */
+            last_day: string;
+            number: string;
+            /** @description Computed before the month's people were known, by another rate of the employer's than the month came to */
+            other_rate: boolean;
+            /** Format: date */
+            pay_date: string;
+            /** Format: int64 */
+            payroll_id: number;
+        };
         ShiftDay: {
             /** Format: date */
             date: string;
@@ -10154,6 +10218,7 @@ export interface components {
              * @description Months this employer already paid an allowance for
              */
             paid_months: number;
+            payment: components["schemas"]["LeavingPay"];
             /** @description Eligible for a pension: no severance allowance */
             pension_eligible: boolean;
             /** @enum {string} */
@@ -10209,6 +10274,11 @@ export interface components {
             id: number;
             number: string;
             org_unit_name: string;
+            /**
+             * Format: date
+             * @description The day the law wants them paid by
+             */
+            pay_by: string | null;
             reason: string;
             /** @enum {string} */
             status: "draft" | "pending_approval" | "posted" | "cancelled";
@@ -10267,6 +10337,8 @@ export interface components {
              */
             readonly $schema?: string;
             allowed_actions: string[];
+            apart: components["schemas"]["ApartEmployee"][];
+            employee: components["schemas"]["PersonRef"];
             employees: components["schemas"]["TimesheetEmployee"][];
             /** Format: int64 */
             id: number;
@@ -10316,6 +10388,7 @@ export interface components {
             total: number;
         };
         TimesheetListItem: {
+            employee: components["schemas"]["PersonRef"];
             /** Format: int64 */
             id: number;
             number: string;
@@ -14630,7 +14703,7 @@ export interface operations {
                 legal_entity_id?: number;
                 month?: string;
                 status?: "draft" | "pending_approval" | "posted" | "cancelled";
-                kind?: "monthly" | "separate";
+                kind?: "monthly" | "separate" | "leaving";
                 page?: number;
                 page_size?: 20 | 50 | 100;
             };
@@ -15670,6 +15743,8 @@ export interface operations {
                 status?: "draft" | "pending_approval" | "posted" | "cancelled";
                 org_unit_id?: number;
                 employee_id?: number;
+                /** @description Only those who have left and no closed payroll pays yet */
+                unpaid?: boolean;
                 sort?: "date" | "-date" | "number" | "-number";
                 page?: number;
                 page_size?: 20 | 50 | 100;

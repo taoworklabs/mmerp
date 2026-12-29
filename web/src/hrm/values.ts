@@ -14,6 +14,9 @@ export const employee = defineEntity({ identity: 'name-first', nature: 'person',
 // someone whose profile they may not open.
 export const employeeOf = (d: { employee_code: string; employee_name: string }): EntityData => ({ name: d.employee_name, code: d.employee_code })
 
+// personOf names someone a document is of alone, linked no more than employeeOf is.
+export const personOf = (p: { code: string; full_name: string } | null): EntityData | null => p && { name: p.full_name, code: p.code }
+
 export const employeeState = defineState<EmployeeState>({
   active: { label: 'hrm.employee.status.active', tone: 'success' },
   terminated: { label: 'hrm.employee.status.terminated', tone: 'neutral' },

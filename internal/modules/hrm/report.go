@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -89,6 +90,18 @@ func (s *Service) reportBasis(ctx context.Context, entityID int64, first time.Ti
 		if rm.Lines, err = reportLines(ctx, id.Int64); err != nil {
 			return b, err
 		}
+		// Those paid as they left are of the month as if its payroll had paid them.
+		settled, err := store.SettledIn.Run(ctx, store.SettledInParams{LegalEntityID: entityID, PeriodStart: pgtype.Date{Time: start, Valid: true}})
+		if err != nil {
+			return b, err
+		}
+		for _, x := range settled {
+			more, err := reportLines(ctx, x.PayrollID)
+			if err != nil {
+				return b, err
+			}
+			maps.Copy(rm.Lines, more)
+		}
 		b.Months = append(b.Months, rm)
 	}
 	return b, payrollsMissing(missing)
@@ -152,7 +165,7 @@ func paidIn(all []store.PayDatesRow, first time.Time, months int) (paid []store.
 	for _, p := range all {
 		if !p.Posted {
 			// One paying beside a period is no payroll of it.
-			if p.Kind == payrollSeparate {
+			if p.Kind != payrollMonthly {
 				continue
 			}
 			drafts[p.PeriodStart.Time] = append(drafts[p.PeriodStart.Time], p.PayDate.Time)

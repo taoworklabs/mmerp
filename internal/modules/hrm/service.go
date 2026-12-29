@@ -55,6 +55,7 @@ func NewService(d Deps) *Service {
 		"hrm.pay_components_name_key":        ErrPayComponentTaken,
 		"hrm.job_titles_name_key":            ErrJobTitleTaken,
 		"hrm.timesheets_org_unit_period_key": ErrTimesheetExists,
+		"hrm.timesheets_employee_period_key": ErrTimesheetExists,
 		"hrm.policy_changes_pending_key":     ErrPolicyChangeWaiting,
 	})
 	d.Setting.RegisterLegalEntityKey("hrm", SettingWageRegion, "1", []string{"1", "2", "3", "4"})
@@ -129,7 +130,7 @@ func NewService(d Deps) *Service {
 	// No approval fields and no module-chosen approvers: timesheet rules go by role.
 	d.Record.Register(record.Type{
 		Code: timesheetType, Product: "hrm", Kind: record.Document, NumberPrefix: "BC",
-		Perms: record.Perms{View: PermTimesheetView, Edit: PermTimesheetEdit}, OnTransition: s.timesheetTransition, OnDelete: deleteTimesheet,
+		Perms: record.Perms{View: PermTimesheetView, Edit: PermTimesheetEdit}, Subjects: s.timesheetSubjects, OnTransition: s.timesheetTransition, OnDelete: deleteTimesheet,
 	})
 	// The legal entity is the org unit; approval rules go by role. No attachments: a file on
 	// a payroll would carry per-person amounts its view permission does not cover. Payslips
@@ -139,6 +140,7 @@ func NewService(d Deps) *Service {
 		Fields: []record.Field{{Key: "kind", Kind: record.Choice, Label: "hrm.payroll.kind", Options: s.payrollKindOptions}},
 		Perms:  record.Perms{View: PermPayrollView, Edit: PermPayrollEdit},
 		Refine: s.payrollRefine, OnTransition: s.payrollTransition, BeforeSubmit: s.payrollBeforeSubmit,
+		Subjects: s.payrollSubjects,
 		OnDelete: deletePayroll,
 	})
 	// Papers (the signed decision, the resignation letter) carry no amount.

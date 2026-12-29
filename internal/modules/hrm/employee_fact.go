@@ -137,7 +137,7 @@ func (s *Service) EmployeeFacts(ctx context.Context, employeeID int64) (Employee
 		if err != nil {
 			return err
 		}
-		if out.OpenFrom, err = s.factsOpenFrom(ctx, e.OrgUnitID, e.HireDate.Time); err != nil {
+		if out.OpenFrom, err = s.factsOpenFrom(ctx, e.ID, e.OrgUnitID, e.HireDate.Time); err != nil {
 			return err
 		}
 		r, err := s.readPolicy(ctx)
@@ -233,13 +233,13 @@ func (s *Service) EmployeeFacts(ctx context.Context, employeeID int64) (Employee
 
 // factsOpenFrom is the first month a statement may hold from: a closed payroll keeps what it was
 // computed with.
-func (s *Service) factsOpenFrom(ctx context.Context, unit int64, hired time.Time) (string, error) {
+func (s *Service) factsOpenFrom(ctx context.Context, employee, unit int64, hired time.Time) (string, error) {
 	le, err := s.d.IAM.LegalEntityOf(ctx, unit)
 	if err != nil {
 		return "", err
 	}
 	from := time.Date(hired.Year(), hired.Month(), 1, 0, 0, 0, 0, time.UTC)
-	closed, err := store.LastClosedDay.Run(ctx, le)
+	closed, err := store.LastClosedDay.Run(ctx, store.LastClosedDayParams{LegalEntityID: le, EmployeeID: employee})
 	if err != nil {
 		return "", err
 	}
@@ -294,7 +294,7 @@ func (s *Service) StateEmployeeFact(ctx context.Context, employeeID int64, in Em
 		if !facts[i].Allows(in.Value) {
 			return invalid("value")
 		}
-		open, err := s.factsOpenFrom(ctx, e.OrgUnitID, e.HireDate.Time)
+		open, err := s.factsOpenFrom(ctx, e.ID, e.OrgUnitID, e.HireDate.Time)
 		if err != nil {
 			return err
 		}

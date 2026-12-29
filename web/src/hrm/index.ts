@@ -72,12 +72,13 @@ export const hrm: AreaManifest = {
     [timesheetDocType]: {
       path: (id) => `timesheets/${id}`,
       preview: () => import('./components/TimesheetPreview'),
-      invalidate: (id) => [hrmKeys.timesheets.detail(id), hrmKeys.timesheets.lists()],
+      // A termination tells what the last month is on.
+      invalidate: (id) => [hrmKeys.timesheets.detail(id), hrmKeys.timesheets.lists(), hrmKeys.terminations.all()],
     },
     [payrollDocType]: {
       path: (id) => `payrolls/${id}`,
       preview: () => import('./components/PayrollPreview'),
-      invalidate: (id) => [hrmKeys.payrolls.detail(id), hrmKeys.payrolls.lists()],
+      invalidate: (id) => [hrmKeys.payrolls.detail(id), hrmKeys.payrolls.lists(), hrmKeys.terminations.all()],
     },
   },
 }

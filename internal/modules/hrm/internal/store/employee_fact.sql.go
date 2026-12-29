@@ -56,12 +56,22 @@ func (q *Queries) EmployeeFacts(ctx context.Context, employeeID int64) ([]Employ
 }
 
 const lastClosedDay = `-- name: LastClosedDay :one
-SELECT max(period_end)::date FROM hrm.payroll_periods WHERE legal_entity_id = $1 AND posted_payroll_id IS NOT NULL
+SELECT max(period_end)::date FROM (
+    SELECT p.period_end FROM hrm.payroll_periods p WHERE p.legal_entity_id = $1 AND p.posted_payroll_id IS NOT NULL
+    UNION ALL
+    SELECT s.period_end FROM hrm.payroll_settlements s WHERE s.employee_id = $2
+) closed
 `
 
-// The last day of the legal entity's closed payrolls; null without one.
-func (q *Queries) LastClosedDay(ctx context.Context, legalEntityID int64) (pgtype.Date, error) {
-	row := q.db.QueryRow(ctx, lastClosedDay, legalEntityID)
+type LastClosedDayParams struct {
+	LegalEntityID int64
+	EmployeeID    int64
+}
+
+// The last day of the legal entity's closed payrolls, or of the employee's leaving payment; null
+// without one.
+func (q *Queries) LastClosedDay(ctx context.Context, arg LastClosedDayParams) (pgtype.Date, error) {
+	row := q.db.QueryRow(ctx, lastClosedDay, arg.LegalEntityID, arg.EmployeeID)
 	var column_1 pgtype.Date
 	err := row.Scan(&column_1)
 	return column_1, err

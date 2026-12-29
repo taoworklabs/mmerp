@@ -4,6 +4,7 @@ import { DocumentScreen } from '@/shared/document'
 import { formatDate } from '@/shared/i18n'
 import { loaded } from '@/shared/ui/loaded'
 import { Notice } from '@/shared/ui/Notice'
+import { LeavingPayment } from '../components/LeavingPayment'
 import { TerminationForm } from '../components/TerminationForm'
 import { useTermination } from '../hooks/useTermination'
 import { terminationDocType } from '../keys'
@@ -38,6 +39,7 @@ export function TerminationPage() {
           </ul>
         </Notice>
       )}
+      {x.payment && <LeavingPayment termination={x} payment={x.payment} />}
       {/* Keyed by version: a reload after a conflict starts from the saved data. */}
       <TerminationForm key={`${x.id}-${x.version}`} doc={x} />
     </DocumentScreen>

@@ -85,8 +85,12 @@ var (
 	ErrContractHasAppendices = &platform.Error{Status: http.StatusConflict, Code: "contract_has_appendices"}
 	ErrReasonRequired        = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "reason_required"}
 	// One timesheet per org unit and period, unless cancelled.
-	ErrTimesheetExists = &platform.Error{Status: http.StatusConflict, Code: "timesheet_exists"}
-	ErrNotLegalEntity  = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "not_a_legal_entity"}
+	// Someone has a timesheet of their own for the month they were to leave in; params: number.
+	ErrOwnTimesheet = &platform.Error{Status: http.StatusConflict, Code: "termination_own_timesheet"}
+	// Only someone who leaves in the month has a timesheet of their own.
+	ErrTimesheetNotLeaving = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "timesheet_not_leaving"}
+	ErrTimesheetExists     = &platform.Error{Status: http.StatusConflict, Code: "timesheet_exists"}
+	ErrNotLegalEntity      = &platform.Error{Status: http.StatusUnprocessableEntity, Code: "not_a_legal_entity"}
 	// Sending needs a computation of the current sources.
 	ErrPayrollNotComputed   = &platform.Error{Status: http.StatusConflict, Code: "payroll_not_computed"}
 	ErrPayrollSourceChanged = &platform.Error{Status: http.StatusConflict, Code: "payroll_sources_changed"}

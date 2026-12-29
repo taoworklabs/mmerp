@@ -94,6 +94,8 @@ type payrollBasis struct {
 	Kinds map[int64]string `json:"contract_kinds,omitempty"`
 	// Set when the policy turns on what the legal entity is.
 	Entity *entityBasis `json:"entity,omitempty"`
+	// The leaving payments closed for the period, whose people a monthly payroll counts and does not pay.
+	Settled []int64 `json:"settled,omitempty"`
 
 	employer employer
 
@@ -120,6 +122,7 @@ func (b payrollBasis) period() pay.Period {
 }
 
 func (b payrollBasis) separate() bool { return b.Kind == payrollSeparate }
+func (b payrollBasis) leaving() bool  { return b.Kind == payrollLeaving }
 
 // date is the document's: the ledger has a monthly payroll in its period, a separate one on the
 // day it is paid.
@@ -152,7 +155,7 @@ func (s *Service) readBasis(ctx context.Context, p store.GetPayrollRow) (payroll
 	prevStart := start.AddDate(0, -1, 0)
 	yearStart := time.Date(start.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
 	b := payrollBasis{LegalEntity: legalEntity, Start: ps, End: pe, paid: p.PayDate.Time.Format(time.DateOnly), Engine: pay.EngineVersion, Worked: map[string]string{}}
-	if p.Kind == payrollSeparate {
+	if p.Kind != payrollMonthly {
 		b.Kind = p.Kind
 	}
 	var err error
@@ -169,8 +172,12 @@ func (s *Service) readBasis(ctx context.Context, p store.GetPayrollRow) (payroll
 		return b, err
 	}
 	// Deductions taken anew by each payment would withhold too little, knowingly.
-	if _, ok := deductionWindow(b.policy.Open()); b.separate() && !ok {
-		return b, &platform.Error{Status: ErrSeparateUnsupported.Status, Code: ErrSeparateUnsupported.Code, Params: map[string]any{"date": b.paid}}
+	if _, ok := deductionWindow(b.policy.Open()); b.Kind != "" && !ok {
+		e := ErrSeparateUnsupported
+		if b.leaving() {
+			e = ErrLeavingUnsupported
+		}
+		return b, &platform.Error{Status: e.Status, Code: e.Code, Params: map[string]any{"date": b.paid}}
 	}
 	if b.Policy, err = pay.Digest(b.policy.Resolved()); err != nil {
 		return b, err
@@ -188,22 +195,21 @@ func (s *Service) readBasis(ctx context.Context, p store.GetPayrollRow) (payroll
 	}
 	pgStart, pgEnd, pgPrev, pgYear := platform.NullDate(&ps), platform.NullDate(&pe), pgDate(prevStart), pgDate(yearStart)
 
-	emps, err := store.PayrollEmployees.Run(ctx, store.PayrollEmployeesParams{PeriodStart: pgStart, PeriodEnd: pgEnd, LegalEntityID: legalEntity, PayrollID: p.ID, Separate: b.separate()})
+	emps, err := store.PayrollEmployees.Run(ctx, store.PayrollEmployeesParams{PeriodStart: pgStart, PeriodEnd: pgEnd, LegalEntityID: legalEntity, PayrollID: p.ID, Separate: b.separate(), Leaving: p.EmployeeID})
 	if err != nil {
 		return b, err
 	}
+	if err := b.settle(ctx, p, emps); err != nil {
+		return b, err
+	}
 	ids := make([]int64, len(emps))
-	units := []int64{}
 	for i, e := range emps {
 		ids[i] = e.ID
 		b.Employees = append(b.Employees, basisEmployee{ID: e.ID, Code: e.Code, Name: e.FullName, OrgUnitID: e.OrgUnitID,
 			Hire: *platform.DatePtr(e.HireDate), Leave: platform.DatePtr(e.TerminationDate)})
-		if !slices.Contains(units, e.OrgUnitID) {
-			units = append(units, e.OrgUnitID)
-		}
 	}
 	if !b.separate() {
-		if err := missingTimesheets(ctx, units, pgStart); err != nil {
+		if err := missingTimesheets(ctx, b, pgStart); err != nil {
 			return b, err
 		}
 	}
@@ -293,7 +299,8 @@ func (s *Service) readBasis(ctx context.Context, p store.GetPayrollRow) (payroll
 		return b, err
 	}
 
-	docs, err := store.PayrollSourceDocs.Run(ctx, store.PayrollSourceDocsParams{LegalEntityID: legalEntity, PeriodStart: pgStart, PeriodEnd: pgEnd, PrevStart: pgPrev, YearStart: pgYear})
+	docs, err := store.PayrollSourceDocs.Run(ctx, store.PayrollSourceDocsParams{LegalEntityID: legalEntity, PeriodStart: pgStart, PeriodEnd: pgEnd, PrevStart: pgPrev, YearStart: pgYear,
+		Leaving: p.EmployeeID, Unit: pgtype.Int8{Int64: unitOf(b.Employees), Valid: b.leaving()}})
 	if err != nil {
 		return b, err
 	}
@@ -323,28 +330,57 @@ func (s *Service) readBasis(ctx context.Context, p store.GetPayrollRow) (payroll
 	return b, err
 }
 
-// missingTimesheets refuses a payroll while an org unit of its employees has no posted timesheet.
-func missingTimesheets(ctx context.Context, units []int64, start pgtype.Date) error {
-	posted, err := store.PostedTimesheetUnits.Run(ctx, start)
+// missingTimesheets refuses a payroll while an employee has no posted timesheet: their own, when they
+// have one, or their unit's.
+func missingTimesheets(ctx context.Context, b payrollBasis, start pgtype.Date) error {
+	employees := b.Employees
+	units, err := store.PostedTimesheetUnits.Run(ctx, start)
 	if err != nil {
 		return err
+	}
+	ids := make([]int64, len(employees))
+	for i, e := range employees {
+		ids[i] = e.ID
+	}
+	rows, err := store.OwnTimesheets.Run(ctx, store.OwnTimesheetsParams{PeriodStart: start, Ids: ids})
+	if err != nil {
+		return err
+	}
+	own := map[int64]bool{}
+	for _, r := range rows {
+		own[r.EmployeeID] = r.Posted
 	}
 	var missing []int64
-	for _, u := range units {
-		if !slices.Contains(posted, u) {
-			missing = append(missing, u)
+	list := []map[string]any{}
+	for _, e := range employees {
+		switch posted, has := own[e.ID]; {
+		case has && !posted:
+			// Whose it is would tell who is leaving.
+			missing = append(missing, e.OrgUnitID)
+		case !has && !slices.Contains(units, e.OrgUnitID) && !slices.Contains(missing, e.OrgUnitID):
+			missing = append(missing, e.OrgUnitID)
 		}
 	}
-	if len(missing) == 0 {
-		return nil
+	if b.leaving() {
+		// After a move, another unit's may still have days of theirs, which the monthly payroll would wait
+		// for with its own people.
+		for _, e := range employees {
+			open, err := store.OpenTimesheetsWith.Run(ctx, store.OpenTimesheetsWithParams{EmployeeID: e.ID, PeriodStart: start})
+			if err != nil {
+				return err
+			}
+			missing = append(missing, open...)
+		}
 	}
-	rows, err := store.OrgUnitNames.Run(ctx, missing)
+	names, err := store.OrgUnitNames.Run(ctx, missing)
 	if err != nil {
 		return err
 	}
-	list := make([]map[string]any, len(rows))
-	for i, r := range rows {
-		list[i] = map[string]any{"id": r.ID, "name": r.Name}
+	for _, r := range names {
+		list = append(list, map[string]any{"id": r.ID, "name": r.Name})
+	}
+	if len(list) == 0 {
+		return nil
 	}
 	return &platform.Error{Status: http.StatusConflict, Code: "payroll_timesheets_missing", Params: map[string]any{"org_units": list}}
 }

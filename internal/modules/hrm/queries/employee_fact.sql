@@ -41,5 +41,10 @@ INSERT INTO hrm.employee_facts (employee_id, key, data, from_date, created_by)
 VALUES (@employee_id, @key, @data, @from_date, @created_by) RETURNING id;
 
 -- name: LastClosedDay :one
--- The last day of the legal entity's closed payrolls; null without one.
-SELECT max(period_end)::date FROM hrm.payroll_periods WHERE legal_entity_id = $1 AND posted_payroll_id IS NOT NULL;
+-- The last day of the legal entity's closed payrolls, or of the employee's leaving payment; null
+-- without one.
+SELECT max(period_end)::date FROM (
+    SELECT p.period_end FROM hrm.payroll_periods p WHERE p.legal_entity_id = @legal_entity_id AND p.posted_payroll_id IS NOT NULL
+    UNION ALL
+    SELECT s.period_end FROM hrm.payroll_settlements s WHERE s.employee_id = @employee_id
+) closed;
