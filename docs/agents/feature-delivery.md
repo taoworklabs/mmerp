@@ -51,7 +51,7 @@ One local markdown file that is not committed. A session in another worktree rea
 | TypeScript | `make typecheck` |
 | A Playwright file | `make e2e file=payroll` |
 
-- The exit code decides, not a reading of the log. With `pkg` or `run`, `make test-go` fails when no test passed: nothing matched, or every match was skipped. Vitest and Playwright fail when no file matches. The exit code misses two cases, so check the counts there: one wrong name among several in `run`, and a Vitest or Playwright file whose tests are all skipped.
+- The exit code decides, not a reading of the log. With `pkg` or `run`, `make test-go` fails when no test passed: nothing matched, or every match was skipped. A subtest is `run='TestX/case'` or `run='TestX/(a|b)'`; patterns it cannot count for certain are refused. Vitest and Playwright fail when no file matches. The exit code misses two cases, so check the counts there: one wrong name among several in `run`, and a Vitest or Playwright file whose tests are all skipped.
 - The full suites are CI's work. To run them before there is a PR, for a checkpoint whose risk targeted tests do not cover: `gh workflow run ci.yml --ref <branch>`. That run never satisfies the PR's required checks.
 - Evidence belongs to the revision it was taken on. After a later change, redo what the change affects, not everything:
 

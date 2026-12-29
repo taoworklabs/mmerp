@@ -5,6 +5,18 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
 const args = process.argv.slice(2)
+
+// To look for a subtest go runs every test that could hold it, and those pass without it: with
+// -run TestX/case only results at that depth count. A pattern whose depth is unclear is refused.
+const runFlags = args.filter((a) => /^--?(test\.)?run(=|$)/.test(a))
+const run = runFlags.length ? (args[args.indexOf('-run') + 1] ?? '') : ''
+let bare = run
+while (/\([^()]*\)/.test(bare)) bare = bare.replace(/\([^()]*\)/g, '')
+if (runFlags.length > 1 || (runFlags.length && runFlags[0] !== '-run') || (run.includes('/') && (/[[\]\\]/.test(run) || bare.includes('|')))) {
+  console.error('go-test: refused: pass one -run <pattern>; with a subtest it takes no [, ] or \\, and | only inside ( )')
+  process.exit(2)
+}
+const depth = (s) => s.split('/').length - 1
 const child = spawn('go', ['test', '-json', ...args], { stdio: ['ignore', 'pipe', 'inherit'] })
 
 const output = new Map() // package and test -> lines, shown only when the test does not pass
@@ -45,15 +57,8 @@ const parents = new Set()
 for (const key of results.keys()) {
   for (let i = key.indexOf('/', key.indexOf(' ')); i > 0; i = key.indexOf('/', i + 1)) parents.add(key.slice(0, i))
 }
-// To look for a subtest go runs every test that could hold it, and those pass without it:
-// with -run TestX/case only results at that depth count. A / or | in brackets separates nothing.
-let run = args[args.indexOf('-run') + 1] ?? ''
-if (!args.includes('-run')) run = ''
-for (let before; before !== run; ) [before, run] = [run, run.replace(/\\.|\[[^\]]*\]|\([^()]*\)/g, '')]
-const depth = (s) => s.split('/').length - 1
-const wanted = Math.min(...run.split('|').map(depth))
 const count = { pass: 0, fail: 0, skip: 0 }
-for (const [key, result] of results) if (!parents.has(key) && depth(key.slice(key.indexOf(' '))) >= wanted) count[result]++
+for (const [key, result] of results) if (!parents.has(key) && depth(key.slice(key.indexOf(' '))) >= depth(bare)) count[result]++
 console.log(`go-test: ${count.pass} passed, ${count.fail} failed, ${count.skip} skipped`)
 
 // exitCode, not exit(): exit() drops output still waiting in a pipe.
