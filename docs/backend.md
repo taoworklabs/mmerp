@@ -17,7 +17,7 @@ internal/
 ├── modules/          # business modules of each product, including accounting
 │   └── <module>/
 └── integration/      # one package per external provider, from the first one (see platform.md)
-migrations/           # one directory, global ordering by file name: YYYYMMDDHHMMSS_<module>_<description>.sql (UTC creation time, `make migration`), starting from one baseline
+migrations/           # one directory, global ordering by file name: YYYYMMDDHHMMSS_<module>_<description>.sql (UTC creation time or later, `make migration`), starting from one baseline
 ```
 
 | Layer | Always on | Knows business logic | Has tables |
