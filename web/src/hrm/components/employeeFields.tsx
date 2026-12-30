@@ -15,6 +15,7 @@ import { useShiftTypes } from '../hooks/useShifts'
 import { tenure } from '../tenure'
 import { employee } from '../values'
 import { EmployeeLink } from './EmployeeLink'
+import { OtherJobs } from './OtherJobs'
 import { employeeKind } from './employeeKinds'
 
 const sensitiveFields = ['national_id', 'social_insurance_no', 'tax_code', 'bank_account'] as const
@@ -93,6 +94,8 @@ export const errorFields: Record<string, keyof EmployeeEdit> = {
   manager_self: 'manager_id',
   rehire_before_left: 'hire_date',
   rehire_overlaps: 'hire_date',
+  person_employed: 'org_unit_id',
+  job_left: 'hire_date',
 }
 
 // What the employee's groups need from the page showing them.
@@ -107,8 +110,9 @@ type Ctx = {
   setAll?: (all: boolean) => void
   // After a sensitive value is shown: the read is in the activity.
   refresh?: () => Promise<unknown>
-  // A new employee only: the profile it follows, whose sensitive values are copied when left empty.
-  previous?: Employee
+  // A new employee only: the profile it follows, or stands beside, whose sensitive values are copied
+  // when left empty.
+  from?: Employee
 }
 
 // useEmployeeGroups is the employee as its pages show it, the page of an existing one (e) and the
@@ -147,7 +151,7 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
         access: ctx.sensitive,
         value: e?.sensitive[name] ? label : null,
         start: '',
-        hint: e ? t('shared.detail.sensitive_hint') : ctx.previous?.sensitive[name] ? t('hrm.employee.rehire_copied') : undefined,
+        hint: e ? t('shared.detail.sensitive_hint') : ctx.from?.sensitive[name] ? t('hrm.employee.rehire_copied') : undefined,
         editLabel: t('shared.detail.replace', { label }),
         // A new employee sends only the values typed in; on the page '' clears one.
         toPatch: (v) => (e || v ? { sensitive: { [name]: v ?? '' } } : {}),
@@ -232,6 +236,7 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
               }),
             ]
           : []),
+        ...(e && e.jobs.length + e.hidden_jobs > 0 ? [f.derived('jobs', { label: t('hrm.employee.other_jobs'), value: <OtherJobs employee={e} /> })] : []),
         ...(['previous', 'next'] as const).flatMap((k) => {
           const other = e?.[k]
           return other
@@ -332,7 +337,7 @@ export function useEmployeeGroups(e: Employee | undefined, ctx: Ctx): FieldGroup
 
 // useNewEmployeeFields is the adapter of a new employee's page, the list's actions saying what it
 // may ask: created at once by POST; the attendance is set on its page once it exists.
-export function useNewEmployeeFields(actions: string[] = [], previous?: Employee) {
+export function useNewEmployeeFields(actions: string[] = [], from?: Employee, beside = false) {
   const { t } = useTranslation()
   const canSensitive = actions.includes('view_sensitive')
   const own = useEmployeeGroups(undefined, {
@@ -342,7 +347,7 @@ export function useNewEmployeeFields(actions: string[] = [], previous?: Employee
     // Without the permission the values are left for someone who has it.
     sensitive: canSensitive ? 'editable' : 'hidden',
     canSensitive,
-    previous,
+    from,
   })
   // Asked in the order HR has them: the job first, what creating needs; the rest can wait.
   const groups = arrange(own, [
@@ -376,14 +381,15 @@ export function useNewEmployeeFields(actions: string[] = [], previous?: Employee
       hire_date: v.hire_date!,
       termination_date: null,
       sensitive: v.sensitive,
-      previous_id: previous?.id,
+      previous_id: beside ? undefined : from?.id,
+      beside_id: beside ? from?.id : undefined,
     }
     const { id } = await unwrap(api.POST('/hrm/employees', { body }))
     return id
   }
   // The same person: who they are comes along; the job, the account and the clock's code do not.
-  const initial: EmployeeEdit = previous
-    ? { ...editModel(previous), code: null, org_unit_id: undefined, job_title_id: null, manager_id: null, user_login: null, hire_date: undefined, shift_type_id: null, attendance_code: null }
+  const initial: EmployeeEdit = from
+    ? { ...editModel(from), code: null, org_unit_id: undefined, job_title_id: null, manager_id: null, user_login: null, hire_date: undefined, shift_type_id: null, attendance_code: null }
     : blank
   return { initial, create, errorFields, groups }
 }

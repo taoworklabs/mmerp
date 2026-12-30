@@ -30,6 +30,8 @@ export const hrmKeys = {
     workHistory: (id: number) => ['hrm', 'employees', id, 'work-history'] as const,
     dependents: (id: number) => ['hrm', 'employees', id, 'dependents'] as const,
     facts: (id: number) => ['hrm', 'employees', id, 'facts'] as const,
+    sameNationalID: (id: number) => ['hrm', 'employees', id, 'same-national-id'] as const,
+    match: (id: number, other: number) => ['hrm', 'employees', id, 'match', other] as const,
   },
   leaves: {
     actions: () => ['hrm', 'leaves', 'actions'] as const,
@@ -94,8 +96,8 @@ export const hrmKeys = {
     month: (orgUnit: number, month: string) => ['hrm', 'attendance', orgUnit, month] as const,
   },
   me: {
-    days: (month: string) => ['hrm', 'me', 'days', month] as const,
-    profile: () => ['hrm', 'me', 'profile'] as const,
+    days: (month: string, job?: number) => [...['hrm', 'me', 'days', month], ...(job === undefined ? [] : [job])],
+    profile: (job?: number) => ['hrm', 'me', 'profile', job ?? null] as const,
     payslips: () => ['hrm', 'me', 'payslips'] as const,
     payslip: (id: number, employee?: number) => ['hrm', 'me', 'payslips', id, employee] as const,
     // Under the lists' keys, so whatever refreshes the lists refreshes these.
@@ -103,6 +105,7 @@ export const hrmKeys = {
     overtimes: (employee: number) => ['hrm', 'overtimes', 'list', 'mine', employee] as const,
   },
   leaveTypes: () => ['hrm', 'leave-types'] as const,
+  accidentOnly: (legalEntity: number, month: string) => ['hrm', 'accident-only', legalEntity, month] as const,
   calendar: (legalEntity: number, year: number) => ['hrm', 'calendar', legalEntity, year] as const,
   calendars: () => ['hrm', 'calendar'] as const,
   // day is the finalisation day judged on; left out it matches every one.

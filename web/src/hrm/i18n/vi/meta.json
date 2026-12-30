@@ -325,5 +325,14 @@
   "hrm.error.termination_rehired": "Nhân viên đã có hồ sơ mới tiếp nối, nên ngày nghỉ việc phải trước ngày vào làm trên hồ sơ mới và không thể hủy.",
   "hrm.error.headcount_missing": "Mức đóng của pháp nhân phụ thuộc vào số người tham gia BHXH của các tháng {{months}}, mà chưa có số. Chốt bảng lương các tháng đó hoặc khai số người ở trang Quy định & mức đóng, tính lại rồi gửi.",
   "hrm.error.headcount_changed": "Các kỳ đã chốt {{months}} nay ra mức đóng khác. Hủy và tính lại các bảng lương đó, hoặc ghi nhận đã xử lý ở trang Quy định & mức đóng, rồi gửi.",
-  "hrm.error.headcount_counted": "Tháng này đã có bảng lương chốt, số người được đếm từ đó nên không khai được."
+  "hrm.error.headcount_counted": "Tháng này đã có bảng lương chốt, số người được đếm từ đó nên không khai được.",
+  "hrm.error.person_employed": "Người này đang có một công việc ở cùng pháp nhân trong thời gian đó. mmerp chỉ theo dõi một công việc của mỗi người ở mỗi pháp nhân.",
+  "hrm.error.job_left": "Công việc kia đã kết thúc trước ngày vào làm này. Dùng “Tiếp nhận lại hoặc sang pháp nhân khác”.",
+  "hrm.error.person_joined": "Hai hồ sơ đã là của cùng một người.",
+  "hrm.error.person_differs": "Số giấy tờ trên hai hồ sơ khác nhau. Sửa số gõ sai trước.",
+  "hrm.error.person_unproven": "Hai hồ sơ chưa có số giấy tờ nào giống nhau.",
+  "hrm.error.person_paid": "Các bảng lương {{payrolls}} đã chốt sau khi nối, có thể đã tính theo cả hai công việc. Hủy các bảng lương đó trước khi gỡ.",
+  "hrm.error.person_account": "Hồ sơ này dùng chung tài khoản với công việc khác. Bỏ tài khoản ở một trong hai hồ sơ trước khi gỡ.",
+  "hrm.error.person_alone": "Hồ sơ này không nối với công việc nào khác.",
+  "hrm.error.person_not_joined": "Nhân viên {{employees}} có số CCCD trùng với một hồ sơ khác cũng đang làm việc mà chưa nối. Nối hai hồ sơ hoặc sửa số gõ sai trước khi gửi duyệt."
 }

@@ -13,12 +13,13 @@ import { StatusLozenge } from '@/shared/ui/StatusLozenge'
 import { icon } from '@/shared/ui/theme'
 import { useAction } from '@/shared/ui/useAction'
 import { hrmKeys } from '../keys'
+import { useJob } from './useJob'
 import { monthGrid, monthsOf, shiftDate, shiftMonth, weekOf } from './days'
 
 type Mode = 'month' | 'week'
 type Day = NonNullable<Awaited<ReturnType<typeof fetchMonth>>>['days'][number]
 
-const fetchMonth = (month: string) => unwrap(api.GET('/hrm/me/days', { params: { query: { month } } }))
+const fetchMonth = (month: string, job?: number) => unwrap(api.GET('/hrm/me/days', { params: { query: { month, employee_id: job } } }))
 const isDate = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s)
 const sum = (xs: (string | null | undefined)[]) => xs.reduce((a, x) => a + Number(x ?? 0), 0)
 
@@ -31,10 +32,11 @@ export function DaysPage() {
   const qc = useQueryClient()
   const action = useAction()
   const now = today(me.timezone)
+  const { job, chooser } = useJob()
   const checkIn = () =>
     action.run(
       async () => {
-        await unwrap(api.POST('/hrm/me/punches'))
+        await unwrap(api.POST('/hrm/me/punches', { params: { query: { employee_id: job } } }))
         await qc.invalidateQueries({ queryKey: hrmKeys.me.days(now.slice(0, 7)) })
       },
       { success: t('hrm.me.days.checked_in') },
@@ -42,12 +44,12 @@ export function DaysPage() {
   const mode: Mode = params.get('mode') === 'week' ? 'week' : 'month'
   const anchor = isDate(params.get('date')) ? params.get('date')! : now
   const set = (next: { mode?: Mode; date?: string }) =>
-    setParams({ mode: next.mode ?? mode, date: next.date ?? anchor })
+    setParams({ mode: next.mode ?? mode, date: next.date ?? anchor, ...(job ? { job: String(job) } : {}) })
 
   const month = anchor.slice(0, 7)
   const week = weekOf(anchor)
   const months = mode === 'month' ? [month] : monthsOf(week)
-  const results = useQueries({ queries: months.map((m) => ({ queryKey: hrmKeys.me.days(m), queryFn: () => fetchMonth(m) })) })
+  const results = useQueries({ queries: months.map((m) => ({ queryKey: hrmKeys.me.days(m, job ?? 0), queryFn: () => fetchMonth(m, job) })) })
 
   const byDate = new Map<string, Day>()
   for (const r of results) for (const d of r.data?.days ?? []) byDate.set(d.date, d)
@@ -93,6 +95,7 @@ export function DaysPage() {
     >
       <Stack gap="md">
         {action.error && <ErrorState message={action.error} />}
+        {chooser}
         <PeriodNav
           modes={[
             { value: 'month', label: t('hrm.me.days.month') },

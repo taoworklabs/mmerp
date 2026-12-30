@@ -77,6 +77,14 @@ export function ReportsPage() {
   })
   const opening = openings.data?.items.find((o) => month === o.first_month || (!o.nothing_paid && [String(year), quarter.slice(0, 4)].includes(o.first_month.slice(0, 4))))
 
+  // Someone insured by another employer is on no D02-LT line, though this one still insures them
+  // against work accidents.
+  const accident = useQuery({
+    queryKey: hrmKeys.accidentOnly(Number(entities.chosen ?? 0), month),
+    queryFn: () => unwrap(api.GET('/hrm/accident-only/{legal_entity}/{month}', { params: { path: { legal_entity: Number(entities.chosen), month } } })),
+    enabled: !!entities.chosen,
+  }).data
+
   const periodParam = (p: Period) => (p === 'month' ? { month } : p === 'quarter' ? { quarter } : { year })
   const periodText = (p: Period) =>
     p === 'month' ? formatMonthShort(month) : p === 'quarter' ? t('hrm.reports.quarter', { n: quarter.slice(6), year: quarter.slice(0, 4) }) : String(year)
@@ -138,6 +146,11 @@ export function ReportsPage() {
           {opening && (
             <Notice tone="info">
               {t('hrm.reports.opening', { month: formatMonthShort(opening.first_month) })} <Anchor render={<Link to={`/hrm/payroll-openings/${opening.id}`} />}>{opening.number}</Anchor>
+            </Notice>
+          )}
+          {accident && (accident.withheld || accident.employees.length > 0) && (
+            <Notice tone="warning" title={t('hrm.reports.accident_only', { month: formatMonthShort(month) })}>
+              {t('hrm.reports.accident_only_hint')} {accident.withheld ? t('hrm.reports.accident_only_withheld') : accident.employees.map((x) => `${x.code} · ${x.full_name}`).join(', ')}
             </Notice>
           )}
           <DataTable label={t('hrm.reports.title')} columns={columns} rows={reports} rowKey={(r) => r.kind} />

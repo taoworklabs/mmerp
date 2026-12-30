@@ -12,13 +12,16 @@ import { Unavailable } from '@/shared/ui/value'
 import { code, email, phone } from '@/shared/value'
 import { hrmKeys } from '../keys'
 import { employee } from '../values'
+import { useJob } from './useJob'
 
 // ProfilePage: the user's own record, read only; changes go through HR.
 export function ProfilePage() {
   const { t } = useTranslation()
-  const q = useQuery({ queryKey: hrmKeys.me.profile(), queryFn: () => unwrap(api.GET('/hrm/me')) })
+  const { job, chooser } = useJob()
+  const q = useQuery({ queryKey: hrmKeys.me.profile(job), queryFn: () => unwrap(api.GET('/hrm/me', { params: { query: { employee_id: job } } })) })
   return (
     <Page title={t('hrm.me.profile.title')} description={t('hrm.me.profile.description')} centered>
+      {chooser}
       <QueryView query={q}>
         {(p) => {
           const dash = <Unavailable why="absent" />

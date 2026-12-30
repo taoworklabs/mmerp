@@ -10,35 +10,38 @@ import { useNewEmployeeFields } from '../components/employeeFields'
 import { useEmployeeActions } from '../hooks/useEmployeeActions'
 import { employeeDocType, hrmKeys } from '../keys'
 
-// NewEmployeePage adds an employee; with ?previous= it takes on someone who left that profile.
+// NewEmployeePage adds an employee; with ?previous= it takes on someone who left that profile, with
+// ?beside= it gives them another job while they keep that one.
 export function NewEmployeePage() {
-  const id = Number(useSearchParams()[0].get('previous'))
-  return id ? <Rehire key={id} id={id} /> : <NewEmployee />
+  const params = useSearchParams()[0]
+  const beside = Number(params.get('beside'))
+  const id = beside || Number(params.get('previous'))
+  return id ? <Known key={id} id={id} beside={!!beside} /> : <NewEmployee />
 }
 
-function Rehire({ id }: { id: number }) {
+function Known({ id, beside }: { id: number; beside: boolean }) {
   const { t } = useTranslation()
-  const previous = useQuery({
+  const from = useQuery({
     queryKey: hrmKeys.employees.detail(id),
     queryFn: () => unwrap(api.GET('/hrm/employees/{id}', { params: { path: { id } } })),
   })
-  const state = loaded(previous, { to: '/hrm/employees', label: t('hrm.employees.back') })
+  const state = loaded(from, { to: '/hrm/employees', label: t('hrm.employees.back') })
   if (!state.ok) return state.fallback
-  if (!state.data.allowed_actions.includes('rehire')) return <ForbiddenPage />
-  return <NewEmployee previous={state.data} />
+  if (!state.data.allowed_actions.includes(beside ? 'add_job' : 'rehire')) return <ForbiddenPage />
+  return <NewEmployee from={state.data} beside={beside} />
 }
 
-function NewEmployee({ previous }: { previous?: Employee }) {
+function NewEmployee({ from, beside }: { from?: Employee; beside?: boolean }) {
   const { t } = useTranslation()
   const actions = useEmployeeActions()
-  const fields = useNewEmployeeFields(actions.data, previous)
+  const fields = useNewEmployeeFields(actions.data, from, beside)
   const list = { label: t('hrm.employees.title'), to: '/hrm/employees' }
   return (
     <NewRecordView
       docType={employeeDocType}
       actions={actions}
-      title={previous ? t('hrm.employee.rehire_title', { name: previous.full_name }) : t('hrm.employees.create')}
-      breadcrumbs={previous ? [list, { label: previous.full_name, to: `/hrm/employees/${previous.id}` }] : [list]}
+      title={from ? t(beside ? 'hrm.employee.add_job_title' : 'hrm.employee.rehire_title', { name: from.full_name }) : t('hrm.employees.create')}
+      breadcrumbs={from ? [list, { label: from.full_name, to: `/hrm/employees/${from.id}` }] : [list]}
       created={t('hrm.employee.created')}
       openAt={(id) => `/hrm/employees/${id}`}
       groups={fields.groups}
@@ -47,7 +50,7 @@ function NewEmployee({ previous }: { previous?: Employee }) {
       errorFields={fields.errorFields}
       submitLabel={t('hrm.employees.create')}
     >
-      {previous && <Notice tone="info">{t('hrm.employee.rehire_note', { code: previous.code })}</Notice>}
+      {from && <Notice tone="info">{t(beside ? 'hrm.employee.add_job_note' : 'hrm.employee.rehire_note', { code: from.code })}</Notice>}
     </NewRecordView>
   )
 }

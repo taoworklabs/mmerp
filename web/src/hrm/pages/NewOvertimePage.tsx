@@ -3,6 +3,7 @@ import { CreatePage } from '@/shared/document'
 import { OvertimeForm } from '../components/OvertimeForm'
 import { useOvertimeActions, useOvertimeSelf } from '../hooks/useOvertime'
 import { overtimeDocType } from '../keys'
+import { useJobsToFileFor } from '../hooks/useJobsToFileFor'
 import { useRequestPaths } from '../requestPaths'
 
 export function NewOvertimePage() {
@@ -10,6 +11,7 @@ export function NewOvertimePage() {
   const actions = useOvertimeActions()
   // The same query as the actions, so it loads and fails with them.
   const self = useOvertimeSelf()
+  const jobs = useJobsToFileFor()
   const paths = useRequestPaths('overtime')
   return (
     <CreatePage
@@ -24,7 +26,7 @@ export function NewOvertimePage() {
     >
       {(onCreated, allowed) => (
         // The employee picker shows only when the API allows filing for others; it still checks each choice.
-        <OvertimeForm self={self.data ?? null} chooseEmployee={allowed.includes('create_for_others')} onCreated={onCreated} />
+        <OvertimeForm self={self.data ?? null} {...jobs(allowed.includes('create_for_others'))} onCreated={onCreated} />
       )}
     </CreatePage>
   )

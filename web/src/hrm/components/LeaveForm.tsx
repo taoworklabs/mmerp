@@ -2,12 +2,13 @@ import { IconCalendarEvent } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { api, unwrap, type Leave } from '@/shared/api/hrm'
+import { api, unwrap, type Leave, type MyJob } from '@/shared/api/hrm'
 import { useDocumentMutation } from '@/shared/document'
 import { formatDecimal } from '@/shared/i18n'
 import { CheckboxField, DateField, DecimalField, Form, FormActions, FormSection, SelectField, TextField, type ErrorFields } from '@/shared/ui/form'
 import { useLeaveTypes, useLeaveWorkingDays } from '../hooks/useLeave'
 import { EmployeeField } from './EmployeeField'
+import { JobField } from './JobField'
 import { leaveDocType } from '../keys'
 import { useRequestPaths } from '../requestPaths'
 import { leaveDays } from '../leaveDays'
@@ -43,12 +44,15 @@ type Props = {
   // Who a new request is for. Without chooseEmployee it is the user's own.
   self?: { id: number; name: string } | null
   chooseEmployee?: boolean
+  // The user's own jobs to choose from instead, and the one they came from.
+  jobs?: MyJob[]
+  job?: number
   onCreated?: (id: number) => Promise<void>
 }
 
 // LeaveForm creates a leave request, and edits a draft on its page as a whole: one save at the
 // version shown, the server counting the days again.
-export function LeaveForm({ doc, self, chooseEmployee, onCreated }: Props) {
+export function LeaveForm({ doc, self, chooseEmployee, jobs, job, onCreated }: Props) {
   const { t } = useTranslation()
   const paths = useRequestPaths('leave')
   const mutation = useDocumentMutation(leaveDocType, doc?.id ?? 0, doc?.version ?? 0)
@@ -58,7 +62,7 @@ export function LeaveForm({ doc, self, chooseEmployee, onCreated }: Props) {
   const form = useForm<Values>({
     mode: 'onTouched',
     defaultValues: {
-      employee_id: self ? String(self.id) : null,
+      employee_id: job ? String(job) : self ? String(self.id) : null,
       leave_type_id: doc ? String(doc.leave_type_id) : null,
       start_date: doc?.start_date ?? null,
       end_date: doc?.end_date ?? null,
@@ -106,13 +110,14 @@ export function LeaveForm({ doc, self, chooseEmployee, onCreated }: Props) {
       await mutation.run((version) => unwrap(api.PUT('/hrm/leaves/{id}', { params: { path: { id: doc.id } }, body: { version, ...fields } })))
       return
     }
-    const employee = chooseEmployee && v.employee_id && Number(v.employee_id) !== self?.id ? Number(v.employee_id) : undefined
+    const employee = (chooseEmployee || jobs) && v.employee_id && Number(v.employee_id) !== self?.id ? Number(v.employee_id) : undefined
     const { id } = await unwrap(api.POST('/hrm/leaves', { body: { request_id: requestId, employee_id: employee, ...fields } }))
     await onCreated?.(id)
   }
 
   const inputs = (
     <>
+      {!doc && jobs && <JobField jobs={jobs} />}
       {!doc && chooseEmployee && (
         <EmployeeField name="employee_id" label={t('hrm.leave.employee')} required current={self ? { id: self.id, code: '', name: self.name } : undefined} />
       )}

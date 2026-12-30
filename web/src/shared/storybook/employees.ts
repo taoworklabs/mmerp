@@ -108,7 +108,7 @@ export const employeesApi = (all: EmployeeListItem[]): Middleware => ({
   onRequest({ request, schemaPath }) {
     if (schemaPath === '/hrm/employees') return json(pick(all, new URL(request.url).searchParams))
     if (schemaPath === '/hrm/employees/actions') return json({ allowed_actions: ['create', 'import_employees'] })
-    if (schemaPath === '/hrm/leaves/actions') return json({ allowed_actions: [], has_reports: false, self_employee_id: null })
+    if (schemaPath === '/hrm/leaves/actions') return json({ allowed_actions: [], has_reports: false, self_employee_id: null, self_jobs: [] })
     if (schemaPath === '/hrm/job-titles') return json(jobTitles)
     if (schemaPath === '/org-units') return json(units)
     if (schemaPath === '/approvals/inbox') return json({ items: [] })
