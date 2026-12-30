@@ -27,12 +27,12 @@ func asksContract(p *pay.Policy) bool {
 // statementsOn are the employees' statements in force on a day of what the policy asks for what goes
 // by it, by employee. One that has run out says nothing any more.
 func statementsOn(ctx context.Context, p *pay.Policy, by pay.Recognition, ids []int64, day string) (map[int64][]store.PayrollFactsRow, error) {
-	rows, err := store.PayrollFacts.Run(ctx, store.PayrollFactsParams{Ids: ids, OnDate: platform.NullDate(&day)})
-	out := map[int64][]store.PayrollFactsRow{}
-	for _, r := range rows {
-		if f, _ := p.Fact(r.Key); p.AsksBy(r.Key, by) && f.Holds(*platform.DatePtr(r.FromDate), day) {
-			out[r.EmployeeID] = append(out[r.EmployeeID], r)
-		}
+	out, err := factsOn(ctx, ids, day, personalIn(p.Resolved().Facts))
+	for id, rows := range out {
+		out[id] = slices.DeleteFunc(rows, func(r store.PayrollFactsRow) bool {
+			f, _ := p.Fact(r.Key)
+			return !p.AsksBy(r.Key, by) || !f.Holds(*platform.DatePtr(r.FromDate), day)
+		})
 	}
 	return out, err
 }
@@ -52,6 +52,19 @@ func state(ctx context.Context, p *pay.Policy, x *vn.PayInput, contracts []payCo
 		x.Stated = &said
 	}
 	return last, nil
+}
+
+// statedBy are the profiles whose statements are opened.
+func statedBy(rows []store.PayrollFactsRow, jobs *severalJobs) []int64 {
+	var out []int64
+	if jobs != nil {
+		rows = slices.Concat(rows, jobs.facts)
+	}
+	for _, r := range rows {
+		out = append(out, r.EmployeeID)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // opened reads what employees stated as the policy asks it.
@@ -198,6 +211,19 @@ func (s *Service) restated(ctx context.Context, p *pay.Policy, entity, payroll i
 	if err != nil {
 		return nil, nil, err
 	}
+	var jobs map[int64]*severalJobs
+	if p.AsksBy(insuredElsewhere, pay.ByPeriod) && !period.Apart {
+		if jobs, err = readJobs(ctx, entity, ids, period.Start, period.End, at.Start); err != nil {
+			return nil, nil, err
+		}
+	}
+	insured, opened, err := insuredByOthers(ctx, jobs, entity, period.End)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, id := range opened {
+		read[sensitiveRead{"hrm.payroll_lines_viewed", audit.Ref{Type: payrollType, ID: id}}] = true
+	}
 	paid, onPayDate, err := readPayDays(ctx, p, entity, ids, period, at.PayDate, stillToCome(*platform.DatePtr(today)))
 	if err != nil {
 		return nil, nil, err
@@ -232,18 +258,21 @@ func (s *Service) restated(ctx context.Context, p *pay.Policy, entity, payroll i
 		read[readOf("hrm.dependents_viewed", id)] = true
 	}
 	for i := range out {
-		if len(statements[ids[i]]) > 0 {
-			read[readOf("hrm.employee_facts_viewed", ids[i])] = true
+		for _, id := range statedBy(statements[ids[i]], jobs[ids[i]]) {
+			read[readOf("hrm.employee_facts_viewed", id)] = true
 		}
 		out[i].Stated = nil
 		if last[i], err = state(ctx, p, &out[i], contracts[ids[i]], statements[ids[i]]); err != nil {
 			return nil, nil, err
 		}
+		if err := jobs[ids[i]].tell(ctx, &out[i], entity, at.Start, insured[ids[i]]); err != nil {
+			return nil, nil, err
+		}
 		var on *payDay
 		if d, ok := paid[ids[i]]; ok {
 			on = &d
-			if len(onPayDate[d.Profile]) > 0 {
-				read[readOf("hrm.employee_facts_viewed", d.Profile)] = true
+			for _, id := range statedBy(onPayDate[d.Profile], nil) {
+				read[readOf("hrm.employee_facts_viewed", id)] = true
 			}
 		}
 		if err := stateOnPayDate(ctx, p, &out[i], on, onPayDate[deref(on).Profile]); err != nil {
@@ -482,7 +511,7 @@ func (r reasons) opensForAll(d decision) bool {
 func (r reasons) coverage(l payrollLine, sensitive bool) []LineCoverage {
 	out := []LineCoverage{}
 	for _, d := range l.Why {
-		open := r.opens(d, sensitive)
+		open := r.opens(d, sensitive) || sensitive && l.assumes(d)
 		if d.Coverage == pay.Covered && !open {
 			continue
 		}

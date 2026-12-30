@@ -81,8 +81,9 @@ func seedEmployeePerf(tb testing.TB) employeePerfSeed {
 		sql  string
 		args []any
 	}{
-		{`INSERT INTO hrm.employees (code, full_name, org_unit_id, hire_date, termination_date)
-		  SELECT 'EMP' || gs, 'Nhân viên ' || gs, $1::bigint + gs % 50, date '2015-01-01' + (gs % 3650),
+		{`INSERT INTO hrm.persons (id) OVERRIDING SYSTEM VALUE SELECT generate_series(1, 50000)`, nil},
+		{`INSERT INTO hrm.employees (person_id, code, full_name, org_unit_id, hire_date, termination_date)
+		  SELECT gs, 'EMP' || gs, 'Nhân viên ' || gs, $1::bigint + gs % 50, date '2015-01-01' + (gs % 3650),
 		         CASE WHEN gs % 10 = 0 THEN $2::date - 30 END
 		  FROM generate_series(1, 50000) gs`, []any{dept, s.today}},
 		{`UPDATE hrm.employees e SET manager_id = m.id FROM hrm.employees m

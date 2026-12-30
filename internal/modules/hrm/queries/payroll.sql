@@ -46,18 +46,10 @@ WHERE p.employee_id = @employee_id AND p.period_start = @period_start AND d.stat
 -- name: OtherProfileInPeriod :one
 -- Whether the legal entity employs the person on another profile in the period too: their insurance is
 -- of both.
-WITH RECURSIVE back (id, previous_id) AS (
-    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = @employee_id
-    UNION ALL
-    SELECT e.id, e.previous_id FROM back b JOIN hrm.employees e ON e.id = b.previous_id
-), forth (id) AS (
-    SELECT @employee_id::bigint
-    UNION ALL
-    SELECT e.id FROM forth f JOIN hrm.employees e ON e.previous_id = f.id
-)
-SELECT EXISTS (SELECT 1 FROM hrm.employees e JOIN hrm.contracts c ON c.employee_id = e.id AND c.parent_id IS NULL
+SELECT EXISTS (SELECT 1 FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id AND e.id <> me.id
+                 JOIN hrm.contracts c ON c.employee_id = e.id AND c.parent_id IS NULL
                  JOIN record.documents d ON d.id = c.id AND d.status = 'posted' AND d.legal_entity_id = @legal_entity_id
-               WHERE e.id <> @employee_id AND (e.id IN (SELECT id FROM back) OR e.id IN (SELECT id FROM forth))
+               WHERE me.id = @employee_id
                  AND e.hire_date <= @period_end::date AND (e.termination_date IS NULL OR e.termination_date >= @period_start::date));
 
 -- name: SettledOnTimesheet :many
@@ -306,15 +298,10 @@ ORDER BY o.employee_id, o.depth;
 SELECT employee_id, data FROM hrm.dependents WHERE employee_id = ANY(@ids::bigint[]) ORDER BY employee_id, id;
 
 -- name: DeductedAtPrevious :many
--- The employees among @ids with an earlier profile paid for the period too, by any legal
+-- The employees among @ids with a profile hired before theirs paid for the period too, by any legal
 -- entity: employed in it under a posted contract.
-WITH RECURSIVE earlier (employee_id, id, previous_id) AS (
-    SELECT e.id, p.id, p.previous_id FROM hrm.employees e JOIN hrm.employees p ON p.id = e.previous_id WHERE e.id = ANY(@ids::bigint[])
-    UNION ALL
-    SELECT x.employee_id, p.id, p.previous_id FROM earlier x JOIN hrm.employees p ON p.id = x.previous_id
-)
-SELECT DISTINCT x.employee_id FROM earlier x JOIN hrm.employees p ON p.id = x.id
-WHERE p.hire_date <= @period_end::date AND p.termination_date >= @period_start::date
+SELECT DISTINCT x.id AS employee_id FROM hrm.employees x JOIN hrm.employees p ON p.person_id = x.person_id AND (p.hire_date, p.id) < (x.hire_date, x.id)
+WHERE x.id = ANY(@ids::bigint[]) AND p.hire_date <= @period_end::date AND (p.termination_date IS NULL OR p.termination_date >= @period_start::date)
   AND EXISTS (SELECT 1 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id
               WHERE c.employee_id = p.id AND c.parent_id IS NULL AND d.status = 'posted'
                 AND c.start_date <= @period_end AND (c.end_date IS NULL OR c.end_date >= @period_start));
@@ -346,22 +333,12 @@ SELECT p.id, d.number, p.period_start, p.period_end, p.pay_date FROM hrm.payroll
 WHERE pp.legal_entity_id = $1 ORDER BY pp.period_start DESC LIMIT 1;
 
 -- name: PeopleOf :many
--- Whose each profile is: the first of the profiles of the same person it follows.
-WITH RECURSIVE up (profile, id, previous_id) AS (
-    SELECT e.id, e.id, e.previous_id FROM hrm.employees e WHERE e.id = ANY(@ids::bigint[])
-    UNION ALL
-    SELECT u.profile, e.id, e.previous_id FROM up u JOIN hrm.employees e ON e.id = u.previous_id
-)
-SELECT profile::bigint AS profile, id::bigint AS person FROM up WHERE previous_id IS NULL;
+-- Whose each profile is.
+SELECT e.id AS profile, e.person_id AS person FROM hrm.employees e WHERE e.id = ANY(@ids::bigint[]);
 
 -- name: ProfilesOf :many
--- Every profile of each person, by the first of them, in the order they were hired.
-WITH RECURSIVE own (person, id, depth) AS (
-    SELECT e.id, e.id, 0 FROM hrm.employees e WHERE e.id = ANY(@people::bigint[])
-    UNION ALL
-    SELECT o.person, n.id, o.depth + 1 FROM own o JOIN hrm.employees n ON n.previous_id = o.id
-)
-SELECT person::bigint AS person, id::bigint AS profile FROM own ORDER BY person, depth;
+-- Every profile of each person, in the order they were hired.
+SELECT e.person_id AS person, e.id AS profile FROM hrm.employees e WHERE e.person_id = ANY(@people::bigint[]) ORDER BY e.person_id, e.hire_date, e.id;
 
 -- name: AddsUpFrom :one
 -- Whether another closed payroll of the legal entity added payments up in a window that ends on or
@@ -425,3 +402,54 @@ SELECT employee_id, element, data FROM hrm.payroll_over_withheld WHERE payroll_i
 -- name: SaveOverWithheldChoice :exec
 INSERT INTO hrm.payroll_over_withheld (payroll_id, employee_id, element, data, created_by) VALUES (@payroll_id, @employee_id, @element, @data, @created_by)
 ON CONFLICT (payroll_id, employee_id, element) DO UPDATE SET data = excluded.data, created_by = excluded.created_by, created_at = now();
+
+-- name: ContractsOfPeople :many
+-- The posted contracts in force in a period of whoever has more than one profile, with every legal
+-- entity, by each of @ids that is them.
+SELECT me.id AS employee_id, e.id AS profile, c.id, d.legal_entity_id, c.start_date, c.end_date, least(c.end_date, e.termination_date)::date AS last_day, t.category,
+       coalesce((SELECT a.part_time FROM hrm.contracts a JOIN record.documents x ON x.id = a.id
+                 WHERE a.parent_id = c.id AND x.status = 'posted' AND a.part_time IS NOT NULL AND a.start_date <= @period_end::date
+                 ORDER BY a.start_date DESC, a.id DESC LIMIT 1), c.part_time, false)::boolean AS part_time
+FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id
+  JOIN hrm.contracts c ON c.employee_id = e.id AND c.parent_id IS NULL
+  JOIN record.documents d ON d.id = c.id AND d.status = 'posted' JOIN hrm.contract_types t ON t.id = c.contract_type_id
+WHERE me.id = ANY(@ids::bigint[]) AND EXISTS (SELECT 1 FROM hrm.employees n WHERE n.person_id = me.person_id AND n.id <> me.id)
+  AND c.start_date <= @period_end::date AND (c.end_date IS NULL OR c.end_date >= @period_start::date)
+  AND (e.termination_date IS NULL OR e.termination_date >= @period_start::date AND e.termination_date >= c.start_date)
+ORDER BY me.id, c.start_date, c.id;
+
+-- name: StatedOfPeople :many
+-- What the person each of @ids is last stated of a fact by a day, on any of their profiles.
+SELECT DISTINCT ON (me.id) me.id AS employee_id, f.id, f.employee_id AS profile, f.data, f.from_date
+FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id JOIN hrm.employee_facts f ON f.employee_id = e.id
+WHERE me.id = ANY(@ids::bigint[]) AND f.key = @key AND f.from_date <= @on_date::date
+ORDER BY me.id, f.from_date DESC, f.id DESC;
+
+-- name: ProfilesBeside :many
+-- The profiles a person had at the same time as each of @ids: another job, not one left before.
+SELECT me.id AS employee_id, e.id AS profile, e.termination_date FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id AND e.id <> me.id
+WHERE me.id = ANY(@ids::bigint[]) AND (me.termination_date IS NULL OR e.hire_date <= me.termination_date)
+  AND (e.termination_date IS NULL OR me.hire_date <= e.termination_date)
+ORDER BY me.id, e.id;
+
+-- name: InsuredLines :many
+-- The lines of the profiles on other legal entities' computed payrolls for a period, but for those that
+-- only pay entries.
+SELECT p.id AS payroll_id, d.legal_entity_id, (d.status = 'posted')::boolean AS closed, l.employee_id, l.data
+FROM hrm.payroll_lines l JOIN hrm.payrolls p ON p.id = l.payroll_id JOIN record.documents d ON d.id = p.id
+WHERE l.employee_id = ANY(@ids::bigint[]) AND d.legal_entity_id <> @legal_entity_id AND p.period_end = @period_end::date
+  AND p.kind <> 'separate' AND p.computed_at IS NOT NULL AND d.status <> 'cancelled'
+ORDER BY p.id, l.employee_id;
+
+-- name: JobsElsewhere :many
+-- The jobs whoever each of @ids is has beside that one, with other legal entities, under a posted
+-- contract in force in [@from_date, @to_date] whose pay may take a deduction.
+SELECT DISTINCT me.id AS employee_id, e.id AS profile, d.legal_entity_id
+FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id AND e.id <> me.id
+  JOIN hrm.contracts c ON c.employee_id = e.id AND c.parent_id IS NULL
+  JOIN record.documents d ON d.id = c.id AND d.status = 'posted' JOIN hrm.contract_types t ON t.id = c.contract_type_id
+WHERE me.id = ANY(@ids::bigint[]) AND d.legal_entity_id <> @legal_entity_id AND t.category IS DISTINCT FROM 'service'
+  AND (me.termination_date IS NULL OR e.hire_date <= me.termination_date) AND (e.termination_date IS NULL OR me.hire_date <= e.termination_date)
+  AND c.start_date <= @to_date::date AND (c.end_date IS NULL OR c.end_date >= @from_date::date)
+  AND (e.termination_date IS NULL OR e.termination_date >= @from_date::date)
+ORDER BY me.id, e.id;

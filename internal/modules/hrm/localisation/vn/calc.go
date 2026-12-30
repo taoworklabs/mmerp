@@ -72,6 +72,8 @@ type PayInput struct {
 	// Where the person's deductions are taken, when the policy adds payments up: it then decides
 	// alone, whatever DeductedAtPrevious says.
 	Registered *Registered `json:"registered,omitempty"`
+	// Which job insures who has several at once; nil for anyone else.
+	Insured *InsuringJob `json:"insured,omitempty"`
 	// What was recognised for them earlier, when the policy adds payments up.
 	Before *pay.Before `json:"before,omitempty"`
 	// What the contract is and what the employee stated, as far as the policy asked.
@@ -94,6 +96,20 @@ type Place struct {
 	By   Known `json:"by"`
 }
 
+// InsuringJob is which of the legal entities someone works for at once insures them, as far as contracts
+// and statements tell.
+type InsuringJob struct {
+	Here   bool  `json:"here"`
+	By     Known `json:"by"`
+	Entity int64 `json:"entity,omitempty"` // 0: an employer that is not here
+	// When its contract started.
+	Since string `json:"since,omitempty"`
+	// Stated for this very month, knowing what became of it.
+	Decided bool `json:"decided,omitempty"`
+	// What the other legal entities' payrolls of the month did, by legal entity: only what may matter.
+	Others map[int64]pay.Coverage `json:"others,omitempty"`
+}
+
 type Known string
 
 const (
@@ -101,6 +117,7 @@ const (
 	Told      Known = "stated"    // the person registered it
 	OnlyPayer Known = "only"      // nobody else here pays them in the window
 	Suggested Known = "suggested" // two pay them and nobody said: a trial
+	First     Known = "first"     // the contract that started first
 )
 
 // Deducts tells whether the personal and the dependent deductions are taken from this pay.

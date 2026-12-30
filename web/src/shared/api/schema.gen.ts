@@ -811,6 +811,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/accident-only/{legal_entity}/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whom the legal entity insures against work accidents only in a posted month, another employer paying the rest. D02-LT does not list them. Needs hrm.salary.view at the legal entity. */
+        get: operations["get-accident-only"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/attendance": {
         parameters: {
             query?: never;
@@ -1124,6 +1141,64 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["adjust-leave-balance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/employees/{id}/person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a job joined by mistake apart from the person's others
+         * @description Errors: person_alone, person_paid when a payroll closed since may stand on their being one.
+         */
+        delete: operations["split-person"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/employees/{id}/person/{other}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Compares the papers of two profiles before they are joined. Needs hrm.employee.edit and hrm.employee.sensitive at both units. Errors: person_joined. */
+        get: operations["match-person"];
+        /**
+         * State that two profiles are jobs of one person
+         * @description Closed payrolls stay as they are. Needs the same rights as comparing them. Errors: person_joined, person_differs, person_unproven when no number of theirs is the same, person_employed when both are at one legal entity in the same days.
+         */
+        put: operations["join-person"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/employees/{id}/same-national-id": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The profiles with the employee's national ID that are not joined to them. Needs hrm.employee.sensitive at the employee's unit. */
+        get: operations["find-same-national-id"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3868,6 +3943,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccidentOnly: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/AccidentOnly.json
+             */
+            readonly $schema?: string;
+            employees: components["schemas"]["OpenPerson"][];
+            /** @description There are some, whom the actor may not know of without hrm.employee.sensitive at each one's unit */
+            withheld: boolean;
+        };
         Account: {
             active: boolean;
             by_partner?: boolean;
@@ -5069,6 +5155,8 @@ export interface components {
             full_name: string;
             /** @enum {string|null} */
             gender: "male" | "female" | "other" | null;
+            /** Format: int64 */
+            hidden_jobs: number;
             /** Format: date */
             hire_date: string;
             /** Format: int64 */
@@ -5076,6 +5164,7 @@ export interface components {
             /** Format: int64 */
             job_title_id: number | null;
             job_title_name: string | null;
+            jobs: components["schemas"]["EmployeeJob"][];
             manager_code: string | null;
             /** Format: int64 */
             manager_id: number | null;
@@ -5184,8 +5273,26 @@ export interface components {
              */
             readonly $schema?: string;
             facts: components["schemas"]["EmployeeFact"][];
+            /** @description Null for who has one job */
+            insured: components["schemas"]["JobInsured"];
             /** @description YYYY-MM: the first month a new statement may hold from */
             open_from: string;
+        };
+        EmployeeJob: {
+            code: string;
+            /** Format: date */
+            hire_date: string;
+            /** Format: int64 */
+            id: number;
+            legal_entity_name: string;
+            org_unit_name: string;
+            /** @enum {string} */
+            status: "active" | "terminated";
+            /**
+             * Format: date
+             * @description One still to come reads null without hrm.termination.view at the unit
+             */
+            termination_date: string | null;
         };
         EmployeeList: {
             /**
@@ -5989,6 +6096,21 @@ export interface components {
             /** Format: int64 */
             job_id: number;
         };
+        JobInsured: {
+            /**
+             * @description first: the contract that started first; suggested: that leaves it open, and insurance_place has to be stated
+             * @enum {string}
+             */
+            by: "first" | "stated" | "suggested";
+            here: boolean;
+            /** @description Null for an employer that is not here, or one the actor may not view */
+            legal_entity_name: string | null;
+            /**
+             * Format: date
+             * @description When that contract started
+             */
+            since: string | null;
+        };
         JobOutputBody: {
             /**
              * Format: uri
@@ -6761,6 +6883,13 @@ export interface components {
             /** Format: int64 */
             standard_days: number;
         };
+        MyJob: {
+            code: string;
+            /** Format: int64 */
+            employee_id: number;
+            legal_entity_name: string;
+            org_unit_name: string;
+        };
         MyPayslip: {
             /**
              * Format: uri
@@ -6831,6 +6960,8 @@ export interface components {
             gender: "male" | "female" | "other" | null;
             /** Format: date */
             hire_date: string;
+            /** @description The jobs to choose from; empty for who has one */
+            jobs: components["schemas"]["MyJob"][];
             manager_name: string | null;
             org_unit_name: string;
             phone: string | null;
@@ -6988,6 +7119,11 @@ export interface components {
             readonly $schema?: string;
             address: string | null;
             bank_name: string | null;
+            /**
+             * Format: int64
+             * @description A profile of the same person, who keeps that job at another legal entity: copied from as with previous_id, one of the two only
+             */
+            beside_id?: number;
             /** @description Empty or absent: issued from the hrm.employee code series */
             code?: string;
             /** Format: date */
@@ -8249,6 +8385,7 @@ export interface components {
             legal_entity_id: number;
             legal_entity_name: string;
             lines: components["schemas"]["PayrollLine"][] | null;
+            not_joined: string[];
             number: string;
             open_items: components["schemas"]["OpenItem"][];
             open_questions: components["schemas"]["OpenQuestion"][];
@@ -8478,6 +8615,20 @@ export interface components {
             legal_entity_name: string;
             /** Format: date */
             locked_until: string | null;
+        };
+        PersonMatch: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PersonMatch.json
+             */
+            readonly $schema?: string;
+            deducted_twice: boolean;
+            /** @description Papers with different numbers: they have to be put right first */
+            differs: string[];
+            employee: components["schemas"]["EmployeeJob"];
+            full_name: string;
+            same: string[];
         };
         PersonRef: {
             code: string;
@@ -9899,6 +10050,17 @@ export interface components {
             /** @enum {string} */
             side: "debit" | "credit";
         };
+        SameNationalID: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/SameNationalID.json
+             */
+            readonly $schema?: string;
+            employees: components["schemas"]["EmployeeRef"][];
+            /** Format: int64 */
+            hidden: number;
+        };
         SavePunchNetworksInputBody: {
             /**
              * Format: uri
@@ -9921,6 +10083,8 @@ export interface components {
             /** Format: int64 */
             self_employee_id: number | null;
             self_employee_name: string | null;
+            /** @description The actor's jobs to file for, when they have several; empty otherwise */
+            self_jobs: components["schemas"]["MyJob"][];
         };
         SensitiveOutputBody: {
             /**
@@ -12943,6 +13107,40 @@ export interface operations {
             };
         };
     };
+    "get-accident-only": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legal_entity: number;
+                /** @description YYYY-MM */
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccidentOnly"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "get-attendance": {
         parameters: {
             query: {
@@ -13930,6 +14128,132 @@ export interface operations {
             };
         };
     };
+    "split-person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "match-person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                /** @description The other profile */
+                other: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonMatch"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "join-person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                /** @description The other profile */
+                other: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "find-same-national-id": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SameNationalID"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "reveal-employee-sensitive": {
         parameters: {
             query?: never;
@@ -14390,7 +14714,10 @@ export interface operations {
     };
     "get-my-profile": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Which of the actor's jobs, when they have several; the first by default */
+                employee_id?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -14514,7 +14841,10 @@ export interface operations {
     };
     "check-in": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Which of the actor's jobs, when they have several; the first by default */
+                employee_id?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;

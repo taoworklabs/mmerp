@@ -226,7 +226,7 @@ func sumHours(day, night string) (decimal.Decimal, error) {
 func (s *Service) CreateOvertime(ctx context.Context, in NewOvertime) (int64, error) {
 	var id int64
 	err := platform.InTx(ctx, func(ctx context.Context) error {
-		employee, unit, user, err := subject(ctx, in.EmployeeID)
+		employee, unit, user, err := s.subject(ctx, in.EmployeeID)
 		if err != nil {
 			return err
 		}

@@ -128,25 +128,19 @@ func (q *Queries) PITLineClasses(ctx context.Context, payrollIds []int64) ([]PIT
 }
 
 const pITPeople = `-- name: PITPeople :many
-WITH RECURSIVE pays AS (
+WITH pays AS (
     SELECT l.employee_id, d.legal_entity_id, p.pay_date FROM hrm.payrolls p
       JOIN record.documents d ON d.id = p.id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
     WHERE d.status = 'posted' AND p.pay_date BETWEEN make_date($2::int, 1, 1) AND make_date($2::int, 12, 31)
     UNION ALL
     SELECT o.employee_id, d.legal_entity_id, o.month FROM hrm.payroll_opening_pays o JOIN record.documents d ON d.id = o.opening_id
     WHERE d.status = 'posted' AND o.month BETWEEN make_date($2::int, 1, 1) AND make_date($2::int, 12, 31)
-), up (paid, id, previous_id) AS (
-    SELECT e.id, e.id, e.previous_id FROM hrm.employees e
-    WHERE e.id IN (SELECT y.employee_id FROM pays y WHERE y.legal_entity_id = $1::bigint)
-    UNION ALL
-    SELECT u.paid, e.id, e.previous_id FROM up u JOIN hrm.employees e ON e.id = u.previous_id
 ), person AS (
-    SELECT u.id AS root, max(u.paid)::bigint AS id, array_agg(u.paid ORDER BY u.paid)::bigint[] AS profiles
-    FROM up u WHERE u.previous_id IS NULL GROUP BY u.id
-), every (root, id) AS (
-    SELECT n.root, n.root FROM person n
-    UNION ALL
-    SELECT v.root, e.id FROM every v JOIN hrm.employees e ON e.previous_id = v.id
+    SELECT e.person_id AS root, max(e.id)::bigint AS id, array_agg(e.id ORDER BY e.id)::bigint[] AS profiles
+    FROM hrm.employees e WHERE e.id IN (SELECT y.employee_id FROM pays y WHERE y.legal_entity_id = $1::bigint)
+    GROUP BY e.person_id
+), every AS (
+    SELECT n.root, e.id FROM person n JOIN hrm.employees e ON e.person_id = n.root
 ), pay AS (
     SELECT v.root, count(DISTINCT date_trunc('month', y.pay_date)) FILTER (WHERE y.legal_entity_id = $1::bigint) AS months,
       bool_or(y.legal_entity_id <> $1::bigint) AS elsewhere

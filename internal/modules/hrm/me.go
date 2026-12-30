@@ -19,14 +19,59 @@ import (
 // The personal space: what the actor's own employee record holds. "Own" is the employee
 // linked to the actor's account; no endpoint takes an employee id.
 
-// me is the actor's own employee record.
-func me(ctx context.Context) (store.EmployeeByUserRow, error) {
-	actor, _ := platform.ActorFrom(ctx)
-	self, err := store.EmployeeByUser.Run(ctx, pgtype.Int8{Int64: actor, Valid: true})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return self, ErrNotAnEmployee
+// me is the actor's own employee record: that of the job asked for, or for 0 of the one they still
+// have, the first they took.
+func (s *Service) me(ctx context.Context, job int64) (store.EmployeesByUserRow, error) {
+	all, _, err := s.myJobs(ctx)
+	switch {
+	case err != nil:
+		return store.EmployeesByUserRow{}, err
+	case len(all) == 0:
+		return store.EmployeesByUserRow{}, ErrNotAnEmployee
+	case job == 0:
+		return all[0], nil
 	}
-	return self, err
+	if i := slices.IndexFunc(all, func(e store.EmployeesByUserRow) bool { return e.ID == job }); i >= 0 {
+		return all[i], nil
+	}
+	return store.EmployeesByUserRow{}, platform.ErrNotFound
+}
+
+// myJobs are the profiles of the actor's account, those they still work under first, and what tells
+// these apart when there are several.
+func (s *Service) myJobs(ctx context.Context) ([]store.EmployeesByUserRow, []MyJob, error) {
+	jobs := []MyJob{}
+	actor, _ := platform.ActorFrom(ctx)
+	all, err := store.EmployeesByUser.Run(ctx, pgtype.Int8{Int64: actor, Valid: true})
+	if err != nil || len(all) < 2 {
+		return all, jobs, err
+	}
+	today, err := s.d.Setting.Today(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	left := func(e store.EmployeesByUserRow) int { return boolIndex(status(e.TerminationDate, today) != "active") }
+	slices.SortStableFunc(all, func(a, b store.EmployeesByUserRow) int { return left(a) - left(b) })
+	for _, e := range all {
+		if left(e) == 1 {
+			continue
+		}
+		le, err := s.d.IAM.LegalEntityOf(ctx, e.OrgUnitID)
+		if err != nil {
+			return nil, nil, err
+		}
+		names, err := store.OrgUnitNames.Run(ctx, []int64{le})
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, n := range names {
+			jobs = append(jobs, MyJob{EmployeeID: e.ID, Code: e.Code, OrgUnitName: e.OrgUnitName, LegalEntityName: n.Name})
+		}
+	}
+	if len(jobs) < 2 {
+		jobs = []MyJob{}
+	}
+	return all, jobs, nil
 }
 
 // myProfiles are the actor's own employee record and the earlier ones their account has held,
@@ -41,8 +86,8 @@ func myProfiles(ctx context.Context) ([]int64, error) {
 }
 
 // MyProfile returns the actor's ordinary fields and the contract in force today.
-func (s *Service) MyProfile(ctx context.Context) (MyProfile, error) {
-	self, err := me(ctx)
+func (s *Service) MyProfile(ctx context.Context, job int64) (MyProfile, error) {
+	self, err := s.me(ctx, job)
 	if err != nil {
 		return MyProfile{}, err
 	}
@@ -58,6 +103,9 @@ func (s *Service) MyProfile(ctx context.Context) (MyProfile, error) {
 		Gender: platform.TextPtr(e.Gender), Phone: platform.TextPtr(e.Phone), Email: platform.TextPtr(e.Email), Address: platform.TextPtr(e.Address),
 		OrgUnitName: e.OrgUnitName, ManagerName: platform.TextPtr(e.ManagerName), HireDate: *platform.DatePtr(e.HireDate),
 		TerminationDate: platform.DatePtr(e.TerminationDate)}
+	if _, out.Jobs, err = s.myJobs(ctx); err != nil {
+		return MyProfile{}, err
+	}
 	c, err := store.CurrentContract.Run(ctx, store.CurrentContractParams{EmployeeID: e.ID, At: today, AllUnits: true})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
@@ -73,8 +121,8 @@ var myDayKinds = map[string]string{"weekday": "work", "weekly_off": "rest", "hol
 
 // MyDays returns the actor's month (YYYY-MM): worked days from its timesheets that are not
 // cancelled, posted leave and overtime, and the calendar of their legal entity.
-func (s *Service) MyDays(ctx context.Context, month string) (MyDays, error) {
-	self, err := me(ctx)
+func (s *Service) MyDays(ctx context.Context, month string, job int64) (MyDays, error) {
+	self, err := s.me(ctx, job)
 	if err != nil {
 		return MyDays{}, err
 	}

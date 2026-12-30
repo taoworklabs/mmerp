@@ -26,7 +26,7 @@ const factAAD = "hrm.employee_facts.data"
 
 // stated are the facts every country shares that an employee states; the rest of those come from
 // their profile, contract or timesheet.
-var stated = []string{"insured_elsewhere"}
+var stated = []string{insuredElsewhere}
 
 // stateable tells a fact an employee states from one read elsewhere.
 func stateable(fact string) bool {
@@ -63,13 +63,23 @@ func (r policyRules) newest() pay.Bundle {
 // anotherEntity stands for a legal entity the actor may not see employs the person.
 const anotherEntity = "another"
 
-var placeKeys = []string{personalPlace, dependentsPlace}
+var placeKeys = []string{insurancePlace, personalPlace, dependentsPlace}
 
-// placeFacts are where a person's deductions may be registered: with a legal entity that employs or
-// employed them, as far as the actor may know, or a payer that is not here. None while the newest
-// rules take deductions payment by payment.
-func (s *Service) placeFacts(ctx context.Context, r policyRules, employee, unit int64) ([]pay.Fact, map[string]string, error) {
+// placeFacts are where a person's deductions may be registered, and who insures them when they have
+// several jobs in a month from open on: a legal entity that employs or employed them, as far as the
+// actor may know, or one that is not here. No deductions while the newest rules take them payment by
+// payment.
+func (s *Service) placeFacts(ctx context.Context, r policyRules, employee, unit int64, open string) ([]pay.Fact, map[string]string, error) {
 	taken := map[string]bool{}
+	if slices.ContainsFunc(r.statedFacts(), func(f pay.Fact) bool { return f.ID == insuredElsewhere }) {
+		beside, err := store.ProfilesBeside.Run(ctx, []int64{employee})
+		if err != nil {
+			return nil, nil, err
+		}
+		taken[insurancePlace] = slices.ContainsFunc(beside, func(b store.ProfilesBesideRow) bool {
+			return !b.TerminationDate.Valid || b.TerminationDate.Time.Format("2006-01") >= open
+		})
+	}
 	for _, e := range r.newest().Elements {
 		for _, w := range e.Who {
 			base := e.Base
@@ -81,7 +91,7 @@ func (s *Service) placeFacts(ctx context.Context, r policyRules, employee, unit 
 			}
 		}
 	}
-	if !taken[personalPlace] && !taken[dependentsPlace] {
+	if !taken[personalPlace] && !taken[dependentsPlace] && !taken[insurancePlace] {
 		return nil, nil, nil
 	}
 	le, err := s.d.IAM.LegalEntityOf(ctx, unit)
@@ -122,6 +132,76 @@ func (s *Service) placeFacts(ctx context.Context, r policyRules, employee, unit 
 	return out, names, nil
 }
 
+// saidOfPerson are the statements that count whichever profile they are written on, the one that holds
+// first, with their keys: of the places, and of what is of the person while they have a job beside.
+func saidOfPerson(ctx context.Context, r policyRules, employee int64, places []pay.Fact) ([]store.PersonFactsRow, []string, error) {
+	var keys []string
+	if len(places) > 0 {
+		keys = slices.Clone(placeKeys)
+	}
+	beside, err := store.ProfilesBeside.Run(ctx, []int64{employee})
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(beside) > 0 {
+		for _, f := range r.statedFacts() {
+			if f.Owner == pay.OfPerson {
+				keys = append(keys, f.ID)
+			}
+		}
+	}
+	if len(keys) == 0 {
+		return nil, nil, nil
+	}
+	rows, err := store.PersonFacts.Run(ctx, store.PersonFactsParams{EmployeeID: employee, Keys: keys})
+	return slices.DeleteFunc(rows, func(f store.PersonFactsRow) bool {
+		return !slices.Contains(placeKeys, f.Key) && f.EmployeeID != employee &&
+			!slices.ContainsFunc(beside, func(b store.ProfilesBesideRow) bool { return b.Profile == f.EmployeeID })
+	}), keys, err
+}
+
+// jobInsured is which job insures an employee this month; nil with one job.
+func (s *Service) jobInsured(ctx context.Context, employee, unit int64, today time.Time) (*JobInsured, error) {
+	le, err := s.d.IAM.LegalEntityOf(ctx, unit)
+	if err != nil {
+		return nil, err
+	}
+	first := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
+	from, to := first.Format(time.DateOnly), first.AddDate(0, 1, -1).Format(time.DateOnly)
+	jobs, err := readJobs(ctx, le, []int64{employee}, from, to, from)
+	if err != nil || jobs[employee] == nil {
+		return nil, err
+	}
+	v, err := jobs[employee].insurer(ctx, le, from)
+	if err != nil {
+		return nil, err
+	}
+	out := &JobInsured{Here: v.Here, By: string(v.By), Since: platform.Optional(v.Since)}
+	for _, c := range jobs[employee].Contracts {
+		if c.Entity != v.Entity {
+			continue
+		}
+		ok, err := s.d.Record.Can(ctx, employeeType, c.profile, record.View)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			// When they started elsewhere is not theirs to know.
+			out.Since = nil
+			break
+		}
+		names, err := store.OrgUnitNames.Run(ctx, []int64{v.Entity})
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range names {
+			out.LegalEntityName = &n.Name
+		}
+		break
+	}
+	return out, nil
+}
+
 // EmployeeFacts lists what the policy has an employee state for insurance and tax, with every
 // statement made. All of it is sensitive, and every read is audited.
 func (s *Service) EmployeeFacts(ctx context.Context, employeeID int64) (EmployeeFacts, error) {
@@ -156,17 +236,17 @@ func (s *Service) EmployeeFacts(ctx context.Context, employeeID int64) (Employee
 		if err != nil {
 			return err
 		}
-		places, entities, err := s.placeFacts(ctx, r, employeeID, e.OrgUnitID)
+		places, entities, err := s.placeFacts(ctx, r, employeeID, e.OrgUnitID, out.OpenFrom)
 		if err != nil {
 			return err
 		}
 		theirs, veiled := map[int64]bool{}, map[int64]bool{} // by profile, by statement
-		if len(places) > 0 {
-			said, err := store.PersonFacts.Run(ctx, store.PersonFactsParams{EmployeeID: employeeID, Keys: placeKeys})
-			if err != nil {
-				return err
-			}
-			rows = slices.DeleteFunc(rows, func(f store.EmployeeFactsRow) bool { return slices.Contains(placeKeys, f.Key) })
+		said, shared, err := saidOfPerson(ctx, r, employeeID, places)
+		if err != nil {
+			return err
+		}
+		if len(shared) > 0 {
+			rows = slices.DeleteFunc(rows, func(f store.EmployeeFactsRow) bool { return slices.Contains(shared, f.Key) })
 			for _, f := range said {
 				rows = append(rows, store.EmployeeFactsRow{ID: f.ID, Key: f.Key, Data: f.Data, FromDate: f.FromDate, CreatedAt: f.CreatedAt, CreatedBy: f.CreatedBy})
 				if f.EmployeeID == employeeID {
@@ -210,13 +290,11 @@ func (s *Service) EmployeeFacts(ctx context.Context, employeeID int64) (Employee
 					return err
 				}
 				outdated := !f.Standing(v.Statement)
-				if slices.Contains(placeKeys, f.ID) {
-					if !f.Allows(v.Value) {
-						v.Value, outdated = anotherEntity, false
-					}
-					if veiled[row.ID] {
-						v.Note, row.CreatedBy = "", ""
-					}
+				if slices.Contains(placeKeys, f.ID) && !f.Allows(v.Value) {
+					v.Value, outdated = anotherEntity, false
+				}
+				if veiled[row.ID] {
+					v.Note, row.CreatedBy = "", ""
 				}
 				from := *platform.DatePtr(row.FromDate)
 				until := f.Until(from)
@@ -226,7 +304,10 @@ func (s *Service) EmployeeFacts(ctx context.Context, employeeID int64) (Employee
 			}
 			out.Facts = append(out.Facts, view)
 		}
-		return nil
+		if slices.ContainsFunc(places, func(f pay.Fact) bool { return f.ID == insurancePlace }) {
+			out.Insured, err = s.jobInsured(ctx, employeeID, e.OrgUnitID, today.Time)
+		}
+		return err
 	})
 	return out, err
 }
@@ -282,7 +363,11 @@ func (s *Service) StateEmployeeFact(ctx context.Context, employeeID int64, in Em
 		if err != nil {
 			return err
 		}
-		places, _, err := s.placeFacts(ctx, r, employeeID, e.OrgUnitID)
+		open, err := s.factsOpenFrom(ctx, e.ID, e.OrgUnitID, e.HireDate.Time)
+		if err != nil {
+			return err
+		}
+		places, _, err := s.placeFacts(ctx, r, employeeID, e.OrgUnitID, open)
 		if err != nil {
 			return err
 		}
@@ -294,10 +379,6 @@ func (s *Service) StateEmployeeFact(ctx context.Context, employeeID int64, in Em
 		if !facts[i].Allows(in.Value) {
 			return invalid("value")
 		}
-		open, err := s.factsOpenFrom(ctx, e.ID, e.OrgUnitID, e.HireDate.Time)
-		if err != nil {
-			return err
-		}
 		if in.FromMonth < open {
 			return invalid("from_month")
 		}
@@ -305,11 +386,11 @@ func (s *Service) StateEmployeeFact(ctx context.Context, employeeID int64, in Em
 		if err != nil {
 			return err
 		}
-		if slices.Contains(placeKeys, in.Key) {
-			said, err := store.PersonFacts.Run(ctx, store.PersonFactsParams{EmployeeID: employeeID, Keys: placeKeys})
-			if err != nil {
-				return err
-			}
+		said, shared, err := saidOfPerson(ctx, r, employeeID, places)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(shared, in.Key) {
 			rows = rows[:0]
 			for _, f := range said {
 				rows = append(rows, store.EmployeeFactsRow{ID: f.ID, Key: f.Key})
@@ -383,6 +464,16 @@ func openFact(ctx context.Context, data []byte) (employeeFact, error) {
 type EmployeeFacts struct {
 	OpenFrom string         `json:"open_from" doc:"YYYY-MM: the first month a new statement may hold from"`
 	Facts    []EmployeeFact `json:"facts" nullable:"false"`
+	Insured  *JobInsured    `json:"insured" doc:"Null for who has one job"`
+}
+
+// JobInsured is which of someone's jobs with several legal entities insures them this month, as far as
+// contracts and statements tell: a payroll also goes by what the other legal entity's one did.
+type JobInsured struct {
+	Here            bool    `json:"here"`
+	By              string  `json:"by" enum:"first,stated,suggested" doc:"first: the contract that started first; suggested: that leaves it open, and insurance_place has to be stated"`
+	LegalEntityName *string `json:"legal_entity_name" doc:"Null for an employer that is not here, or one the actor may not view"`
+	Since           *string `json:"since" format:"date" doc:"When that contract started"`
 }
 
 type EmployeeFact struct {

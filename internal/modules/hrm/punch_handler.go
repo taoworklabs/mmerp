@@ -27,8 +27,8 @@ func registerPunchHandlers(api huma.API, s *Service) {
 		})
 	huma.Register(api, huma.Operation{OperationID: "check-in", Method: http.MethodPost, Path: "/hrm/me/punches",
 		Description: "Records the actor's own clock-in or clock-out now.", DefaultStatus: http.StatusCreated},
-		func(ctx context.Context, _ *struct{}) (*punchOutput, error) {
-			p, err := s.CheckIn(ctx)
+		func(ctx context.Context, in *myJobInput) (*punchOutput, error) {
+			p, err := s.CheckIn(ctx, in.EmployeeID)
 			return &punchOutput{Body: p}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "get-attendance", Method: http.MethodGet, Path: "/hrm/attendance",

@@ -58,8 +58,8 @@ func (s *Service) DeletePunch(ctx context.Context, id int64) error {
 
 // CheckIn records the actor's own punch now, from where the request came. The row is the
 // record; it is not audited.
-func (s *Service) CheckIn(ctx context.Context) (Punch, error) {
-	self, err := me(ctx)
+func (s *Service) CheckIn(ctx context.Context, job int64) (Punch, error) {
+	self, err := s.me(ctx, job)
 	if err != nil {
 		return Punch{}, err
 	}

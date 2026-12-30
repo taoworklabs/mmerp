@@ -9,7 +9,12 @@ import (
 
 type myProfileOutput struct{ Body MyProfile }
 
+type myJobInput struct {
+	EmployeeID int64 `query:"employee_id" doc:"Which of the actor's jobs, when they have several; the first by default"`
+}
+
 type myDaysInput struct {
+	myJobInput
 	Month string `query:"month" required:"true" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$" doc:"YYYY-MM"`
 }
 
@@ -27,14 +32,14 @@ type myPayslipOutput struct{ Body MyPayslip }
 func registerMeHandlers(api huma.API, s *Service) {
 	huma.Register(api, huma.Operation{OperationID: "get-my-profile", Method: http.MethodGet, Path: "/hrm/me",
 		Description: "The actor's own employee record, without sensitive fields."},
-		func(ctx context.Context, _ *struct{}) (*myProfileOutput, error) {
-			p, err := s.MyProfile(ctx)
+		func(ctx context.Context, in *myJobInput) (*myProfileOutput, error) {
+			p, err := s.MyProfile(ctx, in.EmployeeID)
 			return &myProfileOutput{Body: p}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "get-my-days", Method: http.MethodGet, Path: "/hrm/me/days",
 		Description: "The actor's month day by day: worked days, posted leave and overtime, the calendar."},
 		func(ctx context.Context, in *myDaysInput) (*myDaysOutput, error) {
-			d, err := s.MyDays(ctx, in.Month)
+			d, err := s.MyDays(ctx, in.Month, in.EmployeeID)
 			return &myDaysOutput{Body: d}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "list-my-payslips", Method: http.MethodGet, Path: "/hrm/me/payslips",

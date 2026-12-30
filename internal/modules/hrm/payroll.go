@@ -392,6 +392,9 @@ func (s *Service) sourcesChanged(ctx context.Context, p store.GetPayrollRow) (bo
 	if err != nil || !bytes.Equal(hash, p.InputsHash) {
 		return true, err
 	}
+	if moved, err := insuranceMoved(ctx, b, p.ID); err != nil || moved {
+		return moved, err
+	}
 	return ledgerMoved(ctx, b, p.ID)
 }
 
@@ -405,6 +408,9 @@ func (s *Service) payrollBeforeSubmit(ctx context.Context, d record.Doc) error {
 		return ErrPayrollNotComputed
 	}
 	if err := checkOpened(ctx, p); err != nil {
+		return err
+	}
+	if err := requireJoined(ctx, p); err != nil {
 		return err
 	}
 	if changed, err := s.sourcesChanged(ctx, p); err != nil || changed {
@@ -578,20 +584,22 @@ func (s *Service) payrollTransition(ctx context.Context, d record.Doc, from reco
 	if !p.ComputedAt.Valid {
 		return ErrPayrollNotComputed
 	}
-	if p.AddsUpTo.Valid {
-		// Another legal entity may be closing a payroll of the same people, whose deductions count once.
-		people, err := store.PayrollPeople.Run(ctx, d.ID)
-		if err != nil {
-			return err
-		}
-		if err := store.LockPersonProfiles.Run(ctx, people); err != nil {
-			return err
-		}
+	// Another legal entity may be closing a payroll of the same people, whose deductions count once, or
+	// posting the contract that insures them.
+	people, err := store.PayrollPeople.Run(ctx, d.ID)
+	if err != nil {
+		return err
+	}
+	if err := store.LockPersonProfiles.Run(ctx, people); err != nil {
+		return err
 	}
 	if changed, err := s.sourcesChanged(ctx, p); err != nil || changed {
 		return platform.OrErr(err, ErrPayrollSourceChanged)
 	}
 	if err := checkOpened(ctx, p); err != nil {
+		return err
+	}
+	if err := requireJoined(ctx, p); err != nil {
 		return err
 	}
 	// An answer may have changed while it waited for approval.
@@ -1004,7 +1012,7 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 		out = Payroll{ID: id, Number: d.Number, Status: string(d.Status), Kind: p.Kind, Version: d.Version, LegalEntityID: p.LegalEntityID,
 			LegalEntityName: p.LegalEntityName, PeriodStart: *platform.DatePtr(p.PeriodStart), PeriodEnd: *platform.DatePtr(p.PeriodEnd),
 			PayDate: *platform.DatePtr(p.PayDate), ComputedAt: platform.Instant(p.ComputedAt), PolicyUpdates: []WaitingUpdate{},
-			Settled: []SettledEmployee{}, PaidSameMonth: []OtherPayroll{}, OpenQuestions: []OpenQuestion{}, OpenItems: []OpenItem{}, AllowedActions: actions}
+			Settled: []SettledEmployee{}, NotJoined: []string{}, PaidSameMonth: []OtherPayroll{}, OpenQuestions: []OpenQuestion{}, OpenItems: []OpenItem{}, AllowedActions: actions}
 		if err := s.ofLeaving(ctx, p, &out); err != nil {
 			return err
 		}
@@ -1034,6 +1042,11 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 				out.OpeningMissing = true
 			case err != nil:
 				return err
+			}
+			if salary {
+				if out.NotJoined, err = notJoined(ctx, p); err != nil {
+					return err
+				}
 			}
 		}
 		if p.ComputedAt.Valid && (d.Status == record.Draft || d.Status == record.PendingApproval) {

@@ -50,15 +50,15 @@ func TestCheckIn(t *testing.T) {
 	t.Parallel()
 	f := newLeaveFixture(t)
 	ctx := platform.WithClient(f.e, platform.Client{IP: netip.MustParseAddr("192.168.1.20"), UserAgent: "phone"})
-	p, err := f.hrm.CheckIn(ctx)
+	p, err := f.hrm.CheckIn(ctx, 0)
 	f.check(err)
 	if p.Source != "web" || p.EmployeeID != f.emp || p.IP == nil || *p.IP != "192.168.1.20" || p.UserAgent == nil || *p.UserAgent != "phone" {
 		t.Fatalf("punch = %+v", p)
 	}
 	f.check(f.hrm.SavePunchNetworks(f.hr, f.c, []string{"10.0.0.0/8"}))
-	_, err = f.hrm.CheckIn(ctx)
+	_, err = f.hrm.CheckIn(ctx, 0)
 	wantErr(t, err, "punch_network_not_allowed")
-	if _, err := f.hrm.CheckIn(f.hr); err == nil {
+	if _, err := f.hrm.CheckIn(f.hr, 0); err == nil {
 		t.Fatal("an actor without an employee record clocked in")
 	}
 }
@@ -105,7 +105,7 @@ func TestMyDaysPunches(t *testing.T) {
 	t.Parallel()
 	f := newLeaveFixture(t)
 	f.punch("2026-03-02 08:00")
-	d, err := f.hrm.MyDays(f.e, "2026-03")
+	d, err := f.hrm.MyDays(f.e, "2026-03", 0)
 	f.check(err)
 	if len(d.Days[1].Punches) != 1 || len(d.Days[0].Punches) != 0 {
 		t.Fatalf("days = %+v", d.Days[:2])
@@ -143,7 +143,7 @@ func TestAttendanceShowsOwnShiftAndUnclaimedPunches(t *testing.T) {
 func TestCheckInRefusedAfterTermination(t *testing.T) {
 	t.Parallel()
 	f := newLeaveFixture(t)
-	d, err := f.hrm.MyDays(f.e, "2026-03")
+	d, err := f.hrm.MyDays(f.e, "2026-03", 0)
 	f.check(err)
 	if !contains(d.AllowedActions, "check_in") {
 		t.Fatalf("actions = %v", d.AllowedActions)
@@ -151,9 +151,9 @@ func TestCheckInRefusedAfterTermination(t *testing.T) {
 	if _, err := f.system.Exec(f.admin, `UPDATE hrm.employees SET termination_date = '2026-01-31' WHERE id = $1`, f.emp); err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.hrm.CheckIn(f.e)
+	_, err = f.hrm.CheckIn(f.e, 0)
 	wantErr(t, err, "employee_terminated")
-	if d, err = f.hrm.MyDays(f.e, "2026-03"); err != nil || contains(d.AllowedActions, "check_in") {
+	if d, err = f.hrm.MyDays(f.e, "2026-03", 0); err != nil || contains(d.AllowedActions, "check_in") {
 		t.Fatalf("actions = %v, %v", d.AllowedActions, err)
 	}
 }

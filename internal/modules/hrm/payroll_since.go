@@ -31,34 +31,57 @@ const (
 
 // saidFact is a statement in force on a day.
 type saidFact struct {
-	id   int64
-	from string
+	id      int64
+	profile int64 // it is written on
+	from    string
 	pay.Statement
 }
 
-// saidOn reads what profiles stated of some facts by a day; whoever is in it had theirs opened.
-func saidOn(ctx context.Context, days map[int64]payDay, day string, asked func(key string) bool) (map[int64]map[string]saidFact, error) {
+// personalIn tells the facts of the person, not of one job of theirs.
+func personalIn(facts []pay.Fact) func(key string) bool {
+	return func(key string) bool {
+		return slices.ContainsFunc(facts, func(f pay.Fact) bool { return f.ID == key && f.Owner == pay.OfPerson })
+	}
+}
+
+// writtenOn are the profiles statements were opened of.
+func writtenOn(said map[int64]map[string]saidFact) []int64 {
+	var out []int64
+	for _, facts := range said {
+		for _, f := range facts {
+			out = append(out, f.profile)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// saidOn reads what profiles stated of some facts by a day, those of the person on any job they have
+// beside.
+func saidOn(ctx context.Context, days map[int64]payDay, day string, asked func(key string) bool, personal func(key string) bool) (map[int64]map[string]saidFact, error) {
 	var of []int64
 	for _, d := range days {
 		of = append(of, d.Profile)
 	}
-	rows, err := store.PayrollFacts.Run(ctx, store.PayrollFactsParams{Ids: of, OnDate: platform.NullDate(&day)})
+	rows, err := factsOn(ctx, of, day, personal)
 	if err != nil {
 		return nil, err
 	}
 	out := map[int64]map[string]saidFact{}
-	for _, r := range rows {
-		if !asked(r.Key) {
-			continue
+	for id, theirs := range rows {
+		for _, r := range theirs {
+			if !asked(r.Key) {
+				continue
+			}
+			v, err := openFact(ctx, r.Data)
+			if err != nil {
+				return nil, err
+			}
+			if out[id] == nil {
+				out[id] = map[string]saidFact{}
+			}
+			out[id][r.Key] = saidFact{id: r.ID, profile: r.EmployeeID, from: *platform.DatePtr(r.FromDate), Statement: v.Statement}
 		}
-		v, err := openFact(ctx, r.Data)
-		if err != nil {
-			return nil, err
-		}
-		if out[r.EmployeeID] == nil {
-			out[r.EmployeeID] = map[string]saidFact{}
-		}
-		out[r.EmployeeID][r.Key] = saidFact{id: r.ID, from: *platform.DatePtr(r.FromDate), Statement: v.Statement}
 	}
 	return out, nil
 }
@@ -197,13 +220,11 @@ func closedChanges(ctx context.Context, entity int64, rules pay.Resolved, period
 	}
 	said, err := saidOn(ctx, days, period.PayDate, func(key string) bool {
 		return stateable(key) && slices.ContainsFunc(rules.Facts, func(f pay.Fact) bool { return f.ID == key })
-	})
+	}, personalIn(rules.Facts))
 	if err != nil {
 		return nil, nil, err
 	}
-	for id := range said {
-		read = append(read, id)
-	}
+	read = writtenOn(said)
 	out = map[int64]closedChange{}
 	for _, id := range ids {
 		d := days[id]
@@ -434,14 +455,12 @@ func (s *Service) turnsOnLeaving(ctx context.Context, entity, employee int64, wa
 		if err != nil {
 			return nil, err
 		}
-		said, err := saidOn(ctx, after, period.PayDate, stateable)
+		said, err := saidOn(ctx, after, period.PayDate, stateable, personalIn(kept.Resolved.Facts))
 		if err != nil {
 			return nil, err
 		}
-		for id := range said {
-			if err := s.auditFacts(ctx, []int64{id}); err != nil {
-				return nil, err
-			}
+		if err := s.auditFacts(ctx, writtenOn(said)); err != nil {
+			return nil, err
 		}
 		d := after[r.PaidID]
 		if on := l.Input.StatedOnPayDate; on != nil && l.turnsOn(kept.Resolved, "contract_standing") {

@@ -1,5 +1,5 @@
 -- name: OwnProfiles :many
--- The user's profile and the ones before it that their account has held, newest first. The
+-- The user's profile, or one for each job, and the ones before that their account has held, newest first. The
 -- account is checked at each, so linking one to a profile does not open another person's past.
 WITH RECURSIVE own (id, previous_id, depth) AS (
     SELECT e.id, e.previous_id, 0 FROM hrm.employees e WHERE e.user_id = @user_id::bigint
@@ -7,7 +7,7 @@ WITH RECURSIVE own (id, previous_id, depth) AS (
     SELECT p.id, p.previous_id, own.depth + 1 FROM own JOIN hrm.employees p ON p.id = own.previous_id
     WHERE p.former_user_id = @user_id::bigint
 )
-SELECT own.id FROM own ORDER BY own.depth;
+SELECT own.id FROM own ORDER BY own.depth, own.id DESC;
 
 -- name: MyPostedPayrollLines :many
 -- The profiles' lines on posted payrolls, newest period first, the last paid of each first.

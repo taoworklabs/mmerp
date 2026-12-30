@@ -3,6 +3,7 @@ package hrm
 import (
 	"context"
 	"errors"
+	"net/http"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -157,6 +158,10 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 	if err != nil {
 		return Employee{}, err
 	}
+	jobs, hidden, actions, err := s.otherJobs(ctx, e, l, actions)
+	if err != nil {
+		return Employee{}, err
+	}
 	var current *CurrentContract
 	if slices.Contains(actions, "view_contracts") {
 		sc, err := s.d.IAM.Scope(ctx, "hrm", PermContractView)
@@ -192,6 +197,8 @@ func (s *Service) Employee(ctx context.Context, id int64) (Employee, error) {
 		Transfer:        transfer,
 		Previous:        previous,
 		Next:            next,
+		Jobs:            jobs,
+		HiddenJobs:      hidden,
 		AllowedActions:  actions,
 	}, nil
 }
@@ -233,10 +240,26 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 		if err != nil {
 			return err
 		}
-		if in.PreviousID != nil {
-			if err := s.follow(ctx, &row, in.EmployeeInput, *in.PreviousID); err != nil {
+		from := in.PreviousID
+		switch {
+		case in.PreviousID != nil && in.BesideID != nil:
+			return &platform.Error{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Params: map[string]any{"fields": []string{"beside_id"}}}
+		case in.PreviousID != nil:
+			err = s.follow(ctx, &row, in.EmployeeInput, *in.PreviousID)
+		case in.BesideID != nil:
+			from = in.BesideID
+			err = s.beside(ctx, &row, in.EmployeeInput, *in.BesideID)
+		}
+		if err != nil {
+			return err
+		}
+		if row.PersonID == 0 {
+			if row.PersonID, err = store.NewPerson.Run(ctx); err != nil {
 				return err
 			}
+		}
+		if err := accountFree(ctx, row.UserID, row.PersonID); err != nil {
+			return err
 		}
 		if row.Code, err = s.d.Numbering.Code(ctx, employeeType, in.Code, employeeCodeTaken); err != nil {
 			return err
@@ -248,7 +271,7 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 			SocialInsuranceNo: row.SocialInsuranceNo, TaxCode: row.TaxCode, BankAccount: row.BankAccount,
 			ShiftTypeID: row.ShiftTypeID, AttendanceCode: row.AttendanceCode, JobTitleID: row.JobTitleID,
 			NationalIDIssuedOn: row.NationalIDIssuedOn, NationalIDIssuedBy: row.NationalIDIssuedBy, NationalIDExpiresOn: row.NationalIDExpiresOn, BankName: row.BankName, EmergencyName: row.EmergencyName, EmergencyRelation: row.EmergencyRelation, EmergencyPhone: row.EmergencyPhone,
-			PreviousID: row.PreviousID,
+			PreviousID: row.PreviousID, PersonID: row.PersonID, JoinedAt: row.JoinedAt,
 		})
 		if err != nil {
 			return writeErr(err)
@@ -257,13 +280,13 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 		if err := store.StartWorkHistory.Run(ctx, store.StartWorkHistoryParams{EmployeeID: id, OrgUnitID: row.OrgUnitID, JobTitleID: row.JobTitleID, ManagerID: row.ManagerID}); err != nil {
 			return err
 		}
-		if err := s.recordChanges(ctx, "hrm.employee_created", id, store.HrmEmployee{}, row); err != nil || in.PreviousID == nil {
+		if err := s.recordChanges(ctx, "hrm.employee_created", id, store.HrmEmployee{}, row); err != nil || from == nil {
 			return err
 		}
-		if err := s.copyDependents(ctx, *in.PreviousID, id); err != nil {
+		if err := s.copyDependents(ctx, *from, id); err != nil {
 			return err
 		}
-		if err := s.copyFacts(ctx, *in.PreviousID, id); err != nil {
+		if err := s.copyFacts(ctx, *from, id); err != nil {
 			return err
 		}
 		today, err := s.d.Setting.Today(ctx)
@@ -334,6 +357,9 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store
 		if _, err := s.visible(ctx, id); err != nil {
 			return err
 		}
+		if err := store.LockPersonProfiles.Run(ctx, []int64{id}); err != nil {
+			return err
+		}
 		old, err := store.LockEmployee.Run(ctx, id)
 		if err != nil {
 			return err
@@ -357,6 +383,9 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store
 			if err := s.mayHandOver(ctx, id, PermEdit); err != nil {
 				return err
 			}
+			if err := accountFree(ctx, row.UserID, row.PersonID); err != nil {
+				return err
+			}
 		}
 		if row.HireDate != old.HireDate {
 			moved, err := store.FirstMove.Run(ctx, id)
@@ -367,6 +396,9 @@ func (s *Service) updateEmployee(ctx context.Context, id int64, build func(store
 				return ErrHireAfterTransfer
 			}
 			if err := s.checkRehireDate(ctx, row); err != nil {
+				return err
+			}
+			if err := s.onlyJobThere(ctx, row); err != nil {
 				return err
 			}
 		}
@@ -399,7 +431,7 @@ func (s *Service) prepare(ctx context.Context, old store.HrmEmployee, in Employe
 		return old, ErrPlaceViaTransfer
 	}
 	row := store.HrmEmployee{
-		ID: old.ID, Code: old.Code, PreviousID: old.PreviousID, FullName: in.FullName, DateOfBirth: platform.NullDate(in.DateOfBirth), Gender: platform.NullText(in.Gender),
+		ID: old.ID, Code: old.Code, PreviousID: old.PreviousID, PersonID: old.PersonID, JoinedAt: old.JoinedAt, FullName: in.FullName, DateOfBirth: platform.NullDate(in.DateOfBirth), Gender: platform.NullText(in.Gender),
 		Phone: platform.NullText(in.Phone), Email: platform.NullText(in.Email), Address: platform.NullText(in.Address), OrgUnitID: in.OrgUnitID,
 		ManagerID: platform.NullInt8(in.ManagerID), HireDate: platform.NullDate(&in.HireDate), TerminationDate: platform.NullDate(in.TerminationDate),
 		NationalID: old.NationalID, SocialInsuranceNo: old.SocialInsuranceNo, TaxCode: old.TaxCode, BankAccount: old.BankAccount,
@@ -566,8 +598,6 @@ func writeErr(err error) error {
 	switch pgErr.ConstraintName {
 	case "employees_code_key":
 		return errors.Join(ErrCodeTaken, err)
-	case "employees_user_id_key":
-		return errors.Join(ErrUserAlreadyLinked, err)
 	case "employees_previous_id_key":
 		return errors.Join(ErrRehired, err)
 	case "employees_manager_id_fkey", "employees_check":
