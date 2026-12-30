@@ -201,6 +201,11 @@ function PayrollState({ payroll: p, computing, failed, onQueued }: { payroll: Pa
       {!p.computed_at && !failed && (
         <Notice tone="warning">{t(p.kind === 'separate' && p.entries?.length === 0 ? 'hrm.payroll.separate_empty' : 'hrm.payroll.not_computed')}</Notice>
       )}
+      {p.opening_missing && (
+        <Notice tone="warning" title={t('hrm.payroll.opening_missing')}>
+          {t('hrm.payroll.opening_missing_hint')} <Anchor render={<Link to={`/hrm/payroll-openings?legal_entity_id=${p.legal_entity_id}`} />}>{t('hrm.openings.title')}</Anchor>
+        </Notice>
+      )}
       {p.settled.length > 0 && (
         <Notice tone="info" title={t('hrm.payroll.settled')}>
           {t('hrm.payroll.settled_hint')}

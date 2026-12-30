@@ -65,6 +65,8 @@ type payment struct {
 	rules  pay.Resolved // none when they added nothing up
 	sealed map[int64][]byte
 	lines  map[int64]payrollLine // those opened, by profile
+	// opening tells that these are not of a payroll but opening figures: ID, number and version are theirs.
+	opening bool
 }
 
 // on is the day an element that goes by a date is recognised in it.
@@ -108,6 +110,7 @@ type ledger struct {
 	profiles map[int64][]int64 // by person, as they were hired
 	paidNow  map[int64]bool    // the profiles of this payroll
 	payments []*payment        // the last paid first
+	opened   []openingPay      // paid before the legal entities used mmerp
 	places   map[int64]map[string]string
 	stated   []int64 // whose statements of a place were opened
 	// past leaves out what was recognised after this payment: closed since, it did not stand on it.
@@ -156,6 +159,9 @@ func readLedger(ctx context.Context, p *pay.Policy, entity, payroll int64, at pa
 	for _, r := range profiles {
 		l.person[r.Profile], l.profiles[r.Person] = r.Person, append(l.profiles[r.Person], r.Profile)
 		all = append(all, r.Profile)
+	}
+	if l.opened, err = openingPaysOf(ctx, all, from, to); err != nil {
+		return nil, err
 	}
 	rows, err := store.PaymentsBetween.Run(ctx, store.PaymentsBetweenParams{PayrollID: payroll, LegalEntityID: entity, FromDate: platform.NullDate(&from), ToDate: platform.NullDate(&to), Ids: all})
 	if err != nil {
@@ -293,6 +299,21 @@ func (l *ledger) entry(ctx context.Context, employee int64) (entry, error) {
 			}
 		}
 	}
+	theirs := slices.DeleteFunc(slices.Clone(l.opened), func(x openingPay) bool {
+		return x.Entity != l.entity || l.person[x.Employee] != who || x.Class != vn.Progressive
+	})
+	for _, x := range joinedPays(theirs) {
+		for _, o := range l.open {
+			if o.Element != vn.IncomeTax || x.day() < o.From || x.day() > o.To {
+				continue
+			}
+			k, err := l.policy.Opening(o, out.before.Account, x.opened())
+			if err != nil {
+				return out, err
+			}
+			all = append(all, kept{k, x.of})
+		}
+	}
 	slices.SortFunc(all, func(a, b kept) int {
 		return cmp.Or(cmp.Compare(a.On, b.On), cmp.Compare(a.Seq, b.Seq), cmp.Compare(a.Element, b.Element))
 	})
@@ -349,6 +370,15 @@ func (l *ledger) register(ctx context.Context, employee int64) (*vn.Registered, 
 				case !p.closed() && may:
 					others, first = true, first && slices.Index(order, employee) < i
 				}
+			}
+		}
+		for _, x := range l.opened {
+			took := x.Personal
+			if fact == vn.Dependants {
+				took = x.Dependent
+			}
+			if here := x.Entity == l.entity; l.person[x.Employee] == who && took > 0 && x.day() >= o.From && x.day() <= o.To && (used.By == "" || here) {
+				used = vn.Place{Here: here, By: vn.Used}
 			}
 		}
 		if used.By != "" {
@@ -428,6 +458,11 @@ func (l *ledger) paidBefore(ctx context.Context, who int64) (map[string]string, 
 			return nil, err
 		}
 		value := "0"
+		if f.Earlier.Element == vn.IncomeTax && slices.ContainsFunc(l.opened, func(x openingPay) bool {
+			return l.person[x.Employee] == who && x.Class == f.Earlier.Pool && from <= x.day() && x.day() <= to
+		}) {
+			value = "1"
+		}
 		for _, p := range l.payments {
 			if !p.closed() || value == "1" {
 				continue
@@ -636,7 +671,11 @@ func used(entries []entry, lines []payrollLine) []payrollSource {
 	for i, e := range entries {
 		for j, p := range e.from {
 			if lines[i].adds(e.before.Prior[j]) {
-				seen[p.ID] = payrollSource{DocType: payrollType, DocID: p.ID, Version: p.Version}
+				of := payrollType
+				if p.opening {
+					of = openingType
+				}
+				seen[p.ID] = payrollSource{DocType: of, DocID: p.ID, Version: p.Version}
 			}
 		}
 	}
@@ -654,6 +693,15 @@ func (s *Service) auditLedger(ctx context.Context, l *ledger) error {
 			continue
 		}
 		if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_lines_viewed", audit.Ref{Type: payrollType, ID: p.ID}, nil); err != nil {
+			return err
+		}
+	}
+	openings := map[int64]bool{}
+	for _, x := range l.opened {
+		openings[x.of.ID] = true
+	}
+	for _, id := range slices.Sorted(maps.Keys(openings)) {
+		if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_lines_viewed", audit.Ref{Type: openingType, ID: id}, nil); err != nil {
 			return err
 		}
 	}

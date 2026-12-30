@@ -23,6 +23,7 @@ func registerHandlers(api huma.API, s *Service) {
 	registerMeHandlers(api, s)
 	registerOverviewHandlers(api, s)
 	registerTerminationHandlers(api, s)
+	registerOpeningHandlers(api, s)
 	registerTransferHandlers(api, s)
 	registerPITAuthorisationHandlers(api, s)
 }

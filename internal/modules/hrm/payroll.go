@@ -121,6 +121,9 @@ func (s *Service) CreatePayroll(ctx context.Context, in NewPayroll) (PayrollJob,
 	if err := s.require(ctx, PermSalaryView, p.LegalEntityID); err != nil {
 		return out, err
 	}
+	if err := afterOpening(ctx, p); err != nil {
+		return out, err
+	}
 	// Fail now rather than in the job when a timesheet or a parameter is missing.
 	b, err := s.readBasis(ctx, p)
 	if err != nil {
@@ -343,7 +346,7 @@ func (s *Service) computePayroll(ctx context.Context, j *river.Job[payrollComput
 		}
 		src := store.InsertPayrollSourcesParams{PayrollID: ref.ID}
 		// Those added up are no source to compare: only what they leave to these lines counts.
-		for _, x := range slices.Concat(b.Sources, used(entries, lines)) {
+		for _, x := range slices.Concat(b.Sources, b.withOvertimeBefore(used(entries, lines))) {
 			src.DocTypes, src.DocIds, src.Versions = append(src.DocTypes, x.DocType), append(src.DocIds, x.DocID), append(src.Versions, x.Version)
 		}
 		if err := store.DeletePayrollSources.Run(ctx, ref.ID); err != nil {
@@ -400,6 +403,9 @@ func (s *Service) payrollBeforeSubmit(ctx context.Context, d record.Doc) error {
 	}
 	if !p.ComputedAt.Valid {
 		return ErrPayrollNotComputed
+	}
+	if err := checkOpened(ctx, p); err != nil {
+		return err
 	}
 	if changed, err := s.sourcesChanged(ctx, p); err != nil || changed {
 		return platform.OrErr(err, ErrPayrollSourceChanged)
@@ -584,6 +590,9 @@ func (s *Service) payrollTransition(ctx context.Context, d record.Doc, from reco
 	}
 	if changed, err := s.sourcesChanged(ctx, p); err != nil || changed {
 		return platform.OrErr(err, ErrPayrollSourceChanged)
+	}
+	if err := checkOpened(ctx, p); err != nil {
+		return err
 	}
 	// An answer may have changed while it waited for approval.
 	if err := s.requireAnswers(ctx, p); err != nil {
@@ -837,6 +846,9 @@ func (s *Service) SetPayDate(ctx context.Context, id int64, in PayDateUpdate) (i
 		if err := s.payOn(ctx, &p, in.PayDate); err != nil {
 			return err
 		}
+		if err := afterOpening(ctx, p); err != nil {
+			return err
+		}
 		if p.Kind != payrollMonthly {
 			// As on creation: rules that do not add payments up are refused now, not in the job.
 			if _, err := s.readBasis(ctx, p); err != nil {
@@ -1005,9 +1017,22 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 			for _, o := range others {
 				out.PaidSameMonth = append(out.PaidSameMonth, OtherPayroll{ID: o.ID, Number: o.Number, PeriodStart: *platform.DatePtr(o.PeriodStart)})
 			}
+			before, err := store.OpenedInMonth.Run(ctx, store.OpenedInMonthParams{LegalEntityID: p.LegalEntityID, PayDate: p.PayDate})
+			if err != nil {
+				return err
+			}
+			for _, o := range before {
+				out.PaidSameMonth = append(out.PaidSameMonth, OtherPayroll{ID: o.ID, Number: o.Number, PeriodStart: *platform.DatePtr(o.Month)})
+			}
 		}
 		if d.Status == record.Draft || d.Status == record.PendingApproval {
 			if out.OpenQuestions, err = s.openQuestions(ctx, p); err != nil {
+				return err
+			}
+			switch err := requireOpening(ctx, p); {
+			case errors.Is(err, ErrOpeningMissing):
+				out.OpeningMissing = true
+			case err != nil:
 				return err
 			}
 		}

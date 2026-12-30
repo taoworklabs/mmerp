@@ -4,6 +4,7 @@ export const overtimeDocType = 'hrm.overtime_request'
 export const contractDocType = 'hrm.contract'
 export const timesheetDocType = 'hrm.timesheet'
 export const payrollDocType = 'hrm.payroll'
+export const openingDocType = 'hrm.payroll_opening'
 export const employeeDocType = 'hrm.employee'
 export const terminationDocType = 'hrm.termination'
 export const transferDocType = 'hrm.transfer'
@@ -79,6 +80,11 @@ export const hrmKeys = {
     lists: () => ['hrm', 'payrolls', 'list'] as const,
     list: (q: PayrollQuery) => ['hrm', 'payrolls', 'list', q] as const,
     detail: (id: number) => ['hrm', 'payrolls', 'detail', id] as const,
+  },
+  openings: {
+    all: () => ['hrm', 'payroll-openings'] as const,
+    list: (q: { legal_entity_id: string; status: string; page: number; pageSize: number }) => ['hrm', 'payroll-openings', 'list', q] as const,
+    detail: (id: number) => ['hrm', 'payroll-openings', 'detail', id] as const,
   },
   shiftTypes: () => ['hrm', 'shift-types'] as const,
   punchNetworks: (entity: number) => ['hrm', 'punch-networks', entity] as const,

@@ -9972,6 +9972,44 @@
         ],
         "type": "object"
       },
+      "NewOpening": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/NewOpening.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "first_month": {
+            "description": "The first period paid by a payroll in mmerp, YYYY-MM",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "type": "string"
+          },
+          "legal_entity_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "nothing_paid": {
+            "description": "Nobody was paid in the year before it",
+            "type": "boolean"
+          },
+          "request_id": {
+            "description": "Generated once per form: sending it again returns the first document",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "first_month",
+          "nothing_paid"
+        ],
+        "type": "object"
+      },
       "NewOvertime": {
         "additionalProperties": false,
         "properties": {
@@ -10956,6 +10994,329 @@
           "key",
           "status",
           "option"
+        ],
+        "type": "object"
+      },
+      "Opening": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/Opening.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "first_month": {
+            "description": "YYYY-MM",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "legal_entity_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "legal_entity_name": {
+            "type": "string"
+          },
+          "nothing_paid": {
+            "type": "boolean"
+          },
+          "number": {
+            "type": "string"
+          },
+          "pays": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningPay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningPerson"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "pending_approval",
+              "posted",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningWarning"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "version",
+          "legal_entity_id",
+          "legal_entity_name",
+          "first_month",
+          "nothing_paid",
+          "pays",
+          "people",
+          "warnings",
+          "allowed_actions"
+        ],
+        "type": "object"
+      },
+      "OpeningList": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/OpeningList.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningListItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "allowed_actions"
+        ],
+        "type": "object"
+      },
+      "OpeningListItem": {
+        "additionalProperties": false,
+        "properties": {
+          "first_month": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "legal_entity_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "legal_entity_name": {
+            "type": "string"
+          },
+          "nothing_paid": {
+            "type": "boolean"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "pending_approval",
+              "posted",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "legal_entity_id",
+          "legal_entity_name",
+          "first_month",
+          "nothing_paid"
+        ],
+        "type": "object"
+      },
+      "OpeningPay": {
+        "additionalProperties": false,
+        "properties": {
+          "class": {
+            "enum": [
+              "progressive",
+              "flat",
+              "non_resident"
+            ],
+            "type": "string"
+          },
+          "dependent_deduction": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "dependents": {
+            "description": "How many were deducted",
+            "format": "int64",
+            "type": "integer"
+          },
+          "employee": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "exempt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "insurance": {
+            "description": "Compulsory insurance the employee paid",
+            "format": "int64",
+            "type": "integer"
+          },
+          "month": {
+            "description": "YYYY-MM, when the money was handed over",
+            "type": "string"
+          },
+          "personal_deduction": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tax": {
+            "description": "Withheld",
+            "format": "int64",
+            "type": "integer"
+          },
+          "tax_due": {
+            "description": "What the policy gives, where the tax withheld is not that",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "taxable": {
+            "description": "Taxable income, the exempt part left out",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "employee",
+          "month",
+          "class",
+          "tax_due",
+          "taxable",
+          "exempt",
+          "insurance",
+          "personal_deduction",
+          "dependent_deduction",
+          "dependents",
+          "tax"
+        ],
+        "type": "object"
+      },
+      "OpeningPerson": {
+        "additionalProperties": false,
+        "properties": {
+          "employee": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "insured_salary": {
+            "description": "Of the month before the first period; 0: not insured",
+            "format": "int64",
+            "type": "integer"
+          },
+          "overtime_hours": {
+            "description": "Of the year, before the first period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "employee",
+          "insured_salary",
+          "overtime_hours"
+        ],
+        "type": "object"
+      },
+      "OpeningUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/OpeningUpdate.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "first_month": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "type": "string"
+          },
+          "nothing_paid": {
+            "type": "boolean"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "first_month",
+          "nothing_paid"
+        ],
+        "type": "object"
+      },
+      "OpeningWarning": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "not_paid"
+            ],
+            "type": "string"
+          },
+          "employee": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        },
+        "required": [
+          "code",
+          "employee"
         ],
         "type": "object"
       },
@@ -12809,6 +13170,9 @@
             },
             "type": "array"
           },
+          "opening_missing": {
+            "type": "boolean"
+          },
           "over_withheld": {
             "items": {
               "$ref": "#/components/schemas/OverWithheld"
@@ -12917,6 +13281,7 @@
           "paid_on_other_facts",
           "leaving",
           "employee",
+          "opening_missing",
           "settled",
           "allowed_actions"
         ],
@@ -26923,6 +27288,214 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PayComponentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/payroll-openings": {
+      "get": {
+        "operationId": "list-payroll-openings",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "legal_entity_id",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "draft",
+                "pending_approval",
+                "posted",
+                "cancelled"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "format": "int64",
+              "maximum": 100000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "default": 50,
+              "enum": [
+                20,
+                50,
+                100
+              ],
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      },
+      "post": {
+        "description": "Starts a legal entity's figures from before mmerp. Its pay and people come from Excel (hrm.payroll_opening_pays, hrm.payroll_opening_people).",
+        "operationId": "create-payroll-opening",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewOpening"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedOutputBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/payroll-openings/{id}": {
+      "get": {
+        "operationId": "get-payroll-opening",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Opening"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      },
+      "put": {
+        "operationId": "update-payroll-opening",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpeningUpdate"
               }
             }
           },

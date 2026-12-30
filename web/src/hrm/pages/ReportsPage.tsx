@@ -1,15 +1,19 @@
-import { Button } from '@mmerp/ui'
+import { Anchor, Button } from '@mmerp/ui'
 import { IconCalendarStats } from '@tabler/icons-react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
+import { api, unwrap } from '@/shared/api/hrm'
 import { useMe } from '@/shared/auth/me'
 import { formatMonthShort, today } from '@/shared/i18n'
 import { ExportButton } from '@/shared/jobs'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { FilterChip, LegalEntityFilter, MonthFilter, YearFilter, useLegalEntities } from '@/shared/ui/form'
+import { Notice } from '@/shared/ui/Notice'
 import { ListPage } from '@/shared/ui/page'
 import { EmptyState } from '@/shared/ui/states'
 import { code, valueColumn } from '@/shared/value'
+import { hrmKeys } from '../keys'
 import { shiftMonth } from '../me/days'
 
 // The first periods mmerp has the forms for: the 2026 versions.
@@ -63,6 +67,15 @@ export function ReportsPage() {
   }
 
   const of = new URLSearchParams({ ...(entities.chosen ? { legal_entity_id: String(entities.chosen) } : {}), year: String(year) }).toString()
+
+  // Figures from before mmerp go into the reports of the year it started in: whoever signs is told.
+  const inForce = { legal_entity_id: String(entities.chosen ?? ''), status: 'posted', page: 1, pageSize: 50 }
+  const openings = useQuery({
+    queryKey: hrmKeys.openings.list(inForce),
+    queryFn: () => unwrap(api.GET('/hrm/payroll-openings', { params: { query: { legal_entity_id: Number(entities.chosen), status: 'posted', page: 1, page_size: 50 } } })),
+    enabled: !!entities.chosen,
+  })
+  const opening = openings.data?.items.find((o) => month === o.first_month || (!o.nothing_paid && [String(year), quarter.slice(0, 4)].includes(o.first_month.slice(0, 4))))
 
   const periodParam = (p: Period) => (p === 'month' ? { month } : p === 'quarter' ? { quarter } : { year })
   const periodText = (p: Period) =>
@@ -121,7 +134,14 @@ export function ReportsPage() {
       {!entities.isPending && entities.options.length === 0 ? (
         <EmptyState title={t('hrm.reports.no_legal_entity')} />
       ) : (
-        <DataTable label={t('hrm.reports.title')} columns={columns} rows={reports} rowKey={(r) => r.kind} />
+        <>
+          {opening && (
+            <Notice tone="info">
+              {t('hrm.reports.opening', { month: formatMonthShort(opening.first_month) })} <Anchor render={<Link to={`/hrm/payroll-openings/${opening.id}`} />}>{opening.number}</Anchor>
+            </Notice>
+          )}
+          <DataTable label={t('hrm.reports.title')} columns={columns} rows={reports} rowKey={(r) => r.kind} />
+        </>
       )}
     </ListPage>
   )

@@ -12,6 +12,7 @@ import (
 	"github.com/taoworklabs/mmerp/internal/core/record"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/localisation/vn"
+	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
 	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
@@ -464,6 +465,26 @@ func TestLeavingPaymentAfterMove(t *testing.T) {
 	}
 }
 
+// settledTax is the bundle with what the law leaves open of income tax taken as it is computed.
+func settledTax(t *testing.T) pay.Bundle {
+	t.Helper()
+	b, err := vn.Bundle()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Elements = slices.Clone(b.Elements)
+	for i := range b.Elements {
+		if b.Elements[i].ID != vn.IncomeTax {
+			continue
+		}
+		b.Elements[i].Who = slices.Clone(b.Elements[i].Who)
+		for j := range b.Elements[i].Who {
+			b.Elements[i].Who[j].Unsettled = nil
+		}
+	}
+	return b
+}
+
 // Insured in their last month, by rules that leave the tax of it settled, and by a legal entity whose
 // rate turns on how many it insures: the month lists and counts them as it would have.
 func TestLeavingPaymentInsured(t *testing.T) {
@@ -471,19 +492,7 @@ func TestLeavingPaymentInsured(t *testing.T) {
 	outcomes := map[bool]outcome{}
 	for _, early := range []bool{false, true} {
 		f := newFactFixture(t)
-		b, err := vn.Bundle()
-		f.check(err)
-		b.Elements = slices.Clone(b.Elements)
-		for i := range b.Elements {
-			if b.Elements[i].ID != vn.IncomeTax {
-				continue
-			}
-			b.Elements[i].Who = slices.Clone(b.Elements[i].Who)
-			for j := range b.Elements[i].Who {
-				b.Elements[i].Who[j].Unsettled = nil
-			}
-		}
-		f.hrm.Ship(b)
+		f.hrm.Ship(settledTax(t))
 		f.check(f.answer("existing", str("2020-05-06"), f.c))
 		stays, gone := f.people[f.a], f.hire("G", f.a, "2026-12-01", 20_000_000)
 		f.exec(`UPDATE hrm.employees SET termination_date = '2026-12-01' WHERE id NOT IN ($1, $2, $3)`, stays, gone, f.people[f.d2])

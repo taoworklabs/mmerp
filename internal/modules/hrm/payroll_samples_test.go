@@ -135,6 +135,19 @@ func newPayrollFixture(t *testing.T) *payrollFixture {
 	f.check(f.hrm.SaveHoliday(f.pay, f.c, hrm.Holiday{Date: "2026-04-30", Name: "Giải phóng miền Nam"}))
 	// Balances here are granted by hand, as the samples were computed.
 	f.setting(hrm.SettingLeaveAccrual, "manual")
+	// Every legal entity has said that it paid nobody before, long ago; what asks for it has tests of its
+	// own (unopened).
+	f.exec(`CREATE FUNCTION hrm.test_opening() RETURNS trigger LANGUAGE plpgsql AS $$
+		DECLARE entity bigint := (SELECT legal_entity_id FROM record.documents WHERE id = NEW.id);
+		BEGIN
+			IF entity IS NOT NULL AND NOT EXISTS (SELECT 1 FROM hrm.payroll_openings o JOIN record.documents d ON d.id = o.id WHERE d.legal_entity_id = entity) THEN
+				WITH d AS (INSERT INTO record.documents (doc_type, number, status, version, date, legal_entity_id, org_unit_id)
+					VALUES ('hrm.payroll_opening', 'DK-' || entity, 'posted', 1, '2000-01-01', entity, entity) RETURNING id)
+				INSERT INTO hrm.payroll_openings (id, first_period, nothing_paid) SELECT id, '2000-01-01', true FROM d;
+			END IF;
+			RETURN NEW;
+		END $$`)
+	f.exec(`CREATE TRIGGER test_opening AFTER INSERT ON hrm.payrolls FOR EACH ROW EXECUTE FUNCTION hrm.test_opening()`)
 	return f
 }
 

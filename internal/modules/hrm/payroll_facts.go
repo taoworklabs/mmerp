@@ -270,6 +270,9 @@ func (s *Service) restated(ctx context.Context, p *pay.Policy, entity, payroll i
 				read[sensitiveRead{"hrm.payroll_lines_viewed", audit.Ref{Type: payrollType, ID: x.ID}}] = true
 			}
 		}
+		for _, x := range others.opened {
+			read[sensitiveRead{"hrm.payroll_lines_viewed", audit.Ref{Type: openingType, ID: x.of.ID}}] = true
+		}
 	}
 	if err := restateLeave(ctx, p, entity, ids, out); err != nil {
 		return nil, nil, err

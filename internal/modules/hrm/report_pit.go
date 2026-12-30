@@ -104,8 +104,9 @@ func sumPIT(months []reportMonth, classes pitClasses, person map[int64]int64) ma
 }
 
 // withLabour marks who was under a labour contract with the legal entity in the months from first,
-// and had not left before them.
-func withLabour(ctx context.Context, entity int64, first time.Time, months int, emps []store.ReportEmployeesRow, person map[int64]int64, people map[int64]*pitPerson) error {
+// and had not left before them; so was whom it paid by the schedule before it used mmerp, whose contract
+// may not be here.
+func withLabour(ctx context.Context, entity int64, first time.Time, months int, paid []reportMonth, emps []store.ReportEmployeesRow, person map[int64]int64, people map[int64]*pitPerson) error {
 	ids := make([]int64, len(emps))
 	for i, e := range emps {
 		ids[i] = e.ID
@@ -120,6 +121,13 @@ func withLabour(ctx context.Context, entity int64, first time.Time, months int, 
 		}
 		if slices.ContainsFunc(contracts[e.ID], func(c payContract) bool { return c.Original && labour(&c) }) {
 			people[cmp.Or(person[e.ID], e.ID)].Labour = true
+		}
+	}
+	for _, m := range paid {
+		for id := range m.Lines {
+			if m.Class == vn.Progressive {
+				people[cmp.Or(person[id], id)].Labour = true
+			}
 		}
 	}
 	return nil
@@ -212,7 +220,7 @@ func (s *Service) pitBasis(ctx context.Context, entity int64, first time.Time, m
 		person[r.Profile] = r.Person
 	}
 	people := sumPIT(b.Months, classes, person)
-	return b, people, withLabour(ctx, entity, first, months, emps, person, people)
+	return b, people, withLabour(ctx, entity, first, months, b.Months, emps, person, people)
 }
 
 // exportPIT05KK is the quarterly PIT return of a legal entity.
@@ -413,7 +421,7 @@ func (s *Service) pitYear(ctx context.Context, params json.RawMessage) (pitYear,
 		}
 	}
 	y.people = sumPIT(y.Months, y.classes, person)
-	if err := withLabour(ctx, p.LegalEntityID, time.Date(p.Year, 1, 1, 0, 0, 0, 0, time.UTC), 12, emps, person, y.people); err != nil {
+	if err := withLabour(ctx, p.LegalEntityID, time.Date(p.Year, 1, 1, 0, 0, 0, 0, time.UTC), 12, y.Months, emps, person, y.people); err != nil {
 		return y, err
 	}
 	deps, err := store.PayrollDependents.Run(ctx, slices.Sorted(maps.Keys(y.profiles)))

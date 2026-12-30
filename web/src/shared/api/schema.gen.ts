@@ -1494,6 +1494,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/payroll-openings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list-payroll-openings"];
+        put?: never;
+        /** @description Starts a legal entity's figures from before mmerp. Its pay and people come from Excel (hrm.payroll_opening_pays, hrm.payroll_opening_people). */
+        post: operations["create-payroll-opening"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/payroll-openings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get-payroll-opening"];
+        put: operations["update-payroll-opening"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/payrolls": {
         parameters: {
             query?: never;
@@ -7110,6 +7143,25 @@ export interface components {
             /** @description Only the afternoon of the first working date */
             start_half?: boolean;
         };
+        NewOpening: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/NewOpening.json
+             */
+            readonly $schema?: string;
+            /** @description The first period paid by a payroll in mmerp, YYYY-MM */
+            first_month: string;
+            /** Format: int64 */
+            legal_entity_id: number;
+            /** @description Nobody was paid in the year before it */
+            nothing_paid: boolean;
+            /**
+             * Format: uuid
+             * @description Generated once per form: sending it again returns the first document
+             */
+            request_id?: string;
+        };
         NewOvertime: {
             /**
              * Format: uri
@@ -7484,6 +7536,120 @@ export interface components {
              * @enum {string}
              */
             status: "unconfirmed" | "outdated" | "unserved";
+        };
+        Opening: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/Opening.json
+             */
+            readonly $schema?: string;
+            allowed_actions: string[];
+            /** @description YYYY-MM */
+            first_month: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            legal_entity_id: number;
+            legal_entity_name: string;
+            nothing_paid: boolean;
+            number: string;
+            pays: components["schemas"]["OpeningPay"][] | null;
+            people: components["schemas"]["OpeningPerson"][] | null;
+            /** @enum {string} */
+            status: "draft" | "pending_approval" | "posted" | "cancelled";
+            /** Format: int32 */
+            version: number;
+            warnings: components["schemas"]["OpeningWarning"][] | null;
+        };
+        OpeningList: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/OpeningList.json
+             */
+            readonly $schema?: string;
+            allowed_actions: string[];
+            items: components["schemas"]["OpeningListItem"][];
+            /** Format: int64 */
+            total: number;
+        };
+        OpeningListItem: {
+            first_month: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            legal_entity_id: number;
+            legal_entity_name: string;
+            nothing_paid: boolean;
+            number: string;
+            /** @enum {string} */
+            status: "draft" | "pending_approval" | "posted" | "cancelled";
+        };
+        OpeningPay: {
+            /** @enum {string} */
+            class: "progressive" | "flat" | "non_resident";
+            /** Format: int64 */
+            dependent_deduction: number;
+            /**
+             * Format: int64
+             * @description How many were deducted
+             */
+            dependents: number;
+            employee: components["schemas"]["PersonRef"];
+            /** Format: int64 */
+            exempt: number;
+            /**
+             * Format: int64
+             * @description Compulsory insurance the employee paid
+             */
+            insurance: number;
+            /** @description YYYY-MM, when the money was handed over */
+            month: string;
+            /** Format: int64 */
+            personal_deduction: number;
+            /**
+             * Format: int64
+             * @description Withheld
+             */
+            tax: number;
+            /**
+             * Format: int64
+             * @description What the policy gives, where the tax withheld is not that
+             */
+            tax_due: number | null;
+            /**
+             * Format: int64
+             * @description Taxable income, the exempt part left out
+             */
+            taxable: number;
+        };
+        OpeningPerson: {
+            employee: components["schemas"]["PersonRef"];
+            /**
+             * Format: int64
+             * @description Of the month before the first period; 0: not insured
+             */
+            insured_salary: number;
+            /** @description Of the year, before the first period */
+            overtime_hours: string;
+        };
+        OpeningUpdate: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/OpeningUpdate.json
+             */
+            readonly $schema?: string;
+            first_month: string;
+            nothing_paid: boolean;
+            /** Format: int32 */
+            version: number;
+        };
+        OpeningWarning: {
+            /** @enum {string} */
+            code: "not_paid";
+            employee: components["schemas"]["PersonRef"];
         };
         Option: {
             label: string;
@@ -8086,6 +8252,7 @@ export interface components {
             number: string;
             open_items: components["schemas"]["OpenItem"][];
             open_questions: components["schemas"]["OpenQuestion"][];
+            opening_missing: boolean;
             over_withheld: components["schemas"]["OverWithheld"][] | null;
             paid_on_other_facts: components["schemas"]["PaidOnOtherFacts"][] | null;
             paid_same_month: components["schemas"]["OtherPayroll"][];
@@ -14676,6 +14843,137 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PayComponentInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-payroll-openings": {
+        parameters: {
+            query?: {
+                legal_entity_id?: number;
+                status?: "draft" | "pending_approval" | "posted" | "cancelled";
+                page?: number;
+                page_size?: 20 | 50 | 100;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-payroll-opening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewOpening"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-payroll-opening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Opening"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-payroll-opening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningUpdate"];
             };
         };
         responses: {

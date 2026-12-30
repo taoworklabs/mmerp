@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from './test'
-import { created, createUser, employee, ok, runId, signedInApi } from './api'
+import { created, createUser, employee, ok, paidNobodyBefore, runId, signedInApi } from './api'
 import { as } from './helpers'
 
 // One run: a company paying four people in March 2038, then a value drafted from April. The months
@@ -37,6 +37,7 @@ test.beforeAll(async ({ baseURL }) => {
   await createUser(api, login.pay, [{ role: 'hrm.payroll', unit: null }])
   await createUser(api, login.boss, [{ role: 'hrm.policy_approver', unit: null }])
   company = await created(api.post('/api/org-units', { data: { parent_id: null, kind: 'company', name } }))
+  await paidNobodyBefore(api, company)
   unit = await created(api.post('/api/org-units', { data: { parent_id: company, kind: 'department', name: `Phòng QĐ ${run}` } }))
   const kind = await created(api.post('/api/hrm/contract-types', { data: { name: `Không thời hạn QĐ ${run}`, fixed_term: false, active: true, category: 'employment' } }))
   for (const [i, salary] of salaries.entries()) {

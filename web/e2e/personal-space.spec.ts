@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from './test'
-import { created, createUser, employee, ok, password, runId, signedInApi } from './api'
+import { created, createUser, employee, ok, paidNobodyBefore, password, runId, signedInApi } from './api'
 import { signInAs } from './helpers'
 
 // One run: two companies, each with one employee under contract and a posted March payroll.
@@ -15,6 +15,7 @@ let net: number
 // posted payroll; it returns the unit, the employee and the payroll.
 async function company(name: string, userLogin: string | null) {
   const c = await created(api.post('/api/org-units', { data: { parent_id: null, kind: 'company', name } }))
+  await paidNobodyBefore(api, c)
   const unit = await created(api.post('/api/org-units', { data: { parent_id: c, kind: 'department', name: `${name} P` } }))
   const emp = await created(api.post('/api/hrm/employees', { data: employee(`PS${run}${userLogin ? 'A' : 'B'}`, unit, { user_login: userLogin }) }))
   const kind = await created(api.post('/api/hrm/contract-types', { data: { name: `Không thời hạn ${name}`, fixed_term: false, active: true, category: 'employment' } }))

@@ -1,8 +1,8 @@
-import { IconUsersGroup, IconLayoutDashboard, IconCalendarCog, IconCash, IconCalendarEvent, IconCategory, IconScale, IconSitemap, IconClockHour4, IconFileCertificate, IconFileText, IconGitBranch, IconId, IconTable, IconArrowsExchange, IconUserOff, IconUsers, IconReportAnalytics, IconFingerprint, IconClockCog, IconGift } from '@tabler/icons-react'
+import { IconUsersGroup, IconLayoutDashboard, IconCalendarCog, IconCash, IconCalendarEvent, IconCategory, IconScale, IconSitemap, IconClockHour4, IconFileCertificate, IconFileText, IconGitBranch, IconId, IconTable, IconArrowsExchange, IconUserOff, IconUsers, IconReportAnalytics, IconFingerprint, IconClockCog, IconGift, IconTransferIn } from '@tabler/icons-react'
 import type { AreaManifest } from '@/shared/area'
 import { useCan } from '@/shared/auth/me'
 import { leaveRecord, overtimeRecord } from './records'
-import { contractDocType, employeeDocType, hrmKeys, leaveDocType, overtimeDocType, payrollDocType, terminationDocType, timesheetDocType, transferDocType } from './keys'
+import { contractDocType, employeeDocType, hrmKeys, leaveDocType, openingDocType, overtimeDocType, payrollDocType, terminationDocType, timesheetDocType, transferDocType } from './keys'
 
 export { hrmMe } from './me'
 
@@ -25,6 +25,7 @@ export const hrm: AreaManifest = {
     { label: 'hrm.nav.leaves', path: 'leaves', icon: IconCalendarEvent, group: 'hrm.nav.group_time' },
     { label: 'hrm.nav.overtimes', path: 'overtimes', icon: IconClockHour4, group: 'hrm.nav.group_time' },
     { label: 'hrm.nav.payrolls', path: 'payrolls', icon: IconCash, permission: 'hrm.payroll.view', group: 'hrm.nav.group_pay' },
+    { label: 'hrm.nav.openings', path: 'payroll-openings', icon: IconTransferIn, permission: 'hrm.payroll.view', group: 'hrm.nav.group_pay' },
     // Reports also need the sensitive permission, which a permission list (any of) cannot say.
     { label: 'hrm.nav.reports', path: 'reports', icon: IconReportAnalytics, permission: 'hrm.salary.view', useShown: () => useCan('hrm.employee.sensitive'), group: 'hrm.nav.group_reports' },
     { label: 'hrm.nav.job_titles', path: 'job-titles', icon: IconId, permission: 'hrm.job_title.manage', group: 'hrm.nav.group_config' },
@@ -74,6 +75,12 @@ export const hrm: AreaManifest = {
       preview: () => import('./components/TimesheetPreview'),
       // A termination tells what the last month is on.
       invalidate: (id) => [hrmKeys.timesheets.detail(id), hrmKeys.timesheets.lists(), hrmKeys.terminations.all()],
+    },
+    [openingDocType]: {
+      path: (id) => `payroll-openings/${id}`,
+      preview: () => import('./components/OpeningPreview'),
+      // Payrolls say whether their legal entity has one.
+      invalidate: () => [hrmKeys.openings.all(), hrmKeys.payrolls.all()],
     },
     [payrollDocType]: {
       path: (id) => `payrolls/${id}`,
