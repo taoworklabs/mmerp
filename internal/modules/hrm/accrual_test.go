@@ -229,9 +229,12 @@ func TestCarryOverZeroLapses(t *testing.T) {
 // Cancelling gives carried days back while they last, and drops them once expired.
 func TestCarriedRefund(t *testing.T) {
 	t.Parallel()
-	// Until the end of 2026: still carried on any day of this test.
 	f := newCarryFixture(t, "12", nil)
 	f.accrue("2026-01-02")
+	// Cancelling goes by today, whatever the year is.
+	if _, err := f.system.Exec(f.admin, `UPDATE hrm.leave_balances SET carried_until = '2999-12-31' WHERE employee_id = $1 AND year = 2026`, f.emp); err != nil {
+		t.Fatal(err)
+	}
 	id := f.approved("2026-03-02", "2026-03-03", "2")
 	f.cancel(id)
 	if carried, _ := f.carried(); carried != "5" || f.balance() != "5" {
