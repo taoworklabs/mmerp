@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from './test'
 import { created, createUser, employee, ok, paidNobodyBefore, runId, signedInApi, toFlow } from './api'
-import { as } from './helpers'
+import { as, pickMonth } from './helpers'
 
 // One run: a company of its own with department P and employee PRE01 under contract, March
 // timesheet posted. pay runs payrolls; dir approves them.
@@ -48,7 +48,7 @@ test('payroll: computed by a job, refused while sources changed, computed again,
   await create.getByRole('combobox', { name: 'Pháp nhân' }).click()
   await pay.getByRole('option', { name: company }).click()
   await create.getByRole('button', { name: /^Kỳ/ }).click()
-  await pay.getByRole('gridcell', { name: /^(thg|Tháng) 3$/i }).click()
+  await pickMonth(pay, '2026-03')
   // The first payroll of the company: the last day of its month, until someone says otherwise.
   await expect(create.getByRole('textbox', { name: 'Ngày trả lương' })).toHaveValue('31/03/2026')
   await create.getByRole('button', { name: 'Lập và tính lương' }).click()

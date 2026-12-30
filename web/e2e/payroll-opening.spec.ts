@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from './test'
 import { created, createUser, employee, ok, runId, signedInApi } from './api'
-import { as, cancelDocument, status } from './helpers'
+import { as, cancelDocument, pickMonth, status } from './helpers'
 import { xlsx } from './xlsx'
 
 // One run: a company that pays September in mmerp on the 30th, and paid August elsewhere on 5 September.
@@ -48,9 +48,7 @@ test('the first payroll asks what was paid before mmerp, and withholds tax on to
   await hr.getByRole('button', { name: 'Lập số liệu đầu kỳ' }).first().click()
   const form = hr.getByRole('dialog')
   await form.getByRole('button', { name: /^Kỳ lương đầu tiên/ }).click()
-  // The picker opens on the current year.
-  for (let year = new Date().getFullYear(); year > 2026; year--) await hr.getByRole('button', { name: 'Năm trước' }).click()
-  await hr.getByRole('gridcell', { name: /^(thg|Tháng) 9$/i }).click()
+  await pickMonth(hr, '2026-09')
   await form.getByRole('radio', { name: /Đã trả lương ở nơi khác/ }).click()
   await form.getByRole('button', { name: 'Tạo bản nháp' }).click()
   await expect(hr).toHaveURL(/\/hrm\/payroll-openings\/\d+/)
