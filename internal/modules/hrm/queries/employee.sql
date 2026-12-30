@@ -106,14 +106,14 @@ WHERE e.national_id IS NOT NULL AND (sqlc.narg(period_start)::date IS NULL OR EX
 ORDER BY e.id;
 
 -- name: PaidSince :many
--- The closed payrolls with a line of the profiles computed since an instant.
-SELECT d.number FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+-- The legal entities with a closed payroll that has a line of the profiles computed since an instant.
+SELECT DISTINCT d.legal_entity_id::bigint AS legal_entity_id FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
 WHERE d.status = 'posted' AND p.computed_at >= @since AND EXISTS (SELECT 1 FROM hrm.payroll_lines l WHERE l.payroll_id = p.id AND l.employee_id = ANY(@ids::bigint[]))
-ORDER BY d.number;
+ORDER BY 1;
 
 -- name: ClosedLinesPaid :many
 -- The lines of the profiles on closed payrolls paid in a stretch of days.
-SELECT p.id, d.number, l.employee_id, l.data FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
+SELECT p.id, d.number, d.legal_entity_id::bigint AS legal_entity_id, l.employee_id, l.data FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
 WHERE d.status = 'posted' AND p.pay_date BETWEEN @from_date AND @to_date AND l.employee_id = ANY(@ids::bigint[]) ORDER BY p.id, l.employee_id;
 
 -- name: EmployeeCodeTaken :one

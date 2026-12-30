@@ -4757,6 +4757,12 @@ export interface components {
             /** @description Prefilled on new quotations and orders */
             payment_terms: string | null;
         };
+        DeductedPayroll: {
+            /** Format: int64 */
+            id: number;
+            legal_entity_name: string;
+            number: string;
+        };
         DefaultShift: {
             /**
              * Format: uri
@@ -8623,8 +8629,10 @@ export interface components {
              * @example /api/schemas/PersonMatch.json
              */
             readonly $schema?: string;
-            /** @description The closed payrolls that took the personal deduction on both sides this month; empty otherwise. Joining the profiles does not undo it */
-            deducted_on: string[];
+            /** @description Those payrolls, as far as the actor may view them */
+            deducted_on: components["schemas"]["DeductedPayroll"][];
+            /** @description Closed payrolls of this month took the personal deduction on both sides. Joining the profiles does not undo it */
+            deducted_twice: boolean;
             /** @description Papers with different numbers: they have to be put right first */
             differs: string[];
             employee: components["schemas"]["EmployeeJob"];

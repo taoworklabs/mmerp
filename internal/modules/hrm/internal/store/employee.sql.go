@@ -39,7 +39,7 @@ func (q *Queries) AnyEmployee(ctx context.Context) (bool, error) {
 }
 
 const closedLinesPaid = `-- name: ClosedLinesPaid :many
-SELECT p.id, d.number, l.employee_id, l.data FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
+SELECT p.id, d.number, d.legal_entity_id::bigint AS legal_entity_id, l.employee_id, l.data FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
 WHERE d.status = 'posted' AND p.pay_date BETWEEN $1 AND $2 AND l.employee_id = ANY($3::bigint[]) ORDER BY p.id, l.employee_id
 `
 
@@ -50,10 +50,11 @@ type ClosedLinesPaidParams struct {
 }
 
 type ClosedLinesPaidRow struct {
-	ID         int64
-	Number     string
-	EmployeeID int64
-	Data       []byte
+	ID            int64
+	Number        string
+	LegalEntityID int64
+	EmployeeID    int64
+	Data          []byte
 }
 
 // The lines of the profiles on closed payrolls paid in a stretch of days.
@@ -69,6 +70,7 @@ func (q *Queries) ClosedLinesPaid(ctx context.Context, arg ClosedLinesPaidParams
 		if err := rows.Scan(
 			&i.ID,
 			&i.Number,
+			&i.LegalEntityID,
 			&i.EmployeeID,
 			&i.Data,
 		); err != nil {
@@ -734,9 +736,9 @@ func (q *Queries) NewPerson(ctx context.Context) (int64, error) {
 }
 
 const paidSince = `-- name: PaidSince :many
-SELECT d.number FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+SELECT DISTINCT d.legal_entity_id::bigint AS legal_entity_id FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
 WHERE d.status = 'posted' AND p.computed_at >= $1 AND EXISTS (SELECT 1 FROM hrm.payroll_lines l WHERE l.payroll_id = p.id AND l.employee_id = ANY($2::bigint[]))
-ORDER BY d.number
+ORDER BY 1
 `
 
 type PaidSinceParams struct {
@@ -744,20 +746,20 @@ type PaidSinceParams struct {
 	Ids   []int64
 }
 
-// The closed payrolls with a line of the profiles computed since an instant.
-func (q *Queries) PaidSince(ctx context.Context, arg PaidSinceParams) ([]string, error) {
+// The legal entities with a closed payroll that has a line of the profiles computed since an instant.
+func (q *Queries) PaidSince(ctx context.Context, arg PaidSinceParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, paidSince, arg.Since, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []string
+	var items []int64
 	for rows.Next() {
-		var number string
-		if err := rows.Scan(&number); err != nil {
+		var legal_entity_id int64
+		if err := rows.Scan(&legal_entity_id); err != nil {
 			return nil, err
 		}
-		items = append(items, number)
+		items = append(items, legal_entity_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

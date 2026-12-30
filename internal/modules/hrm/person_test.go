@@ -134,7 +134,7 @@ func TestJoinPerson(t *testing.T) {
 
 	m, err := f.hrm.MatchPerson(f.pay, one, two)
 	f.check(err)
-	if m.Employee.Code != "L2" || !slices.Equal(m.Same, []string{"national_id"}) || !slices.Equal(m.Differs, []string{"tax_code"}) || len(m.DeductedOn) > 0 {
+	if m.Employee.Code != "L2" || !slices.Equal(m.Same, []string{"national_id"}) || !slices.Equal(m.Differs, []string{"tax_code"}) || m.DeductedTwice {
 		t.Fatalf("match %+v", m)
 	}
 	wantErr(t, f.hrm.JoinPerson(f.pay, one, two), "person_differs")
@@ -270,12 +270,19 @@ func TestJoinAfterClosing(t *testing.T) {
 	paid := lastDay(now.Format("2006-01"))
 	a, b := f.paidBy(f.c, month, paid, "completed"), f.paidBy(c2, month, paid, "completed")
 	f.check(f.send(a))
-	if m := must2(t)(f.hrm.MatchPerson(f.pay, one, two)); len(m.DeductedOn) > 0 {
+	if m := must2(t)(f.hrm.MatchPerson(f.pay, one, two)); m.DeductedTwice || len(m.DeductedOn) > 0 {
 		t.Errorf("one of them closed: %+v", m)
 	}
 	f.check(f.send(b))
-	if m := must2(t)(f.hrm.MatchPerson(f.pay, one, two)); len(m.DeductedOn) != 2 || !slices.Equal(m.Same, []string{"tax_code"}) {
+	if m := must2(t)(f.hrm.MatchPerson(f.pay, one, two)); !m.DeductedTwice || len(m.DeductedOn) != 2 || !slices.Equal(m.Same, []string{"tax_code"}) {
 		t.Errorf("both closed: %+v", m)
+	}
+	if m := must2(t)(f.hrm.MatchPerson(f.ctxFor("everywhere", "hr@*", "sensitive_viewer@*", "payroll@*"), one, two)); len(m.DeductedOn) != 2 || m.DeductedOn[0].LegalEntityName != "C" || m.DeductedOn[1].LegalEntityName != "C2" {
+		t.Errorf("told to who may view both payrolls: %+v", m)
+	}
+	// HR without the right to see payrolls is told that it is so, not on which.
+	if m := must2(t)(f.hrm.MatchPerson(f.ctxFor("papers", "hr@*", "sensitive_viewer@*"), one, two)); !m.DeductedTwice || len(m.DeductedOn) > 0 {
+		t.Errorf("told to who may not view payrolls: %+v", m)
 	}
 	closed := func() string {
 		var out string

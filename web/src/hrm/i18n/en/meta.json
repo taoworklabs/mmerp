@@ -331,7 +331,7 @@
   "hrm.error.person_joined": "The two profiles are already one person's.",
   "hrm.error.person_differs": "The numbers on the two profiles' papers differ. Correct the wrong one first.",
   "hrm.error.person_unproven": "The two profiles have no number in common.",
-  "hrm.error.person_paid": "Payrolls {{payrolls}} were posted after the profiles were joined and may rest on both jobs. Cancel them before taking the profiles apart.",
+  "hrm.error.person_paid": "Payrolls of {{legal_entities}} were posted after the profiles were joined and may rest on both jobs. Cancel them before taking the profiles apart.",
   "hrm.error.person_account": "This profile shares an account with another job. Remove the account from one of them first.",
   "hrm.error.person_alone": "This profile is not joined to any other job.",
   "hrm.error.person_not_joined": "{{employees}} have the national ID of another profile that is also employed and not joined to theirs. Join the profiles or correct the number before sending."

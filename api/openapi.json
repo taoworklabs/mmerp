@@ -2434,6 +2434,27 @@
         ],
         "type": "object"
       },
+      "DeductedPayroll": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "legal_entity_name": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "legal_entity_name"
+        ],
+        "type": "object"
+      },
       "DefaultShift": {
         "additionalProperties": false,
         "properties": {
@@ -14044,11 +14065,15 @@
             "type": "string"
           },
           "deducted_on": {
-            "description": "The closed payrolls that took the personal deduction on both sides this month; empty otherwise. Joining the profiles does not undo it",
+            "description": "Those payrolls, as far as the actor may view them",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/DeductedPayroll"
             },
             "type": "array"
+          },
+          "deducted_twice": {
+            "description": "Closed payrolls of this month took the personal deduction on both sides. Joining the profiles does not undo it",
+            "type": "boolean"
           },
           "differs": {
             "description": "Papers with different numbers: they have to be put right first",
@@ -14075,6 +14100,7 @@
           "full_name",
           "same",
           "differs",
+          "deducted_twice",
           "deducted_on"
         ],
         "type": "object"

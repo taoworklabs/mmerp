@@ -44,7 +44,7 @@ type severalJobs struct {
 	Said      []int64       `json:"said,omitempty"`
 	// Lapsed: they stated of this job that another insures them, and the one beside it has ended since.
 	Lapsed bool `json:"lapsed,omitempty"`
-	facts     []store.PayrollFactsRow
+	facts  []store.PayrollFactsRow
 }
 
 // readJobs finds them for the people of a legal entity in a period, with what was stated by a day. Who
@@ -293,7 +293,7 @@ func settled(v vn.InsuringJob) vn.InsuringJob {
 			return vn.InsuringJob{By: vn.Used, Entity: id, Since: v.Since}
 		}
 	}
-	if c, ok := v.Others[v.Entity]; ok && !v.Here && !(v.Decided && c == pay.Suspended) {
+	if c, ok := v.Others[v.Entity]; ok && !v.Here && (!v.Decided || c != pay.Suspended) {
 		v.By = vn.Suggested
 	}
 	return v

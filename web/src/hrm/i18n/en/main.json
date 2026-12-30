@@ -1399,7 +1399,7 @@
   "hrm.employee.join_differs_hint": "If they are one person, correct the wrong number on the profile, then join them.",
   "hrm.employee.join_unproven": "No paper shows they are one person",
   "hrm.employee.join_unproven_hint": "Fill in the national ID, social insurance number or tax code on both profiles first.",
-  "hrm.employee.join_deducted_twice": "This month's posted payrolls {{payrolls}} each took the personal deduction. Joining the profiles does not change the tax already withheld.",
+  "hrm.employee.join_deducted_twice": "This month's posted payrolls of both legal entities took the personal deduction. Joining the profiles does not change the tax already withheld.",
   "hrm.employee.join_note": "From now on the two profiles are two jobs of one person: insurance and tax take both into account. Posted payrolls stay as they are.",
   "hrm.employee.join_submit": "Join profiles",
   "hrm.employee.joined": "Profiles joined.",

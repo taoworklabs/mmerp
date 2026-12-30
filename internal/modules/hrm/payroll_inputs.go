@@ -47,8 +47,8 @@ type basisEmployee struct {
 	// The statements the policy asks for, by ID: one is never edited.
 	Stated []int64 `json:"stated,omitempty"`
 	// The same, and their contract, as of the pay date, when the policy asks for them that way.
-	StatedOnPayDate []int64 `json:"stated_on_pay_date,omitempty"`
-	PayDay          *payDay `json:"pay_day,omitempty"`
+	StatedOnPayDate []int64      `json:"stated_on_pay_date,omitempty"`
+	PayDay          *payDay      `json:"pay_day,omitempty"`
 	Jobs            *severalJobs `json:"jobs,omitempty"`
 	// Omitted when false, like StartHalf below.
 	DeductedAtPrevious bool `json:"deducted_at_previous,omitempty"`

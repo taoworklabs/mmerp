@@ -27,7 +27,7 @@ var (
 	ErrPersonDiffers = &platform.Error{Status: http.StatusConflict, Code: "person_differs"}
 	// ErrPersonUnproven: the two profiles have no number in common.
 	ErrPersonUnproven = &platform.Error{Status: http.StatusConflict, Code: "person_unproven"}
-	// ErrPersonPaid: payrolls closed since the profiles were joined may stand on it.
+	// ErrPersonPaid: payrolls closed since the profiles were joined may stand on it; params: legal_entities.
 	ErrPersonPaid = &platform.Error{Status: http.StatusConflict, Code: "person_paid"}
 	// ErrPersonAccount: the job to take apart and another one share an account, which is one person's.
 	ErrPersonAccount = &platform.Error{Status: http.StatusConflict, Code: "person_account"}
@@ -54,9 +54,17 @@ type PersonMatch struct {
 	Employee EmployeeJob `json:"employee"`
 	FullName string      `json:"full_name"`
 	// national_id, social_insurance_no, tax_code.
-	Same    []string `json:"same" nullable:"false"`
-	Differs []string `json:"differs" nullable:"false" doc:"Papers with different numbers: they have to be put right first"`
-	DeductedOn []string `json:"deducted_on" nullable:"false" doc:"The closed payrolls that took the personal deduction on both sides this month; empty otherwise. Joining the profiles does not undo it"`
+	Same          []string          `json:"same" nullable:"false"`
+	Differs       []string          `json:"differs" nullable:"false" doc:"Papers with different numbers: they have to be put right first"`
+	DeductedTwice bool              `json:"deducted_twice" doc:"Closed payrolls of this month took the personal deduction on both sides. Joining the profiles does not undo it"`
+	DeductedOn    []DeductedPayroll `json:"deducted_on" nullable:"false" doc:"Those payrolls, as far as the actor may view them"`
+}
+
+// DeductedPayroll is a closed payroll that took someone's personal deduction.
+type DeductedPayroll struct {
+	ID              int64  `json:"id"`
+	Number          string `json:"number"`
+	LegalEntityName string `json:"legal_entity_name"`
 }
 
 // beside makes row, a new employee, another job of the person the profile id is, who keeps theirs.
@@ -317,46 +325,65 @@ func (s *Service) MatchPerson(ctx context.Context, id, other int64) (PersonMatch
 		if out.Same, out.Differs, err = matchPeople(ctx, one, two); err != nil {
 			return err
 		}
-		out.DeductedOn, err = s.deductedTwice(ctx, one, two, l.today.Time)
+		out.DeductedTwice, out.DeductedOn, err = s.deductedTwice(ctx, one, two, l.today.Time)
 		return err
 	})
 	return out, err
 }
 
-// deductedTwice names the closed payrolls paid in the month of a day that took the personal deduction
-// on both sides, none unless both did.
-func (s *Service) deductedTwice(ctx context.Context, one, two []store.PersonProfilesRow, day time.Time) ([]string, error) {
+// deductedTwice tells whether closed payrolls paid in the month of a day took the personal deduction
+// on both sides, and names those the actor may view.
+func (s *Service) deductedTwice(ctx context.Context, one, two []store.PersonProfilesRow, day time.Time) (bool, []DeductedPayroll, error) {
 	first := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
-	took := func(profiles []store.PersonProfilesRow) ([]string, error) {
-		var out []string
+	on := []DeductedPayroll{}
+	took := func(profiles []store.PersonProfilesRow) (found bool, err error) {
 		rows, err := store.ClosedLinesPaid.Run(ctx, store.ClosedLinesPaidParams{Ids: idsOf(profiles),
 			FromDate: pgtype.Date{Time: first, Valid: true}, ToDate: pgtype.Date{Time: first.AddDate(0, 1, -1), Valid: true}})
 		if err != nil {
-			return nil, err
+			return false, err
 		}
 		for _, r := range rows {
 			if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_lines_viewed", audit.Ref{Type: payrollType, ID: r.ID}, nil); err != nil {
-				return nil, err
+				return false, err
 			}
 			line, err := openLine(ctx, r.Data)
 			if err != nil {
-				return nil, err
+				return false, err
 			}
-			if yes, _ := line.takes(vn.PersonalAllowances); yes && !slices.Contains(out, r.Number) {
-				out = append(out, r.Number)
+			if yes, _ := line.takes(vn.PersonalAllowances); !yes {
+				continue
+			}
+			found = true
+			if ok, err := s.d.Record.Can(ctx, payrollType, r.ID, record.View); err != nil {
+				return false, err
+			} else if ok && !slices.ContainsFunc(on, func(p DeductedPayroll) bool { return p.ID == r.ID }) {
+				names, err := entityNames(ctx, r.LegalEntityID)
+				if err != nil {
+					return false, err
+				}
+				on = append(on, DeductedPayroll{ID: r.ID, Number: r.Number, LegalEntityName: names})
 			}
 		}
-		return out, nil
+		return found, nil
 	}
 	a, err := took(one)
 	if err != nil {
-		return nil, err
+		return false, on[:0], err
 	}
 	b, err := took(two)
-	if err != nil || len(a) == 0 || len(b) == 0 {
-		return []string{}, err
+	if err != nil || !a || !b {
+		return false, on[:0], err
 	}
-	return append(a, b...), nil
+	return true, on, nil
+}
+
+func entityNames(ctx context.Context, ids ...int64) (string, error) {
+	rows, err := store.OrgUnitNames.Run(ctx, ids)
+	out := make([]string, len(rows))
+	for i, r := range rows {
+		out[i] = r.Name
+	}
+	return strings.Join(out, ", "), err
 }
 
 func idsOf(profiles []store.PersonProfilesRow) []int64 {
@@ -454,7 +481,11 @@ func (s *Service) SplitPerson(ctx context.Context, id int64) error {
 			return err
 		}
 		if len(closed) > 0 {
-			return ofPayrolls(ErrPersonPaid, closed)
+			names, err := entityNames(ctx, closed...)
+			if err != nil {
+				return err
+			}
+			return &platform.Error{Status: ErrPersonPaid.Status, Code: ErrPersonPaid.Code, Params: map[string]any{"legal_entities": names}}
 		}
 		person, err := store.NewPerson.Run(ctx)
 		if err != nil {

@@ -509,7 +509,7 @@ A person (`hrm.persons`) stands above their profiles: a job with a legal entity 
 
 - **At different legal entities only.** A second job in the same days at one legal entity is refused (`person_employed`): insurance, the ledger and the reports know one job of a person at each.
 - "Thêm công việc ở pháp nhân khác" on a profile (`beside_id` when creating) makes the second job, copying the papers and dependants as a rehire does. The first job must go on past the hire date (`job_left`).
-- "Nối với hồ sơ có sẵn" joins two profiles entered apart. Their national ID, social insurance number and tax code are compared: one that differs refuses it (`person_differs`), and at least one must be the same (`person_unproven`). Closed payrolls stay as they are; the comparison names those of this month when both sides already took the personal deduction.
+- "Nối với hồ sơ có sẵn" joins two profiles entered apart. Their national ID, social insurance number and tax code are compared: one that differs refuses it (`person_differs`), and at least one must be the same (`person_unproven`). Closed payrolls stay as they are; the comparison says when both sides already took the personal deduction this month, and names those payrolls to who may view them.
 - A job joined by mistake is taken apart again, unless a payroll closed since may stand on it (`person_paid`), or the two share an account (`person_account`).
 - Each needs `hrm.employee.edit` and `hrm.employee.sensitive` at every unit concerned.
 - **The same national ID on two profiles not joined** is warned of on both, and their payrolls are not sent while both are employed (`person_not_joined`). It is compared in memory; no print of the number is kept.

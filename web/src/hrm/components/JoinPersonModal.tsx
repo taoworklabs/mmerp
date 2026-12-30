@@ -1,7 +1,8 @@
-import { Button, FieldList, Stack } from '@mmerp/ui'
+import { Anchor, Button, FieldList, Stack } from '@mmerp/ui'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { api, unwrap, type Employee } from '@/shared/api/hrm'
 import { useInvalidateRecord } from '@/shared/area'
 import { formatDate } from '@/shared/i18n'
@@ -69,7 +70,17 @@ export function JoinPersonModal({ employee: e, found, onClose }: { employee: Emp
                     {t('hrm.employee.join_unproven_hint')}
                   </Notice>
                 )}
-                {m.deducted_on.length > 0 && <Notice tone="warning">{t('hrm.employee.join_deducted_twice', { payrolls: m.deducted_on.join(', ') })}</Notice>}
+                {m.deducted_twice && (
+                  <Notice tone="warning">
+                    {t('hrm.employee.join_deducted_twice')}
+                    {m.deducted_on.map((p) => (
+                      <div key={p.id}>
+                        <Anchor render={<Link to={`/hrm/payrolls/${p.id}`} />}>{p.number}</Anchor>
+                        {` · ${p.legal_entity_name}`}
+                      </div>
+                    ))}
+                  </Notice>
+                )}
                 {joinable && <Notice tone="info">{t('hrm.employee.join_note')}</Notice>}
               </Stack>
             )}
