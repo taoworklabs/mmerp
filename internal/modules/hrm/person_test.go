@@ -4,9 +4,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
+	"time"
 
 	"github.com/taoworklabs/mmerp/internal/core/iam"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
+	"github.com/taoworklabs/mmerp/internal/platform"
+	"github.com/taoworklabs/mmerp/internal/platform/pgtest"
+	"github.com/taoworklabs/mmerp/migrations"
 )
 
 // papers is an employee input with the numbers of someone's papers.
@@ -129,7 +134,7 @@ func TestJoinPerson(t *testing.T) {
 
 	m, err := f.hrm.MatchPerson(f.pay, one, two)
 	f.check(err)
-	if m.Employee.Code != "L2" || !slices.Equal(m.Same, []string{"national_id"}) || !slices.Equal(m.Differs, []string{"tax_code"}) || m.DeductedTwice {
+	if m.Employee.Code != "L2" || !slices.Equal(m.Same, []string{"national_id"}) || !slices.Equal(m.Differs, []string{"tax_code"}) || len(m.DeductedOn) > 0 {
 		t.Fatalf("match %+v", m)
 	}
 	wantErr(t, f.hrm.JoinPerson(f.pay, one, two), "person_differs")
@@ -159,6 +164,26 @@ func TestJoinPerson(t *testing.T) {
 	if n := f.auditCount("hrm.employee_joined"); n != 2 {
 		t.Errorf("%d audit entries", n)
 	}
+}
+
+// Two jobs that were one person's, with a payroll closed on that, are joined to a third: taking the first of
+// them apart still finds the payroll.
+func TestSplitAfterTwoJoins(t *testing.T) {
+	t.Parallel()
+	f := newPayrollFixture(t)
+	_, d2 := f.second()
+	c3 := must(t)(f.iam.CreateOrgUnit(f.admin, iam.OrgUnitInput{Kind: "company", Name: "C3"}))
+	third := must(t)(f.hrm.CreateEmployee(f.pay, papers("J3", c3, "2026-01-05", "079123456789", "8001234567")))
+	one := must(t)(f.hrm.CreateEmployee(f.pay, papers("J1", f.a, "2026-01-05", "079123456789", "8001234567")))
+	in := employee("J2", d2)
+	in.HireDate, in.BesideID = "2026-03-02", &one
+	must(t)(f.hrm.CreateEmployee(f.pay, in))
+	f.exec(`UPDATE hrm.employees SET national_id = NULL WHERE id = $1`, third) // until it is typed in
+	f.contract(one, sample{salary: 30_000_000}, "2026-01-05", "2026-12-31")
+	f.timesheet(f.a, "2026-05", map[int64][]string{one: full("2026-05")})
+	f.check(f.send(f.paidBy(f.c, "2026-05", "2026-05-29", "completed")))
+	f.check(f.hrm.JoinPerson(f.pay, third, one))
+	wantErr(t, f.hrm.SplitPerson(f.pay, one), "person_paid")
 }
 
 // One account sees both jobs: it asks for leave at either, reads both, and approves as a manager at the
@@ -220,4 +245,102 @@ func TestAccountOfSeveralJobs(t *testing.T) {
 		t.Errorf("once apart: %+v %v", p, err)
 	}
 	wantErr(t, patch(str("e")), "user_already_linked")
+}
+
+// Two profiles are found to be one person after both legal entities closed the month: the comparison
+// says that both took the personal deduction, and joining them changes nothing of what is closed.
+func TestJoinAfterClosing(t *testing.T) {
+	t.Parallel()
+	f := newPayrollFixture(t)
+	c2, d2 := f.second()
+	in := func(code string, unit int64) hrm.NewEmployee {
+		e := employee(code, unit)
+		e.HireDate, e.Sensitive = "2026-01-05", &hrm.SensitiveValues{TaxCode: str("8001234567")}
+		return e
+	}
+	one, two := must(t)(f.hrm.CreateEmployee(f.pay, in("L1", f.a))), must(t)(f.hrm.CreateEmployee(f.pay, in("L2", d2)))
+	// The comparison is of the month it is made in, so the payrolls are paid in this one.
+	now := time.Now()
+	first := time.Date(now.Year(), now.Month()-1, 1, 0, 0, 0, 0, time.UTC)
+	month := first.Format("2006-01")
+	for emp, unit := range map[int64]int64{one: f.a, two: d2} {
+		f.contract(emp, sample{salary: 30_000_000}, "2026-01-05", first.AddDate(1, 0, 0).Format(time.DateOnly))
+		f.timesheet(unit, month, map[int64][]string{emp: full(month)})
+	}
+	paid := lastDay(now.Format("2006-01"))
+	a, b := f.paidBy(f.c, month, paid, "completed"), f.paidBy(c2, month, paid, "completed")
+	f.check(f.send(a))
+	if m := must2(t)(f.hrm.MatchPerson(f.pay, one, two)); len(m.DeductedOn) > 0 {
+		t.Errorf("one of them closed: %+v", m)
+	}
+	f.check(f.send(b))
+	if m := must2(t)(f.hrm.MatchPerson(f.pay, one, two)); len(m.DeductedOn) != 2 || !slices.Equal(m.Same, []string{"tax_code"}) {
+		t.Errorf("both closed: %+v", m)
+	}
+	closed := func() string {
+		var out string
+		f.check(f.system.QueryRow(f.admin, `SELECT string_agg(encode(p.inputs_hash, 'hex') || md5(l.data), ' ' ORDER BY p.id)
+			FROM hrm.payrolls p JOIN hrm.payroll_lines l ON l.payroll_id = p.id`).Scan(&out))
+		return out
+	}
+	was, before := closed(), f.taxed(b, two)
+	f.check(f.hrm.JoinPerson(f.pay, one, two))
+	if closed() != was {
+		t.Error("joining them changed a closed payroll")
+	}
+	wantTaxed(t, "the second, once joined", f.taxed(b, two), before)
+}
+
+func must2(t *testing.T) func(hrm.PersonMatch, error) hrm.PersonMatch {
+	return func(m hrm.PersonMatch, err error) hrm.PersonMatch {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+}
+
+// Before there were people, only previous_id told that profiles were of one: each chain becomes one,
+// numbered as its first profile, and the next person gets a number of their own.
+func TestPeopleOfOldProfiles(t *testing.T) {
+	t.Parallel()
+	const added = "20270106080000_hrm_persons.sql"
+	pool, ctx := pgtest.Empty(t), t.Context()
+	before, all := fstest.MapFS{}, fstest.MapFS{}
+	entries, err := migrations.FS.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		raw, err := migrations.FS.ReadFile(e.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		all[e.Name()] = &fstest.MapFile{Data: raw}
+		if e.Name() < added {
+			before[e.Name()] = all[e.Name()]
+		}
+	}
+	if err := platform.Migrate(ctx, pool, before); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `
+		WITH c AS (INSERT INTO iam.org_units (kind, name) VALUES ('company', 'C') RETURNING id)
+		INSERT INTO hrm.employees (code, full_name, org_unit_id, hire_date, termination_date)
+			SELECT 'E' || n, 'E', c.id, date '2026-01-01' + n * 30, date '2026-01-01' + n * 30 + 20 FROM c, generate_series(1, 5) n ORDER BY n;
+		UPDATE hrm.employees e SET previous_id = p.id FROM hrm.employees p WHERE (e.code, p.code) IN (('E3', 'E1'), ('E5', 'E3'))`); err != nil {
+		t.Fatal(err)
+	}
+	if err := platform.Migrate(ctx, pool, all); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	if err := pool.QueryRow(ctx, `SELECT string_agg(e.code || ' ' || p.code, ', ' ORDER BY e.code) FROM hrm.employees e JOIN hrm.employees p ON p.id = e.person_id`).Scan(&got); err != nil || got != "E1 E1, E2 E2, E3 E1, E4 E4, E5 E1" {
+		t.Errorf("people %s (%v)", got, err)
+	}
+	var free bool
+	if err := pool.QueryRow(ctx, `WITH n AS (INSERT INTO hrm.persons DEFAULT VALUES RETURNING id) SELECT n.id > (SELECT max(person_id) FROM hrm.employees) FROM n`).Scan(&free); err != nil || !free {
+		t.Errorf("the next person: %v %v", free, err)
+	}
 }

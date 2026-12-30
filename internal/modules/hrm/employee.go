@@ -286,8 +286,11 @@ func (s *Service) CreateEmployee(ctx context.Context, in NewEmployee) (int64, er
 		if err := s.copyDependents(ctx, *from, id); err != nil {
 			return err
 		}
-		if err := s.copyFacts(ctx, *from, id); err != nil {
-			return err
+		// Beside another job, what is of the person is read from that one too.
+		if row.PreviousID.Valid {
+			if err := s.copyFacts(ctx, *from, id); err != nil {
+				return err
+			}
 		}
 		today, err := s.d.Setting.Today(ctx)
 		if err != nil {

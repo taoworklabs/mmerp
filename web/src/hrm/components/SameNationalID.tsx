@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, unwrap, type Employee } from '@/shared/api/hrm'
 import { Notice } from '@/shared/ui/Notice'
+import { ErrorState } from '@/shared/ui/states'
 import { hrmKeys } from '../keys'
 import { EmployeeLink } from './EmployeeLink'
 
@@ -10,11 +11,13 @@ import { EmployeeLink } from './EmployeeLink'
 // insurance and deductions count them as two people, and their payrolls are not sent.
 export function SameNationalID({ employee: e, onJoin }: { employee: Employee; onJoin: (other: { id: number; code: string; name: string }) => void }) {
   const { t } = useTranslation()
-  const { data } = useQuery({
+  const query = useQuery({
     queryKey: hrmKeys.employees.sameNationalID(e.id),
     queryFn: () => unwrap(api.GET('/hrm/employees/{id}/same-national-id', { params: { path: { id: e.id } } })),
     enabled: e.allowed_actions.includes('view_sensitive') && e.sensitive.national_id,
   })
+  const { data } = query
+  if (query.isError) return <ErrorState queries={[query]} />
   if (!data || data.employees.length + data.hidden === 0) return null
   return (
     <Notice tone="warning" title={t('hrm.employee.same_national_id')}>

@@ -79,6 +79,14 @@ func (s *Service) placeFacts(ctx context.Context, r policyRules, employee, unit 
 		taken[insurancePlace] = slices.ContainsFunc(beside, func(b store.ProfilesBesideRow) bool {
 			return !b.TerminationDate.Valid || b.TerminationDate.Time.Format("2006-01") >= open
 		})
+		// What was stated goes on after a job ends: it has to be seen, and stated otherwise.
+		if !taken[insurancePlace] {
+			said, err := store.PersonFacts.Run(ctx, store.PersonFactsParams{EmployeeID: employee, Keys: []string{insurancePlace}})
+			if err != nil {
+				return nil, nil, err
+			}
+			taken[insurancePlace] = len(said) > 0
+		}
 	}
 	for _, e := range r.newest().Elements {
 		for _, w := range e.Who {
@@ -169,7 +177,7 @@ func (s *Service) jobInsured(ctx context.Context, employee, unit int64, today ti
 	first := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
 	from, to := first.Format(time.DateOnly), first.AddDate(0, 1, -1).Format(time.DateOnly)
 	jobs, err := readJobs(ctx, le, []int64{employee}, from, to, from)
-	if err != nil || jobs[employee] == nil {
+	if err != nil || jobs[employee] == nil || jobs[employee].Lapsed {
 		return nil, err
 	}
 	v, err := jobs[employee].insurer(ctx, le, from)

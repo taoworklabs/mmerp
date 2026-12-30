@@ -46,12 +46,11 @@ A closed payroll can be **explained** for as long as it exists. Computing it aga
 
 ## Order of work
 
-Done: the engine, Vietnam's bundle, items, approval by two people, the pay date (N1), who joins which insurance and on what base (N2), tax by class with the payments of a month added up (N3, bundle `2026-12.8`), several payments of one period (N8): bonuses on the monthly payroll or on a payroll of their own, entered by hand or from Excel, and all that someone who leaves is owed before their month closes; and what a company paid before it used mmerp ([N10](../products/hrm.md#figures-from-before-mmerp)), which its first payrolls and the returns of that year stand on.
+Done: the engine, Vietnam's bundle, items, approval by two people, the pay date (N1), who joins which insurance and on what base (N2), tax by class with the payments of a month added up (N3, bundle `2026-12.8`), several payments of one period (N8): bonuses on the monthly payroll or on a payroll of their own, entered by hand or from Excel, and all that someone who leaves is owed before their month closes; what a company paid before it used mmerp ([N10](../products/hrm.md#figures-from-before-mmerp)), which its first payrolls and the returns of that year stand on; and several jobs of one person at different legal entities ([N4](../products/hrm.md#one-person-several-jobs)).
 
 | | What | Needs |
 | --- | --- | --- |
 | N3 | A bundle that settles what `2026-12.8` leaves open. Not to be released to companies before K11 and K23 are answered | An accountant's answers, [below](#open-questions) |
-| N4 | Several jobs of one person: a `Person` above the profiles, which contract is insured, pay in lieu of insurance | |
 | N11 | A payroll calendar as the source of periods and pay dates | |
 | N5 | Pay components as elements, and amounts entered per period | |
 | N6 | The element's ID in the ledger, [below](#accounting) | N5 |
@@ -129,6 +128,9 @@ For an accountant. None is answered by a default: what the law leaves open is co
 | K24 | Which form do the commitment not to have tax withheld and the year-end list use? | Listed on 05-2/BK |
 | K25 | Does 10% withheld by the same company stay out of the finalisation? | HR confirms each person |
 | K3 | Is the trade union fee due for a second contract? | `unsettled` |
+| K29 | From when does the second employer insure someone whose first contract ends within a month? | From the month after, so that no month is insured twice |
+| K30 | Who insures someone for a month in which the first employer pays nothing (14 unpaid days)? | HR says, for each such month |
+| K31 | How does D02-LT declare someone insured against work accidents only? | Left out, and named on the reports page |
 | K9 | Is someone on a separate probation contract in health insurance? | `unsettled` |
 | K4 | Is a support payment made every month insured? | HR marks it |
 | K5 | Is a retroactive insurance difference deducted, or only listed? | Only listed, once built |

@@ -28,6 +28,7 @@ test.beforeAll(async ({ baseURL }) => {
     api.post('/api/hrm/contracts', { data: { employee_id: first, contract_type_id: kind, start_date: '2026-01-01', end_date: null, part_time: false, terms: { salary: 20_000_000, lines: [] } } }),
   )
   await ok(api.post(`/api/documents/hrm.contract/${contract}/transitions`, { data: { to: 'posted', version: 1 } }))
+  await created(api.post('/api/hrm/leave-types', { data: { name: `Việc riêng SJ ${run}`, deducts_balance: false, paid: false, active: true } }))
   const sensitive = { national_id: `001${digits}` }
   twin = await created(api.post('/api/hrm/employees', { data: employee(`TA${run}`, a, { sensitive }) }))
   await created(api.post('/api/hrm/employees', { data: employee(`TB${run}`, b, { sensitive }) }))
@@ -60,12 +61,22 @@ test('a second job: added from the profile, seen from both, and chosen in the pe
 
   const own = await as(browser, login.me, '/me/profile')
   await expect(own.getByText(`SA${run}`, { exact: true })).toBeVisible()
-  await own.getByRole('button', { name: /^Công việc/ }).click()
+  await own.getByRole('combobox', { name: /^Công việc/ }).click()
   await own.getByRole('option', { name: new RegExp(names.b) }).click()
   await expect(own.getByText(`SB${run}`, { exact: true })).toBeVisible()
   await own.goto(`/me/requests?job=${second}`)
-  await own.getByRole('link', { name: 'Tạo đơn nghỉ phép' }).click()
+  await own.getByRole('link', { name: 'Tạo đơn nghỉ' }).click()
   await expect(own.getByRole('combobox', { name: 'Công việc' })).toContainText(names.b)
+  await own.getByRole('combobox', { name: 'Loại nghỉ' }).click()
+  await own.getByRole('option', { name: `Việc riêng SJ ${run}` }).click()
+  await own.getByRole('textbox', { name: /^Từ ngày/ }).fill('07/09/2026')
+  await own.getByRole('textbox', { name: /^Đến ngày/ }).fill('07/09/2026')
+  await own.getByRole('textbox', { name: /^Lý do/ }).click()
+  await expect(own.getByText('Khoảng ngày đã chọn có 1 ngày làm việc.')).toBeVisible()
+  await own.getByRole('button', { name: 'Tạo bản nháp' }).click()
+  await expect(own.getByRole('heading', { name: /^NP-/ })).toBeVisible()
+  const filed = await (await api.get(`/api/hrm/leaves/${own.url().split('/').pop()}`)).json()
+  expect(filed.employee_id).toBe(second)
 })
 
 test('two profiles with one national ID: told, compared, joined, and taken apart again', async ({ page }) => {

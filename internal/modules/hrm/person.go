@@ -56,8 +56,7 @@ type PersonMatch struct {
 	// national_id, social_insurance_no, tax_code.
 	Same    []string `json:"same" nullable:"false"`
 	Differs []string `json:"differs" nullable:"false" doc:"Papers with different numbers: they have to be put right first"`
-	// The two took the personal deduction in the month already: joining them does not undo it.
-	DeductedTwice bool `json:"deducted_twice"`
+	DeductedOn []string `json:"deducted_on" nullable:"false" doc:"The closed payrolls that took the personal deduction on both sides this month; empty otherwise. Joining the profiles does not undo it"`
 }
 
 // beside makes row, a new employee, another job of the person the profile id is, who keeps theirs.
@@ -318,37 +317,46 @@ func (s *Service) MatchPerson(ctx context.Context, id, other int64) (PersonMatch
 		if out.Same, out.Differs, err = matchPeople(ctx, one, two); err != nil {
 			return err
 		}
-		out.DeductedTwice, err = deductedTwice(ctx, one, two, l.today.Time)
+		out.DeductedOn, err = s.deductedTwice(ctx, one, two, l.today.Time)
 		return err
 	})
 	return out, err
 }
 
-// deductedTwice tells whether closed payrolls paid in the month of a day took the personal deduction
-// on both sides.
-func deductedTwice(ctx context.Context, one, two []store.PersonProfilesRow, day time.Time) (bool, error) {
+// deductedTwice names the closed payrolls paid in the month of a day that took the personal deduction
+// on both sides, none unless both did.
+func (s *Service) deductedTwice(ctx context.Context, one, two []store.PersonProfilesRow, day time.Time) ([]string, error) {
 	first := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
-	took := func(profiles []store.PersonProfilesRow) (bool, error) {
+	took := func(profiles []store.PersonProfilesRow) ([]string, error) {
+		var out []string
 		rows, err := store.ClosedLinesPaid.Run(ctx, store.ClosedLinesPaidParams{Ids: idsOf(profiles),
 			FromDate: pgtype.Date{Time: first, Valid: true}, ToDate: pgtype.Date{Time: first.AddDate(0, 1, -1), Valid: true}})
 		if err != nil {
-			return false, err
+			return nil, err
 		}
 		for _, r := range rows {
+			if err := s.d.Audit.RecordFor(ctx, "hrm.payroll_lines_viewed", audit.Ref{Type: payrollType, ID: r.ID}, nil); err != nil {
+				return nil, err
+			}
 			line, err := openLine(ctx, r.Data)
 			if err != nil {
-				return false, err
+				return nil, err
 			}
-			if yes, _ := line.takes(vn.PersonalAllowances); yes {
-				return true, nil
+			if yes, _ := line.takes(vn.PersonalAllowances); yes && !slices.Contains(out, r.Number) {
+				out = append(out, r.Number)
 			}
 		}
-		return false, nil
+		return out, nil
 	}
-	if yes, err := took(one); err != nil || !yes {
-		return false, err
+	a, err := took(one)
+	if err != nil {
+		return nil, err
 	}
-	return took(two)
+	b, err := took(two)
+	if err != nil || len(a) == 0 || len(b) == 0 {
+		return []string{}, err
+	}
+	return append(a, b...), nil
 }
 
 func idsOf(profiles []store.PersonProfilesRow) []int64 {
@@ -382,7 +390,11 @@ func (s *Service) JoinPerson(ctx context.Context, id, other int64) error {
 		if two[0].PersonID < one[0].PersonID {
 			one, two = two, one
 		}
-		now := pgtype.Timestamptz{Time: time.Now(), Valid: true}
+		// Jobs joined to one another before keep since when, whichever of them came first.
+		now := joinedSince(two)
+		if !now.Valid {
+			now = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+		}
 		for _, p := range two {
 			at := p.JoinedAt
 			if !at.Valid {

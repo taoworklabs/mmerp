@@ -1748,13 +1748,9 @@ func (q *Queries) PayrollPolicies(ctx context.Context, ids []int64) ([]PayrollPo
 }
 
 const payrollProfiles = `-- name: PayrollProfiles :many
-WITH RECURSIVE own (employee_id, id, depth) AS (
-    SELECT e.id, e.id, 0 FROM hrm.employees e WHERE e.id = ANY($1::bigint[])
-    UNION ALL
-    SELECT o.employee_id, n.id, o.depth + 1 FROM own o JOIN hrm.employees n ON n.previous_id = o.id
-)
-SELECT o.employee_id::bigint AS employee_id, e.id, e.hire_date, e.termination_date FROM own o JOIN hrm.employees e ON e.id = o.id
-ORDER BY o.employee_id, o.depth
+SELECT me.id AS employee_id, e.id, e.hire_date, e.termination_date
+FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id AND (e.id = me.id OR (e.hire_date, e.id) > (me.hire_date, me.id))
+WHERE me.id = ANY($1::bigint[]) ORDER BY me.id, e.id <> me.id, e.hire_date, e.id
 `
 
 type PayrollProfilesRow struct {

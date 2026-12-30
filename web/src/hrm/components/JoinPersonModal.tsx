@@ -69,7 +69,7 @@ export function JoinPersonModal({ employee: e, found, onClose }: { employee: Emp
                     {t('hrm.employee.join_unproven_hint')}
                   </Notice>
                 )}
-                {m.deducted_twice && <Notice tone="warning">{t('hrm.employee.join_deducted_twice')}</Notice>}
+                {m.deducted_on.length > 0 && <Notice tone="warning">{t('hrm.employee.join_deducted_twice', { payrolls: m.deducted_on.join(', ') })}</Notice>}
                 {joinable && <Notice tone="info">{t('hrm.employee.join_note')}</Notice>}
               </Stack>
             )}

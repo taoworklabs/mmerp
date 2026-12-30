@@ -42,11 +42,13 @@ func (c jobContract) meets(o jobContract) bool {
 type severalJobs struct {
 	Contracts []jobContract `json:"contracts"`
 	Said      []int64       `json:"said,omitempty"`
+	// Lapsed: they stated of this job that another insures them, and the one beside it has ended since.
+	Lapsed bool `json:"lapsed,omitempty"`
 	facts     []store.PayrollFactsRow
 }
 
 // readJobs finds them for the people of a legal entity in a period, with what was stated by a day. Who
-// has one job, or moved from one to the next, is not in it.
+// has one job, or moved from one to the next, is not in it, unless what was stated says otherwise.
 func readJobs(ctx context.Context, entity int64, ids []int64, from, to, day string) (map[int64]*severalJobs, error) {
 	rows, err := store.ContractsOfPeople.Run(ctx, store.ContractsOfPeopleParams{Ids: ids, PeriodStart: platform.NullDate(&from), PeriodEnd: platform.NullDate(&to)})
 	if err != nil || len(rows) == 0 {
@@ -65,32 +67,51 @@ func readJobs(ctx context.Context, entity int64, ids []int64, from, to, day stri
 		}
 		all[r.EmployeeID] = append(all[r.EmployeeID], c)
 	}
+	// Where they are insured is of the person: it may be written on any profile, one left before too.
+	places, err := store.StatedOfPeople.Run(ctx, store.StatedOfPeopleParams{Ids: slices.Collect(maps.Keys(all)), Key: insurancePlace, OnDate: platform.NullDate(&day)})
+	if err != nil {
+		return nil, err
+	}
+	outside := map[int64]bool{}
+	for _, f := range places {
+		v, err := openFact(ctx, f.Data)
+		if err != nil {
+			return nil, err
+		}
+		outside[f.EmployeeID] = v.Value == external
+	}
+	alone := map[int64][]jobContract{}
 	out, profiles := map[int64]*severalJobs{}, []int64{}
 	for id, contracts := range all {
 		jobs := slices.DeleteFunc(slices.Clone(contracts), func(c jobContract) bool {
 			return c.Entity != entity && !slices.ContainsFunc(contracts, func(o jobContract) bool { return o.Entity == entity && o.meets(c) })
 		})
 		if !slices.ContainsFunc(jobs, func(c jobContract) bool { return c.Entity != entity }) {
-			continue
+			if len(jobs) == 0 {
+				continue
+			}
+			// An employer that is not here insures them, however many of their jobs here are left.
+			if !outside[id] {
+				alone[id] = jobs
+				continue
+			}
 		}
 		out[id] = &severalJobs{Contracts: jobs}
 		for _, c := range jobs {
 			profiles = append(profiles, c.profile)
 		}
 	}
-	if len(out) == 0 {
-		return nil, nil
+	if err := lapsed(ctx, entity, alone, from, day, out); err != nil || len(out) == 0 {
+		return nil, err
 	}
 	facts, err := store.PayrollFacts.Run(ctx, store.PayrollFactsParams{Ids: profiles, OnDate: platform.NullDate(&day)})
 	if err != nil {
 		return nil, err
 	}
-	// Where they are insured is of the person: it may be written on any profile, one left before too.
-	places, err := store.StatedOfPeople.Run(ctx, store.StatedOfPeopleParams{Ids: slices.Collect(maps.Keys(out)), Key: insurancePlace, OnDate: platform.NullDate(&day)})
-	if err != nil {
-		return nil, err
-	}
 	for id, j := range out {
+		if j.Lapsed {
+			continue
+		}
 		for _, f := range places {
 			if f.EmployeeID == id {
 				j.facts = append(j.facts, store.PayrollFactsRow{ID: f.ID, EmployeeID: f.Profile, Key: insurancePlace, Data: f.Data, FromDate: f.FromDate})
@@ -106,6 +127,50 @@ func readJobs(ctx context.Context, entity int64, ids []int64, from, to, day stri
 		}
 	}
 	return out, nil
+}
+
+// lapsed finds, among those with one job left, who stated of it that another job insures them while they
+// had one beside it here that has ended since: that one may be the job they meant.
+func lapsed(ctx context.Context, entity int64, alone map[int64][]jobContract, from, day string, out map[int64]*severalJobs) error {
+	of := map[int64]int64{} // whose profile
+	for id, jobs := range alone {
+		for _, c := range jobs {
+			of[c.profile] = id
+		}
+	}
+	if len(of) == 0 {
+		return nil
+	}
+	facts, err := store.PayrollFacts.Run(ctx, store.PayrollFactsParams{Ids: slices.Collect(maps.Keys(of)), OnDate: platform.NullDate(&day)})
+	if err != nil {
+		return err
+	}
+	since := map[int64]string{}
+	for _, f := range facts {
+		if f.Key != insuredElsewhere {
+			continue
+		}
+		v, err := openFact(ctx, f.Data)
+		if err != nil {
+			return err
+		}
+		if v.Value == "1" {
+			since[of[f.EmployeeID]] = *platform.DatePtr(f.FromDate)
+		}
+	}
+	for id, said := range since {
+		rows, err := store.ContractsOfPeople.Run(ctx, store.ContractsOfPeopleParams{Ids: []int64{id}, PeriodStart: platform.NullDate(&said), PeriodEnd: platform.NullDate(&from)})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			c := jobContract{Start: *platform.DatePtr(r.StartDate), end: platform.DatePtr(r.LastDay)}
+			if r.LegalEntityID != entity && c.end != nil && *c.end < from && slices.ContainsFunc(alone[id], c.meets) {
+				out[id] = &severalJobs{Contracts: alone[id], Lapsed: true}
+			}
+		}
+	}
+	return nil
 }
 
 // insurer works out which job insures them, seen from a legal entity: as was stated, else the
@@ -152,6 +217,13 @@ func (j *severalJobs) tell(ctx context.Context, x *vn.PayInput, entity int64, fr
 	if j == nil {
 		return nil
 	}
+	if j.Lapsed {
+		delete(x.Stated.Facts, insuredElsewhere)
+		if !slices.Contains(x.Stated.Lapsed, insuredElsewhere) {
+			x.Stated.Lapsed = append(slices.Clone(x.Stated.Lapsed), insuredElsewhere)
+		}
+		return nil
+	}
 	v, err := j.insurer(ctx, entity, from)
 	if err != nil {
 		return err
@@ -168,7 +240,7 @@ func (j *severalJobs) tell(ctx context.Context, x *vn.PayInput, entity int64, fr
 
 // insuredByOthers is what the payrolls of the other legal entities for a period say of the insurance of who
 // has several jobs, by employee and legal entity, as far as it may matter: a closed one is final, an
-// open one tells of a month not insured. It returns the payrolls it opened.
+// open one tells only that they are not insured there. It returns the payrolls it opened.
 func insuredByOthers(ctx context.Context, jobs map[int64]*severalJobs, entity int64, end string) (map[int64]map[int64]pay.Coverage, []int64, error) {
 	var profiles, read []int64
 	for _, j := range jobs {
@@ -193,7 +265,7 @@ func insuredByOthers(ctx context.Context, jobs map[int64]*severalJobs, entity in
 		}
 		read = append(read, r.PayrollID)
 		d := line.of(vn.SocialInsurance)
-		if d == nil || !r.Closed && d.Coverage != pay.Suspended {
+		if d == nil || !r.Closed && d.Coverage != pay.Suspended && d.Coverage != pay.NotCovered {
 			continue
 		}
 		for id, j := range jobs {
@@ -231,7 +303,7 @@ func settled(v vn.InsuringJob) vn.InsuringJob {
 func (b payrollBasis) jobsOf() map[int64]*severalJobs {
 	out := map[int64]*severalJobs{}
 	for _, e := range b.Employees {
-		if e.Jobs != nil {
+		if e.Jobs != nil && !e.Jobs.Lapsed {
 			out[e.ID] = e.Jobs
 		}
 	}
@@ -261,9 +333,12 @@ func insuranceMoved(ctx context.Context, b payrollBasis, payroll int64) (bool, e
 		if err != nil || line.Input.Insured == nil {
 			return err == nil, err
 		}
-		was, now := settled(*line.Input.Insured), *line.Input.Insured
-		now.Others = others[r.EmployeeID]
-		if now = settled(now); was.Here != now.Here || (was.By == vn.Suggested) != (now.By == vn.Suggested) {
+		then := line
+		told := *line.Input.Insured
+		told.Others = others[r.EmployeeID]
+		then.Input.Insured = &told
+		was, now := settled(*line.Input.Insured), settled(told)
+		if was.Here != now.Here || (was.By == vn.Suggested) != (now.By == vn.Suggested) || line.uninsured() != then.uninsured() {
 			return true, nil
 		}
 	}
@@ -272,7 +347,18 @@ func insuranceMoved(ctx context.Context, b payrollBasis, payroll int64) (bool, e
 
 // assumes tells that a decision goes by where the person is insured, which nobody said.
 func (l payrollLine) assumes(d decision) bool {
-	return l.Input.Insured != nil && d.Why.Asks(insuredElsewhere) && settled(*l.Input.Insured).By == vn.Suggested
+	return l.Input.Insured != nil && d.Why.Asks(insuredElsewhere) && settled(*l.Input.Insured).By == vn.Suggested || d.Element == vn.SocialInsurance && l.uninsured()
+}
+
+// uninsured tells that this job was to insure the person and does not, while another legal entity has
+// closed the month leaving it to this one. Who does has to be said, unless it was for that very month.
+func (l payrollLine) uninsured() bool {
+	if l.Input.Insured == nil {
+		return false
+	}
+	v, d := settled(*l.Input.Insured), l.of(vn.SocialInsurance)
+	return v.Here && !v.Decided && d != nil && (d.Coverage == pay.NotCovered || d.Coverage == pay.Suspended) &&
+		slices.Contains(slices.Collect(maps.Values(v.Others)), pay.CoveredElsewhere)
 }
 
 // factsOn are the statements in force on a day, by employee. What is of the person is read from the jobs

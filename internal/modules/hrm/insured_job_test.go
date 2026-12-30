@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/taoworklabs/mmerp/internal/core/record"
@@ -332,4 +333,116 @@ func TestSeveralJobsDeductionAsked(t *testing.T) {
 	f.recompute(a, "completed")
 	wantTaxed(t, "said to be the second", f.taxed(a, f.one), "0 0 26850000 2185000")
 	f.check(f.send(a))
+}
+
+// Both legal entities close the month at the same moment: neither waits for the other forever, and
+// the person is insured and has their deduction once.
+func TestSeveralJobsClosedAtOnce(t *testing.T) {
+	t.Parallel()
+	f := severalJobs(t)
+	f.both()
+	f.works("2026-08", full("2026-08"), full("2026-08"))
+	for _, key := range []string{"personal_deduction_place", "dependent_deduction_place"} {
+		f.check(f.state(f.two, key, fmt.Sprint(f.c), "2026-08"))
+	}
+	ids := []int64{f.paid(f.c, "2026-08"), f.paid(f.c2, "2026-08")}
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	for i, id := range ids {
+		wg.Go(func() { errs[i] = f.send(id) })
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Errorf("payroll %d: %v", i, err)
+		}
+	}
+	wantTaxed(t, "insured by the first", f.insurance(ids[0], f.one), insuredAt30)
+	wantTaxed(t, "insured elsewhere", f.insurance(ids[1], f.two), insuredAway)
+	wantTaxed(t, "deducted at the second", f.taxed(ids[1], f.two), "0 0 20000000 1500000")
+}
+
+// Once the first job is over, what was stated while it ran is looked at again: an employer outside goes
+// on insuring them, and that "another job" did, which was the one that ended, is asked anew.
+func TestSeveralJobsStatedBeforeEnd(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		key, value, june, july, waits string
+	}{
+		"an employer outside": {"insurance_place", "external", "e + e e +", "e + e e +", ""},
+		"another job":         {"insured_elsewhere", "1", "e + e e +", "? + ? ? ?", "fact insured_elsewhere 1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := severalJobs(t)
+			f.both()
+			f.works("2026-06", workdays("2026-06-01", "2026-06-19"), full("2026-06"))
+			f.timesheet(f.d2, "2026-07", map[int64][]string{f.two: full("2026-07")})
+			f.check(f.state(f.two, c.key, c.value, "2026-04"))
+			f.terminate(f.one, "2026-06-19", "mutual_agreement", 0)
+			wantTaxed(t, "June", f.coverage(f.paid(f.c2, "2026-06"), f.two), c.june)
+			july := f.paid(f.c2, "2026-07")
+			wantTaxed(t, "July", f.coverage(july, f.two), c.july)
+			if got := f.opens(july); c.waits == "" && strings.Contains(got, "insur") || c.waits != "" && !strings.Contains(got, c.waits) {
+				t.Errorf("waits for %s", got)
+			}
+			f.check(f.state(f.two, "insured_elsewhere", "0", "2026-07"))
+			if c.key == "insurance_place" {
+				f.check(f.state(f.two, "insurance_place", fmt.Sprint(f.c2), "2026-07"))
+			}
+			f.recompute(july, "completed")
+			wantTaxed(t, "July, stated again", f.insurance(july, f.two), insuredAt20)
+		})
+	}
+}
+
+// An employer outside insures them, and the job here that would not anyway does not hide it.
+func TestOutsideInsurerWithServices(t *testing.T) {
+	t.Parallel()
+	f := severalJobs(t)
+	f.under(f.one, f.kind("Dịch vụ", "service", true), "2026-01-01", "2026-12-31")
+	f.labour(f.two, 20_000_000, "2026-03-02", "")
+	f.works("2026-08", full("2026-08"), full("2026-08"))
+	f.check(f.state(f.two, "insurance_place", "external", "2026-08"))
+	wantTaxed(t, "the labour contract", f.coverage(f.paid(f.c2, "2026-08"), f.two), "e + e e +")
+}
+
+// The second legal entity closes first, leaving insurance to the first, which then turns out not to
+// insure the month: the first one is not sent before someone says who does.
+func TestSeveralJobsNobodyInsures(t *testing.T) {
+	t.Parallel()
+	for name, drafted := range map[string]bool{"computed after": false, "computed before": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := severalJobs(t)
+			f.both()
+			for _, key := range []string{"personal_deduction_place", "dependent_deduction_place"} {
+				f.check(f.state(f.two, key, fmt.Sprint(f.c2), "2026-08"))
+			}
+			f.works("2026-08", nil, full("2026-08"))
+			b := f.paid(f.c2, "2026-08")
+			var a int64
+			if drafted {
+				a = f.paid(f.c, "2026-08")
+				f.exec(`UPDATE hrm.payrolls SET computed_at = NULL WHERE id = $1`, a) // as if not yet
+			}
+			f.check(f.send(b))
+			if drafted {
+				f.exec(`UPDATE hrm.payrolls SET computed_at = now() WHERE id = $1`, a)
+				if !f.payrollDoc(a).SourcesChanged {
+					t.Error("the other closed without insuring them, and this one is up to date")
+				}
+				f.recompute(a, "completed")
+			} else {
+				a = f.paid(f.c, "2026-08")
+			}
+			if got := f.opens(a); !strings.Contains(got, "fact insurance_place few") {
+				t.Errorf("waits for %s", got)
+			}
+			wantErr(t, f.send(a), "assumptions_unconfirmed")
+			f.check(f.state(f.one, "insurance_place", fmt.Sprint(f.c), "2026-08"))
+			f.recompute(a, "completed")
+			f.check(f.send(a))
+		})
+	}
 }

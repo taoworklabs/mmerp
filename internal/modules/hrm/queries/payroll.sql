@@ -286,13 +286,9 @@ ORDER BY employee_id, key, from_date DESC, id DESC;
 
 -- name: PayrollProfiles :many
 -- Each employee's own profile, then those the same person was hired under after it.
-WITH RECURSIVE own (employee_id, id, depth) AS (
-    SELECT e.id, e.id, 0 FROM hrm.employees e WHERE e.id = ANY(@ids::bigint[])
-    UNION ALL
-    SELECT o.employee_id, n.id, o.depth + 1 FROM own o JOIN hrm.employees n ON n.previous_id = o.id
-)
-SELECT o.employee_id::bigint AS employee_id, e.id, e.hire_date, e.termination_date FROM own o JOIN hrm.employees e ON e.id = o.id
-ORDER BY o.employee_id, o.depth;
+SELECT me.id AS employee_id, e.id, e.hire_date, e.termination_date
+FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id AND (e.id = me.id OR (e.hire_date, e.id) > (me.hire_date, me.id))
+WHERE me.id = ANY(@ids::bigint[]) ORDER BY me.id, e.id <> me.id, e.hire_date, e.id;
 
 -- name: PayrollDependents :many
 SELECT employee_id, data FROM hrm.dependents WHERE employee_id = ANY(@ids::bigint[]) ORDER BY employee_id, id;

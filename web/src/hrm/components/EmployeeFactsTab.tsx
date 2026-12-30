@@ -119,7 +119,7 @@ function Facts({ employee }: { employee: Employee }) {
 // Insured says which of several jobs insures the person this month, and why.
 function Insured({ insured: i }: { insured: JobInsured }) {
   const { t } = useTranslation()
-  const where = i.here ? t('hrm.fact.insured.here') : (i.legal_entity_name ?? t('hrm.fact.option.another'))
+  const where = i.here ? t('hrm.fact.insured.here') : (i.legal_entity_name ?? t('hrm.fact.insured.elsewhere'))
   return (
     <Notice tone={i.by === 'suggested' ? 'warning' : 'info'} title={t('hrm.fact.insured.title', { where })}>
       {t(`hrm.fact.insured.${i.by}`)}

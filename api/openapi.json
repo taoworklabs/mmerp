@@ -14043,8 +14043,12 @@
             "readOnly": true,
             "type": "string"
           },
-          "deducted_twice": {
-            "type": "boolean"
+          "deducted_on": {
+            "description": "The closed payrolls that took the personal deduction on both sides this month; empty otherwise. Joining the profiles does not undo it",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "differs": {
             "description": "Papers with different numbers: they have to be put right first",
@@ -14071,7 +14075,7 @@
           "full_name",
           "same",
           "differs",
-          "deducted_twice"
+          "deducted_on"
         ],
         "type": "object"
       },
