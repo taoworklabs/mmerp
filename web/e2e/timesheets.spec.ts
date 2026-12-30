@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from './test'
 import { created, createUser, employee, signedInApi, runId, toFlow } from './api'
-import { as, fixture, signedIn } from './helpers'
+import { as, fixture, pickMonth, signedIn } from './helpers'
 
 // One run: department P with M5E01, M5E02 and M5E03 (who joins on 16/03), the codes the
 // committed Excel files use (go run ./scripts/e2e-fixtures). hr is HR of P; dir approves timesheets.
@@ -55,7 +55,7 @@ test('HR imports the March timesheet from Excel, fixes a bad file, follows the j
   await create.getByRole('combobox', { name: 'Đơn vị' }).click()
   await hr.getByRole('option', { name: new RegExp(`Phòng P ${run}`) }).click()
   await create.getByRole('button', { name: /^Kỳ/ }).click()
-  await hr.getByRole('gridcell', { name: /^(thg|Tháng) 3$/i }).click()
+  await pickMonth(hr, '2026-03')
   await create.getByRole('button', { name: 'Tạo bản nháp' }).click()
   await expect(hr.getByRole('heading', { name: /^BC-2026-/ })).toBeVisible()
   await expect(total(hr, 'M5E01')).toHaveText('0')

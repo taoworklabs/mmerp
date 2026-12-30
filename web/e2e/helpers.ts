@@ -41,6 +41,14 @@ export async function as(browser: Browser, login: string, url: string, viewport?
   return page
 }
 
+// pickMonth picks a month (YYYY-MM) in the open month picker, which starts on the current year.
+export async function pickMonth(page: Page, month: string) {
+  const previous = page.getByRole('button', { name: 'Năm trước' })
+  const shown = async () => Number((await previous.locator('..').textContent())!.match(/\d{4}/)![0])
+  for (let year = await shown(); year > Number(month.slice(0, 4)); year--) await previous.click()
+  await page.getByRole('gridcell', { name: new RegExp(`^(thg|Tháng) ${Number(month.slice(5))}$`, 'i') }).click()
+}
+
 // status reads the badge in the page header: the activity below still lists earlier statuses.
 export const status = (page: Page, text: string) => expect(page.getByRole('main').locator('[data-page-header]').getByText(text, { exact: true })).toBeVisible()
 

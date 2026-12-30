@@ -1,6 +1,6 @@
 import { expect, test } from './test'
 import { created, createUser, employee, password, runId, signedInApi } from './api'
-import { signedIn } from './helpers'
+import { pickMonth, signedIn } from './helpers'
 
 // A typeable select used from the keyboard alone: type part of a name, arrow down, Enter.
 const run = runId()
@@ -45,15 +45,15 @@ test.describe('dates', () => {
   test('month filter changes the list month', async ({ page }) => {
     await signedIn(page, '/hrm/leaves')
     const rows = page.getByRole('main')
-    const pick = async (name: string, month: RegExp) => {
+    const pick = async (name: string, month: string) => {
       await page.getByRole('button', { name }).click()
-      await page.getByRole('gridcell', { name: month }).click()
+      await pickMonth(page, month)
     }
-    await pick('Tháng', /^(thg|Tháng) 7$/i)
+    await pick('Tháng', '2026-07')
     await expect(page.getByRole('button', { name: 'Tháng: 07/2026' })).toBeVisible()
     await expect(rows.getByText('08/07/2026 – 08/07/2026').first()).toBeVisible()
     await expect(rows.getByText('05/03/2026 – 05/03/2026')).toHaveCount(0)
-    await pick('Tháng: 07/2026', /^(thg|Tháng) 3$/i)
+    await pick('Tháng: 07/2026', '2026-03')
     await expect(rows.getByText('05/03/2026 – 05/03/2026').first()).toBeVisible()
     await expect(rows.getByText('08/07/2026 – 08/07/2026')).toHaveCount(0)
   })
