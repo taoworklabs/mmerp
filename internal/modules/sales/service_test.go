@@ -120,7 +120,7 @@ var requests atomic.Int64
 // fields is a draft of team A for the fixture's customer, dated date: two pens at 8 %
 // and an hour of repair at 10 % with a discount.
 func (f *fixture) fields(date string) sales.DocFields {
-	return sales.DocFields{Date: date, OrgUnitID: f.a, CustomerID: f.customer, ValidUntil: str("2026-12-31"), PaymentTerms: str("30 ngày"),
+	return sales.DocFields{Date: date, OrgUnitID: f.a, CustomerID: f.customer, ValidUntil: str("2099-12-31"), PaymentTerms: str("30 ngày"),
 		Lines: []sales.LineInput{
 			{ItemID: f.pen, Description: "Bút bi", Quantity: "1", UnitPrice: 10_005, DiscountPercent: "0", VatRate: "8"},
 			{ItemID: f.pen, Description: "Bút bi xanh", Quantity: "1", UnitPrice: 10_005, DiscountPercent: "0", VatRate: "8"},

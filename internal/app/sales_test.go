@@ -59,7 +59,7 @@ func (f *salesFixture) withData(catalog *client) *salesFixture {
 	f.customer = f.id(f.staffA, "/api/sales/customers", fmt.Sprintf(`{"code":"KH1","partner":{"name":"Công ty Ánh Dương","tax_code":"0312345678",
 		"address":"5 Nguyễn Huệ","phone":null,"email":null,"contact_name":"Chị Hương"},"payment_terms":"30 ngày","org_unit_id":%d,"active":true}`, f.a))
 	f.quote = f.id(f.staffA, "/api/sales/quotes", fmt.Sprintf(`{"request_id":"7d7c1a52-6c8e-4f7a-9d0e-1f2a3b4c5d6e","date":"2026-03-10",
-		"org_unit_id":%d,"customer_id":%d,"valid_until":"2026-12-31","delivery_date":null,"payment_terms":"30 ngày","delivery_terms":null,"note":null,
+		"org_unit_id":%d,"customer_id":%d,"valid_until":"2099-12-31","delivery_date":null,"payment_terms":"30 ngày","delivery_terms":null,"note":null,
 		"lines":[{"item_id":%d,"description":"Bút bi xanh","quantity":"12","unit_price":10005,"discount_percent":"5","vat_rate":"8"}]}`, f.a, f.customer, item))
 	return f
 }
