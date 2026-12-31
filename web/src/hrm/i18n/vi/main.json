@@ -1459,7 +1459,7 @@
   "hrm.pay_calendar.when_off.later": "trùng ngày nghỉ thì trả muộn hơn",
   "hrm.pay_calendar.when_off.keep": "trùng ngày nghỉ vẫn giữ nguyên",
   "hrm.pay_calendar.delete_title": "Xóa quy tắc ngày trả?",
-  "hrm.pay_calendar.delete_message": "Quy tắc áp dụng từ kỳ {{month}} sẽ bị xóa; quy tắc trước đó áp dụng lại. Bảng lương đã tạo không đổi.",
+  "hrm.pay_calendar.delete_message": "Quy tắc áp dụng từ kỳ {{month}} sẽ bị xóa; từ kỳ đó áp dụng quy tắc trước, nếu có. Bảng lương đã tạo không đổi.",
   "hrm.pay_calendar.no_rule": "Chưa có quy tắc ngày trả",
   "hrm.pay_calendar.no_rule_hint": "Bảng lương mới lặp lại ngày của bảng gần nhất.",
   "hrm.pay_calendar.suggested": "Theo bảng lương đã chốt gần nhất: {{rule}}.",
@@ -1470,7 +1470,7 @@
   "hrm.pay_calendar.moved.weekly_off": "Dời từ {{date}}, là ngày nghỉ trong tuần",
   "hrm.pay_calendar.moved.holiday": "Dời từ {{date}}, là ngày lễ",
   "hrm.pay_calendar.shares": "Trả cùng tháng với kỳ {{months}}: chỉ được một lần giảm trừ",
-  "hrm.pay_calendar.unpaid": "Tháng {{months}} không trả kỳ nào: giảm trừ của tháng đó không dùng tới",
+  "hrm.pay_calendar.unpaid": "Không có bảng lương tháng nào trả trong {{months}}: giảm trừ của tháng đó có thể không dùng tới",
   "hrm.pay_calendar.set_day": "Đặt ngày riêng",
   "hrm.pay_calendar.set_day_title": "Ngày trả lương kỳ {{month}}",
   "hrm.pay_calendar.set_day_hint": "Dùng đúng ngày này, kể cả khi là ngày nghỉ. Thuế tính theo tháng của ngày trả.",
@@ -1492,5 +1492,7 @@
   "hrm.pay_calendar.in_month.2": "Tháng thứ hai sau kỳ lương",
   "hrm.pay_calendar.off.earlier": "Trả sớm hơn",
   "hrm.pay_calendar.off.later": "Trả muộn hơn",
-  "hrm.pay_calendar.off.keep": "Giữ nguyên ngày"
+  "hrm.pay_calendar.off.keep": "Giữ nguyên ngày",
+  "hrm.pay_calendar.month_taken": "Đã có quy tắc áp dụng từ kỳ này. Sửa quy tắc đó, hoặc chọn kỳ khác.",
+  "hrm.overview.pay_day_more": "Pháp nhân khác sắp trả lương"
 }

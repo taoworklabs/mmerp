@@ -15,6 +15,7 @@ import { useListView } from '@/shared/ui/ListView'
 import type { ListColumn } from '@/shared/ui/listView'
 import { notifySuccess } from '@/shared/ui/notify'
 import { FormModal, ListPage } from '@/shared/ui/page'
+import { ErrorState } from '@/shared/ui/states'
 import { icon } from '@/shared/ui/theme'
 import { useListParams } from '@/shared/url/listParams'
 import { valueColumn } from '@/shared/value'
@@ -131,11 +132,12 @@ function NewPayroll({ onClose }: { onClose: () => void }) {
   })
   const [entity, month, kind] = useWatch({ control: form.control, name: ['legal_entity_id', 'month', 'kind'] })
   const separate = kind === 'separate'
-  const suggestion = useQuery({
+  const suggestionQuery = useQuery({
     queryKey: hrmKeys.payDate(Number(entity ?? 0), month ?? ''),
     queryFn: () => unwrap(api.GET('/hrm/pay-calendars/{legal_entity}/periods/{month}/pay-date', { params: { path: { legal_entity: Number(entity), month: month! } } })),
     enabled: !!entity && !!month && !separate,
-  }).data
+  })
+  const suggestion = suggestionQuery.data
   const suggested = !separate && entity && month ? (suggestion?.pay_date ?? null) : null
   // Said before a day is picked: a notice appearing on leaving the field would move the button being clicked.
   const calendar = suggested && suggestion?.from === 'calendar' ? `${t('hrm.payroll.calendar_says', { date: formatDate(suggested) })} ` : ''
@@ -158,6 +160,7 @@ function NewPayroll({ onClose }: { onClose: () => void }) {
         <RadioField name="kind" label={t('hrm.payroll.kind')} required data={started.map((k) => ({ value: k, label: t(`hrm.payroll.kind.${k}`), description: t(`hrm.payroll.kind_hint.${k}`) }))} />
         <LegalEntityField name="legal_entity_id" label={t('hrm.payroll.legal_entity')} product="hrm" permission="hrm.payroll.edit" required />
         {!separate && <MonthField name="month" label={t('hrm.payroll.month')} description={t('hrm.payroll.month_hint')} required />}
+        {suggestionQuery.isError && <ErrorState queries={[suggestionQuery]} />}
         <DateField name="pay_date" label={t('hrm.payroll.pay_date')} description={calendar + t(separate ? 'hrm.payroll.separate_pay_date_hint' : 'hrm.payroll.pay_date_hint')} required />
         <FormActions submitLabel={t(separate ? 'hrm.payroll.separate_create' : 'hrm.payrolls.create_compute')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
       </Form>

@@ -4537,10 +4537,13 @@ export interface components {
             legal_entity_name: string;
             /** @description The period, YYYY-MM */
             month: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Of the payroll made for it, else the calendar's
+             */
             pay_date: string;
             /**
-             * @description near: at most 3 working days are left
+             * @description near: from 3 working days before
              * @enum {string}
              */
             state: "coming" | "near" | "late";
@@ -8546,7 +8549,7 @@ export interface components {
             reason: string | null;
             /** @description Other periods paid in the same month, YYYY-MM: their income is taxed together, with the deductions of one month */
             shares_month_with: string[];
-            /** @description Months since the previous period's pay day in which nothing is paid, YYYY-MM: their deductions go unused */
+            /** @description Months since the previous period's pay day in which no monthly payroll is paid, YYYY-MM: unless something else is, their deductions go unused */
             unpaid_before: string[];
         };
         Payroll: {

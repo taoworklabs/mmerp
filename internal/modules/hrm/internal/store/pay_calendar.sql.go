@@ -88,27 +88,61 @@ func (q *Queries) MonthlyPayrolls(ctx context.Context, legalEntityID int64) ([]M
 	return items, nil
 }
 
-const payDayRules = `-- name: PayDayRules :many
-SELECT from_period, months_after, day, when_off FROM hrm.pay_day_rules WHERE legal_entity_id = $1 ORDER BY from_period
+const openPayDates = `-- name: OpenPayDates :many
+SELECT DISTINCT ON (d.legal_entity_id, p.period_start) d.legal_entity_id::bigint AS legal_entity_id, p.period_start, p.pay_date
+FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+WHERE d.legal_entity_id = ANY($1::bigint[]) AND d.status IN ('draft', 'pending_approval') AND p.kind = 'monthly' AND p.period_start >= $2::date
+ORDER BY d.legal_entity_id, p.period_start, p.id DESC
 `
 
-type PayDayRulesRow struct {
-	FromPeriod  pgtype.Date
-	MonthsAfter int16
-	Day         pgtype.Int2
-	WhenOff     string
+type OpenPayDatesParams struct {
+	Ids        []int64
+	FromPeriod pgtype.Date
 }
 
-func (q *Queries) PayDayRules(ctx context.Context, legalEntityID int64) ([]PayDayRulesRow, error) {
-	rows, err := q.db.Query(ctx, payDayRules, legalEntityID)
+type OpenPayDatesRow struct {
+	LegalEntityID int64
+	PeriodStart   pgtype.Date
+	PayDate       pgtype.Date
+}
+
+// When the last monthly payroll made and not closed pays, for each of the legal entities and period since
+// one that has any.
+func (q *Queries) OpenPayDates(ctx context.Context, arg OpenPayDatesParams) ([]OpenPayDatesRow, error) {
+	rows, err := q.db.Query(ctx, openPayDates, arg.Ids, arg.FromPeriod)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []PayDayRulesRow
+	var items []OpenPayDatesRow
 	for rows.Next() {
-		var i PayDayRulesRow
+		var i OpenPayDatesRow
+		if err := rows.Scan(&i.LegalEntityID, &i.PeriodStart, &i.PayDate); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const payDayRules = `-- name: PayDayRules :many
+SELECT legal_entity_id, from_period, months_after, day, when_off FROM hrm.pay_day_rules WHERE legal_entity_id = ANY($1::bigint[]) ORDER BY from_period
+`
+
+func (q *Queries) PayDayRules(ctx context.Context, ids []int64) ([]HrmPayDayRule, error) {
+	rows, err := q.db.Query(ctx, payDayRules, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HrmPayDayRule
+	for rows.Next() {
+		var i HrmPayDayRule
 		if err := rows.Scan(
+			&i.LegalEntityID,
 			&i.FromPeriod,
 			&i.MonthsAfter,
 			&i.Day,
@@ -125,25 +159,24 @@ func (q *Queries) PayDayRules(ctx context.Context, legalEntityID int64) ([]PayDa
 }
 
 const payDays = `-- name: PayDays :many
-SELECT period_start, pay_date, reason FROM hrm.pay_days WHERE legal_entity_id = $1 ORDER BY period_start
+SELECT legal_entity_id, period_start, pay_date, reason FROM hrm.pay_days WHERE legal_entity_id = ANY($1::bigint[]) ORDER BY period_start
 `
 
-type PayDaysRow struct {
-	PeriodStart pgtype.Date
-	PayDate     pgtype.Date
-	Reason      string
-}
-
-func (q *Queries) PayDays(ctx context.Context, legalEntityID int64) ([]PayDaysRow, error) {
-	rows, err := q.db.Query(ctx, payDays, legalEntityID)
+func (q *Queries) PayDays(ctx context.Context, ids []int64) ([]HrmPayDay, error) {
+	rows, err := q.db.Query(ctx, payDays, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []PayDaysRow
+	var items []HrmPayDay
 	for rows.Next() {
-		var i PayDaysRow
-		if err := rows.Scan(&i.PeriodStart, &i.PayDate, &i.Reason); err != nil {
+		var i HrmPayDay
+		if err := rows.Scan(
+			&i.LegalEntityID,
+			&i.PeriodStart,
+			&i.PayDate,
+			&i.Reason,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

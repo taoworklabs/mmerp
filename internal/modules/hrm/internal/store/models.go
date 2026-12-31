@@ -75,6 +75,21 @@ type HrmPayComponent struct {
 	Active  bool
 }
 
+type HrmPayDay struct {
+	LegalEntityID int64
+	PeriodStart   pgtype.Date
+	PayDate       pgtype.Date
+	Reason        string
+}
+
+type HrmPayDayRule struct {
+	LegalEntityID int64
+	FromPeriod    pgtype.Date
+	MonthsAfter   int16
+	Day           pgtype.Int2
+	WhenOff       string
+}
+
 type HrmShiftDay struct {
 	EmployeeID  int64
 	Date        pgtype.Date

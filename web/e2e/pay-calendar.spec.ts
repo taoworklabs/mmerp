@@ -47,6 +47,14 @@ test('pay days come from a rule, one period differs, and a payroll starts on the
   await expect(april).toContainText('Dời từ 10/05/2026, là ngày nghỉ trong tuần')
   await expect(page.getByText('Chưa nhập ngày lễ năm 2026')).toBeVisible()
 
+  // Another rule never takes the place of this one unasked.
+  await page.getByRole('button', { name: 'Thêm quy tắc' }).click()
+  await dialog.getByRole('button', { name: /^Áp dụng từ kỳ/ }).click()
+  await pickMonth(page, '2026-01')
+  await dialog.getByRole('button', { name: 'Lưu' }).click()
+  await expect(dialog.getByText(/^Đã có quy tắc áp dụng từ kỳ này/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Hủy' }).click()
+
   const row = (month: string) => periods.getByRole('row', { name: new RegExp(`^${month}`) })
   await row('05/2026').getByRole('button', { name: /Thao tác/ }).click()
   await page.getByRole('menuitem', { name: 'Đặt ngày riêng' }).click()

@@ -1,14 +1,15 @@
 package hrm_test
 
 import (
-	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/taoworklabs/mmerp/internal/modules/hrm"
 	"github.com/taoworklabs/mmerp/internal/modules/hrm/pay"
+	"github.com/taoworklabs/mmerp/internal/platform"
 )
 
 // payRule has the legal entity pay on a day so many months after, earlier when it is off.
@@ -25,8 +26,8 @@ func (f *payrollFixture) ownPayDay(entity int64, month, date string) {
 // periodOf is what the calendar says of a period: when it pays, with which others, after which months.
 func (f *payrollFixture) periodOf(entity int64, month string) string {
 	f.t.Helper()
-	var year int
-	fmt.Sscan(month[:4], &year)
+	year, err := strconv.Atoi(month[:4])
+	f.check(err)
 	c, err := f.hrm.PayCalendar(f.pay, entity, year)
 	f.check(err)
 	i := slices.IndexFunc(c.Periods, func(p hrm.PayPeriod) bool { return p.Month == month })
@@ -63,6 +64,11 @@ func TestPayCalendar(t *testing.T) {
 		t.Errorf("holidays not entered: %v %v", c.NoHolidays, err)
 	}
 	f.check(f.hrm.SaveHoliday(f.pay, f.c, hrm.Holiday{Date: "2027-02-05", Name: "Tết"}))
+	f.check(f.hrm.SavePayDayRule(f.pay, f.c, "2027-01", hrm.PayDayRuleInput{MonthsAfter: 1, Day: new(5), WhenOff: "keep"}))
+	if c, err = f.hrm.PayCalendar(f.pay, f.c, 2027); err != nil || len(c.NoHolidays) != 0 {
+		t.Errorf("asks for holidays that change nothing: %v %v", c.NoHolidays, err)
+	}
+	f.check(f.hrm.DeletePayDayRule(f.pay, f.c, "2027-01"))
 	wantTaxed(t, "January, before Tết", f.periodOf(f.c, "2027-01"), "2027-02-04")
 
 	// Paid in January, it shares the month with December and leaves February without pay.
@@ -171,6 +177,10 @@ func TestReturnMissesByCalendar(t *testing.T) {
 	export("completed")
 	f.ownPayDay(f.c, "2026-09", "2026-09-30")
 	export("report_payroll_missing")
+	// By a rule from September on: the months before it have their payrolls.
+	f.check(f.hrm.DeletePayDay(f.pay, f.c, "2026-09"))
+	f.payRule(f.c, "2026-09", 1, 5)
+	export("completed")
 }
 
 // The preview of new rules pays the months to come when the calendar does.
@@ -211,12 +221,43 @@ func TestComingPayDays(t *testing.T) {
 	}
 	wantTaxed(t, "without a calendar", coming(), "")
 	today := time.Now().UTC().Add(7 * time.Hour).Truncate(24 * time.Hour) // as in Vietnam
-	for state, d := range map[string]time.Time{"coming": today.AddDate(0, 0, 20), "near": today, "late": last} {
-		f.ownPayDay(f.c, month, d.Format(time.DateOnly))
-		wantTaxed(t, state, coming(), "C "+month+" "+d.Format(time.DateOnly)+" "+state)
+	// ahead is the day so many working days after today.
+	ahead := func(n int) time.Time {
+		d := today
+		for n > 0 {
+			if d = d.AddDate(0, 0, 1); d.Weekday() != time.Saturday && d.Weekday() != time.Sunday {
+				n--
+			}
+		}
+		return d
 	}
+	for _, c := range []struct {
+		state string
+		day   time.Time
+	}{{"coming", ahead(4)}, {"near", ahead(3)}, {"near", today}, {"late", last}} {
+		f.ownPayDay(f.c, month, c.day.Format(time.DateOnly))
+		wantTaxed(t, c.state, coming(), "C "+month+" "+c.day.Format(time.DateOnly)+" "+c.state)
+	}
+	// Told of their own legal entities only.
+	c2, _ := f.second()
+	atC2 := f.ctxFor("at_c2")
+	user, _ := platform.ActorFrom(atC2)
+	must(t)(f.iam.GrantRole(f.admin, user, "hrm", "payroll", &c2))
+	if mc, err := f.hrm.MonthClose(atC2); err != nil || mc.PayDays == nil || len(mc.PayDays) > 0 {
+		t.Errorf("at the other legal entity: %v %v", mc.PayDays, err)
+	}
+	// A period open longer is told first, unless it was paid before mmerp.
+	before := last.AddDate(0, -1, 0).Format("2006-01")
+	f.ownPayDay(f.c, before, last.Format(time.DateOnly))
+	wantTaxed(t, "an earlier one", coming(), "C "+before+" "+last.Format(time.DateOnly)+" late")
+	f.statePays(f.c, month, nil, nil)
+	wantTaxed(t, "with that one paid before mmerp", coming(), "C "+month+" "+last.Format(time.DateOnly)+" late")
 	f.timesheet(f.a, month, map[int64][]string{f.emp: full(month)})
-	f.check(f.send(f.payroll(month)))
+	draft := f.payroll(month) // pays on the last day of its month
+	if got, want := coming(), "C "+month+" "+lastDay(month); !strings.HasPrefix(got, want) {
+		t.Errorf("with a payroll made: %s, want %s", got, want)
+	}
+	f.check(f.send(draft))
 	wantTaxed(t, "once closed", coming(), "")
 	if mc, err := f.hrm.MonthClose(f.e); err != nil || mc.PayDays != nil {
 		t.Errorf("told to who sees no payroll: %v %v", mc.PayDays, err)

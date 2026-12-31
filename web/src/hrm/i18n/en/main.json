@@ -1459,7 +1459,7 @@
   "hrm.pay_calendar.when_off.later": "later when it is a day off",
   "hrm.pay_calendar.when_off.keep": "kept when it is a day off",
   "hrm.pay_calendar.delete_title": "Delete the pay day rule?",
-  "hrm.pay_calendar.delete_message": "The rule from {{month}} will be deleted and the one before it applies again. Payrolls already made do not change.",
+  "hrm.pay_calendar.delete_message": "The rule from {{month}} will be deleted and the one before it, if any, holds instead. Payrolls already made do not change.",
   "hrm.pay_calendar.no_rule": "No pay day rule yet",
   "hrm.pay_calendar.no_rule_hint": "New payrolls repeat the day of the last one.",
   "hrm.pay_calendar.suggested": "As the last posted payroll did: {{rule}}.",
@@ -1470,7 +1470,7 @@
   "hrm.pay_calendar.moved.weekly_off": "Moved from {{date}}, a weekly day off",
   "hrm.pay_calendar.moved.holiday": "Moved from {{date}}, a holiday",
   "hrm.pay_calendar.shares": "Paid in the same month as {{months}}: one month's deductions for all",
-  "hrm.pay_calendar.unpaid": "Nothing is paid in {{months}}: that month's deductions go unused",
+  "hrm.pay_calendar.unpaid": "No monthly payroll is paid in {{months}}: that month's deductions may go unused",
   "hrm.pay_calendar.set_day": "Set a day for this period",
   "hrm.pay_calendar.set_day_title": "Pay day of {{month}}",
   "hrm.pay_calendar.set_day_hint": "Taken as it is, a day off too. Tax goes by the month it falls in.",
@@ -1492,5 +1492,7 @@
   "hrm.pay_calendar.in_month.2": "The second month after",
   "hrm.pay_calendar.off.earlier": "Pay earlier",
   "hrm.pay_calendar.off.later": "Pay later",
-  "hrm.pay_calendar.off.keep": "Keep the day"
+  "hrm.pay_calendar.off.keep": "Keep the day",
+  "hrm.pay_calendar.month_taken": "A rule already holds from this period. Edit that one, or pick another period.",
+  "hrm.overview.pay_day_more": "Other legal entities with a pay day"
 }

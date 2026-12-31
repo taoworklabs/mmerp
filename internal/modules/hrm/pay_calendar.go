@@ -3,6 +3,7 @@ package hrm
 import (
 	"cmp"
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -18,6 +19,7 @@ import (
 const (
 	payEarlier = "earlier"
 	payLater   = "later"
+	payKept    = "keep"
 )
 
 const isoMonth = "2006-01"
@@ -52,7 +54,7 @@ type PayPeriod struct {
 	Payroll *PeriodPayroll `json:"payroll"`
 	// Both go by the payroll's own pay date where there is one.
 	SharesMonthWith []string `json:"shares_month_with" nullable:"false" doc:"Other periods paid in the same month, YYYY-MM: their income is taxed together, with the deductions of one month"`
-	UnpaidBefore    []string `json:"unpaid_before" nullable:"false" doc:"Months since the previous period's pay day in which nothing is paid, YYYY-MM: their deductions go unused"`
+	UnpaidBefore    []string `json:"unpaid_before" nullable:"false" doc:"Months since the previous period's pay day in which no monthly payroll is paid, YYYY-MM: unless something else is, their deductions go unused"`
 }
 
 type PeriodPayroll struct {
@@ -88,28 +90,43 @@ type payDays struct {
 
 // readPayCalendar reads the pay calendar of a legal entity for the periods from one month to another.
 func readPayCalendar(ctx context.Context, entity int64, from, to time.Time) (payDays, error) {
-	out := payDays{own: map[string]PayDayInput{}}
-	rules, err := store.PayDayRules.Run(ctx, entity)
+	all, err := readPayCalendars(ctx, []int64{entity}, from, to)
+	return all[entity], err
+}
+
+// readPayCalendars reads those of several; one that says nothing is not in it.
+func readPayCalendars(ctx context.Context, entities []int64, from, to time.Time) (map[int64]payDays, error) {
+	rules, err := store.PayDayRules.Run(ctx, entities)
 	if err != nil {
-		return out, err
+		return nil, err
 	}
+	out := map[int64]payDays{}
 	for _, r := range rules {
-		out.rules = append(out.rules, PayDayRule{FromMonth: r.FromPeriod.Time.Format(isoMonth),
+		p := out[r.LegalEntityID]
+		p.rules = append(p.rules, PayDayRule{FromMonth: r.FromPeriod.Time.Format(isoMonth),
 			PayDayRuleInput: PayDayRuleInput{MonthsAfter: int(r.MonthsAfter), Day: intPtr(r.Day), WhenOff: r.WhenOff}})
+		out[r.LegalEntityID] = p
 	}
-	own, err := store.PayDays.Run(ctx, entity)
+	own, err := store.PayDays.Run(ctx, entities)
 	if err != nil {
-		return out, err
+		return nil, err
 	}
 	for _, d := range own {
-		out.own[d.PeriodStart.Time.Format(isoMonth)] = PayDayInput{PayDate: *platform.DatePtr(d.PayDate), Reason: d.Reason}
+		p := out[d.LegalEntityID]
+		if p.own == nil {
+			p.own = map[string]PayDayInput{}
+		}
+		p.own[d.PeriodStart.Time.Format(isoMonth)] = PayDayInput{PayDate: *platform.DatePtr(d.PayDate), Reason: d.Reason}
+		out[d.LegalEntityID] = p
 	}
-	if out.rules == nil {
-		return out, nil
+	for id, p := range out {
+		// The latest rule pays two months after.
+		if p.days, err = workCalendar(ctx, id, from.Format(time.DateOnly), to.AddDate(0, 3, -1).Format(time.DateOnly)); err != nil {
+			return nil, err
+		}
+		out[id] = p
 	}
-	// The latest rule pays two months after.
-	out.days, err = workCalendar(ctx, entity, from.Format(time.DateOnly), to.AddDate(0, 3, -1).Format(time.DateOnly))
-	return out, err
+	return out, nil
 }
 
 func intPtr(v pgtype.Int2) *int {
@@ -127,14 +144,10 @@ func (p payDays) of(period time.Time) PayPeriod {
 		out.PayDate, out.Reason = &d.PayDate, &d.Reason
 		return out
 	}
-	i := slices.IndexFunc(p.rules, func(r PayDayRule) bool { return r.FromMonth > month })
-	if i < 0 {
-		i = len(p.rules)
-	}
-	if i == 0 {
+	r := p.rule(month)
+	if r == nil {
 		return out
 	}
-	r := p.rules[i-1]
 	first := period.AddDate(0, r.MonthsAfter, 0)
 	last := first.AddDate(0, 1, -1)
 	day := last
@@ -145,6 +158,16 @@ func (p payDays) of(period time.Time) PayPeriod {
 	out.PayDate = new(paid.Format(time.DateOnly))
 	if !paid.Equal(day) {
 		out.MovedFrom, out.MovedBy = new(day.Format(time.DateOnly)), new(p.days.dayKind(day))
+	}
+	return out
+}
+
+// rule is the version a period goes by; nil before the first.
+func (p payDays) rule(month string) (out *PayDayRule) {
+	for i, r := range p.rules {
+		if r.FromMonth <= month {
+			out = &p.rules[i]
+		}
 	}
 	return out
 }
@@ -250,7 +273,8 @@ func aroundEach(all []PayPeriod) {
 func noHolidays(days payDays, periods []PayPeriod) []int {
 	out := []int{}
 	for _, p := range periods {
-		if p.PayDate == nil || p.Reason != nil {
+		// A day taken as it is does not ask.
+		if r := days.rule(p.Month); p.PayDate == nil || p.Reason != nil || r.WhenOff == payKept {
 			continue
 		}
 		year := dayOf(*p.PayDate).Year()
@@ -420,63 +444,72 @@ type ComingPayDay struct {
 	LegalEntityID   int64  `json:"legal_entity_id"`
 	LegalEntityName string `json:"legal_entity_name"`
 	Month           string `json:"month" doc:"The period, YYYY-MM"`
-	PayDate         string `json:"pay_date" format:"date"`
-	State           string `json:"state" enum:"coming,near,late" doc:"near: at most 3 working days are left"`
+	PayDate         string `json:"pay_date" format:"date" doc:"Of the payroll made for it, else the calendar's"`
+	State           string `json:"state" enum:"coming,near,late" doc:"near: from 3 working days before"`
 }
 
 // comingPayDays finds, for each legal entity in scope with a pay calendar, the first period with people
-// to pay and no closed payroll, the soonest first.
+// to pay here and no closed payroll, the soonest first.
 func comingPayDays(ctx context.Context, today time.Time, has func(int64) bool) ([]ComingPayDay, error) {
-	out := []ComingPayDay{}
 	this := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
-	seen, known := map[int64]bool{}, map[int64]payDays{}
-	// Further back a period left open is history, not something to pay.
-	from := this.AddDate(0, -3, 0)
-	for m := from; !m.After(this); m = m.AddDate(0, 1, 0) {
-		open, err := store.OpenPayrollEntities.Run(ctx, store.OpenPayrollEntitiesParams{PeriodStart: pgDate(m), PeriodEnd: pgDate(m.AddDate(0, 1, -1))})
+	// Further back a period left open is history, not something to pay; the next may pay on its first days.
+	from, next := this.AddDate(0, -3, 0), this.AddDate(0, 1, 0)
+	open, ids := map[time.Time][]int64{}, []int64{}
+	for m := from; !m.After(next); m = m.AddDate(0, 1, 0) {
+		rows, err := store.OpenPayrollEntities.Run(ctx, store.OpenPayrollEntitiesParams{PeriodStart: pgDate(m), PeriodEnd: pgDate(m.AddDate(0, 1, -1))})
 		if err != nil {
 			return nil, err
 		}
-		for _, id := range open {
-			if seen[id] || !has(id) {
-				continue
-			}
-			days, ok := known[id]
-			if !ok {
-				if days, err = readPayCalendar(ctx, id, from, this); err != nil {
-					return nil, err
-				}
-				known[id] = days
-			}
+		open[m] = slices.DeleteFunc(rows, func(id int64) bool { return !has(id) })
+		ids = append(ids, open[m]...)
+	}
+	slices.Sort(ids)
+	calendars, err := readPayCalendars(ctx, slices.Compact(ids), from, next)
+	if err != nil {
+		return nil, err
+	}
+	ids = slices.Sorted(maps.Keys(calendars))
+	made, err := store.OpenPayDates.Run(ctx, store.OpenPayDatesParams{Ids: ids, FromPeriod: pgDate(from)})
+	if err != nil {
+		return nil, err
+	}
+	names, err := store.OrgUnitNames.Run(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := []ComingPayDay{}
+	for _, n := range names {
+		days := calendars[n.ID]
+		opening, err := openingOf(ctx, n.ID)
+		if err != nil {
+			return nil, err
+		}
+		for m := from; !m.After(next); m = m.AddDate(0, 1, 0) {
 			at := days.of(m).PayDate
-			if at == nil {
+			// What was paid before mmerp is paid.
+			if at == nil || !slices.Contains(open[m], n.ID) || opening != nil && m.Before(opening.First) {
 				continue
 			}
-			seen[id] = true
-			state, d := "coming", dayOf(*at)
+			d := dayOf(*at)
+			for _, p := range made {
+				if p.LegalEntityID == n.ID && p.PeriodStart.Time.Equal(m) {
+					d = p.PayDate.Time
+				}
+			}
+			state := "coming"
 			switch {
 			case d.Before(today):
 				state = "late"
-			case days.days.workingDays(today, d) <= 3:
+			case days.days.workingDays(today.AddDate(0, 0, 1), d) <= 3:
 				state = "near"
 			}
-			out = append(out, ComingPayDay{LegalEntityID: id, Month: m.Format(isoMonth), PayDate: *at, State: state})
-		}
-	}
-	ids := make([]int64, len(out))
-	for i, p := range out {
-		ids[i] = p.LegalEntityID
-	}
-	names, err := store.OrgUnitNames.Run(ctx, ids)
-	for i := range out {
-		for _, n := range names {
-			if n.ID == out[i].LegalEntityID {
-				out[i].LegalEntityName = n.Name
+			if m.Equal(next) && state == "coming" {
+				continue
 			}
+			out = append(out, ComingPayDay{LegalEntityID: n.ID, LegalEntityName: n.Name, Month: m.Format(isoMonth), PayDate: d.Format(time.DateOnly), State: state})
+			break
 		}
 	}
-	slices.SortFunc(out, func(a, b ComingPayDay) int {
-		return cmp.Or(cmp.Compare(a.PayDate, b.PayDate), cmp.Compare(a.LegalEntityName, b.LegalEntityName))
-	})
-	return out, err
+	slices.SortStableFunc(out, func(a, b ComingPayDay) int { return cmp.Compare(a.PayDate, b.PayDate) })
+	return out, nil
 }

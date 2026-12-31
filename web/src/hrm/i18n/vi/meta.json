@@ -335,5 +335,6 @@
   "hrm.error.person_account": "Hồ sơ này dùng chung tài khoản với công việc khác. Bỏ tài khoản ở một trong hai hồ sơ trước khi gỡ.",
   "hrm.error.person_alone": "Hồ sơ này không nối với công việc nào khác.",
   "hrm.error.person_not_joined": "Nhân viên {{employees}} có số CCCD trùng với một hồ sơ khác cũng đang làm việc mà chưa nối. Nối hai hồ sơ hoặc sửa số gõ sai trước khi gửi duyệt.",
-  "hrm.nav.pay_calendar": "Lịch trả lương"
+  "hrm.nav.pay_calendar": "Lịch trả lương",
+  "hrm.payroll.calendar_date": "Theo lịch trả lương"
 }

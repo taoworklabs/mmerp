@@ -50,7 +50,7 @@ export function PayCalendarPage() {
   const me = useMe()
   const saved = useSaved()
   const [params, set] = useListParams(defaults)
-  const [rule, setRule] = useState<{ rule: PayDayRule | null; from?: PayDayRule } | null>(null)
+  const [rule, setRule] = useState<{ rule: PayDayRule | null; from?: PayDayRule; others?: PayDayRule[] } | null>(null)
   const [period, setPeriod] = useState<PayPeriod | null>(null)
   const action = useAction()
   const units = useLegalEntities({ product: 'hrm', permission: 'hrm.payroll.view' }, params.filters.legal_entity_id)
@@ -157,7 +157,7 @@ export function PayCalendarPage() {
         title={t('hrm.pay_calendar.rules')}
         actions={
           manage && (
-            <Button variant="default" leftSection={<IconPlus {...icon.button} />} onClick={() => setRule({ rule: null, from: rules.at(-1) })}>
+            <Button variant="default" leftSection={<IconPlus {...icon.button} />} onClick={() => setRule({ rule: null, from: rules.at(-1), others: rules })}>
               {t('hrm.pay_calendar.add_rule')}
             </Button>
           )
@@ -200,7 +200,7 @@ export function PayCalendarPage() {
       side={side}
     >
       {main}
-      {entity !== undefined && rule && <RuleModal entity={entity} rule={rule.rule} from={rule.from} onClose={() => setRule(null)} />}
+      {entity !== undefined && rule && <RuleModal entity={entity} rule={rule.rule} from={rule.from} others={rule.others} onClose={() => setRule(null)} />}
       {entity !== undefined && period && <PeriodModal entity={entity} period={period} onClose={() => setPeriod(null)} />}
       {action.dialog}
     </ColumnsPage>
@@ -234,14 +234,16 @@ function Notes({ period: p }: { period: PayPeriod }) {
 
 type RuleForm = { from_month: string | null; months_after: string; end: 'last' | 'day'; day: number | null; when_off: PayDayRule['when_off'] }
 
-function RuleModal({ entity, rule, from, onClose }: { entity: number; rule: PayDayRule | null; from?: PayDayRule; onClose: () => void }) {
+// RuleModal edits a rule, or adds one like another (from). Added in the month of one of others it would
+// replace that one, so it is refused, and the month is left to pick.
+function RuleModal({ entity, rule, from, others = [], onClose }: { entity: number; rule: PayDayRule | null; from?: PayDayRule; others?: PayDayRule[]; onClose: () => void }) {
   const { t } = useTranslation()
   const saved = useSaved()
   const like = rule ?? from
   const form = useForm<RuleForm>({
     mode: 'onTouched',
     defaultValues: {
-      from_month: like?.from_month ?? null,
+      from_month: others.length > 0 ? null : (like?.from_month ?? null),
       months_after: String(like?.months_after ?? 0),
       end: like?.day ? 'day' : 'last',
       day: like?.day ?? null,
@@ -250,6 +252,10 @@ function RuleModal({ entity, rule, from, onClose }: { entity: number; rule: PayD
   })
   const end = useWatch({ control: form.control, name: 'end' })
   async function save(v: RuleForm) {
+    if (others.some((o) => o.from_month === v.from_month)) {
+      form.setError('from_month', { message: t('hrm.pay_calendar.month_taken') }, { shouldFocus: true })
+      return false
+    }
     await unwrap(
       api.PUT('/hrm/pay-calendars/{legal_entity}/rules/{month}', {
         params: { path: { legal_entity: entity, month: v.from_month ?? '' } },
