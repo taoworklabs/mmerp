@@ -21,7 +21,6 @@ import { valueColumn } from '@/shared/value'
 import { usePayrollActions } from '../hooks/usePayroll'
 import { hrmKeys, payrollDocType } from '../keys'
 import { employee, personOf } from '../values'
-import { suggestPayDate } from '../payDate'
 
 const defaults = { filters: { month: '', legal_entity_id: '', status: '', kind: '' }, sort: '', sorts: [], pageSize: 50 }
 
@@ -118,7 +117,7 @@ export function PayrollsPage() {
 type NewPayrollForm = { kind: Kind; legal_entity_id: string | null; month: string | null; pay_date: string | null }
 
 // NewPayroll creates a draft for a legal entity and month, then opens it while the job computes it.
-// The pay date follows the legal entity's last monthly payroll until the user picks one. A separate
+// The pay date is the pay calendar's, or follows the last monthly payroll, until the user picks one. A separate
 // payroll is of the month it is paid in, and opens where what it pays is entered.
 function NewPayroll({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
@@ -132,13 +131,14 @@ function NewPayroll({ onClose }: { onClose: () => void }) {
   })
   const [entity, month, kind] = useWatch({ control: form.control, name: ['legal_entity_id', 'month', 'kind'] })
   const separate = kind === 'separate'
-  const query = { month: '', legal_entity_id: entity ?? '', status: '', kind: 'monthly', page: 1, pageSize: 50 }
-  const earlier = useQuery({
-    queryKey: hrmKeys.payrolls.list(query),
-    queryFn: () => unwrap(api.GET('/hrm/payrolls', { params: { query: { legal_entity_id: Number(entity), kind: 'monthly', page_size: 50 } } })),
-    enabled: !!entity,
-  })
-  const suggested = !separate && month && earlier.data ? suggestPayDate(month, earlier.data.items) : null
+  const suggestion = useQuery({
+    queryKey: hrmKeys.payDate(Number(entity ?? 0), month ?? ''),
+    queryFn: () => unwrap(api.GET('/hrm/pay-calendars/{legal_entity}/periods/{month}/pay-date', { params: { path: { legal_entity: Number(entity), month: month! } } })),
+    enabled: !!entity && !!month && !separate,
+  }).data
+  const suggested = !separate && entity && month ? (suggestion?.pay_date ?? null) : null
+  // Said before a day is picked: a notice appearing on leaving the field would move the button being clicked.
+  const calendar = suggested && suggestion?.from === 'calendar' ? `${t('hrm.payroll.calendar_says', { date: formatDate(suggested) })} ` : ''
   const picked = form.formState.dirtyFields.pay_date
   useEffect(() => {
     if (!picked) form.setValue('pay_date', suggested)
@@ -158,7 +158,7 @@ function NewPayroll({ onClose }: { onClose: () => void }) {
         <RadioField name="kind" label={t('hrm.payroll.kind')} required data={started.map((k) => ({ value: k, label: t(`hrm.payroll.kind.${k}`), description: t(`hrm.payroll.kind_hint.${k}`) }))} />
         <LegalEntityField name="legal_entity_id" label={t('hrm.payroll.legal_entity')} product="hrm" permission="hrm.payroll.edit" required />
         {!separate && <MonthField name="month" label={t('hrm.payroll.month')} description={t('hrm.payroll.month_hint')} required />}
-        <DateField name="pay_date" label={t('hrm.payroll.pay_date')} description={t(separate ? 'hrm.payroll.separate_pay_date_hint' : 'hrm.payroll.pay_date_hint')} required />
+        <DateField name="pay_date" label={t('hrm.payroll.pay_date')} description={calendar + t(separate ? 'hrm.payroll.separate_pay_date_hint' : 'hrm.payroll.pay_date_hint')} required />
         <FormActions submitLabel={t(separate ? 'hrm.payroll.separate_create' : 'hrm.payrolls.create_compute')} onCancel={onClose} cancelLabel={t('hrm.common.cancel')} />
       </Form>
     </FormModal>

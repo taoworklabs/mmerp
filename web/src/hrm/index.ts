@@ -1,4 +1,4 @@
-import { IconUsersGroup, IconLayoutDashboard, IconCalendarCog, IconCash, IconCalendarEvent, IconCategory, IconScale, IconSitemap, IconClockHour4, IconFileCertificate, IconFileText, IconGitBranch, IconId, IconTable, IconArrowsExchange, IconUserOff, IconUsers, IconReportAnalytics, IconFingerprint, IconClockCog, IconGift, IconTransferIn } from '@tabler/icons-react'
+import { IconUsersGroup, IconLayoutDashboard, IconCalendarCog, IconCalendarDollar, IconCash, IconCalendarEvent, IconCategory, IconScale, IconSitemap, IconClockHour4, IconFileCertificate, IconFileText, IconGitBranch, IconId, IconTable, IconArrowsExchange, IconUserOff, IconUsers, IconReportAnalytics, IconFingerprint, IconClockCog, IconGift, IconTransferIn } from '@tabler/icons-react'
 import type { AreaManifest } from '@/shared/area'
 import { useCan } from '@/shared/auth/me'
 import { leaveRecord, overtimeRecord } from './records'
@@ -34,6 +34,7 @@ export const hrm: AreaManifest = {
     { label: 'hrm.nav.leave_types', path: 'leave-types', icon: IconCategory, permission: 'hrm.leave_type.manage', group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.shift_types', path: 'shift-types', icon: IconClockCog, permission: 'hrm.shift.manage', group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.work_calendar', path: 'work-calendar', icon: IconCalendarCog, permission: 'hrm.calendar.manage', group: 'hrm.nav.group_config' },
+    { label: 'hrm.nav.pay_calendar', path: 'pay-calendar', icon: IconCalendarDollar, permission: 'hrm.payroll.view', group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.policy', path: 'policy', icon: IconScale, permission: ['hrm.policy.edit', 'hrm.policy.approve'], group: 'hrm.nav.group_config' },
     { label: 'hrm.nav.approval_rules', path: 'approval-rules', icon: IconGitBranch, permission: ['hrm.approval.manage', 'core.approval.manage'], group: 'hrm.nav.group_config' },
   ],
@@ -85,7 +86,7 @@ export const hrm: AreaManifest = {
     [payrollDocType]: {
       path: (id) => `payrolls/${id}`,
       preview: () => import('./components/PayrollPreview'),
-      invalidate: (id) => [hrmKeys.payrolls.detail(id), hrmKeys.payrolls.lists(), hrmKeys.terminations.all()],
+      invalidate: (id) => [hrmKeys.payrolls.detail(id), hrmKeys.payrolls.lists(), hrmKeys.payCalendars(), hrmKeys.terminations.all()],
     },
   },
 }

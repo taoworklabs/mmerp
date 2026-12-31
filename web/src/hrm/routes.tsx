@@ -37,6 +37,7 @@ import { PayrollsPage } from './pages/PayrollsPage'
 import { PITAuthorisationsPage } from './pages/PITAuthorisationsPage'
 import { PITClassesPage } from './pages/PITClassesPage'
 import { ReportsPage } from './pages/ReportsPage'
+import { PayCalendarPage } from './pages/PayCalendarPage'
 import { WorkCalendarPage } from './pages/WorkCalendarPage'
 import { AttendancePage } from './pages/AttendancePage'
 import { ShiftTypesPage } from './pages/ShiftTypesPage'
@@ -99,6 +100,7 @@ export default function HrmRoutes() {
       <Route path="reports/pit-authorisations" element={canSalary ? <PITAuthorisationsPage /> : <ForbiddenPage />} />
       <Route path="reports/pit-classes" element={canSalary && canSensitive ? <PITClassesPage /> : <ForbiddenPage />} />
       <Route path="work-calendar" element={canCalendar ? <WorkCalendarPage /> : <ForbiddenPage />} />
+      <Route path="pay-calendar" element={canPayrolls ? <PayCalendarPage /> : <ForbiddenPage />} />
       <Route path="policy" element={canPolicy ? <PolicyPage /> : <ForbiddenPage />} />
       <Route path="policy/:key" element={canPolicy ? <PolicyValuePage /> : <ForbiddenPage />} />
       <Route path="legal-params" element={<Navigate to="/hrm/policy" replace />} />

@@ -43,6 +43,7 @@ A single module `internal/modules/hrm`, schema `hrm`, belonging to the `hrm` pro
 | `hrm.shift_days` | One employee's shift on one date, overriding the default; null is no shift |
 | `hrm.punches` | Clock-ins and clock-outs: source (`web`, `manual`, `import`), and for `web` the client address and user agent |
 | `hrm.punch_networks` | Per legal entity, the networks web clock-ins must come from; none: anywhere |
+| `hrm.pay_day_rules`, `hrm.pay_days` | When a legal entity pays each period: rules in versions, and days of their own for single periods (see [Pay calendar](#pay-calendar)) |
 | `hrm.payroll_locks` | One row per legal entity, used only for locking (see [Payroll lock](#payroll-lock)) |
 | `hrm.payroll_periods` | Pay periods per legal entity, with `posted_payroll_id`: the monthly payroll currently in effect for the period |
 | `hrm.own_timesheets` | Who is on timesheets of their own in a month, whatever became of the one they had |
@@ -246,7 +247,7 @@ A legal entity that starts with mmerp has paid people elsewhere in the same year
 
 ### Pay date
 
-Every payroll has a pay date (`pay_date`): the day its pay is handed over, entered when it is created and editable while it is a draft (`PUT /hrm/payrolls/{id}/pay-date`, which computes again). It is from the first day of the period to a year after its last (`invalid_pay_date`); a separate payroll has [its own limits](#separate-payrolls), and a leaving payment starts at the last day. The form suggests the same day and delay as the legal entity's last monthly payroll before it, or the month's last day for the first one.
+Every payroll has a pay date (`pay_date`): the day its pay is handed over, entered when it is created and editable while it is a draft (`PUT /hrm/payrolls/{id}/pay-date`, which computes again). It is from the first day of the period to a year after its last (`invalid_pay_date`); a separate payroll has [its own limits](#separate-payrolls), and a leaving payment starts at the last day. The form starts a monthly payroll on the day the [pay calendar](#pay-calendar) says; without one, on the same day and with the same delay as the legal entity's last monthly payroll before it, or on the month's last day for the first one.
 
 - **Income tax goes by the pay date**: the deductions and the schedule in force that day, the dependants deducted in that month, and the quarter and year it is reported in.
 - **Everything else goes by the pay period**: workdays, overtime and its tax-free hours, insurance, the minimum wage region, D02-LT, closing the period, and the document date accounting books by.
@@ -307,6 +308,22 @@ Under a policy with a rule that accumulates (`accumulate`), a payroll stands on 
 4. otherwise the one that hired them first, on trial: the payroll shows it as an open item and is not sent until it is stated (`assumptions_unconfirmed`).
 
 Both are asked on the employee's profile once the policy in force or waiting accumulates a tax with deductions. They are read over every profile of the person, hold from a month not closed yet, and all dependants are registered with one payer. Someone who may not see the person's profile at another legal entity reads "another legal entity" in its place, without the note or the author of what was stated there. A line that takes no deduction because another payer does says so to who may read statements (`deducted_elsewhere`).
+
+### Pay calendar
+
+When a legal entity pays its monthly payrolls (`/hrm/pay-calendar`). A payroll keeps a pay date of its own: the calendar is where it starts, and what it is compared with.
+
+- **A rule** (`hrm.pay_day_rules`) gives the month, 0 to 2 after the period, the day, or the month's last, and what happens on a weekly day off or a holiday: earlier, later or kept. Rules are in versions by the first period they hold for. A shorter month takes its last day.
+- **A pay day never leaves its month**, since income tax goes by that: with no working day left on one side it goes to the other.
+- **A day of its own** (`hrm.pay_days`), with a reason, is taken as it is for one period, within the limits of a [pay date](#pay-date).
+- Days are worked out when read, from the [work calendar](#work-calendar) as it is then; none is stored. The page says when a year they fall in has no holiday entered.
+- **It warns before there is a payroll**: periods paid in the same month share one month's deductions, and a month nothing is paid in leaves its own unused. Where a period has a payroll, that one's pay date counts.
+- **Payrolls do not follow a change.** One not posted shows the calendar's day beside its own, to whoever approves it too, and takes it when asked. From 15 days after it, the page recalls the Labour Code, Article 97.4: late only under force majeure, 30 days at most, made up for with interest at least. mmerp does not compute that.
+- `POST /hrm/payrolls` without a pay date takes the calendar's.
+- Without a calendar everything is as before it; the page offers the rule the last posted payroll went by. The calendar also tells which period a tax return misses, and when the months of a [policy preview](#statutory-policy) are paid.
+- The overview lists each legal entity's next pay day whose period has people to pay and no posted payroll, looking back three months: near from 3 working days before, then late.
+- [Separate payrolls](#separate-payrolls) and [leaving payments](#leaving-payments) have none.
+- Viewing needs `hrm.payroll.view` at the legal entity, changing `hrm.calendar.manage`; each change is audited.
 
 ### Payroll lock
 
@@ -790,8 +807,8 @@ Because salaries are encrypted, SQL cannot sum them. Every aggregation (payroll 
 
 The `web/src/hrm` area follows the pattern in [frontend.md](../docs/frontend.md). The manifest declares `recordTypes` for leave requests, overtime requests, contracts, timesheets, payrolls, opening figures, employee transfers and terminations. When a leave request changes, including when it is approved from the `core` approval inbox, `invalidate` refreshes the request detail, the request list and the leave balance.
 
-- The menu is in HR's words and grouped: overview; Nhân sự (employee records, org chart, employment contracts, employee transfers (điều chuyển), terminations (nghỉ việc)); Chấm công & nghỉ phép (timesheets (bảng chấm công), attendance (chấm công), leave requests, overtime requests); Tiền lương (payrolls, opening figures (số liệu đầu kỳ), reports); Thiết lập (collapsible, folded by default: contract types, pay components, leave types, shifts (with the clock-in networks), work calendar & holidays, statutory policy (quy định & mức đóng), approval rules (quy trình duyệt)). The home tile is "Nhân sự".
-- The overview page is the area's entry page. Its description counts the active employees. "Cần xử lý" lists, each hidden when zero or not permitted: requests waiting for the user's approval (links to the approval inbox), leave requests, overtime requests and contracts awaiting approval, and leavers not paid yet. Under it, the five contracts ending first within 30 days, in `warning` from 7 days left. Beside them: last month's closing (org units without a closed timesheet, legal entities without a closed payroll, "Đã chốt" at zero) and who is on approved leave today. Each part follows the user's permissions and scope.
+- The menu is in HR's words and grouped: overview; Nhân sự (employee records, org chart, employment contracts, employee transfers (điều chuyển), terminations (nghỉ việc)); Chấm công & nghỉ phép (timesheets (bảng chấm công), attendance (chấm công), leave requests, overtime requests); Tiền lương (payrolls, opening figures (số liệu đầu kỳ), reports); Thiết lập (collapsible, folded by default: contract types, pay components, leave types, shifts (with the clock-in networks), work calendar & holidays, pay calendar (lịch trả lương), statutory policy (quy định & mức đóng), approval rules (quy trình duyệt)). The home tile is "Nhân sự".
+- The overview page is the area's entry page. Its description counts the active employees. "Cần xử lý" lists, each hidden when zero or not permitted: requests waiting for the user's approval (links to the approval inbox), leave requests, overtime requests and contracts awaiting approval, and leavers not paid yet. Under it, the five contracts ending first within 30 days, in `warning` from 7 days left. Beside them: last month's closing (org units without a closed timesheet, legal entities without a closed payroll, "Đã chốt" at zero, and the next [pay days](#pay-calendar)) and who is on approved leave today. Each part follows the user's permissions and scope.
 - The HRM area is for people with an HRM role; anyone else who opens it is sent home. The org chart is open to every signed-in user, inside HRM and in the personal space.
 - Everyone else, direct managers included, uses the personal space (`web/src/hrm/me`, home tile "Cá nhân"): own timekeeping, payslips, leave and overtime requests, profile and org chart. A direct manager also sees "Nhóm của tôi": their reports' leave and overtime requests, past ones included (`GET /hrm/leaves?reports=true`, `GET /hrm/overtimes?reports=true`; shown when the self-service actions say `has_reports`). Their requests, and links to them from notifications and the approval inbox, open in the personal space, where the approver approves.
 - The HRM approval rules screen lives in the HRM area (`/hrm/approval-rules`) and shares components with `core`.

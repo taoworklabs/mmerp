@@ -206,6 +206,18 @@ function MonthClose() {
           {data.open_payroll_entities !== null && (
             <CountRow label={t('hrm.overview.close_payrolls')} value={left(data.open_payroll_entities, 'hrm.overview.close_entities')} to={`/hrm/payrolls?month=${month}`} />
           )}
+          {data.pay_days?.slice(0, 5).map((p) => (
+            <CountRow
+              key={p.legal_entity_id}
+              label={t('hrm.overview.pay_day', { name: p.legal_entity_name, month: formatMonthShort(p.month) })}
+              value={
+                <Text render={<span />} weight={600} tone={p.state === 'late' ? 'danger' : p.state === 'near' ? 'warning' : undefined}>
+                  {t(`hrm.overview.pay_day.${p.state}`, { date: formatDate(p.pay_date) })}
+                </Text>
+              }
+              to={`/hrm/payrolls?month=${p.month}&legal_entity_id=${p.legal_entity_id}`}
+            />
+          ))}
         </CountList>
       )}
     </Panel>
