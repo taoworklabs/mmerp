@@ -154,7 +154,7 @@ func TestMyDays(t *testing.T) {
 	other := must(t)(f.hrm.CreateOvertime(f.hr, hrm.NewOvertime{EmployeeID: &b, OvertimeFields: ot("2026-06-10", "weekday", "1", "0")}))
 	f.post(record.Ref{Type: "hrm.overtime_request", ID: other}, 1)
 
-	m, err := f.hrm.MyDays(f.e, "2026-06")
+	m, err := f.hrm.MyDays(f.e, "2026-06", 0)
 	f.check(err)
 	if m.Month != "2026-06" || m.StandardDays != 22 || len(m.Days) != 30 {
 		t.Fatalf("month %s, %d standard days, %d days", m.Month, m.StandardDays, len(m.Days))
@@ -179,7 +179,7 @@ func TestMyDays(t *testing.T) {
 	}
 
 	f.post(record.Ref{Type: "hrm.timesheet", ID: ts}, 2)
-	m, err = f.hrm.MyDays(f.e, "2026-06")
+	m, err = f.hrm.MyDays(f.e, "2026-06", 0)
 	f.check(err)
 	if d := m.Days[0]; !d.WorkedClosed || *d.Worked != "1" {
 		t.Fatalf("after posting: %+v", d)
@@ -191,10 +191,10 @@ func TestMyProfile(t *testing.T) {
 	t.Parallel()
 	f := newPayrollFixture(t)
 	f.contract(f.emp, sample{salary: 10_000_000}, "2020-01-01", "2099-12-31")
-	p, err := f.hrm.MyProfile(f.e)
+	p, err := f.hrm.MyProfile(f.e, 0)
 	f.check(err)
 	want := hrm.MyProfile{EmployeeID: f.emp, Code: "E", FullName: "Nhân viên E", OrgUnitName: "A", ManagerName: str("Nhân viên M"),
-		HireDate: "2026-01-05", Contract: &hrm.MyContract{TypeName: "Xác định thời hạn", StartDate: "2020-01-01", EndDate: str("2099-12-31")}}
+		HireDate: "2026-01-05", Contract: &hrm.MyContract{TypeName: "Xác định thời hạn", StartDate: "2020-01-01", EndDate: str("2099-12-31")}, Jobs: []hrm.MyJob{}}
 	if !reflect.DeepEqual(p, want) {
 		t.Fatalf("profile %+v, want %+v", p, want)
 	}
@@ -212,9 +212,9 @@ func TestMeNotAnEmployee(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	x := f.ctxFor("x")
-	_, err := f.hrm.MyProfile(x)
+	_, err := f.hrm.MyProfile(x, 0)
 	wantErr(t, err, "not_an_employee")
-	_, err = f.hrm.MyDays(x, "2026-06")
+	_, err = f.hrm.MyDays(x, "2026-06", 0)
 	wantErr(t, err, "not_an_employee")
 	_, err = f.hrm.MyPayslips(x)
 	wantErr(t, err, "not_an_employee")

@@ -30,7 +30,7 @@ The direction: any AI client can read the company's data and draft its work, und
 The foundations (1) are built, with unchanged results: the engine, Vietnam's policy bundle, pay items, and statutory changes approved by a second person. The decisions, the order of work and the open questions are in [payroll-localisation.md](./payroll-localisation.md). In order:
 
 1. **Foundations, same results, in three pull requests released together.** A pure pay engine, a Vietnam pack, pay items instead of a field per fund, contribution and tax schemes as versioned policy data.
-2. **Vietnamese rules payroll gets wrong today.** The pay date, and who contributes on what base, are built. Tax classification lacks only the policy bundle that uses it. Next: several payments of a period, several jobs of one person ([hrm.md](../products/hrm.md#still-open)). A company that starts mid-year states what it paid before. Then a payroll calendar as the source of pay dates.
+2. **Vietnamese rules payroll gets wrong today.** The pay date, and who contributes on what base, are built. Tax classification lacks only the policy bundle that uses it. So are several payments of a period, what a company that starts mid-year paid before, and several jobs of one person ([hrm.md](../products/hrm.md#one-person-several-jobs)). Next: a payroll calendar as the source of pay dates.
 3. **Configuration without a developer.** Simulation and comparison, editing schemes and conditions, importing, comparing and approving policy bundles, company policies within the statutory limits, retroactive differences.
 4. **Ready for partners**, when a second country or a partner comes: another country's payroll computed from a policy bundle alone, without source code. Statutory returns still need code.
 

@@ -53,6 +53,21 @@ type dependentsOutput struct {
 	Body         []Dependent
 }
 
+type personInput struct {
+	platform.IDInput
+	Other int64 `path:"other" doc:"The other profile"`
+}
+
+type personMatchOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         PersonMatch
+}
+
+type sameNationalIDOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         SameNationalID
+}
+
 type workHistoryOutput struct {
 	Body []WorkHistoryItem
 }
@@ -119,6 +134,30 @@ func registerEmployeeHandlers(api huma.API, s *Service) {
 			out := &sensitiveOutput{CacheControl: "no-store"}
 			out.Body.Value = v
 			return out, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "find-same-national-id", Method: http.MethodGet, Path: "/hrm/employees/{id}/same-national-id",
+		Description: "The profiles with the employee's national ID that are not joined to them. Needs hrm.employee.sensitive at the employee's unit."},
+		func(ctx context.Context, in *platform.IDInput) (*sameNationalIDOutput, error) {
+			out, err := s.SameNationalID(ctx, in.ID)
+			return &sameNationalIDOutput{CacheControl: "no-store", Body: out}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "match-person", Method: http.MethodGet, Path: "/hrm/employees/{id}/person/{other}",
+		Description: "Compares the papers of two profiles before they are joined. Needs hrm.employee.edit and hrm.employee.sensitive at both units. Errors: person_joined."},
+		func(ctx context.Context, in *personInput) (*personMatchOutput, error) {
+			out, err := s.MatchPerson(ctx, in.ID, in.Other)
+			return &personMatchOutput{CacheControl: "no-store", Body: out}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "join-person", Method: http.MethodPut, Path: "/hrm/employees/{id}/person/{other}", DefaultStatus: http.StatusNoContent,
+		Summary:     "State that two profiles are jobs of one person",
+		Description: "Closed payrolls stay as they are. Needs the same rights as comparing them. Errors: person_joined, person_differs, person_unproven when no number of theirs is the same, person_employed when both are at one legal entity in the same days."},
+		func(ctx context.Context, in *personInput) (*struct{}, error) {
+			return nil, s.JoinPerson(ctx, in.ID, in.Other)
+		})
+	huma.Register(api, huma.Operation{OperationID: "split-person", Method: http.MethodDelete, Path: "/hrm/employees/{id}/person", DefaultStatus: http.StatusNoContent,
+		Summary:     "Take a job joined by mistake apart from the person's others",
+		Description: "Errors: person_alone, person_paid when a payroll closed since may stand on their being one."},
+		func(ctx context.Context, in *platform.IDInput) (*struct{}, error) {
+			return nil, s.SplitPerson(ctx, in.ID)
 		})
 	huma.Register(api, huma.Operation{OperationID: "list-work-history", Method: http.MethodGet, Path: "/hrm/employees/{id}/work-history"},
 		func(ctx context.Context, in *platform.IDInput) (*workHistoryOutput, error) {

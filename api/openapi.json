@@ -1,6 +1,35 @@
 {
   "components": {
     "schemas": {
+      "AccidentOnly": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/AccidentOnly.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "employees": {
+            "items": {
+              "$ref": "#/components/schemas/OpenPerson"
+            },
+            "type": "array"
+          },
+          "withheld": {
+            "description": "There are some, whom the actor may not know of without hrm.employee.sensitive at each one's unit",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "employees",
+          "withheld"
+        ],
+        "type": "object"
+      },
       "Account": {
         "additionalProperties": false,
         "properties": {
@@ -2405,6 +2434,27 @@
         ],
         "type": "object"
       },
+      "DeductedPayroll": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "legal_entity_name": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "legal_entity_name"
+        ],
+        "type": "object"
+      },
       "DefaultShift": {
         "additionalProperties": false,
         "properties": {
@@ -3728,6 +3778,10 @@
               "null"
             ]
           },
+          "hidden_jobs": {
+            "format": "int64",
+            "type": "integer"
+          },
           "hire_date": {
             "format": "date",
             "type": "string"
@@ -3748,6 +3802,12 @@
               "string",
               "null"
             ]
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/EmployeeJob"
+            },
+            "type": "array"
           },
           "manager_code": {
             "type": [
@@ -3875,6 +3935,8 @@
           "transfer",
           "previous",
           "next",
+          "jobs",
+          "hidden_jobs",
           "allowed_actions",
           "full_name",
           "date_of_birth",
@@ -4085,6 +4147,10 @@
             },
             "type": "array"
           },
+          "insured": {
+            "$ref": "#/components/schemas/JobInsured",
+            "description": "Null for who has one job"
+          },
           "open_from": {
             "description": "YYYY-MM: the first month a new statement may hold from",
             "type": "string"
@@ -4092,7 +4158,55 @@
         },
         "required": [
           "open_from",
-          "facts"
+          "facts",
+          "insured"
+        ],
+        "type": "object"
+      },
+      "EmployeeJob": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "hire_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "legal_entity_name": {
+            "type": "string"
+          },
+          "org_unit_name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "terminated"
+            ],
+            "type": "string"
+          },
+          "termination_date": {
+            "description": "One still to come reads null without hrm.termination.view at the unit",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "legal_entity_name",
+          "hire_date",
+          "termination_date",
+          "status",
+          "id",
+          "code",
+          "org_unit_name"
         ],
         "type": "object"
       },
@@ -6617,6 +6731,45 @@
         ],
         "type": "object"
       },
+      "JobInsured": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "description": "first: the contract that started first; suggested: that leaves it open, and insurance_place has to be stated",
+            "enum": [
+              "first",
+              "stated",
+              "suggested"
+            ],
+            "type": "string"
+          },
+          "here": {
+            "type": "boolean"
+          },
+          "legal_entity_name": {
+            "description": "Null for an employer that is not here, or one the actor may not view",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "since": {
+            "description": "When that contract started",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "here",
+          "by",
+          "legal_entity_name",
+          "since"
+        ],
+        "type": "object"
+      },
       "JobOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -8924,6 +9077,31 @@
         ],
         "type": "object"
       },
+      "MyJob": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "legal_entity_name": {
+            "type": "string"
+          },
+          "org_unit_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "employee_id",
+          "code",
+          "org_unit_name",
+          "legal_entity_name"
+        ],
+        "type": "object"
+      },
       "MyPayslip": {
         "additionalProperties": false,
         "properties": {
@@ -9126,6 +9304,13 @@
             "format": "date",
             "type": "string"
           },
+          "jobs": {
+            "description": "The jobs to choose from; empty for who has one",
+            "items": {
+              "$ref": "#/components/schemas/MyJob"
+            },
+            "type": "array"
+          },
           "manager_name": {
             "type": [
               "string",
@@ -9162,7 +9347,8 @@
           "manager_name",
           "hire_date",
           "termination_date",
-          "contract"
+          "contract",
+          "jobs"
         ],
         "type": "object"
       },
@@ -9532,6 +9718,11 @@
               "string",
               "null"
             ]
+          },
+          "beside_id": {
+            "description": "A profile of the same person, who keeps that job at another legal entity: copied from as with previous_id, one of the two only",
+            "format": "int64",
+            "type": "integer"
           },
           "code": {
             "description": "Empty or absent: issued from the hrm.employee code series",
@@ -13155,6 +13346,12 @@
               "null"
             ]
           },
+          "not_joined": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "number": {
             "type": "string"
           },
@@ -13282,6 +13479,7 @@
           "leaving",
           "employee",
           "opening_missing",
+          "not_joined",
           "settled",
           "allowed_actions"
         ],
@@ -13851,6 +14049,59 @@
           "legal_entity_id",
           "legal_entity_name",
           "locked_until"
+        ],
+        "type": "object"
+      },
+      "PersonMatch": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PersonMatch.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "deducted_on": {
+            "description": "Those payrolls, as far as the actor may view them",
+            "items": {
+              "$ref": "#/components/schemas/DeductedPayroll"
+            },
+            "type": "array"
+          },
+          "deducted_twice": {
+            "description": "Closed payrolls of this month took the personal deduction on both sides. Joining the profiles does not undo it",
+            "type": "boolean"
+          },
+          "differs": {
+            "description": "Papers with different numbers: they have to be put right first",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "employee": {
+            "$ref": "#/components/schemas/EmployeeJob"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "same": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "employee",
+          "full_name",
+          "same",
+          "differs",
+          "deducted_twice",
+          "deducted_on"
         ],
         "type": "object"
       },
@@ -18198,6 +18449,35 @@
         ],
         "type": "object"
       },
+      "SameNationalID": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/SameNationalID.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "employees": {
+            "items": {
+              "$ref": "#/components/schemas/EmployeeRef"
+            },
+            "type": "array"
+          },
+          "hidden": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "employees",
+          "hidden"
+        ],
+        "type": "object"
+      },
       "SavePunchNetworksInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -18257,12 +18537,20 @@
               "string",
               "null"
             ]
+          },
+          "self_jobs": {
+            "description": "The actor's jobs to file for, when they have several; empty otherwise",
+            "items": {
+              "$ref": "#/components/schemas/MyJob"
+            },
+            "type": "array"
           }
         },
         "required": [
           "allowed_actions",
           "self_employee_id",
           "self_employee_name",
+          "self_jobs",
           "has_reports"
         ],
         "type": "object"
@@ -24303,6 +24591,67 @@
         ]
       }
     },
+    "/hrm/accident-only/{legal_entity}/{month}": {
+      "get": {
+        "description": "Whom the legal entity insures against work accidents only in a posted month, another employer paying the rest. D02-LT does not list them. Needs hrm.salary.view at the legal entity.",
+        "operationId": "get-accident-only",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "legal_entity",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "YYYY-MM",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "YYYY-MM",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccidentOnly"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
     "/hrm/attendance": {
       "get": {
         "description": "A unit's month: each current employee's shift, punches and the days they make.",
@@ -25882,6 +26231,200 @@
         ]
       }
     },
+    "/hrm/employees/{id}/person": {
+      "delete": {
+        "description": "Errors: person_alone, person_paid when a payroll closed since may stand on their being one.",
+        "operationId": "split-person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Take a job joined by mistake apart from the person's others",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/employees/{id}/person/{other}": {
+      "get": {
+        "description": "Compares the papers of two profiles before they are joined. Needs hrm.employee.edit and hrm.employee.sensitive at both units. Errors: person_joined.",
+        "operationId": "match-person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The other profile",
+            "in": "path",
+            "name": "other",
+            "required": true,
+            "schema": {
+              "description": "The other profile",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonMatch"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      },
+      "put": {
+        "description": "Closed payrolls stay as they are. Needs the same rights as comparing them. Errors: person_joined, person_differs, person_unproven when no number of theirs is the same, person_employed when both are at one legal entity in the same days.",
+        "operationId": "join-person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The other profile",
+            "in": "path",
+            "name": "other",
+            "required": true,
+            "schema": {
+              "description": "The other profile",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "State that two profiles are jobs of one person",
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/employees/{id}/same-national-id": {
+      "get": {
+        "description": "The profiles with the employee's national ID that are not joined to them. Needs hrm.employee.sensitive at the employee's unit.",
+        "operationId": "find-same-national-id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SameNationalID"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
     "/hrm/employees/{id}/sensitive/{field}": {
       "get": {
         "description": "Each call is audited.",
@@ -26617,6 +27160,19 @@
       "get": {
         "description": "The actor's own employee record, without sensitive fields.",
         "operationId": "get-my-profile",
+        "parameters": [
+          {
+            "description": "Which of the actor's jobs, when they have several; the first by default",
+            "explode": false,
+            "in": "query",
+            "name": "employee_id",
+            "schema": {
+              "description": "Which of the actor's jobs, when they have several; the first by default",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -26787,6 +27343,19 @@
       "post": {
         "description": "Records the actor's own clock-in or clock-out now.",
         "operationId": "check-in",
+        "parameters": [
+          {
+            "description": "Which of the actor's jobs, when they have several; the first by default",
+            "explode": false,
+            "in": "query",
+            "name": "employee_id",
+            "schema": {
+              "description": "Which of the actor's jobs, when they have several; the first by default",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "201": {
             "content": {

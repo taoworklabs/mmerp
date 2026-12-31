@@ -19,6 +19,11 @@ export function useLeaveSelf() {
   return useQuery({ ...leaveActions(), select: (d) => (d.self_employee_id ? { id: d.self_employee_id, name: d.self_employee_name ?? '' } : null) })
 }
 
+// useSelfJobs: the user's jobs to choose from, when they have several; empty otherwise.
+export function useSelfJobs() {
+  return useQuery({ ...leaveActions(), select: (d) => d.self_jobs })
+}
+
 export function useLeaveTypes() {
   return useQuery({ queryKey: hrmKeys.leaveTypes(), queryFn: async () => (await unwrap(api.GET('/hrm/leave-types'))) ?? [] })
 }

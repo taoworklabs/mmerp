@@ -110,6 +110,10 @@ func (s *Service) contractTransition(ctx context.Context, d record.Doc, from rec
 	if err := checkEmployeePeriods(ctx, d.LegalEntityID, r.EmployeeID, *platform.DatePtr(r.StartDate), end); err != nil {
 		return err
 	}
+	// Another legal entity may be closing a payroll that goes by which of their contracts came first.
+	if err := store.LockPersonProfiles.Run(ctx, []int64{r.EmployeeID}); err != nil {
+		return err
+	}
 	if _, err := store.LockEmployee.Run(ctx, r.EmployeeID); err != nil {
 		return err
 	}

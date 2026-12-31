@@ -281,7 +281,7 @@ func (s *Service) Leave(ctx context.Context, id int64) (Leave, error) {
 func (s *Service) CreateLeave(ctx context.Context, in NewLeave) (int64, error) {
 	var id int64
 	err := platform.InTx(ctx, func(ctx context.Context) error {
-		employee, unit, user, err := subject(ctx, in.EmployeeID)
+		employee, unit, user, err := s.subject(ctx, in.EmployeeID)
 		if err != nil {
 			return err
 		}

@@ -103,8 +103,9 @@ func seedLeavePerf(tb testing.TB) leavePerfSeed {
 		sql  string
 		args []any
 	}{
-		{`INSERT INTO hrm.employees (code, full_name, org_unit_id, hire_date)
-		  SELECT 'EMP' || gs, 'Nhân viên ' || gs, $1::bigint + gs % 50, date '2020-01-01' FROM generate_series(1, 5000) gs`, []any{dept}},
+		{`INSERT INTO hrm.persons (id) OVERRIDING SYSTEM VALUE SELECT generate_series(1, 5000)`, nil},
+		{`INSERT INTO hrm.employees (person_id, code, full_name, org_unit_id, hire_date)
+		  SELECT gs, 'EMP' || gs, 'Nhân viên ' || gs, $1::bigint + gs % 50, date '2020-01-01' FROM generate_series(1, 5000) gs`, []any{dept}},
 		{`UPDATE hrm.employees e SET manager_id = m.id FROM hrm.employees m
 		  WHERE e.code <> 'EMP1' AND m.code = 'EMP' || greatest(substr(e.code, 4)::int / 10, 1)`, nil},
 		{`UPDATE hrm.employees SET user_id = $1 WHERE code = 'EMP7'`, []any{s.manager}},

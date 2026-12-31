@@ -53,7 +53,7 @@ func subjectOf(user pgtype.Int8) []int64 {
 // selfServiceActions lists what the actor may do before picking a self-service document
 // of type code: create for others where its create permission holds, for oneself always.
 func (s *Service) selfServiceActions(ctx context.Context, code string) (SelfServiceActions, error) {
-	out, err := selfEmployee(ctx)
+	out, err := s.selfEmployee(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -70,25 +70,22 @@ func (s *Service) selfServiceActions(ctx context.Context, code string) (SelfServ
 }
 
 // selfEmployee names the actor's own employee record, if any, with no actions yet.
-func selfEmployee(ctx context.Context) (SelfServiceActions, error) {
-	out := SelfServiceActions{AllowedActions: []string{}}
-	actor, _ := platform.ActorFrom(ctx)
-	self, err := store.EmployeeByUser.Run(ctx, pgtype.Int8{Int64: actor, Valid: true})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return out, nil
-	}
-	if err != nil {
+func (s *Service) selfEmployee(ctx context.Context) (SelfServiceActions, error) {
+	out := SelfServiceActions{AllowedActions: []string{}, SelfJobs: []MyJob{}}
+	all, jobs, err := s.myJobs(ctx)
+	if err != nil || len(all) == 0 {
 		return out, err
 	}
-	out.SelfEmployeeID, out.SelfEmployeeName = &self.ID, &self.FullName
-	out.HasReports, err = store.HasReports.Run(ctx, pgtype.Int8{Int64: self.ID, Valid: true})
+	out.SelfEmployeeID, out.SelfEmployeeName, out.SelfJobs = &all[0].ID, &all[0].FullName, jobs
+	actor, _ := platform.ActorFrom(ctx)
+	out.HasReports, err = store.HasReports.Run(ctx, actor)
 	return out, err
 }
 
 // filer resolves who a new self-service document is for: the actor's own employee
 // record when id is nil, otherwise an employee the actor may file for with editPerm.
 func (s *Service) filer(ctx context.Context, id *int64, editPerm string) (employee, unit int64, err error) {
-	employee, unit, user, err := subject(ctx, id)
+	employee, unit, user, err := s.subject(ctx, id)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -103,13 +100,10 @@ func (s *Service) filer(ctx context.Context, id *int64, editPerm string) (employ
 // subject resolves the employee a new self-service document is about, with their
 // account: the actor's own record when id is nil. Whether the actor may file for
 // them is not checked here.
-func subject(ctx context.Context, id *int64) (employee, unit int64, user pgtype.Int8, err error) {
+func (s *Service) subject(ctx context.Context, id *int64) (employee, unit int64, user pgtype.Int8, err error) {
 	if id == nil {
 		actor, _ := platform.ActorFrom(ctx)
-		self, err := store.EmployeeByUser.Run(ctx, pgtype.Int8{Int64: actor, Valid: true})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, 0, user, ErrNotAnEmployee
-		}
+		self, err := s.me(ctx, 0)
 		return self.ID, self.OrgUnitID, pgtype.Int8{Int64: actor, Valid: true}, err
 	}
 	e, err := store.GetEmployee.Run(ctx, *id)
@@ -126,6 +120,7 @@ type SelfServiceActions struct {
 	// The actor's own employee record, if linked.
 	SelfEmployeeID   *int64  `json:"self_employee_id"`
 	SelfEmployeeName *string `json:"self_employee_name"`
+	SelfJobs         []MyJob `json:"self_jobs" nullable:"false" doc:"The actor's jobs to file for, when they have several; empty otherwise"`
 	// Some employee has the actor's employee record as direct manager.
 	HasReports bool `json:"has_reports"`
 }

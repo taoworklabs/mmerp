@@ -11,6 +11,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const accountOfAnother = `-- name: AccountOfAnother :one
+SELECT EXISTS (SELECT 1 FROM hrm.employees WHERE user_id = $1::bigint AND person_id <> $2::bigint)
+`
+
+type AccountOfAnotherParams struct {
+	UserID   int64
+	PersonID int64
+}
+
+func (q *Queries) AccountOfAnother(ctx context.Context, arg AccountOfAnotherParams) (bool, error) {
+	row := q.db.QueryRow(ctx, accountOfAnother, arg.UserID, arg.PersonID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const anyEmployee = `-- name: AnyEmployee :one
 SELECT EXISTS (SELECT 1 FROM hrm.employees)
 `
@@ -22,14 +38,60 @@ func (q *Queries) AnyEmployee(ctx context.Context) (bool, error) {
 	return exists, err
 }
 
+const closedLinesPaid = `-- name: ClosedLinesPaid :many
+SELECT p.id, d.number, d.legal_entity_id::bigint AS legal_entity_id, l.employee_id, l.data FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id JOIN hrm.payroll_lines l ON l.payroll_id = p.id
+WHERE d.status = 'posted' AND p.pay_date BETWEEN $1 AND $2 AND l.employee_id = ANY($3::bigint[]) ORDER BY p.id, l.employee_id
+`
+
+type ClosedLinesPaidParams struct {
+	FromDate pgtype.Date
+	ToDate   pgtype.Date
+	Ids      []int64
+}
+
+type ClosedLinesPaidRow struct {
+	ID            int64
+	Number        string
+	LegalEntityID int64
+	EmployeeID    int64
+	Data          []byte
+}
+
+// The lines of the profiles on closed payrolls paid in a stretch of days.
+func (q *Queries) ClosedLinesPaid(ctx context.Context, arg ClosedLinesPaidParams) ([]ClosedLinesPaidRow, error) {
+	rows, err := q.db.Query(ctx, closedLinesPaid, arg.FromDate, arg.ToDate, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ClosedLinesPaidRow
+	for rows.Next() {
+		var i ClosedLinesPaidRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.LegalEntityID,
+			&i.EmployeeID,
+			&i.Data,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createEmployee = `-- name: CreateEmployee :one
 INSERT INTO hrm.employees (code, full_name, date_of_birth, gender, phone, email, address, org_unit_id,
                            manager_id, user_id, hire_date, termination_date,
                            national_id, social_insurance_no, tax_code, bank_account, shift_type_id, attendance_code,
                            job_title_id, national_id_issued_on, national_id_issued_by, national_id_expires_on,
-                           bank_name, emergency_name, emergency_relation, emergency_phone, previous_id)
+                           bank_name, emergency_name, emergency_relation, emergency_phone, previous_id, person_id, joined_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-        $20, $21, $22, $23, $24, $25, $26, $27)
+        $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
 RETURNING id
 `
 
@@ -61,6 +123,8 @@ type CreateEmployeeParams struct {
 	EmergencyRelation   pgtype.Text
 	EmergencyPhone      pgtype.Text
 	PreviousID          pgtype.Int8
+	PersonID            int64
+	JoinedAt            pgtype.Timestamptz
 }
 
 func (q *Queries) CreateEmployee(ctx context.Context, arg CreateEmployeeParams) (int64, error) {
@@ -92,33 +156,21 @@ func (q *Queries) CreateEmployee(ctx context.Context, arg CreateEmployeeParams) 
 		arg.EmergencyRelation,
 		arg.EmergencyPhone,
 		arg.PreviousID,
+		arg.PersonID,
+		arg.JoinedAt,
 	)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
 }
 
-const employeeByUser = `-- name: EmployeeByUser :one
-SELECT id, full_name, org_unit_id, termination_date FROM hrm.employees WHERE user_id = $1
+const deletePerson = `-- name: DeletePerson :exec
+DELETE FROM hrm.persons WHERE id = $1
 `
 
-type EmployeeByUserRow struct {
-	ID              int64
-	FullName        string
-	OrgUnitID       int64
-	TerminationDate pgtype.Date
-}
-
-func (q *Queries) EmployeeByUser(ctx context.Context, userID pgtype.Int8) (EmployeeByUserRow, error) {
-	row := q.db.QueryRow(ctx, employeeByUser, userID)
-	var i EmployeeByUserRow
-	err := row.Scan(
-		&i.ID,
-		&i.FullName,
-		&i.OrgUnitID,
-		&i.TerminationDate,
-	)
-	return i, err
+func (q *Queries) DeletePerson(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, deletePerson, id)
+	return err
 }
 
 const employeeCodeTaken = `-- name: EmployeeCodeTaken :one
@@ -334,6 +386,48 @@ func (q *Queries) EmployeesByCodes(ctx context.Context, codes []string) ([]Emplo
 	return items, nil
 }
 
+const employeesByUser = `-- name: EmployeesByUser :many
+SELECT e.id, e.code, e.full_name, e.org_unit_id, u.name AS org_unit_name, e.termination_date
+FROM hrm.employees e JOIN iam.org_units u ON u.id = e.org_unit_id WHERE e.user_id = $1 ORDER BY e.hire_date, e.id
+`
+
+type EmployeesByUserRow struct {
+	ID              int64
+	Code            string
+	FullName        string
+	OrgUnitID       int64
+	OrgUnitName     string
+	TerminationDate pgtype.Date
+}
+
+// The profiles of an account: one, or each job of the person.
+func (q *Queries) EmployeesByUser(ctx context.Context, userID pgtype.Int8) ([]EmployeesByUserRow, error) {
+	rows, err := q.db.Query(ctx, employeesByUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EmployeesByUserRow
+	for rows.Next() {
+		var i EmployeesByUserRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.FullName,
+			&i.OrgUnitID,
+			&i.OrgUnitName,
+			&i.TerminationDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const followingEmployee = `-- name: FollowingEmployee :one
 SELECT id, hire_date, org_unit_id FROM hrm.employees WHERE previous_id = $1
 `
@@ -353,7 +447,7 @@ func (q *Queries) FollowingEmployee(ctx context.Context, previousID pgtype.Int8)
 }
 
 const getEmployee = `-- name: GetEmployee :one
-SELECT e.id, e.code, e.full_name, e.date_of_birth, e.gender, e.phone, e.email, e.address, e.org_unit_id, e.manager_id, e.user_id, e.hire_date, e.termination_date, e.national_id, e.social_insurance_no, e.tax_code, e.bank_account, e.shift_type_id, e.attendance_code, e.version, e.job_title_id, e.national_id_issued_on, e.national_id_issued_by, e.national_id_expires_on, e.bank_name, e.emergency_name, e.emergency_relation, e.emergency_phone, e.previous_id, e.former_user_id, u.name AS org_unit_name, m.code AS manager_code, m.full_name AS manager_name, a.login AS user_login,
+SELECT e.id, e.code, e.full_name, e.date_of_birth, e.gender, e.phone, e.email, e.address, e.org_unit_id, e.manager_id, e.user_id, e.hire_date, e.termination_date, e.national_id, e.social_insurance_no, e.tax_code, e.bank_account, e.shift_type_id, e.attendance_code, e.version, e.job_title_id, e.national_id_issued_on, e.national_id_issued_by, e.national_id_expires_on, e.bank_name, e.emergency_name, e.emergency_relation, e.emergency_phone, e.previous_id, e.former_user_id, e.person_id, e.joined_at, u.name AS org_unit_name, m.code AS manager_code, m.full_name AS manager_name, a.login AS user_login,
        j.name AS job_title_name
 FROM hrm.employees e
 JOIN iam.org_units u ON u.id = e.org_unit_id
@@ -394,6 +488,8 @@ type GetEmployeeRow struct {
 	EmergencyPhone      pgtype.Text
 	PreviousID          pgtype.Int8
 	FormerUserID        pgtype.Int8
+	PersonID            int64
+	JoinedAt            pgtype.Timestamptz
 	OrgUnitName         string
 	ManagerCode         pgtype.Text
 	ManagerName         pgtype.Text
@@ -435,6 +531,8 @@ func (q *Queries) GetEmployee(ctx context.Context, id int64) (GetEmployeeRow, er
 		&i.EmergencyPhone,
 		&i.PreviousID,
 		&i.FormerUserID,
+		&i.PersonID,
+		&i.JoinedAt,
 		&i.OrgUnitName,
 		&i.ManagerCode,
 		&i.ManagerName,
@@ -445,11 +543,11 @@ func (q *Queries) GetEmployee(ctx context.Context, id int64) (GetEmployeeRow, er
 }
 
 const hasReports = `-- name: HasReports :one
-SELECT EXISTS (SELECT 1 FROM hrm.employees WHERE manager_id = $1)
+SELECT EXISTS (SELECT 1 FROM hrm.employees e JOIN hrm.employees m ON m.id = e.manager_id WHERE m.user_id = $1::bigint)
 `
 
-func (q *Queries) HasReports(ctx context.Context, managerID pgtype.Int8) (bool, error) {
-	row := q.db.QueryRow(ctx, hasReports, managerID)
+func (q *Queries) HasReports(ctx context.Context, userID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, hasReports, userID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -477,8 +575,17 @@ func (q *Queries) IsManager(ctx context.Context, arg IsManagerParams) (bool, err
 	return exists, err
 }
 
+const lockAccount = `-- name: LockAccount :exec
+SELECT pg_advisory_xact_lock(hashtextextended('hrm.account', $1::bigint))
+`
+
+func (q *Queries) LockAccount(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, lockAccount, userID)
+	return err
+}
+
 const lockEmployee = `-- name: LockEmployee :one
-SELECT id, code, full_name, date_of_birth, gender, phone, email, address, org_unit_id, manager_id, user_id, hire_date, termination_date, national_id, social_insurance_no, tax_code, bank_account, shift_type_id, attendance_code, version, job_title_id, national_id_issued_on, national_id_issued_by, national_id_expires_on, bank_name, emergency_name, emergency_relation, emergency_phone, previous_id, former_user_id FROM hrm.employees WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, code, full_name, date_of_birth, gender, phone, email, address, org_unit_id, manager_id, user_id, hire_date, termination_date, national_id, social_insurance_no, tax_code, bank_account, shift_type_id, attendance_code, version, job_title_id, national_id_issued_on, national_id_issued_by, national_id_expires_on, bank_name, emergency_name, emergency_relation, emergency_phone, previous_id, former_user_id, person_id, joined_at FROM hrm.employees WHERE id = $1 FOR NO KEY UPDATE
 `
 
 // NO KEY: serialises edits of the employee without blocking writes of rows that reference it.
@@ -516,23 +623,28 @@ func (q *Queries) LockEmployee(ctx context.Context, id int64) (HrmEmployee, erro
 		&i.EmergencyPhone,
 		&i.PreviousID,
 		&i.FormerUserID,
+		&i.PersonID,
+		&i.JoinedAt,
 	)
 	return i, err
 }
 
-const lockPersonProfiles = `-- name: LockPersonProfiles :exec
-WITH RECURSIVE earlier (id, previous_id) AS (
-    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = ANY($1::bigint[])
-    UNION
-    SELECT p.id, p.previous_id FROM earlier x JOIN hrm.employees p ON p.id = x.previous_id
-), person (id) AS (
-    SELECT x.id FROM earlier x
-    UNION
-    SELECT n.id FROM person x JOIN hrm.employees n ON n.previous_id = x.id
-)
+const lockPeople = `-- name: LockPeople :exec
 SELECT e.id FROM hrm.employees e
-WHERE e.id IN (SELECT person.id FROM person)
-  AND (e.previous_id IS NOT NULL OR EXISTS (SELECT 1 FROM hrm.employees n WHERE n.previous_id = e.id))
+WHERE e.person_id IN (SELECT x.person_id FROM hrm.employees x WHERE x.id = ANY($1::bigint[]))
+ORDER BY e.id DESC FOR NO KEY UPDATE OF e
+`
+
+// Every profile of the people @ids are, the newest first as edits do.
+func (q *Queries) LockPeople(ctx context.Context, ids []int64) error {
+	_, err := q.db.Exec(ctx, lockPeople, ids)
+	return err
+}
+
+const lockPersonProfiles = `-- name: LockPersonProfiles :exec
+SELECT e.id FROM hrm.employees e
+WHERE e.person_id IN (SELECT x.person_id FROM hrm.employees x WHERE x.id = ANY($1::bigint[]))
+  AND EXISTS (SELECT 1 FROM hrm.employees n WHERE n.person_id = e.person_id AND n.id <> e.id)
 ORDER BY e.id DESC FOR NO KEY UPDATE OF e
 `
 
@@ -562,6 +674,193 @@ func (q *Queries) ManagerUser(ctx context.Context, arg ManagerUserParams) (pgtyp
 	var user_id pgtype.Int8
 	err := row.Scan(&user_id)
 	return user_id, err
+}
+
+const nationalIDs = `-- name: NationalIDs :many
+SELECT e.id, e.code, e.person_id, e.national_id FROM hrm.employees e
+WHERE e.national_id IS NOT NULL AND ($1::date IS NULL OR EXISTS (
+    SELECT 1 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id
+    WHERE c.employee_id = e.id AND c.parent_id IS NULL AND d.status = 'posted'
+      AND c.start_date <= $2::date AND (c.end_date IS NULL OR c.end_date >= $1)
+      AND e.hire_date <= $2 AND (e.termination_date IS NULL OR e.termination_date >= $1)))
+ORDER BY e.id
+`
+
+type NationalIDsParams struct {
+	PeriodStart pgtype.Date
+	PeriodEnd   pgtype.Date
+}
+
+type NationalIDsRow struct {
+	ID         int64
+	Code       string
+	PersonID   int64
+	NationalID []byte
+}
+
+// Everyone with a national ID, or only those under a posted contract at some time of a period.
+func (q *Queries) NationalIDs(ctx context.Context, arg NationalIDsParams) ([]NationalIDsRow, error) {
+	rows, err := q.db.Query(ctx, nationalIDs, arg.PeriodStart, arg.PeriodEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NationalIDsRow
+	for rows.Next() {
+		var i NationalIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.PersonID,
+			&i.NationalID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const newPerson = `-- name: NewPerson :one
+INSERT INTO hrm.persons DEFAULT VALUES RETURNING id
+`
+
+func (q *Queries) NewPerson(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, newPerson)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const paidSince = `-- name: PaidSince :many
+SELECT DISTINCT d.legal_entity_id::bigint AS legal_entity_id FROM hrm.payrolls p JOIN record.documents d ON d.id = p.id
+WHERE d.status = 'posted' AND p.computed_at >= $1 AND EXISTS (SELECT 1 FROM hrm.payroll_lines l WHERE l.payroll_id = p.id AND l.employee_id = ANY($2::bigint[]))
+ORDER BY 1
+`
+
+type PaidSinceParams struct {
+	Since pgtype.Timestamptz
+	Ids   []int64
+}
+
+// The legal entities with a closed payroll that has a line of the profiles computed since an instant.
+func (q *Queries) PaidSince(ctx context.Context, arg PaidSinceParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, paidSince, arg.Since, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var legal_entity_id int64
+		if err := rows.Scan(&legal_entity_id); err != nil {
+			return nil, err
+		}
+		items = append(items, legal_entity_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const personProfiles = `-- name: PersonProfiles :many
+SELECT e.id, e.code, e.full_name, e.org_unit_id, u.name AS org_unit_name, e.hire_date, e.termination_date, e.previous_id, e.person_id, e.joined_at, e.user_id,
+       e.national_id, e.social_insurance_no, e.tax_code
+FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id JOIN iam.org_units u ON u.id = e.org_unit_id
+WHERE me.id = $1 ORDER BY e.hire_date, e.id
+`
+
+type PersonProfilesRow struct {
+	ID                int64
+	Code              string
+	FullName          string
+	OrgUnitID         int64
+	OrgUnitName       string
+	HireDate          pgtype.Date
+	TerminationDate   pgtype.Date
+	PreviousID        pgtype.Int8
+	PersonID          int64
+	JoinedAt          pgtype.Timestamptz
+	UserID            pgtype.Int8
+	NationalID        []byte
+	SocialInsuranceNo []byte
+	TaxCode           []byte
+}
+
+// Every profile of the person an employee is, in the order they were hired.
+func (q *Queries) PersonProfiles(ctx context.Context, id int64) ([]PersonProfilesRow, error) {
+	rows, err := q.db.Query(ctx, personProfiles, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PersonProfilesRow
+	for rows.Next() {
+		var i PersonProfilesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.FullName,
+			&i.OrgUnitID,
+			&i.OrgUnitName,
+			&i.HireDate,
+			&i.TerminationDate,
+			&i.PreviousID,
+			&i.PersonID,
+			&i.JoinedAt,
+			&i.UserID,
+			&i.NationalID,
+			&i.SocialInsuranceNo,
+			&i.TaxCode,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const profilesOfPerson = `-- name: ProfilesOfPerson :many
+SELECT id, org_unit_id, hire_date, termination_date FROM hrm.employees WHERE person_id = $1 ORDER BY id
+`
+
+type ProfilesOfPersonRow struct {
+	ID              int64
+	OrgUnitID       int64
+	HireDate        pgtype.Date
+	TerminationDate pgtype.Date
+}
+
+func (q *Queries) ProfilesOfPerson(ctx context.Context, personID int64) ([]ProfilesOfPersonRow, error) {
+	rows, err := q.db.Query(ctx, profilesOfPerson, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProfilesOfPersonRow
+	for rows.Next() {
+		var i ProfilesOfPersonRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgUnitID,
+			&i.HireDate,
+			&i.TerminationDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const profilesToTakeOver = `-- name: ProfilesToTakeOver :many
@@ -610,6 +909,21 @@ func (q *Queries) SetEmployeeIdentity(ctx context.Context, arg SetEmployeeIdenti
 		arg.AttendanceCode,
 		arg.FormerUserID,
 	)
+	return err
+}
+
+const setPerson = `-- name: SetPerson :exec
+UPDATE hrm.employees SET person_id = $1, joined_at = $2, version = version + 1 WHERE id = $3
+`
+
+type SetPersonParams struct {
+	PersonID int64
+	JoinedAt pgtype.Timestamptz
+	ID       int64
+}
+
+func (q *Queries) SetPerson(ctx context.Context, arg SetPersonParams) error {
+	_, err := q.db.Exec(ctx, setPerson, arg.PersonID, arg.JoinedAt, arg.ID)
 	return err
 }
 

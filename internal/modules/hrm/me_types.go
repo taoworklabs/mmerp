@@ -18,6 +18,15 @@ type MyProfile struct {
 	TerminationDate *string `json:"termination_date" format:"date"`
 	// The posted contract in force today, without its terms.
 	Contract *MyContract `json:"contract"`
+	Jobs     []MyJob     `json:"jobs" nullable:"false" doc:"The jobs to choose from; empty for who has one"`
+}
+
+// MyJob is one of the jobs the actor has with several legal entities.
+type MyJob struct {
+	EmployeeID      int64  `json:"employee_id"`
+	Code            string `json:"code"`
+	OrgUnitName     string `json:"org_unit_name"`
+	LegalEntityName string `json:"legal_entity_name"`
 }
 
 type MyContract struct {

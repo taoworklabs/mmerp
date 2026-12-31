@@ -235,10 +235,10 @@ WITH RECURSIVE own (id, previous_id, depth) AS (
     SELECT p.id, p.previous_id, own.depth + 1 FROM own JOIN hrm.employees p ON p.id = own.previous_id
     WHERE p.former_user_id = $1::bigint
 )
-SELECT own.id FROM own ORDER BY own.depth
+SELECT own.id FROM own ORDER BY own.depth, own.id DESC
 `
 
-// The user's profile and the ones before it that their account has held, newest first. The
+// The user's profile, or one for each job, and the ones before that their account has held, newest first. The
 // account is checked at each, so linking one to a profile does not open another person's past.
 func (q *Queries) OwnProfiles(ctx context.Context, userID int64) ([]int64, error) {
 	rows, err := q.db.Query(ctx, ownProfiles, userID)

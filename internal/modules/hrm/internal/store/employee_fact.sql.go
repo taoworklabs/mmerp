@@ -78,14 +78,8 @@ func (q *Queries) LastClosedDay(ctx context.Context, arg LastClosedDayParams) (p
 }
 
 const personFacts = `-- name: PersonFacts :many
-WITH RECURSIVE up (id, previous_id) AS (
-    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = $2
-    UNION ALL
-    SELECT e.id, e.previous_id FROM up u JOIN hrm.employees e ON e.id = u.previous_id
-), own (id) AS (
-    SELECT up.id FROM up
-    UNION
-    SELECT n.id FROM own o JOIN hrm.employees n ON n.previous_id = o.id
+WITH own AS (
+    SELECT n.id FROM hrm.employees e JOIN hrm.employees n ON n.person_id = e.person_id WHERE e.id = $2
 )
 SELECT f.id, f.employee_id, f.key, f.data, f.from_date, f.created_at, u.name AS created_by
 FROM hrm.employee_facts f JOIN iam.users u ON u.id = f.created_by
@@ -138,14 +132,8 @@ func (q *Queries) PersonFacts(ctx context.Context, arg PersonFactsParams) ([]Per
 }
 
 const personLegalEntities = `-- name: PersonLegalEntities :many
-WITH RECURSIVE up (id, previous_id) AS (
-    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = $1
-    UNION ALL
-    SELECT e.id, e.previous_id FROM up u JOIN hrm.employees e ON e.id = u.previous_id
-), own (id) AS (
-    SELECT up.id FROM up
-    UNION
-    SELECT n.id FROM own o JOIN hrm.employees n ON n.previous_id = o.id
+WITH own AS (
+    SELECT n.id FROM hrm.employees e JOIN hrm.employees n ON n.person_id = e.person_id WHERE e.id = $1
 )
 SELECT DISTINCT own.id AS profile, o.id, o.name FROM own JOIN hrm.contracts c ON c.employee_id = own.id JOIN record.documents d ON d.id = c.id
   JOIN iam.org_units o ON o.id = d.legal_entity_id

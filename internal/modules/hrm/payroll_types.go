@@ -162,6 +162,9 @@ type Payroll struct {
 	// The legal entity's first payroll here, sent only once someone stated what it paid before it used
 	// mmerp in the year, or that it paid nothing.
 	OpeningMissing bool `json:"opening_missing"`
+	// The codes of who is also employed on a profile with the same national ID not joined to theirs:
+	// it is not sent before they are. Empty without hrm.salary.view.
+	NotJoined []string `json:"not_joined" nullable:"false"`
 	// Who is not on a monthly payroll as they were paid when they left, the same way.
 	Settled []SettledEmployee `json:"settled" nullable:"false"`
 	// edit, delete, submit, withdraw, cancel, compute, adjust, export.

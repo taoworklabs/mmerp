@@ -373,7 +373,7 @@ func TestSeparatePayrollOfFew(t *testing.T) {
 	// Hired again, one person is not two.
 	again := f.hired("V2", "2026-08-03", f.a, nil)
 	f.exec(`UPDATE hrm.employees SET termination_date = '2026-08-02' WHERE id = $1`, staff[1])
-	f.exec(`UPDATE hrm.employees SET previous_id = $2 WHERE id = $1`, again, staff[1])
+	f.exec(`UPDATE hrm.employees SET previous_id = $2, person_id = (SELECT person_id FROM hrm.employees WHERE id = $2) WHERE id = $1`, again, staff[1])
 	f.contract(again, sample{salary: 20_000_000}, "2026-08-03", "2027-12-31")
 	few(3, f.emp, staff[1], again)
 

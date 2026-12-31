@@ -3,6 +3,7 @@ import { CreatePage } from '@/shared/document'
 import { LeaveForm } from '../components/LeaveForm'
 import { useLeaveActions, useLeaveSelf } from '../hooks/useLeave'
 import { leaveDocType } from '../keys'
+import { useJobsToFileFor } from '../hooks/useJobsToFileFor'
 import { useRequestPaths } from '../requestPaths'
 
 export function NewLeavePage() {
@@ -10,6 +11,7 @@ export function NewLeavePage() {
   const actions = useLeaveActions()
   // The same query as the actions, so it loads and fails with them.
   const self = useLeaveSelf()
+  const jobs = useJobsToFileFor()
   const paths = useRequestPaths('leave')
   return (
     <CreatePage
@@ -24,7 +26,7 @@ export function NewLeavePage() {
     >
       {(onCreated, allowed) => (
         // The employee picker shows only when the API allows filing for others; it still checks each choice.
-        <LeaveForm self={self.data ?? null} chooseEmployee={allowed.includes('create_for_others')} onCreated={onCreated} />
+        <LeaveForm self={self.data ?? null} {...jobs(allowed.includes('create_for_others'))} onCreated={onCreated} />
       )}
     </CreatePage>
   )

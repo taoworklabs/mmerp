@@ -206,6 +206,11 @@ function PayrollState({ payroll: p, computing, failed, onQueued }: { payroll: Pa
           {t('hrm.payroll.opening_missing_hint')} <Anchor render={<Link to={`/hrm/payroll-openings?legal_entity_id=${p.legal_entity_id}`} />}>{t('hrm.openings.title')}</Anchor>
         </Notice>
       )}
+      {p.not_joined.length > 0 && (
+        <Notice tone="warning" title={t('hrm.payroll.not_joined')}>
+          {t('hrm.payroll.not_joined_hint', { codes: p.not_joined.join(', ') })}
+        </Notice>
+      )}
       {p.settled.length > 0 && (
         <Notice tone="info" title={t('hrm.payroll.settled')}>
           {t('hrm.payroll.settled_hint')}

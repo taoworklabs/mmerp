@@ -14,7 +14,7 @@ const t = ((k: string, o?: { date?: string }) => (o?.date ? `${k} ${o.date}` : k
 // at renders where a page would be, the user being employee 7 as the personal space knows them.
 function at(url: string, node: ReactNode) {
   const client = new QueryClient()
-  client.setQueryData(hrmKeys.leaves.actions(), { allowed_actions: [], has_reports: true, self_employee_id: 7, self_employee_name: 'Tôi' })
+  client.setQueryData(hrmKeys.leaves.actions(), { allowed_actions: [], has_reports: true, self_employee_id: 7, self_employee_name: 'Tôi', self_jobs: [] })
   const fetched = vi.spyOn(globalThis, 'fetch')
   const html = renderToStaticMarkup(
     <QueryClientProvider client={client}>

@@ -18,13 +18,15 @@ import { figure, valueColumn } from '@/shared/value'
 import { useLeaveActions, useLeaveSelf } from '../hooks/useLeave'
 import { useOvertimeActions } from '../hooks/useOvertime'
 import { hrmKeys, leaveDocType, overtimeDocType } from '../keys'
+import { useJob } from './useJob'
 
 // RequestsPage: the user's leave balance for this year, and their own leave and overtime requests.
 export function RequestsPage() {
   const { t } = useTranslation()
   const me = useMe()
   const self = useLeaveSelf().data
-  const employee = self?.id ?? 0
+  const { job, chooser } = useJob()
+  const employee = job ?? self?.id ?? 0
   const year = currentYear(me.timezone)
   const canLeave = useLeaveActions().data?.includes('create') ?? false
   const canOvertime = useOvertimeActions().data?.includes('create') ?? false
@@ -62,13 +64,14 @@ export function RequestsPage() {
     overtimeStatus,
   ]
   const add = (to: string, label: string) => (
-    <Button render={<Link to={to} />} leftSection={<IconPlus {...icon.button} />}>
+    <Button render={<Link to={job ? `${to}?job=${job}` : to} />} leftSection={<IconPlus {...icon.button} />}>
       {label}
     </Button>
   )
 
   return (
     <Page title={t('hrm.me.requests.title')} description={t('hrm.me.requests.description')} actions={<Group gap="xs">{canLeave && add('/me/requests/leave/new', t('hrm.leaves.create'))}{canOvertime && add('/me/requests/overtime/new', t('hrm.overtimes.create'))}</Group>}>
+      {chooser}
       <Section title={t('hrm.me.requests.balance', { year })}>
         <QueryView query={balances} select={(b) => b.find((x) => x.year === year)} empty={<EmptyState title={t('hrm.balance.empty')} />} notFound={<EmptyState title={t('hrm.balance.empty')} />}>
           {(b) => <FieldList rows={[[t('hrm.balance.days'), figure.render(b ? { value: b.days } : null, 'detail')]]} />}

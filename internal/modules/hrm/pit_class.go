@@ -138,15 +138,14 @@ func (s *Service) readPITClasses(ctx context.Context, entity int64, months []rep
 		if err != nil {
 			return nil, nil, err
 		}
-		said, err := saidOn(ctx, days, period.PayDate, func(key string) bool { return key == vn.Residence || key == vn.Nationality })
+		ofPerson := func(key string) bool { return key == vn.Residence || key == vn.Nationality }
+		said, err := saidOn(ctx, days, period.PayDate, ofPerson, ofPerson)
 		if err != nil {
 			return nil, nil, err
 		}
+		read = append(read, writtenOn(said)...)
 		for _, id := range untold {
 			d := days[id]
-			if said[d.Profile] != nil {
-				read = append(read, d.Profile)
-			}
 			out[lineKey{m.ID, id}] = lineClass{Class: vn.Progressive, Signs: pitSigns(d, said[d.Profile])}
 		}
 	}

@@ -51,6 +51,9 @@ func (s *Service) follow(ctx context.Context, row *store.HrmEmployee, in Employe
 		return err
 	}
 	// Locked, so its termination date cannot change under this check.
+	if err := store.LockPeople.Run(ctx, []int64{id}); err != nil {
+		return err
+	}
 	prev, err := store.LockEmployee.Run(ctx, id)
 	if err != nil {
 		return err
@@ -64,7 +67,21 @@ func (s *Service) follow(ctx context.Context, row *store.HrmEmployee, in Employe
 	if err := hiredAfter(row.HireDate, prev); err != nil {
 		return err
 	}
-	row.PreviousID = pgtype.Int8{Int64: id, Valid: true}
+	if _, err := store.FollowingEmployee.Run(ctx, pgtype.Int8{Int64: id, Valid: true}); err == nil {
+		return ErrRehired
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	row.PreviousID, row.PersonID, row.JoinedAt = pgtype.Int8{Int64: id, Valid: true}, prev.PersonID, prev.JoinedAt
+	if err := s.onlyJobThere(ctx, *row); err != nil {
+		return err
+	}
+	fillSealed(row, in, prev)
+	return nil
+}
+
+// fillSealed gives row the sensitive values of another profile of the person that in leaves out.
+func fillSealed(row *store.HrmEmployee, in EmployeeInput, prev store.HrmEmployee) {
 	typed := SensitiveValues{}
 	if in.Sensitive != nil {
 		typed = *in.Sensitive
@@ -76,7 +93,6 @@ func (s *Service) follow(ctx context.Context, row *store.HrmEmployee, in Employe
 			*sealedRef(row, field) = from[field]
 		}
 	}
-	return nil
 }
 
 func hiredAfter(hire pgtype.Date, prev store.HrmEmployee) error {

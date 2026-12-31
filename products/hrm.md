@@ -26,7 +26,8 @@ A single module `internal/modules/hrm`, schema `hrm`, belonging to the `hrm` pro
 
 | Table | Meaning |
 | --- | --- |
-| `hrm.employees` | Employee profile. Optional link to `iam.users.id`: an employee with an account submits their own requests; one without has HR enter them on their behalf. `org_unit_id` is the department; `manager_id` is the direct manager |
+| `hrm.persons` | Who the profiles are of (see [One person, several jobs](#one-person-several-jobs)) |
+| `hrm.employees` | Employee profile, one for each job; `person_id` is whose. Optional link to `iam.users.id`: an employee with an account submits their own requests; one without has HR enter them on their behalf. `org_unit_id` is the department; `manager_id` is the direct manager |
 | `hrm.job_titles` | Job titles, tenant-wide; `hrm.employees.job_title_id` is an employee's, optional. Managed with tenant-wide `hrm.job_title.manage` (role `hr`); a retired one cannot be given again, and who has it keeps it |
 | `hrm.work_history` | Each employee's org unit, job title and manager over time (see [Work history](#work-history)) |
 | `hrm.dependents` | Dependants for the family deduction (giảm trừ gia cảnh) |
@@ -135,7 +136,7 @@ This lets tenants configure rules such as "leave over 3 days needs director appr
 - A statement keeps how it was asked. Under a bundle that asks otherwise it no longer counts and is shown as such.
 - The whole statement, its note included, is sensitive: encrypted, read with `hrm.employee.sensitive`, every read audited; the audit log names the fact only inside its encrypted change, and the profile's history shows that one was made or read only to who may read them.
 - A bundle may say that a statement lasts for a month, a quarter or a year (`lasts`): it holds to the end of the one its first month is in, is then shown as expired, and counts as not stated until made again.
-- Rehired, someone keeps the statements about the person, not those about the job they left.
+- Rehired, someone keeps the statements about the person, not those about the job they left. With [several jobs](#one-person-several-jobs), a statement about the person holds for all of them, the latest one wherever it is written.
 - For income tax the bundle asks three things: tax residence (not determined until stated), the commitment not to have 10% withheld for now (for a year), and the request to withhold from payments under the threshold too. What they change is under [Personal income tax](#personal-income-tax).
 
 ## Leave
@@ -288,7 +289,7 @@ Income tax goes by the pay date, so what it turns on may still change between cl
 
 Under a policy with a rule that accumulates (`accumulate`), a payroll stands on what the legal entity already paid the same people in the window: for Vietnam's income tax by the schedule, the calendar month of the pay date. `payrolls.adds_up_to` holds the last day of that window.
 
-- **What counts** is the closed payrolls of the legal entity whose recognised day (`recognition`: pay date or end of the period) is in the window, by person: the profiles a rehire links are one. Each payroll line keeps, encrypted, what it leaves to the later ones; it is read back from there, never computed again.
+- **What counts** is the closed payrolls of the legal entity whose recognised day (`recognition`: pay date or end of the period) is in the window, by person: all their profiles are one. Each payroll line keeps, encrypted, what it leaves to the later ones; it is read back from there, never computed again.
 - **Paid before mmerp.** What the [opening figures](#figures-from-before-mmerp) state for a month of the window counts too, and before every payment made here. The policy of that month reads it as it would its own payment. Under rules that tax payment by payment it only warns, as two periods paid in one month do (`paid_same_month`).
 - **Order.** Payments go by their recognised day, then by a number given as they are computed. Two profiles of one person in one payroll are computed one after the other. A closed payroll paid later in the window was computed without this one, so this one is refused (`payroll_paid_later`, with the first day it may be paid on).
 - **Out of date.** What the earlier payments left to a line is compared with what it was computed on. Another payroll of the window that closes or is cancelled makes a draft out of date only if someone in both has their sum, their deductions or their earlier income changed by it.
@@ -302,7 +303,7 @@ Under a policy with a rule that accumulates (`accumulate`), a payroll stands on 
 
 1. a closed payroll of the window already took it: that legal entity goes on, the others take none;
 2. the employee stated where (`personal_deduction_place`, `dependent_deduction_place`): a legal entity here, or a payer outside. A legal entity that does not pay them in the window, or closed its payrolls there without taking it, says nothing;
-3. no other legal entity here has a payroll for them in the window: this one;
+3. no other legal entity here has a payroll for them in the window, or a job of theirs still to pay in it: this one;
 4. otherwise the one that hired them first, on trial: the payroll shows it as an open item and is not sent until it is stated (`assumptions_unconfirmed`).
 
 Both are asked on the employee's profile once the policy in force or waiting accumulates a tax with deductions. They are read over every profile of the person, hold from a month not closed yet, and all dependants are registered with one payer. Someone who may not see the person's profile at another legal entity reads "another legal entity" in its place, without the note or the author of what was stated there. A line that takes no deduction because another payer does says so to who may read statements (`deducted_elsewhere`).
@@ -460,6 +461,16 @@ Each fund (BHXH, TNLĐ-BNN, BHYT, BHTN, the trade union fee (KPCĐ)) has its own
 
 The order of the rules settles combinations. A pensioner on a probation contract waits for nothing: the pension decides BHYT and the contract the rest.
 
+**Which of several employers insures someone** is worked out, not asked, when their [jobs](#one-person-several-jobs) are all here. It goes by the contracts, so no payroll waits for another's:
+
+- Only contracts that join BHXH count: labour contracts, or of an unstated type, of a month or more, in force in the month, and sharing days with one of the legal entity the payroll is of. Moving from one legal entity to another within a month is one job after another.
+- The contract that **started first** insures them. When it ends, the next one does from the month after: the last month of the first is not insured twice. A contract renewed after a break starts at its renewal.
+- HR's statement `insurance_place` (a legal entity they work for, or an employer that is not here) comes before that. It is offered on any profile of someone with several jobs, and holds until stated otherwise: an employer that is not here goes on insuring them after one of the jobs ends.
+- The payroll computes on trial and waits for that statement (`assumptions_unconfirmed`) when two contracts started the same day, when the first one's type is unstated or it is part-time, or when what was stated of a single job (`insured_elsewhere`) contradicts it.
+- **What is closed wins.** Another legal entity's closed payroll of the month that insured them settles it. When the one to insure them did not (14 unpaid days, or a contract the law leaves out), nobody takes over by themselves: the others wait for `insurance_place` from that month, and if they closed first, that one does. A draft whose answer this changes is out of date.
+- `insured_elsewhere` stated of a job while they had another one here is asked again once that one has ended: it may be the job they meant.
+- TNLĐ-BNN is paid by every employer.
+
 What the rules ask comes from the contract the month goes by, which is the longest labour contract worked under in it, or without one the last contract: its category, its term, how many working days fall outside it. The insured pay and whether it is part-time are those of the last labour contract, with its appendices; one that does not say leaves the hours as they were. The rest comes from the employee's statements in force that month.
 
 - **Nobody stated it**: the type of any contract worked under in the month without a category, a part-time flag the salary makes matter, a foreigner's case, or a statement made under a question that has since changed. The payroll computes with the bundle's assumption, says so with the names, and cannot be sent (`assumptions_unconfirmed`).
@@ -471,6 +482,7 @@ What the rules ask comes from the contract the month goes by, which is the longe
 Needs an accountant's review before a company relies on payroll:
 
 - **The open questions of [income tax](#personal-income-tax)**: each holds up the payrolls it concerns until a bundle answers it.
+- **Someone with [several jobs](#one-person-several-jobs)**: whether the second employer starts paying the month after the first contract ends, and who pays for a month the first one is suspended in. No text was found; HR decides the second case.
 - **Some pay is exempt without its limit being checked**: a benefit marked tax-exempt is, whatever its amount. Meals above the limit are warned of by the benefit's name only.
 - **The insured salary has a cap but no floor**; Law 41/2024/QH15, Article 31.1 sets it at the reference level.
 - Employees hired after the 15th: use the 14-day rule above, or start contributions the following month. Ask the social insurance (BHXH) office that manages the company.
@@ -490,6 +502,20 @@ An employee transfer (`hrm.transfer`) changes an employee's org unit, job title 
 - Posting and cancelling check the payroll periods from the date on. Cancelling takes the entry out and is refused once the employee has moved again (`transfer_not_last`) or while another transfer of theirs is not yet posted (`transfer_exists`).
 - The profile's "Điều chuyển" opens a new transfer (`create_transfer` in the employee's actions); the profile links to the one not yet posted.
 - The decision prints (`hrm.transfer`): employer, employee, date, reason, the old place and the new one; its grounds, articles and footer are text blocks administrators may edit.
+
+## One person, several jobs
+
+A person (`hrm.persons`) stands above their profiles: a job with a legal entity is a profile, and `person_id` says whose it is. Profiles that follow one another ([Rehire](#rehire-and-moving-to-another-legal-entity)) and jobs held at the same time are one person's. Everything that counts by person goes by it: deductions, tax, insurance and the finalisation.
+
+- **At different legal entities only.** A second job in the same days at one legal entity is refused (`person_employed`): insurance, the ledger and the reports know one job of a person at each.
+- "Thêm công việc ở pháp nhân khác" on a profile (`beside_id` when creating) makes the second job, copying the papers and dependants as a rehire does. The first job must go on past the hire date (`job_left`).
+- "Nối với hồ sơ có sẵn" joins two profiles entered apart. Their national ID, social insurance number and tax code are compared: one that differs refuses it (`person_differs`), and at least one must be the same (`person_unproven`). Closed payrolls stay as they are; the comparison says when both sides already took the personal deduction this month, and names those payrolls to who may view them.
+- A job joined by mistake is taken apart again, unless a payroll closed since may stand on it (`person_paid`), or the two share an account (`person_account`).
+- Each needs `hrm.employee.edit` and `hrm.employee.sensitive` at every unit concerned.
+- **The same national ID on two profiles not joined** is warned of on both, and their payrolls are not sent while both are employed (`person_not_joined`). It is compared in memory; no print of the number is kept.
+- A profile shows the person's other jobs that the reader may view, and to who may read sensitive data how many more there are.
+- **One account sees every job** of its person, and of nobody else (`user_already_linked`). In the personal space someone with several chooses which one; a request is for one job.
+- Leave, seniority, severance, timesheets and payslips stay by job.
 
 ## Rehire and moving to another legal entity
 
@@ -716,6 +742,7 @@ Excel files of the statutory filings, one legal entity and one period each, thro
 
 ### Still open (reports)
 
+- How D02-LT declares someone insured against work accidents only, another employer paying the rest. It leaves them out; the reports page names them (`GET /hrm/accident-only/{legal_entity}/{month}`) for HR to declare.
 - Whether the BHXH office takes D02-LT as the QĐ 366 PDF layout or the eBHXH xlsx (with unit details), and the wording of its column 18.
 - Someone away for a whole month, then out of the fund the next while still at work: the first month lists them as away, and no row says they left.
 - Whether a termination mid-month is a decrease from that month or the next.

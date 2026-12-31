@@ -99,7 +99,7 @@ func TestRehireTakesAccountAndCode(t *testing.T) {
 	id := must(t)(f.hrm.CreateEmployee(hr, again))
 	holder := func(want int64) {
 		t.Helper()
-		p, err := f.hrm.MyProfile(f.e)
+		p, err := f.hrm.MyProfile(f.e, 0)
 		f.check(err)
 		var code int64
 		f.check(f.system.QueryRow(f.admin, `SELECT id FROM hrm.employees WHERE attendance_code = '0012'`).Scan(&code))

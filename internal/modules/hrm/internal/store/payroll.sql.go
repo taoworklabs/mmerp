@@ -232,6 +232,70 @@ func (q *Queries) ClosedPeriodsPaid(ctx context.Context, arg ClosedPeriodsPaidPa
 	return items, nil
 }
 
+const contractsOfPeople = `-- name: ContractsOfPeople :many
+SELECT me.id AS employee_id, e.id AS profile, c.id, d.legal_entity_id, c.start_date, c.end_date, least(c.end_date, e.termination_date)::date AS last_day, t.category,
+       coalesce((SELECT a.part_time FROM hrm.contracts a JOIN record.documents x ON x.id = a.id
+                 WHERE a.parent_id = c.id AND x.status = 'posted' AND a.part_time IS NOT NULL AND a.start_date <= $1::date
+                 ORDER BY a.start_date DESC, a.id DESC LIMIT 1), c.part_time, false)::boolean AS part_time
+FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id
+  JOIN hrm.contracts c ON c.employee_id = e.id AND c.parent_id IS NULL
+  JOIN record.documents d ON d.id = c.id AND d.status = 'posted' JOIN hrm.contract_types t ON t.id = c.contract_type_id
+WHERE me.id = ANY($2::bigint[]) AND EXISTS (SELECT 1 FROM hrm.employees n WHERE n.person_id = me.person_id AND n.id <> me.id)
+  AND c.start_date <= $1::date AND (c.end_date IS NULL OR c.end_date >= $3::date)
+  AND (e.termination_date IS NULL OR e.termination_date >= $3::date AND e.termination_date >= c.start_date)
+ORDER BY me.id, c.start_date, c.id
+`
+
+type ContractsOfPeopleParams struct {
+	PeriodEnd   pgtype.Date
+	Ids         []int64
+	PeriodStart pgtype.Date
+}
+
+type ContractsOfPeopleRow struct {
+	EmployeeID    int64
+	Profile       int64
+	ID            int64
+	LegalEntityID int64
+	StartDate     pgtype.Date
+	EndDate       pgtype.Date
+	LastDay       pgtype.Date
+	Category      pgtype.Text
+	PartTime      bool
+}
+
+// The posted contracts in force in a period of whoever has more than one profile, with every legal
+// entity, by each of @ids that is them.
+func (q *Queries) ContractsOfPeople(ctx context.Context, arg ContractsOfPeopleParams) ([]ContractsOfPeopleRow, error) {
+	rows, err := q.db.Query(ctx, contractsOfPeople, arg.PeriodEnd, arg.Ids, arg.PeriodStart)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ContractsOfPeopleRow
+	for rows.Next() {
+		var i ContractsOfPeopleRow
+		if err := rows.Scan(
+			&i.EmployeeID,
+			&i.Profile,
+			&i.ID,
+			&i.LegalEntityID,
+			&i.StartDate,
+			&i.EndDate,
+			&i.LastDay,
+			&i.Category,
+			&i.PartTime,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createPayroll = `-- name: CreatePayroll :exec
 INSERT INTO hrm.payrolls (id, kind, period_start, period_end, pay_date, employee_id) VALUES ($1, $2, $3, $4, $5, $6)
 `
@@ -258,28 +322,23 @@ func (q *Queries) CreatePayroll(ctx context.Context, arg CreatePayrollParams) er
 }
 
 const deductedAtPrevious = `-- name: DeductedAtPrevious :many
-WITH RECURSIVE earlier (employee_id, id, previous_id) AS (
-    SELECT e.id, p.id, p.previous_id FROM hrm.employees e JOIN hrm.employees p ON p.id = e.previous_id WHERE e.id = ANY($3::bigint[])
-    UNION ALL
-    SELECT x.employee_id, p.id, p.previous_id FROM earlier x JOIN hrm.employees p ON p.id = x.previous_id
-)
-SELECT DISTINCT x.employee_id FROM earlier x JOIN hrm.employees p ON p.id = x.id
-WHERE p.hire_date <= $1::date AND p.termination_date >= $2::date
+SELECT DISTINCT x.id AS employee_id FROM hrm.employees x JOIN hrm.employees p ON p.person_id = x.person_id AND (p.hire_date, p.id) < (x.hire_date, x.id)
+WHERE x.id = ANY($1::bigint[]) AND p.hire_date <= $2::date AND (p.termination_date IS NULL OR p.termination_date >= $3::date)
   AND EXISTS (SELECT 1 FROM hrm.contracts c JOIN record.documents d ON d.id = c.id
               WHERE c.employee_id = p.id AND c.parent_id IS NULL AND d.status = 'posted'
-                AND c.start_date <= $1 AND (c.end_date IS NULL OR c.end_date >= $2))
+                AND c.start_date <= $2 AND (c.end_date IS NULL OR c.end_date >= $3))
 `
 
 type DeductedAtPreviousParams struct {
+	Ids         []int64
 	PeriodEnd   pgtype.Date
 	PeriodStart pgtype.Date
-	Ids         []int64
 }
 
-// The employees among @ids with an earlier profile paid for the period too, by any legal
+// The employees among @ids with a profile hired before theirs paid for the period too, by any legal
 // entity: employed in it under a posted contract.
 func (q *Queries) DeductedAtPrevious(ctx context.Context, arg DeductedAtPreviousParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, deductedAtPrevious, arg.PeriodEnd, arg.PeriodStart, arg.Ids)
+	rows, err := q.db.Query(ctx, deductedAtPrevious, arg.Ids, arg.PeriodEnd, arg.PeriodStart)
 	if err != nil {
 		return nil, err
 	}
@@ -477,6 +536,108 @@ func (q *Queries) InsertPayrollSources(ctx context.Context, arg InsertPayrollSou
 		arg.Versions,
 	)
 	return err
+}
+
+const insuredLines = `-- name: InsuredLines :many
+SELECT p.id AS payroll_id, d.legal_entity_id, (d.status = 'posted')::boolean AS closed, l.employee_id, l.data
+FROM hrm.payroll_lines l JOIN hrm.payrolls p ON p.id = l.payroll_id JOIN record.documents d ON d.id = p.id
+WHERE l.employee_id = ANY($1::bigint[]) AND d.legal_entity_id <> $2 AND p.period_end = $3::date
+  AND p.kind <> 'separate' AND p.computed_at IS NOT NULL AND d.status <> 'cancelled'
+ORDER BY p.id, l.employee_id
+`
+
+type InsuredLinesParams struct {
+	Ids           []int64
+	LegalEntityID int64
+	PeriodEnd     pgtype.Date
+}
+
+type InsuredLinesRow struct {
+	PayrollID     int64
+	LegalEntityID int64
+	Closed        bool
+	EmployeeID    int64
+	Data          []byte
+}
+
+// The lines of the profiles on other legal entities' computed payrolls for a period, but for those that
+// only pay entries.
+func (q *Queries) InsuredLines(ctx context.Context, arg InsuredLinesParams) ([]InsuredLinesRow, error) {
+	rows, err := q.db.Query(ctx, insuredLines, arg.Ids, arg.LegalEntityID, arg.PeriodEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []InsuredLinesRow
+	for rows.Next() {
+		var i InsuredLinesRow
+		if err := rows.Scan(
+			&i.PayrollID,
+			&i.LegalEntityID,
+			&i.Closed,
+			&i.EmployeeID,
+			&i.Data,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobsElsewhere = `-- name: JobsElsewhere :many
+SELECT DISTINCT me.id AS employee_id, e.id AS profile, d.legal_entity_id
+FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id AND e.id <> me.id
+  JOIN hrm.contracts c ON c.employee_id = e.id AND c.parent_id IS NULL
+  JOIN record.documents d ON d.id = c.id AND d.status = 'posted' JOIN hrm.contract_types t ON t.id = c.contract_type_id
+WHERE me.id = ANY($1::bigint[]) AND d.legal_entity_id <> $2 AND t.category IS DISTINCT FROM 'service'
+  AND (me.termination_date IS NULL OR e.hire_date <= me.termination_date) AND (e.termination_date IS NULL OR me.hire_date <= e.termination_date)
+  AND c.start_date <= $3::date AND (c.end_date IS NULL OR c.end_date >= $4::date)
+  AND (e.termination_date IS NULL OR e.termination_date >= $4::date)
+ORDER BY me.id, e.id
+`
+
+type JobsElsewhereParams struct {
+	Ids           []int64
+	LegalEntityID int64
+	ToDate        pgtype.Date
+	FromDate      pgtype.Date
+}
+
+type JobsElsewhereRow struct {
+	EmployeeID    int64
+	Profile       int64
+	LegalEntityID int64
+}
+
+// The jobs whoever each of @ids is has beside that one, with other legal entities, under a posted
+// contract in force in [@from_date, @to_date] whose pay may take a deduction.
+func (q *Queries) JobsElsewhere(ctx context.Context, arg JobsElsewhereParams) ([]JobsElsewhereRow, error) {
+	rows, err := q.db.Query(ctx, jobsElsewhere,
+		arg.Ids,
+		arg.LegalEntityID,
+		arg.ToDate,
+		arg.FromDate,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobsElsewhereRow
+	for rows.Next() {
+		var i JobsElsewhereRow
+		if err := rows.Scan(&i.EmployeeID, &i.Profile, &i.LegalEntityID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const latestPostedPayroll = `-- name: LatestPostedPayroll :one
@@ -724,18 +885,10 @@ func (q *Queries) OrgUnitParents(ctx context.Context, legalEntityID pgtype.Int8)
 }
 
 const otherProfileInPeriod = `-- name: OtherProfileInPeriod :one
-WITH RECURSIVE back (id, previous_id) AS (
-    SELECT e.id, e.previous_id FROM hrm.employees e WHERE e.id = $2
-    UNION ALL
-    SELECT e.id, e.previous_id FROM back b JOIN hrm.employees e ON e.id = b.previous_id
-), forth (id) AS (
-    SELECT $2::bigint
-    UNION ALL
-    SELECT e.id FROM forth f JOIN hrm.employees e ON e.previous_id = f.id
-)
-SELECT EXISTS (SELECT 1 FROM hrm.employees e JOIN hrm.contracts c ON c.employee_id = e.id AND c.parent_id IS NULL
+SELECT EXISTS (SELECT 1 FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id AND e.id <> me.id
+                 JOIN hrm.contracts c ON c.employee_id = e.id AND c.parent_id IS NULL
                  JOIN record.documents d ON d.id = c.id AND d.status = 'posted' AND d.legal_entity_id = $1
-               WHERE e.id <> $2 AND (e.id IN (SELECT id FROM back) OR e.id IN (SELECT id FROM forth))
+               WHERE me.id = $2
                  AND e.hire_date <= $3::date AND (e.termination_date IS NULL OR e.termination_date >= $4::date))
 `
 
@@ -1595,13 +1748,9 @@ func (q *Queries) PayrollPolicies(ctx context.Context, ids []int64) ([]PayrollPo
 }
 
 const payrollProfiles = `-- name: PayrollProfiles :many
-WITH RECURSIVE own (employee_id, id, depth) AS (
-    SELECT e.id, e.id, 0 FROM hrm.employees e WHERE e.id = ANY($1::bigint[])
-    UNION ALL
-    SELECT o.employee_id, n.id, o.depth + 1 FROM own o JOIN hrm.employees n ON n.previous_id = o.id
-)
-SELECT o.employee_id::bigint AS employee_id, e.id, e.hire_date, e.termination_date FROM own o JOIN hrm.employees e ON e.id = o.id
-ORDER BY o.employee_id, o.depth
+SELECT me.id AS employee_id, e.id, e.hire_date, e.termination_date
+FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id AND (e.id = me.id OR (e.hire_date, e.id) > (me.hire_date, me.id))
+WHERE me.id = ANY($1::bigint[]) ORDER BY me.id, e.id <> me.id, e.hire_date, e.id
 `
 
 type PayrollProfilesRow struct {
@@ -1759,12 +1908,7 @@ func (q *Queries) PayrollWorkedDays(ctx context.Context, arg PayrollWorkedDaysPa
 }
 
 const peopleOf = `-- name: PeopleOf :many
-WITH RECURSIVE up (profile, id, previous_id) AS (
-    SELECT e.id, e.id, e.previous_id FROM hrm.employees e WHERE e.id = ANY($1::bigint[])
-    UNION ALL
-    SELECT u.profile, e.id, e.previous_id FROM up u JOIN hrm.employees e ON e.id = u.previous_id
-)
-SELECT profile::bigint AS profile, id::bigint AS person FROM up WHERE previous_id IS NULL
+SELECT e.id AS profile, e.person_id AS person FROM hrm.employees e WHERE e.id = ANY($1::bigint[])
 `
 
 type PeopleOfRow struct {
@@ -1772,7 +1916,7 @@ type PeopleOfRow struct {
 	Person  int64
 }
 
-// Whose each profile is: the first of the profiles of the same person it follows.
+// Whose each profile is.
 func (q *Queries) PeopleOf(ctx context.Context, ids []int64) ([]PeopleOfRow, error) {
 	rows, err := q.db.Query(ctx, peopleOf, ids)
 	if err != nil {
@@ -1864,13 +2008,42 @@ func (q *Queries) ProfilesBefore(ctx context.Context, ids []int64) ([]int64, err
 	return items, nil
 }
 
+const profilesBeside = `-- name: ProfilesBeside :many
+SELECT me.id AS employee_id, e.id AS profile, e.termination_date FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id AND e.id <> me.id
+WHERE me.id = ANY($1::bigint[]) AND (me.termination_date IS NULL OR e.hire_date <= me.termination_date)
+  AND (e.termination_date IS NULL OR me.hire_date <= e.termination_date)
+ORDER BY me.id, e.id
+`
+
+type ProfilesBesideRow struct {
+	EmployeeID      int64
+	Profile         int64
+	TerminationDate pgtype.Date
+}
+
+// The profiles a person had at the same time as each of @ids: another job, not one left before.
+func (q *Queries) ProfilesBeside(ctx context.Context, ids []int64) ([]ProfilesBesideRow, error) {
+	rows, err := q.db.Query(ctx, profilesBeside, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProfilesBesideRow
+	for rows.Next() {
+		var i ProfilesBesideRow
+		if err := rows.Scan(&i.EmployeeID, &i.Profile, &i.TerminationDate); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const profilesOf = `-- name: ProfilesOf :many
-WITH RECURSIVE own (person, id, depth) AS (
-    SELECT e.id, e.id, 0 FROM hrm.employees e WHERE e.id = ANY($1::bigint[])
-    UNION ALL
-    SELECT o.person, n.id, o.depth + 1 FROM own o JOIN hrm.employees n ON n.previous_id = o.id
-)
-SELECT person::bigint AS person, id::bigint AS profile FROM own ORDER BY person, depth
+SELECT e.person_id AS person, e.id AS profile FROM hrm.employees e WHERE e.person_id = ANY($1::bigint[]) ORDER BY e.person_id, e.hire_date, e.id
 `
 
 type ProfilesOfRow struct {
@@ -1878,7 +2051,7 @@ type ProfilesOfRow struct {
 	Profile int64
 }
 
-// Every profile of each person, by the first of them, in the order they were hired.
+// Every profile of each person, in the order they were hired.
 func (q *Queries) ProfilesOf(ctx context.Context, people []int64) ([]ProfilesOfRow, error) {
 	rows, err := q.db.Query(ctx, profilesOf, people)
 	if err != nil {
@@ -2130,4 +2303,52 @@ SELECT legal_entity_id FROM hrm.payroll_locks WHERE legal_entity_id = $1 FOR SHA
 func (q *Queries) SharePayrollLock(ctx context.Context, legalEntityID int64) error {
 	_, err := q.db.Exec(ctx, sharePayrollLock, legalEntityID)
 	return err
+}
+
+const statedOfPeople = `-- name: StatedOfPeople :many
+SELECT DISTINCT ON (me.id) me.id AS employee_id, f.id, f.employee_id AS profile, f.data, f.from_date
+FROM hrm.employees me JOIN hrm.employees e ON e.person_id = me.person_id JOIN hrm.employee_facts f ON f.employee_id = e.id
+WHERE me.id = ANY($1::bigint[]) AND f.key = $2 AND f.from_date <= $3::date
+ORDER BY me.id, f.from_date DESC, f.id DESC
+`
+
+type StatedOfPeopleParams struct {
+	Ids    []int64
+	Key    string
+	OnDate pgtype.Date
+}
+
+type StatedOfPeopleRow struct {
+	EmployeeID int64
+	ID         int64
+	Profile    int64
+	Data       []byte
+	FromDate   pgtype.Date
+}
+
+// What the person each of @ids is last stated of a fact by a day, on any of their profiles.
+func (q *Queries) StatedOfPeople(ctx context.Context, arg StatedOfPeopleParams) ([]StatedOfPeopleRow, error) {
+	rows, err := q.db.Query(ctx, statedOfPeople, arg.Ids, arg.Key, arg.OnDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatedOfPeopleRow
+	for rows.Next() {
+		var i StatedOfPeopleRow
+		if err := rows.Scan(
+			&i.EmployeeID,
+			&i.ID,
+			&i.Profile,
+			&i.Data,
+			&i.FromDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

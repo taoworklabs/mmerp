@@ -414,6 +414,11 @@ func (s *Service) terminationTransition(ctx context.Context, d record.Doc, from 
 	if err := checkNotRehired(ctx, e.ID, next); err != nil {
 		return err
 	}
+	after := e
+	after.TerminationDate = next
+	if err := s.onlyJobThere(ctx, after); err != nil {
+		return err
+	}
 	// So may the tax of a payroll closed for a month before it and paid after it.
 	if err := s.checkUnpaidPayrolls(ctx, d.LegalEntityID, e.ID, platform.DatePtr(e.TerminationDate), platform.DatePtr(next)); err != nil {
 		return err

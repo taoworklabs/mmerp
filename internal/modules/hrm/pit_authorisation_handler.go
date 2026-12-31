@@ -34,7 +34,23 @@ type confirmPITClassesInput struct {
 	Body        PITClassesInput
 }
 
+type accidentOnlyInput struct {
+	LegalEntity int64  `path:"legal_entity"`
+	Month       string `path:"month" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$" doc:"YYYY-MM"`
+}
+
+type accidentOnlyOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         AccidentOnly
+}
+
 func registerPITAuthorisationHandlers(api huma.API, s *Service) {
+	huma.Register(api, huma.Operation{OperationID: "get-accident-only", Method: http.MethodGet, Path: "/hrm/accident-only/{legal_entity}/{month}",
+		Description: "Whom the legal entity insures against work accidents only in a posted month, another employer paying the rest. D02-LT does not list them. Needs hrm.salary.view at the legal entity."},
+		func(ctx context.Context, in *accidentOnlyInput) (*accidentOnlyOutput, error) {
+			a, err := s.AccidentOnly(ctx, in.LegalEntity, in.Month)
+			return &accidentOnlyOutput{CacheControl: "no-store", Body: a}, err
+		})
 	huma.Register(api, huma.Operation{OperationID: "get-pit-classes", Method: http.MethodGet, Path: "/hrm/pit-classes/{legal_entity}/{year}",
 		Description: "The payroll lines paid in the year whose class for the tax returns has to be confirmed, or was."},
 		func(ctx context.Context, in *pitClassesInput) (*pitClassesOutput, error) {

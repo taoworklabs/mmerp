@@ -113,6 +113,9 @@ type ledger struct {
 	opened   []openingPay      // paid before the legal entities used mmerp
 	places   map[int64]map[string]string
 	stated   []int64 // whose statements of a place were opened
+	// The jobs with other legal entities at the same time, by profile: they may take a deduction
+	// before they pay anything.
+	beside map[int64][]store.JobsElsewhereRow
 	// past leaves out what was recognised after this payment: closed since, it did not stand on it.
 	past bool
 }
@@ -186,10 +189,19 @@ func readLedger(ctx context.Context, p *pay.Policy, entity, payroll int64, at pa
 	for _, r := range lines {
 		of[r.PayrollID].sealed[r.EmployeeID] = r.Data
 	}
-	if o, ok := deductionWindow(l.open); ok {
-		err = l.readPlaces(ctx, all, o.On)
+	o, ok := deductionWindow(l.open)
+	if !ok {
+		return l, nil
 	}
-	return l, err
+	beside, err := store.JobsElsewhere.Run(ctx, store.JobsElsewhereParams{Ids: ids, LegalEntityID: entity, FromDate: platform.NullDate(&o.From), ToDate: platform.NullDate(&o.To)})
+	if err != nil {
+		return nil, err
+	}
+	l.beside = map[int64][]store.JobsElsewhereRow{}
+	for _, j := range beside {
+		l.beside[j.EmployeeID] = append(l.beside[j.EmployeeID], j)
+	}
+	return l, l.readPlaces(ctx, all, o.On)
 }
 
 // readPlaces reads what each person said, by a day, of where their deductions are taken: the latest
@@ -287,6 +299,8 @@ func (l *ledger) entry(ctx context.Context, employee int64) (entry, error) {
 			}
 			there = there || ok
 			for _, r := range line.Running {
+				// The profiles say whose it is: they may have been joined to a person since.
+				r.Kept.Account = out.before.Account
 				if l.policy.Forgets(r.Kept) || slices.ContainsFunc(l.open, func(o pay.Open) bool { return o.Counts(r.Kept) && (!l.past || r.Kept.On <= o.On) }) {
 					all = append(all, kept{r.Kept, p})
 				}
@@ -384,13 +398,18 @@ func (l *ledger) register(ctx context.Context, employee int64) (*vn.Registered, 
 		if used.By != "" {
 			return used, nil
 		}
+		for _, j := range l.beside[employee] {
+			if l.yetToPay(j, o) {
+				others, first = true, first && slices.Index(order, employee) < slices.Index(order, j.Profile)
+			}
+		}
 		switch said := l.places[who][placeOf[fact]]; {
 		case said == strconv.FormatInt(l.entity, 10):
 			return vn.Place{Here: true, By: vn.Told}, nil
 		case said == external:
 			return vn.Place{By: vn.Told}, nil
 		case said != "":
-			takes, err := l.mayTake(ctx, who, said, fact, o)
+			takes, err := l.mayTake(ctx, employee, said, fact, o)
 			if err != nil {
 				return used, err
 			}
@@ -416,7 +435,13 @@ func (l *ledger) register(ctx context.Context, employee int64) (*vn.Registered, 
 // mayTake tells that another legal entity pays someone in a window and is not past taking a
 // deduction there. One that closed without it, or that they left since, takes nothing any more:
 // deferring to it would lose the deduction.
-func (l *ledger) mayTake(ctx context.Context, who int64, entity, fact string, o pay.Open) (bool, error) {
+func (l *ledger) mayTake(ctx context.Context, employee int64, entity, fact string, o pay.Open) (bool, error) {
+	if slices.ContainsFunc(l.beside[employee], func(j store.JobsElsewhereRow) bool {
+		return strconv.FormatInt(j.LegalEntityID, 10) == entity && l.yetToPay(j, o)
+	}) {
+		return true, nil
+	}
+	who := l.person[employee]
 	for _, p := range l.payments {
 		if day := p.on(o.By); strconv.FormatInt(p.LegalEntityID, 10) != entity || day < o.From || day > o.To {
 			continue
@@ -432,6 +457,14 @@ func (l *ledger) mayTake(ctx context.Context, who int64, entity, fact string, o 
 		}
 	}
 	return false, nil
+}
+
+// yetToPay tells that no payroll of a window has closed with a job in it.
+func (l *ledger) yetToPay(j store.JobsElsewhereRow, o pay.Open) bool {
+	return !slices.ContainsFunc(l.payments, func(p *payment) bool {
+		day := p.on(o.By)
+		return p.closed() && o.From <= day && day <= o.To && p.sealed[j.Profile] != nil
+	})
 }
 
 // takes tells whether a line took a deduction, and whether it is one that may.
@@ -606,14 +639,17 @@ func (e entry) moved(p *pay.Policy, l payrollLine) (bool, error) {
 	return false, nil
 }
 
-// unplaced are the deductions a line takes, or leaves, without anyone having said where they are
-// registered.
+// unplaced are the deductions a line takes, or leaves, and the insurance, without anyone having said
+// where they are registered.
 func (l payrollLine) unplaced() []string {
+	var out []string
+	if slices.ContainsFunc(l.Why, l.assumes) {
+		out = append(out, insurancePlace)
+	}
 	r := l.Input.Registered
 	if r == nil {
-		return nil
+		return out
 	}
-	var out []string
 	for fact, p := range map[string]vn.Place{vn.PersonalAllowances: r.Personal, vn.Dependants: r.Dependents} {
 		if _, may := l.takes(fact); may && p.By == vn.Suggested {
 			out = append(out, placeOf[fact])

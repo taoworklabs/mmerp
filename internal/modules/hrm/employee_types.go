@@ -91,6 +91,8 @@ type NewEmployee struct {
 	Code string `json:"code,omitempty" maxLength:"50" doc:"Empty or absent: issued from the hrm.employee code series"`
 	// The profile this one follows; needs edit and hrm.employee.sensitive at both units.
 	PreviousID *int64 `json:"previous_id,omitempty" doc:"The profile the same person left: its sensitive values not sent here and its dependants are copied"`
+	// The profile of a job the same person keeps; needs the same as previous_id.
+	BesideID *int64 `json:"beside_id,omitempty" doc:"A profile of the same person, who keeps that job at another legal entity: copied from as with previous_id, one of the two only"`
 	EmployeeInput
 }
 
@@ -119,8 +121,12 @@ type Employee struct {
 	// The same person's profile before and after this one; null without one or without the right to view it.
 	Previous *EmployeeRef `json:"previous"`
 	Next     *EmployeeRef `json:"next"`
+	// The person's other jobs, those before and after this one left out.
+	Jobs []EmployeeJob `json:"jobs" nullable:"false"`
+	// How many more there are that the actor may not view; 0 without hrm.employee.sensitive.
+	HiddenJobs int `json:"hidden_jobs"`
 	// view, edit, view_sensitive, adjust_leave_balance, view_contracts, create_contract, create_termination,
-	// create_transfer, edit_attendance, rehire.
+	// create_transfer, edit_attendance, rehire, add_job, join_person, split_person.
 	AllowedActions []string `json:"allowed_actions" nullable:"false"`
 }
 

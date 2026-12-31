@@ -4,10 +4,10 @@ import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { api, unwrap, type Employee, type EmployeeFact } from '@/shared/api/hrm'
+import { api, unwrap, type Employee, type EmployeeFact, type JobInsured } from '@/shared/api/hrm'
 import { useInvalidateRecord } from '@/shared/area'
 import { useMe } from '@/shared/auth/me'
-import { formatDateTime, formatDecimal, formatMonthShort } from '@/shared/i18n'
+import { formatDate, formatDateTime, formatDecimal, formatMonthShort } from '@/shared/i18n'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import { DecimalField, Form, FormActions, MonthField, SelectField, TextField } from '@/shared/ui/form'
 import { Notice } from '@/shared/ui/Notice'
@@ -106,12 +106,25 @@ function Facts({ employee }: { employee: Employee }) {
             <Notice tone="info" title={t('hrm.fact.hint')}>
               {t('hrm.fact.inert')}
             </Notice>
+            {d.insured && <Insured insured={d.insured} />}
             <DataTable label={t('hrm.fact.title')} columns={columns} rows={d.facts} rowKey={(f) => f.key} onRowClick={canEdit ? setStating : undefined} />
             {stating && <StateModal employeeId={employee.id} fact={stating} openFrom={d.open_from} onClose={close} />}
           </Stack>
         )}
       </QueryView>
     </TabContent>
+  )
+}
+
+// Insured says which of several jobs insures the person this month, and why.
+function Insured({ insured: i }: { insured: JobInsured }) {
+  const { t } = useTranslation()
+  const where = i.here ? t('hrm.fact.insured.here') : (i.legal_entity_name ?? t('hrm.fact.insured.elsewhere'))
+  return (
+    <Notice tone={i.by === 'suggested' ? 'warning' : 'info'} title={t('hrm.fact.insured.title', { where })}>
+      {t(`hrm.fact.insured.${i.by}`)}
+      {i.by === 'first' && i.since && ` ${t('hrm.fact.insured.since', { date: formatDate(i.since) })}`}
+    </Notice>
   )
 }
 
