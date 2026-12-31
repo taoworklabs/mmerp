@@ -17,7 +17,7 @@ type NewPayroll struct {
 	Kind          string `json:"kind,omitempty" enum:"monthly,separate,leaving" doc:"monthly, when left out: the pay of a period, one closed for each; separate: only what is entered on it, any number of them, closing no period; leaving: all that one person who left is owed for their last month, closing it for them alone"`
 	EmployeeID    int64  `json:"employee_id,omitempty" doc:"Of a leaving payment: who it pays. Its legal entity and period are then theirs"`
 	Month         string `json:"month,omitempty" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$" doc:"The payroll period, YYYY-MM. Of a monthly payroll only: a separate one is of the month it is paid in"`
-	PayDate       string `json:"pay_date" format:"date" doc:"The day the pay is handed over, from the first day of the period: income tax is recognised and reported by it"`
+	PayDate       string `json:"pay_date,omitempty" format:"date" doc:"The day the pay is handed over, from the first day of the period: income tax is recognised and reported by it. Left out of a monthly payroll, the pay calendar gives it"`
 }
 
 // PayDateUpdate moves the pay date of a draft.
@@ -121,6 +121,8 @@ type Payroll struct {
 	PeriodStart     string `json:"period_start" format:"date"`
 	PeriodEnd       string `json:"period_end" format:"date"`
 	PayDate         string `json:"pay_date" format:"date"`
+	// What the pay calendar says now, of a monthly payroll not posted; null when it says nothing.
+	CalendarDate *string `json:"calendar_date" format:"date"`
 	// Null until the first computation is done.
 	ComputedAt *string `json:"computed_at" format:"date-time"`
 	// The sources changed since the computation: compute again before sending.

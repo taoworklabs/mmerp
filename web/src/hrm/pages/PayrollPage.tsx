@@ -12,6 +12,7 @@ import { Notice } from '@/shared/ui/Notice'
 import { FormModal } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
 import { icon } from '@/shared/ui/theme'
+import { CalendarDate } from '../components/CalendarDate'
 import { AdjustmentsSection } from '../components/AdjustmentsSection'
 import { EntriesSection } from '../components/EntriesSection'
 import { EntityStanding } from '../components/EntityStanding'
@@ -201,6 +202,7 @@ function PayrollState({ payroll: p, computing, failed, onQueued }: { payroll: Pa
       {!p.computed_at && !failed && (
         <Notice tone="warning">{t(p.kind === 'separate' && p.entries?.length === 0 ? 'hrm.payroll.separate_empty' : 'hrm.payroll.not_computed')}</Notice>
       )}
+      <CalendarDate payroll={p} ready={savedFirst} onQueued={p.allowed_actions.includes('edit') ? onQueued : undefined} />
       {p.opening_missing && (
         <Notice tone="warning" title={t('hrm.payroll.opening_missing')}>
           {t('hrm.payroll.opening_missing_hint')} <Anchor render={<Link to={`/hrm/payroll-openings?legal_entity_id=${p.legal_entity_id}`} />}>{t('hrm.openings.title')}</Anchor>

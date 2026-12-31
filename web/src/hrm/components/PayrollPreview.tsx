@@ -30,6 +30,7 @@ export default function PayrollPreview({ id }: { id: number }) {
           p.employee && [t('hrm.payroll.employee'), employee.as('reference').render(personOf(p.employee), 'detail')],
           ...(p.kind === 'separate' ? [] : [[t('hrm.payroll.month'), formatMonth(p.period_start.slice(0, 7))] as [string, string]]),
           [t('hrm.payroll.pay_date'), formatDate(p.pay_date)],
+          ...(p.calendar_date && p.calendar_date !== p.pay_date ? [[t('hrm.payroll.calendar_date'), formatDate(p.calendar_date)] as [string, string]] : []),
           // Of one person, for who may see pay only.
           ...(p.kind === 'leaving' && p.totals.length === 0
             ? []

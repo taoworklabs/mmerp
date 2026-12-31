@@ -108,6 +108,10 @@ export const hrmKeys = {
   accidentOnly: (legalEntity: number, month: string) => ['hrm', 'accident-only', legalEntity, month] as const,
   calendar: (legalEntity: number, year: number) => ['hrm', 'calendar', legalEntity, year] as const,
   calendars: () => ['hrm', 'calendar'] as const,
+  // Under calendars(): a holiday moves pay days. Payrolls refresh them all.
+  payCalendars: () => ['hrm', 'calendar', 'pay'] as const,
+  payCalendar: (legalEntity: number, year: number) => ['hrm', 'calendar', 'pay', legalEntity, year] as const,
+  payDate: (legalEntity: number, month: string) => ['hrm', 'calendar', 'pay', 'date', legalEntity, month] as const,
   // day is the finalisation day judged on; left out it matches every one.
   pitAuthorisations: (legalEntity: number, year: number, day?: string) => [...['hrm', 'pit-authorisations', legalEntity, year], ...(day === undefined ? [] : [day])],
   pitClasses: (legalEntity: number, year: number) => ['hrm', 'pit-classes', legalEntity, year] as const,

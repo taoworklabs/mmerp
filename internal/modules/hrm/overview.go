@@ -13,6 +13,8 @@ type MonthClose struct {
 	PeriodStart         string `json:"period_start"`
 	OpenTimesheetUnits  *int   `json:"open_timesheet_units"`
 	OpenPayrollEntities *int   `json:"open_payroll_entities"`
+	// Null as the counts are; empty where no legal entity has a pay calendar.
+	PayDays []ComingPayDay `json:"pay_days"`
 }
 
 func (s *Service) MonthClose(ctx context.Context) (MonthClose, error) {
@@ -45,6 +47,9 @@ func (s *Service) MonthClose(ctx context.Context) (MonthClose, error) {
 			return out, err
 		}
 		out.OpenPayrollEntities = countIn(entities, sc.Has)
+		if out.PayDays, err = comingPayDays(ctx, today.Time, sc.Has); err != nil {
+			return out, err
+		}
 	}
 	return out, nil
 }

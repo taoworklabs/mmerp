@@ -46,12 +46,11 @@ A closed payroll can be **explained** for as long as it exists. Computing it aga
 
 ## Order of work
 
-Done: the engine, Vietnam's bundle, items, approval by two people, the pay date (N1), who joins which insurance and on what base (N2), tax by class with the payments of a month added up (N3, bundle `2026-12.8`), several payments of one period (N8): bonuses on the monthly payroll or on a payroll of their own, entered by hand or from Excel, and all that someone who leaves is owed before their month closes; what a company paid before it used mmerp ([N10](../products/hrm.md#figures-from-before-mmerp)), which its first payrolls and the returns of that year stand on; and several jobs of one person at different legal entities ([N4](../products/hrm.md#one-person-several-jobs)).
+Done: the engine, Vietnam's bundle, items, approval by two people, the pay date (N1), who joins which insurance and on what base (N2), tax by class with the payments of a month added up (N3, bundle `2026-12.8`), several payments of one period (N8): bonuses on the monthly payroll or on a payroll of their own, entered by hand or from Excel, and all that someone who leaves is owed before their month closes; what a company paid before it used mmerp ([N10](../products/hrm.md#figures-from-before-mmerp)), which its first payrolls and the returns of that year stand on; several jobs of one person at different legal entities ([N4](../products/hrm.md#one-person-several-jobs)); and a calendar of pay days ([N11](../products/hrm.md#pay-calendar)). Periods are still calendar months.
 
 | | What | Needs |
 | --- | --- | --- |
 | N3 | A bundle that settles what `2026-12.8` leaves open. Not to be released to companies before K11 and K23 are answered | An accountant's answers, [below](#open-questions) |
-| N11 | A payroll calendar as the source of periods and pay dates | |
 | N5 | Pay components as elements, and amounts entered per period | |
 | N6 | The element's ID in the ledger, [below](#accounting) | N5 |
 | N7 | Each step of the calculation shown on request | |

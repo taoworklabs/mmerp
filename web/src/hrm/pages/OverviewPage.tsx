@@ -185,6 +185,9 @@ function ExpiringContracts() {
   )
 }
 
+// How many pay days the overview names, the soonest first.
+const payDaysShown = 5
+
 // MonthClose: what last month still lacks; a part the user may not see comes as null.
 function MonthClose() {
   const { t } = useTranslation()
@@ -205,6 +208,21 @@ function MonthClose() {
           )}
           {data.open_payroll_entities !== null && (
             <CountRow label={t('hrm.overview.close_payrolls')} value={left(data.open_payroll_entities, 'hrm.overview.close_entities')} to={`/hrm/payrolls?month=${month}`} />
+          )}
+          {data.pay_days?.slice(0, payDaysShown).map((p) => (
+            <CountRow
+              key={p.legal_entity_id}
+              label={t('hrm.overview.pay_day', { name: p.legal_entity_name, month: formatMonthShort(p.month) })}
+              value={
+                <Text render={<span />} weight={600} tone={p.state === 'late' ? 'danger' : p.state === 'near' ? 'warning' : undefined}>
+                  {t(`hrm.overview.pay_day.${p.state}`, { date: formatDate(p.pay_date) })}
+                </Text>
+              }
+              to={`/hrm/payrolls?month=${p.month}&legal_entity_id=${p.legal_entity_id}`}
+            />
+          ))}
+          {(data.pay_days?.length ?? 0) > payDaysShown && (
+            <CountRow label={t('hrm.overview.pay_day_more')} value={formatNumber(data.pay_days!.length - payDaysShown)} to="/hrm/pay-calendar" />
           )}
         </CountList>
       )}

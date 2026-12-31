@@ -138,7 +138,11 @@ func (s *Service) paidBasis(ctx context.Context, entityID int64, first time.Time
 	if err != nil {
 		return b, err
 	}
-	paid, missing := paidIn(all, first, months)
+	days, err := readPayCalendar(ctx, entityID, first.AddDate(0, -maxPayDelay, 0), first.AddDate(0, months, 0))
+	if err != nil {
+		return b, err
+	}
+	paid, missing := paidIn(all, days, first, months)
 	missing = slices.DeleteFunc(missing, func(m time.Time) bool { return opening.covers(m, first) })
 	if len(missing) > 0 {
 		return b, payrollsMissing(missing)
@@ -186,7 +190,7 @@ func (s *Service) yearPaid(ctx context.Context, entityID int64, year int) ([]rep
 		return nil, err
 	}
 	first := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC)
-	paid, _ := paidIn(all, first, 12)
+	paid, _ := paidIn(all, payDays{}, first, 12)
 	return s.withOpening(ctx, opening, paid, first, 12)
 }
 
@@ -194,10 +198,10 @@ func (s *Service) yearPaid(ctx context.Context, entityID int64, year int) ([]rep
 const maxPayDelay = 12
 
 // paidIn picks the posted payrolls paid in months months from first, and the periods without
-// one of their own that belong there: with a draft, by its pay date; without, as long after the
-// period as the nearest payroll that closed one pays, the next one before the last. all is sorted
+// one of their own that belong there: with a draft, by its pay date; without, by the pay calendar, or as
+// long after the period as the nearest payroll that closed one pays, the next one before the last. all is sorted
 // by period.
-func paidIn(all []store.PayDatesRow, first time.Time, months int) (paid []store.PayDatesRow, missing []time.Time) {
+func paidIn(all []store.PayDatesRow, days payDays, first time.Time, months int) (paid []store.PayDatesRow, missing []time.Time) {
 	end := first.AddDate(0, months, 0)
 	in := func(d time.Time) bool { return !d.Before(first) && d.Before(end) }
 	var locking []store.PayDatesRow
@@ -225,12 +229,14 @@ func paidIn(all []store.PayDatesRow, first time.Time, months int) (paid []store.
 			continue
 		}
 		expected := drafts[m]
+		if at := days.of(m).PayDate; expected == nil && at != nil {
+			expected = []time.Time{dayOf(*at)}
+		}
 		if expected == nil {
 			delay := 0
 			if len(locking) > 0 {
 				near := locking[min(i, len(locking)-1)]
-				from, to := near.PeriodStart.Time, near.PayDate.Time
-				delay = 12*(to.Year()-from.Year()) + int(to.Month()) - int(from.Month())
+				delay = monthsBetween(near.PeriodStart.Time, near.PayDate.Time)
 			}
 			expected = []time.Time{m.AddDate(0, delay, 0)}
 		}
