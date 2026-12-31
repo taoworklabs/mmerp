@@ -79,6 +79,7 @@ export const hrmKeys = {
   payrolls: {
     all: () => ['hrm', 'payrolls'] as const,
     actions: () => ['hrm', 'payrolls', 'actions'] as const,
+    steps: (id: number, employee: number) => ['hrm', 'payrolls', 'detail', id, 'steps', employee] as const,
     lists: () => ['hrm', 'payrolls', 'list'] as const,
     list: (q: PayrollQuery) => ['hrm', 'payrolls', 'list', q] as const,
     detail: (id: number) => ['hrm', 'payrolls', 'detail', id] as const,
@@ -100,6 +101,7 @@ export const hrmKeys = {
     profile: (job?: number) => ['hrm', 'me', 'profile', job ?? null] as const,
     payslips: () => ['hrm', 'me', 'payslips'] as const,
     payslip: (id: number, employee?: number) => ['hrm', 'me', 'payslips', id, employee] as const,
+    payslipSteps: (id: number, employee?: number) => ['hrm', 'me', 'payslips', id, employee, 'steps'] as const,
     // Under the lists' keys, so whatever refreshes the lists refreshes these.
     leaves: (employee: number) => ['hrm', 'leaves', 'list', 'mine', employee] as const,
     overtimes: (employee: number) => ['hrm', 'overtimes', 'list', 'mine', employee] as const,
