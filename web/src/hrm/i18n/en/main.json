@@ -1541,5 +1541,13 @@
   "hrm.steps.change.deduction": "Personal deduction {{was}} → {{now}}",
   "hrm.steps.change.dependents": "Deduction for dependants {{was}} → {{now}}",
   "hrm.steps.change.schedule": "Taxed by {{was}} → {{now}}",
-  "hrm.steps.change.earlier": "Earlier payments of the same month {{was}} → {{now}}"
+  "hrm.steps.change.earlier": "Earlier payments of the same month {{was}} → {{now}}",
+  "hrm.steps.exempt_hours": "Tax-free for {{exempt}} of the {{hours}} hours: the rest is past the limit",
+  "hrm.steps.rounded": "Rounding",
+  "hrm.steps.rounded_in_total": "This payroll is rounded in total, so an amount may be 1 đồng off its sum.",
+  "hrm.steps.net_refund": "{{gross}} − {{insurance}} insurance + {{tax}} tax returned",
+  "hrm.steps.elsewhere.personal_allowances": "The personal deduction is taken elsewhere",
+  "hrm.steps.elsewhere.dependents": "The deduction for dependants is taken elsewhere",
+  "hrm.steps.set_aside": "Withheld in excess, set aside for the settlement of the year",
+  "hrm.steps.then": ", then "
 }

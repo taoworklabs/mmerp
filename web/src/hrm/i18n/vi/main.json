@@ -1541,5 +1541,13 @@
   "hrm.steps.change.deduction": "Giảm trừ bản thân {{was}} → {{now}}",
   "hrm.steps.change.dependents": "Giảm trừ người phụ thuộc {{was}} → {{now}}",
   "hrm.steps.change.schedule": "Thuế theo {{was}} → {{now}}",
-  "hrm.steps.change.earlier": "Các lần trả trước trong cùng tháng {{was}} → {{now}}"
+  "hrm.steps.change.earlier": "Các lần trả trước trong cùng tháng {{was}} → {{now}}",
+  "hrm.steps.exempt_hours": "Miễn thuế {{exempt}} trong {{hours}} giờ, phần còn lại vượt giới hạn giờ miễn thuế",
+  "hrm.steps.rounded": "Chênh lệch do làm tròn",
+  "hrm.steps.rounded_in_total": "Bảng lương này làm tròn theo tổng, nên một khoản có thể lệch 1 đồng so với phép tính.",
+  "hrm.steps.net_refund": "{{gross}} − {{insurance}} bảo hiểm + {{tax}} thuế trả lại",
+  "hrm.steps.elsewhere.personal_allowances": "Giảm trừ bản thân đang tính ở nơi khác",
+  "hrm.steps.elsewhere.dependents": "Giảm trừ người phụ thuộc đang tính ở nơi khác",
+  "hrm.steps.set_aside": "Khấu trừ thừa, để dành quyết toán năm",
+  "hrm.steps.then": ", rồi "
 }

@@ -2,6 +2,7 @@ package pay
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -22,8 +23,12 @@ func (r Resolved) Reopen(ext Extension, at Period, asked []Trace) (*Policy, erro
 	if err != nil {
 		return nil, err
 	}
-	if now, err := Digest(p.resolved); err != nil || now != was {
-		return nil, fmt.Errorf("pay: a kept policy comes to another one: %w", err)
+	now, err := Digest(p.resolved)
+	if err == nil && now != was {
+		err = errors.New("pay: a kept policy comes to another one")
+	}
+	if err != nil {
+		return nil, err
 	}
 	for _, t := range asked {
 		t.each(func(a Asked) {

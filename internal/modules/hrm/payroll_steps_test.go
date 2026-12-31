@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -98,6 +99,14 @@ func wrongSteps(p hrm.PaySteps, total bool) (out []string) {
 	overtime = platform.Round(raw)
 	for _, o := range p.Others {
 		others += o.Amount
+		switch {
+		case o.Days != "":
+			want("the leave", platform.Round(decimal.NewFromInt(o.Salary).Mul(num(o.Days)).Div(decimal.NewFromInt(int64(o.StandardDays)))), o.Amount, off)
+		case o.Kind == "severance":
+			want("the severance", platform.Round(num(o.Years).Mul(num(o.Average)).Div(decimal.NewFromInt(2))), o.Amount, off)
+		case o.Kind == "job_loss":
+			want("the job-loss allowance", platform.Round(decimal.Max(num(o.Years), decimal.NewFromInt(2)).Mul(num(o.Average))), o.Amount, off)
+		}
 	}
 	of := p.Amounts.Of
 	want("the days", earned, of("earned", pay.EarningItem), off*int64(len(p.Segments)))
@@ -151,7 +160,7 @@ func wrongSteps(p hrm.PaySteps, total bool) (out []string) {
 		}
 		want("the tax due", platform.Round(due), t.Due, off)
 	}
-	want("the tax of this payment", t.Due+t.Carried-held, t.Amount, 0)
+	want("the tax of this payment", t.Due+t.Carried+t.SetAside-held, t.Amount, 0)
 	if c := p.Changes; c != nil {
 		n := int64(0)
 		for _, x := range c.Items {
@@ -345,7 +354,7 @@ func TestPayStepsReaders(t *testing.T) {
 	mine, err := f.hrm.MyPayslipSteps(f.e, id, 0)
 	f.check(err)
 	got := asJSON(t, mine)
-	if mine.EmployeeID != f.emp || !mine.Known || mine.Amounts.Cost != 0 || len(mine.Funds) != 3 || strings.Contains(got, `"employer"`+":2") || strings.Contains(got, `"class":"employer"`) || f.auditCount("hrm.own_payslip_viewed") != views+1 {
+	if mine.EmployeeID != f.emp || !mine.Known || mine.Amounts.Cost != 0 || len(mine.Funds) != 3 || strings.Contains(got, `"class":"employer"`) || strings.Contains(got, `"of":"employer"`) || slices.ContainsFunc(mine.Funds, func(s hrm.StepFund) bool { return s.EmployerRate != nil || s.Employer != 0 }) || f.auditCount("hrm.own_payslip_viewed") != views+1 {
 		t.Errorf("their own: %s", got)
 	}
 	_, err = f.hrm.MyPayslipSteps(f.e, id, other)
@@ -364,4 +373,59 @@ func TestPayStepsRoundedInTotal(t *testing.T) {
 		days[f.hire(fmt.Sprintf("D%d", i), f.a, "2026-01-05", salary)] = full("2026-08")[i:]
 	}
 	f.close(f.c, "2026-08", map[int64]map[int64][]string{f.a: days})
+
+	// From February 2027 the accident fund asks of the legal entity: whoever is outside it never asked, and
+	// is told their steps all the same.
+	probation := f.hired("P", "2027-03-01", f.a, nil)
+	f.under(probation, f.kind("Thử việc", "probation", true), "2027-03-01", "2027-04-30")
+	f.contract(f.emp, sample{salary: 22_345_678}, "2027-01-01", "2027-12-31")
+	f.timesheet(f.a, "2027-03", map[int64][]string{f.emp: full("2027-03"), probation: full("2027-03")})
+	id := f.paidBy(f.c, "2027-03", "2027-03-31", "completed")
+	if p := f.steps(f.pay, id, probation); !p.Known || p.Rounding != "total" {
+		t.Errorf("on probation beside someone insured: %s", asJSON(t, p))
+	}
+}
+
+// Against the month before, only what made the difference is named: a raise within that month, not the
+// days of two months worked in full.
+func TestPayChangesNameTheCause(t *testing.T) {
+	t.Parallel()
+	f := newReportFixture(t)
+	f.contract(f.emp, sample{salary: 20_000_000}, "2026-01-01", "2026-12-31")
+	f.appendix(f.emp, "2026-07-16", 25_000_000)
+	for _, m := range []string{"2026-07", "2026-08", "2026-09"} {
+		f.close(f.c, m, map[int64]map[int64][]string{f.a: {f.emp: full(m)}})
+	}
+	rows, err := f.system.Query(f.admin, `SELECT id FROM hrm.payrolls ORDER BY period_start`)
+	f.check(err)
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		f.check(rows.Scan(&id))
+		ids = append(ids, id)
+	}
+	rows.Close()
+	raised := f.steps(f.pay, ids[1], f.emp).Changes
+	if got := asJSON(t, raised.Items[0].Reasons); raised.Items[0].Code != "earned" || got != `[{"what":"monthly","was":"20000000;25000000","now":"25000000"}]` {
+		t.Errorf("after the raise: %s", asJSON(t, raised))
+	}
+	if same := f.steps(f.pay, ids[2], f.emp).Changes; same == nil || len(same.Items) > 0 || same.Net != 0 {
+		t.Errorf("two months alike: %s", asJSON(t, same))
+	}
+}
+
+// Whose deduction another legal entity takes is told so, if one may read what they stated.
+func TestPayStepsDeductedElsewhere(t *testing.T) {
+	t.Parallel()
+	f := severalJobs(t)
+	f.both()
+	f.works("2026-08", full("2026-08"), full("2026-08"))
+	f.check(f.state(f.two, "personal_deduction_place", fmt.Sprint(f.c), "2026-08"))
+	b := f.paid(f.c2, "2026-08")
+	if x := f.steps(f.pay, b, f.two).Tax; !slices.Equal(x.Elsewhere, []string{"personal_allowances"}) || len(x.Deductions) > 0 {
+		t.Errorf("at the second job: %s", asJSON(t, x))
+	}
+	if x := f.steps(f.ctxFor("plain", "payroll@*"), b, f.two).Tax; len(x.Elsewhere) > 0 {
+		t.Errorf("told to who may not read statements: %v", x.Elsewhere)
+	}
 }

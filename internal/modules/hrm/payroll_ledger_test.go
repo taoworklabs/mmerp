@@ -539,6 +539,12 @@ func TestOverWithheld(t *testing.T) {
 		if got := f.line(may, f.emp); got.IncomeTax != c.tax || got.Net != l.Net-c.tax {
 			t.Errorf("%s: tax %d, net %d after %d", c.way, got.IncomeTax, got.Net, l.Net)
 		}
+		// What April withheld is April's, whatever becomes of the excess.
+		x := f.steps(f.pay, may, f.emp).Tax
+		kept := map[string]int64{"annual_reconciliation": x.SetAside, "carry_forward": x.Carried}
+		if x.Earlier == nil || x.Earlier.Withheld != 635_000 || x.Due != 635_000-amount || x.SetAside+x.Carried != kept[c.way] || c.way != "refund" && kept[c.way] != amount {
+			t.Errorf("%s explained: %+v, earlier %+v", c.way, x, x.Earlier)
+		}
 		// Only what is kept for the settlement of the year is on the payslip as such.
 		slips, err := f.hrm.Payslips(f.pay, may)
 		f.check(err)

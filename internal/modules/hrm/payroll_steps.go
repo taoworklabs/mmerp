@@ -1,6 +1,7 @@
 package hrm
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,6 +27,7 @@ type PaySteps struct {
 	EmployeeCode string `json:"employee_code"`
 	EmployeeName string `json:"employee_name"`
 	// False: only the results are known, the rest is empty.
+	Rounding     string         `json:"rounding" enum:"line,total" doc:"In total, what rounding everyone together leaves is shared out: an amount may be 1 đồng off its sum"`
 	Known        bool           `json:"known" doc:"False when the steps no longer come to the amounts kept, such as of a payroll from before its rules were kept with it: only the totals and columns are given"`
 	StandardDays int            `json:"standard_days"`
 	PaidDays     string         `json:"paid_days"`
@@ -79,7 +81,7 @@ type StepEarning struct {
 	// Of an allowance on leaving: Years of the average pay, by its kind.
 	Kind    string `json:"kind,omitempty" enum:"severance,job_loss"`
 	Years   string `json:"years,omitempty"`
-	Average int64  `json:"average,omitempty"`
+	Average string `json:"average,omitempty"`
 	// Of back pay or a clawback: a reason for each.
 	Reasons []PayrollAdjustmentInput `json:"reasons,omitempty"`
 }
@@ -124,13 +126,16 @@ type StepTax struct {
 	// The earlier payments of the window; null without any.
 	Earlier    *StepEarlier    `json:"earlier"`
 	Deductions []StepDeduction `json:"deductions" nullable:"false"`
-	Base       int64           `json:"base" doc:"What is taxed: the incomes less insurance and deductions, never below 0"`
-	Slices     []StepSlice     `json:"slices" nullable:"false"`
-	Rate       *string         `json:"rate" doc:"Of a flat tax"`
-	Due        int64           `json:"due"`
-	Carried    int64           `json:"carried" doc:"Withheld beyond what is due, left to later payments of the window"`
-	Amount     int64           `json:"amount" doc:"Withheld from this payment: due and carried, less what the earlier ones withheld"`
-	Basis      []StepRule      `json:"basis" nullable:"false"`
+	// Those another payer takes, as far as the actor may know.
+	Elsewhere []string    `json:"elsewhere" nullable:"false" enum:"personal_allowances,dependents"`
+	Base      int64       `json:"base" doc:"What is taxed: the incomes less insurance and deductions, never below 0"`
+	Slices    []StepSlice `json:"slices" nullable:"false"`
+	Rate      *string     `json:"rate" doc:"Of a flat tax"`
+	Due       int64       `json:"due"`
+	Carried   int64       `json:"carried" doc:"Withheld beyond what is due, left to later payments of the window"`
+	SetAside  int64       `json:"set_aside" doc:"Withheld beyond what is due, left to the settlement of the year"`
+	Amount    int64       `json:"amount" doc:"Withheld from this payment: due, carried and set aside, less what the earlier ones withheld"`
+	Basis     []StepRule  `json:"basis" nullable:"false"`
 }
 
 type StepExempt struct {
@@ -158,22 +163,20 @@ type StepSlice struct {
 }
 
 // policy opens again the rules a payroll was computed by; an error says why it cannot be computed again as it was.
-func (k policySnapshot) policy(at pay.Period, why []decision) (*pay.Policy, error) {
+// asked is what the rules read of the lines to compute.
+func (k policySnapshot) policy(at pay.Period, asked []pay.Trace) (*pay.Policy, error) {
 	if k.EngineVersion != pay.EngineVersion || k.Resolved.Elements == nil {
 		return nil, fmt.Errorf("computed by engine %d", k.EngineVersion)
-	}
-	asked := make([]pay.Trace, len(why))
-	for i, d := range why {
-		asked[i] = d.Why
 	}
 	p, err := k.Resolved.Reopen(vn.Extension, at, asked)
 	if err != nil {
 		return nil, err
 	}
-	if digest, err := pay.Digest(p.Resolved()); err != nil || digest != k.ResolvedDigest {
-		return nil, fmt.Errorf("the rules kept are not those of their digest: %w", err)
+	digest, err := pay.Digest(p.Resolved())
+	if err == nil && digest != k.ResolvedDigest {
+		err = errors.New("the rules kept are not those of their digest")
 	}
-	return p, nil
+	return p, err
 }
 
 // computedPayroll is what a payroll kept, to work one of its lines out again.
@@ -220,11 +223,14 @@ func workOut(ctx context.Context, p computedPayroll, employee int64) (worked, er
 			return !slices.ContainsFunc(all, func(o store.PersonProfilesRow) bool { return o.ID == r.EmployeeID })
 		})
 	}
-	in, i := make([]vn.PayInput, len(rows)), 0
+	in, i, asked := make([]vn.PayInput, len(rows)), 0, []pay.Trace{}
 	for j, r := range rows {
 		l, err := openLine(ctx, r.Data)
 		if err != nil {
 			return out, err
+		}
+		for _, d := range l.Why {
+			asked = append(asked, d.Why)
 		}
 		if in[j] = l.Input; r.EmployeeID == employee {
 			out.line, i = l, j
@@ -234,7 +240,7 @@ func workOut(ctx context.Context, p computedPayroll, employee int64) (worked, er
 		slog.WarnContext(ctx, "payroll line not explained", "payroll", p.id, "employee", employee, "why", why)
 		return out, nil
 	}
-	if out.policy, err = out.kept.policy(p.period, out.line.Why); err != nil {
+	if out.policy, err = out.kept.policy(p.period, asked); err != nil {
 		return unknown(err)
 	}
 	res, why, steps, err := vn.CalcSteps(out.policy, platform.Rounding(out.kept.Rounding), in)
@@ -269,7 +275,7 @@ func whole(d decimal.Decimal) int64 { return platform.Round(d) }
 // told puts a line's steps in words' reach: names in the locale, and reasons as far as sensitive allows.
 func (w worked) told(why reasons, sensitive bool, adjustments []PayrollAdjustment) (PaySteps, error) {
 	l, x := w.line, w.line.Input
-	out := PaySteps{EmployeeID: w.row.EmployeeID, EmployeeCode: w.row.Code, EmployeeName: w.row.FullName, StandardDays: x.StandardDays, PaidDays: l.Result.PaidDays.String(),
+	out := PaySteps{Rounding: cmp.Or(w.kept.Rounding, string(platform.RoundLine)), EmployeeID: w.row.EmployeeID, EmployeeCode: w.row.Code, EmployeeName: w.row.FullName, StandardDays: x.StandardDays, PaidDays: l.Result.PaidDays.String(),
 		UnpaidDays: x.UnpaidDays.String(), Segments: []StepSegment{}, Overtime: []StepOvertime{}, Others: []StepEarning{}, Funds: []StepFund{}, Amounts: l.Result.Amounts}
 	if w.steps == nil {
 		return out, nil
@@ -315,6 +321,9 @@ func (w worked) told(why reasons, sensitive bool, adjustments []PayrollAdjustmen
 			continue
 		}
 		t := w.tax(r, p, name, covered(r.Element), paid)
+		if len(p.Each) > 0 {
+			t.Elsewhere = deductedElsewhere(x, sensitive)
+		}
 		d := l.of(r.Element)
 		switch reason := platform.Optional(why.why(*d)); {
 		case why.personal(*d) && !sensitive:
@@ -328,6 +337,23 @@ func (w worked) told(why reasons, sensitive bool, adjustments []PayrollAdjustmen
 	return out, nil
 }
 
+// deductedElsewhere lists the deductions another payer takes: which one is what they stated, but that an earlier
+// profile takes them is not.
+func deductedElsewhere(x vn.PayInput, sensitive bool) []string {
+	out := []string{}
+	if x.Registered != nil && !sensitive {
+		return out
+	}
+	own, others := x.Deducts()
+	if !own {
+		out = append(out, vn.PersonalAllowances)
+	}
+	if !others && (x.Dependents > 0 || x.DeductedAtPrevious && x.Registered == nil) {
+		out = append(out, vn.Dependants)
+	}
+	return out
+}
+
 // others are the earnings beside the days and the overtime.
 func (w worked) others(adjustments []PayrollAdjustment) []StepEarning {
 	out, x := []StepEarning{}, w.line.Input
@@ -336,7 +362,7 @@ func (w worked) others(adjustments []PayrollAdjustment) []StepEarning {
 		out = append(out, StepEarning{Code: vn.UnusedLeavePay, Amount: of(vn.UnusedLeavePay), Exempt: true, Salary: l.Salary, StandardDays: l.StandardDays, Days: l.Days.String()})
 	}
 	if s := x.Severance; s != nil && of(vn.SeverancePay) != 0 {
-		out = append(out, StepEarning{Code: vn.SeverancePay, Amount: of(vn.SeverancePay), Exempt: true, Kind: string(s.Kind), Years: s.Years.String(), Average: whole(s.Average)})
+		out = append(out, StepEarning{Code: vn.SeverancePay, Amount: of(vn.SeverancePay), Exempt: true, Kind: string(s.Kind), Years: s.Years.String(), Average: s.Average.Round(4).String()})
 	}
 	if n := of(vn.Adjustment); n != 0 || len(adjustments) > 0 {
 		e := StepEarning{Code: vn.Adjustment, Amount: n}
@@ -380,7 +406,7 @@ func text(d *decimal.Decimal) *string {
 }
 
 func (w worked) tax(r pay.Result, p pay.Priced, name string, c *LineCoverage, contributions int64) StepTax {
-	out := StepTax{Element: r.Element, Name: name, Coverage: c, Exempt: w.exempt(), Income: whole(r.Amount), Insurance: r.Deducted, Deductions: []StepDeduction{},
+	out := StepTax{Element: r.Element, Name: name, Coverage: c, Exempt: w.exempt(), Income: whole(r.Amount), Insurance: r.Deducted, Deductions: []StepDeduction{}, Elsewhere: []string{},
 		Base: whole(r.Base), Slices: []StepSlice{}, Due: r.Employee, Amount: r.Employee, Basis: w.basis(p.Read)}
 	if len(p.Slices) == 0 {
 		out.Rate = text(p.Employee)
@@ -394,8 +420,8 @@ func (w worked) tax(r pay.Result, p pay.Priced, name string, c *LineCoverage, co
 		out.Slices = append(out.Slices, StepSlice{Rate: s.Rate.String(), On: whole(s.On), Amount: whole(s.Amount)})
 	}
 	if n := r.Running; n != nil {
-		held := n.Employee.Due + n.Employee.Carried - r.Employee
-		out.Due, out.Carried = n.Employee.Due, n.Employee.Carried
+		out.Due, out.Carried, out.SetAside = n.Employee.Due, n.Employee.Carried, n.Kept.Employee.SetAside
+		held := out.Due + out.Carried + out.SetAside - r.Employee
 		if r.Deducted > 0 {
 			out.Insurance = contributions
 		}

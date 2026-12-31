@@ -14,7 +14,9 @@ export function StepList({ label, children }: { label: string; children: ReactNo
 
 // Step is what a step comes to, with how under it: the sum it stands for, then where its values come
 // from. strong is for a result the steps before it lead to, signed for a difference.
-export function Step({ label, amount, strong, signed, how = [] }: { label: string; amount?: number; strong?: boolean; signed?: boolean; how?: (string | false | null | undefined)[] }) {
+export function Step({ label, amount: given, strong, signed, how = [] }: { label: string; amount?: number; strong?: boolean; signed?: boolean; how?: (string | false | null | undefined)[] }) {
+  // What takes off nothing is 0, not -0.
+  const amount = given === undefined ? undefined : given || 0
   return (
     <li className={classes.step}>
       <Text render={<span />} size="sm" weight={strong ? 600 : undefined}>

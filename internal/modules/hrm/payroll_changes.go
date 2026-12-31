@@ -3,6 +3,7 @@ package hrm
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/shopspring/decimal"
 
@@ -31,7 +32,7 @@ type PayChange struct {
 
 // ChangeReason is something the item goes by that differs.
 type ChangeReason struct {
-	What string `json:"what" enum:"days,monthly,hours,insured_on,coverage,rate,cap,taxed_on,deduction,dependents,schedule,earlier" doc:"days: paid of standard days, as 22/23"`
+	What string `json:"what" enum:"days,monthly,hours,insured_on,coverage,rate,cap,taxed_on,deduction,dependents,schedule,earlier" doc:"days: paid of standard days, as 22/23; monthly: one after another, with ; between, where it changed within the month"`
 	Was  string `json:"was"`
 	Now  string `json:"now"`
 }
@@ -83,16 +84,22 @@ func (p PaySteps) since(was PaySteps, c PayColumn) (out []ChangeReason) {
 	}
 	switch {
 	case c.Code == vn.Earned:
-		add("days", was.PaidDays+"/"+strconv.FormatInt(int64(was.StandardDays), 10), p.PaidDays+"/"+strconv.FormatInt(int64(p.StandardDays), 10))
-		money("monthly", was.monthly(), p.monthly())
+		// All the days of a month are its pay, however many they are.
+		if !was.worked().Equal(p.worked()) {
+			add("days", was.PaidDays+"/"+strconv.Itoa(was.StandardDays), p.PaidDays+"/"+strconv.Itoa(p.StandardDays))
+		}
+		add("monthly", was.monthly(), p.monthly())
 	case c.Code == vn.Overtime:
 		add("hours", was.hours(), p.hours())
+		if a, b := was.overtimeOn(), p.overtimeOn(); a != 0 && b != 0 {
+			money("monthly", a, b)
+		}
 	case c.Class == pay.ContributionItem:
 		a, b := was.fund(c.Code), p.fund(c.Code)
 		if a == nil || b == nil {
 			return nil
 		}
-		if x, y := a.covered(), b.covered(); x != y {
+		if x, y := coveredBy(a.Coverage), coveredBy(b.Coverage); x != y {
 			add("coverage", x, y)
 			return out
 		}
@@ -103,13 +110,15 @@ func (p PaySteps) since(was PaySteps, c PayColumn) (out []ChangeReason) {
 		}
 	case c.Class == pay.TaxItem && p.Tax != nil && was.Tax != nil && !p.Tax.Withheld && !was.Tax.Withheld:
 		a, b := was.Tax, p.Tax
+		if x, y := coveredBy(a.Coverage), coveredBy(b.Coverage); x != y {
+			add("coverage", x, y)
+			return out
+		}
 		money("taxed_on", a.Base, b.Base)
 		for _, per := range []struct{ fact, what string }{{vn.PersonalAllowances, "deduction"}, {vn.Dependants, "dependents"}} {
 			money(per.what, a.deducts(per.fact), b.deducts(per.fact))
 		}
-		if len(a.Slices) > 0 != (len(b.Slices) > 0) {
-			add("schedule", rateOf(a), rateOf(b))
-		}
+		add("schedule", deref(a.Rate), deref(b.Rate)) // empty: by the schedule
 		if a.Earlier != nil || b.Earlier != nil {
 			money("earlier", earlierOf(a), earlierOf(b))
 		}
@@ -117,9 +126,26 @@ func (p PaySteps) since(was PaySteps, c PayColumn) (out []ChangeReason) {
 	return out
 }
 
-func (p PaySteps) monthly() (n int64) {
-	if len(p.Segments) > 0 {
-		n = p.Segments[len(p.Segments)-1].Monthly
+// worked is the part of the month's days that is paid.
+func (p PaySteps) worked() decimal.Decimal {
+	return decimal.RequireFromString(p.PaidDays).Div(decimal.NewFromInt(int64(max(p.StandardDays, 1))))
+}
+
+// monthly is the pay of a whole month, one after another where it changed within the month.
+func (p PaySteps) monthly() string {
+	var out []string
+	for _, s := range p.Segments {
+		if n := strconv.FormatInt(s.Monthly, 10); len(out) == 0 || out[len(out)-1] != n {
+			out = append(out, n)
+		}
+	}
+	return strings.Join(out, ";")
+}
+
+// overtimeOn is the monthly pay the last overtime went by.
+func (p PaySteps) overtimeOn() (n int64) {
+	for _, o := range p.Overtime {
+		n = o.Monthly
 	}
 	return n
 }
@@ -139,11 +165,11 @@ func (p PaySteps) fund(element string) *StepFund {
 	return nil
 }
 
-func (f StepFund) covered() string {
-	if f.Coverage == nil {
+func coveredBy(c *LineCoverage) string {
+	if c == nil {
 		return string(pay.Covered)
 	}
-	return f.Coverage.Coverage
+	return c.Coverage
 }
 
 func (t StepTax) deducts(per string) (n int64) {
@@ -154,9 +180,6 @@ func (t StepTax) deducts(per string) (n int64) {
 	}
 	return n
 }
-
-// rateOf is the rate of a flat tax, empty for the schedule.
-func rateOf(t *StepTax) string { return deref(t.Rate) }
 
 func earlierOf(t *StepTax) int64 {
 	if t.Earlier == nil {

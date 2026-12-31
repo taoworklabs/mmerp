@@ -4433,7 +4433,7 @@ export interface components {
             now: string;
             was: string;
             /**
-             * @description days: paid of standard days, as 22/23
+             * @description days: paid of standard days, as 22/23; monthly: one after another, with ; between, where it changed within the month
              * @enum {string}
              */
             what: "days" | "monthly" | "hours" | "insured_on" | "coverage" | "rate" | "cap" | "taxed_on" | "deduction" | "dependents" | "schedule" | "earlier";
@@ -8642,6 +8642,11 @@ export interface components {
             others: components["schemas"]["StepEarning"][];
             overtime: components["schemas"]["StepOvertime"][];
             paid_days: string;
+            /**
+             * @description In total, what rounding everyone together leaves is shared out: an amount may be 1 đồng off its sum
+             * @enum {string}
+             */
+            rounding: "line" | "total";
             segments: components["schemas"]["StepSegment"][];
             /** Format: int64 */
             standard_days: number;
@@ -10644,8 +10649,7 @@ export interface components {
         StepEarning: {
             /** Format: int64 */
             amount: number;
-            /** Format: int64 */
-            average?: number;
+            average?: string;
             code: string;
             days?: string;
             exempt: boolean;
@@ -10746,7 +10750,7 @@ export interface components {
         StepTax: {
             /**
              * Format: int64
-             * @description Withheld from this payment: due and carried, less what the earlier ones withheld
+             * @description Withheld from this payment: due, carried and set aside, less what the earlier ones withheld
              */
             amount: number;
             /**
@@ -10766,6 +10770,7 @@ export interface components {
             due: number;
             earlier: components["schemas"]["StepEarlier"];
             element: string;
+            elsewhere: ("personal_allowances" | "dependents")[];
             exempt: components["schemas"]["StepExempt"][];
             /**
              * Format: int64
@@ -10780,6 +10785,11 @@ export interface components {
             /** @description Why it is taxed another way than by the schedule */
             reason: string | null;
             reason_withheld: boolean;
+            /**
+             * Format: int64
+             * @description Withheld beyond what is due, left to the settlement of the year
+             */
+            set_aside: number;
             slices: components["schemas"]["StepSlice"][];
         };
         StepView: {
