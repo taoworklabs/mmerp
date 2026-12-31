@@ -237,22 +237,28 @@ func (s *Service) MyPayslips(ctx context.Context) ([]MyPayslipSummary, error) {
 	return out, err
 }
 
+// myLine is the actor's line on a posted payroll, of one of their profiles, 0 the newest on it.
+func myLine(ctx context.Context, payrollID, employee int64) (store.MyPayrollLineRow, error) {
+	ids, err := myProfiles(ctx)
+	if err != nil {
+		return store.MyPayrollLineRow{}, err
+	}
+	if employee != 0 {
+		ids = slices.DeleteFunc(ids, func(id int64) bool { return id != employee })
+	}
+	r, err := store.MyPayrollLine.Run(ctx, store.MyPayrollLineParams{Ids: ids, PayrollID: payrollID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return r, platform.ErrNotFound
+	}
+	return r, err
+}
+
 // MyPayslip returns the actor's part of a posted payroll; the read is audited on the payroll.
 // employee picks one of their profiles, 0 the newest on it.
 func (s *Service) MyPayslip(ctx context.Context, payrollID, employee int64) (MyPayslip, error) {
 	var out MyPayslip
 	err := platform.InTx(ctx, func(ctx context.Context) error {
-		ids, err := myProfiles(ctx)
-		if err != nil {
-			return err
-		}
-		if employee != 0 {
-			ids = slices.DeleteFunc(ids, func(id int64) bool { return id != employee })
-		}
-		r, err := store.MyPayrollLine.Run(ctx, store.MyPayrollLineParams{Ids: ids, PayrollID: payrollID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return platform.ErrNotFound
-		}
+		r, err := myLine(ctx, payrollID, employee)
 		if err != nil {
 			return err
 		}

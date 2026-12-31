@@ -48,6 +48,7 @@ type Result struct {
 	// order of the base; Base what the method was given, after deductions, floor and cap. Where
 	// the rule accumulates, the last two are of the whole window.
 	Amount     decimal.Decimal
+	Deducted   int64 // the contributions taken off, of the whole window where the rule accumulates
 	Allowances []int64
 	Base       decimal.Decimal
 	// Taken and Given are this payment's part of them: the allowances by the fact each is per. Over
@@ -259,6 +260,7 @@ func (e *element) apply(x *asking, done []Result) (Result, owing, error) {
 		r.Running = &Running{Amount: amount, Kept: Prior{Account: x.c.Before.Account, Element: e.id,
 			Scope: a.scope, Place: by.place, Pool: a.Pool, From: a.from, To: a.to, On: e.on, Seq: x.c.Before.Seq, Shape: a.shape, Price: by.key, Amount: r.Amount, Deducted: deducted}}
 	}
+	r.Deducted = off
 	if r.Base, r.Allowances, err = is.base.left(x, amount.Sub(decimal.NewFromInt(off))); err != nil {
 		return r, owing{}, err
 	}

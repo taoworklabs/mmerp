@@ -206,10 +206,44 @@ func Calc(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayResul
 
 // CalcWhy is Calc with what the policy made of each employee, element by element.
 func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayResult, [][]pay.Result, error) {
+	out, why, _, err := CalcSteps(policy, mode, in)
+	return out, why, err
+}
+
+// Working is how what an employee earned came about, before the policy.
+type Working struct {
+	Segments []SegmentPay
+	Overtime []OvertimePart
+	// The part of each that is free of tax.
+	TaxFree, ExemptOvertime int64
+	HoursPerDay             decimal.Decimal
+}
+
+// SegmentPay is the pay for the paid days of one segment: Monthly times its days over the standard ones,
+// rounded for reading where the payroll is rounded in total.
+type SegmentPay struct {
+	Monthly, Amount int64
+}
+
+// OvertimePart is the hours of one request paid at one rate. Amount is Monthly over the standard days
+// and the hours of a day, times Hours and Rate, unrounded.
+type OvertimePart struct {
+	Date, DayKind string
+	Night         bool
+	Monthly       decimal.Decimal
+	Hours, Rate   decimal.Decimal
+	ExemptHours   decimal.Decimal
+	Amount        decimal.Decimal
+}
+
+// CalcSteps is CalcWhy with the workings of what was earned: they are the sums the amounts come from, not
+// told apart from them.
+func CalcSteps(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayResult, [][]pay.Result, []Working, error) {
 	limits, err := overtimeLimits(policy)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
+	steps := make([]Working, len(in))
 	out := make([]PayResult, len(in))
 	col := func(f func(i int) decimal.Decimal) []int64 {
 		raw := make([]decimal.Decimal, len(in))
@@ -244,7 +278,11 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 
 	otPay, otExempt := make([]decimal.Decimal, len(in)), make([]decimal.Decimal, len(in))
 	for i, x := range in {
-		otPay[i], otExempt[i], out[i].OvertimeHours, out[i].Warnings = overtime(limits, x, std[i])
+		steps[i].Overtime, otExempt[i], out[i].Warnings = overtime(limits, x, std[i])
+		steps[i].HoursPerDay = limits.perDay
+		for _, o := range steps[i].Overtime {
+			otPay[i], out[i].OvertimeHours = otPay[i].Add(o.Amount), out[i].OvertimeHours.Add(o.Hours)
+		}
 		if x.WorkOnLeaveDays > 0 {
 			out[i].Warnings = append(out[i].Warnings, "work_on_leave_day")
 		}
@@ -257,7 +295,7 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 	}
 	for i, x := range in {
 		if over, err := mealAbove(policy, x, std[i]); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		} else if over {
 			out[i].Warnings = append(out[i].Warnings, MealAboveExempt)
 		}
@@ -283,6 +321,14 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 		}
 		return decimal.Zero
 	})
+
+	for i, x := range in {
+		steps[i].TaxFree, steps[i].ExemptOvertime = taxFree[i], exemptOT[i]
+		for _, s := range x.Segments {
+			all, _ := total(s.Terms)
+			steps[i].Segments = append(steps[i].Segments, SegmentPay{Monthly: all.IntPart(), Amount: platform.Round(all.Mul(s.PaidDays).Div(std[i]))})
+		}
+	}
 
 	cases := make([]pay.Case, len(in))
 	gross, exempt := make([]int64, len(in)), make([]int64, len(in))
@@ -321,7 +367,7 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 	paidAtOnce(cases, gross)
 	results, err := policy.Compute(mode, cases)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	for i, x := range in {
 		for _, r := range results[i] {
@@ -352,7 +398,7 @@ func CalcWhy(policy *pay.Policy, mode platform.Rounding, in []PayInput) ([]PayRe
 			out[i].Warnings = append(out[i].Warnings, InLieu)
 		}
 	}
-	return out, results, nil
+	return out, results, steps, nil
 }
 
 // paidAtOnce gives each case what the person is paid at once, all and the taxable part: someone on
@@ -522,11 +568,12 @@ func overtimeLimits(p *pay.Policy) (l otLimits, err error) {
 	return l, nil
 }
 
-// overtime prices an employee's overtime of the month and the part of it that is tax-free:
-// the first hours in date order, up to the monthly limit and what is left of the yearly one.
-func overtime(l otLimits, x PayInput, std decimal.Decimal) (amount, exempt, hours decimal.Decimal, warnings []string) {
+// overtime prices an employee's overtime of the month, by request and rate, and the part of it that is
+// tax-free: the first hours in date order, up to the monthly limit and what is left of the yearly one.
+func overtime(l otLimits, x PayInput, std decimal.Decimal) (parts []OvertimePart, exempt decimal.Decimal, warnings []string) {
 	free := decimal.Max(decimal.Zero, decimal.Min(l.month, l.year.Sub(x.OvertimeHoursBefore)))
-	amount, exempt = decimal.Zero, decimal.Zero
+	exempt = decimal.Zero
+	hours := decimal.Zero
 	for _, o := range x.Overtime {
 		// Hourly rate = insured / standard days / hours per day; multiplied out before dividing, so it stays exact.
 		insured, perMonth := Insured(termsOn(x.Segments, o.Date)), std.Mul(l.perDay)
@@ -534,12 +581,17 @@ func overtime(l otLimits, x PayInput, std decimal.Decimal) (amount, exempt, hour
 		if o.DayKind == "weekday" && o.DayHours.IsPositive() {
 			night = weekdayNightAfterDay
 		}
-		for _, part := range []struct{ h, rate decimal.Decimal }{{o.DayHours, dayRates[o.DayKind]}, {o.NightHours, night}} {
-			amount = amount.Add(insured.Mul(part.rate).Mul(part.h).Div(perMonth))
-			taken := decimal.Min(part.h, free)
-			exempt = exempt.Add(insured.Mul(part.rate).Mul(taken).Div(perMonth))
-			free = free.Sub(taken)
-			hours = hours.Add(part.h)
+		for _, part := range []OvertimePart{{Hours: o.DayHours, Rate: dayRates[o.DayKind]}, {Night: true, Hours: o.NightHours, Rate: night}} {
+			if part.Hours.IsZero() {
+				continue
+			}
+			part.Date, part.DayKind, part.Monthly = o.Date, o.DayKind, insured
+			part.Amount = insured.Mul(part.Rate).Mul(part.Hours).Div(perMonth)
+			part.ExemptHours = decimal.Min(part.Hours, free)
+			exempt = exempt.Add(insured.Mul(part.Rate).Mul(part.ExemptHours).Div(perMonth))
+			free = free.Sub(part.ExemptHours)
+			hours = hours.Add(part.Hours)
+			parts = append(parts, part)
 		}
 	}
 	if hours.GreaterThan(l.month) {
@@ -548,7 +600,7 @@ func overtime(l otLimits, x PayInput, std decimal.Decimal) (amount, exempt, hour
 	if x.OvertimeHoursBefore.Add(hours).GreaterThan(l.year) {
 		warnings = append(warnings, "overtime_year_limit")
 	}
-	return amount, exempt, hours, warnings
+	return parts, exempt, warnings
 }
 
 // termsOn picks the terms of the segment holding date, else the last segment's.

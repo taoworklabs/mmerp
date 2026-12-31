@@ -16,6 +16,16 @@ type payrollOutput struct {
 	Body         Payroll
 }
 
+type payStepsOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         PaySteps
+}
+
+type payStepsInput struct {
+	platform.IDInput
+	EmployeeID int64 `path:"employee_id"`
+}
+
 type newPayrollInput struct{ Body NewPayroll }
 
 type payrollJobOutput struct{ Body PayrollJob }
@@ -93,6 +103,12 @@ func registerPayrollHandlers(api huma.API, s *Service) {
 		func(ctx context.Context, in *platform.IDInput) (*payrollOutput, error) {
 			p, err := s.Payroll(ctx, in.ID)
 			return &payrollOutput{CacheControl: "no-store", Body: p}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "get-payroll-steps", Method: http.MethodGet, Path: "/hrm/payrolls/{id}/lines/{employee_id}/steps",
+		Description: "How one employee's pay came about, step by step. Needs hrm.salary.view; each read is audited. Errors: payroll_not_computed."},
+		func(ctx context.Context, in *payStepsInput) (*payStepsOutput, error) {
+			p, err := s.PayrollSteps(ctx, in.ID, in.EmployeeID)
+			return &payStepsOutput{CacheControl: "no-store", Body: p}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "compute-payroll", Method: http.MethodPost, Path: "/hrm/payrolls/{id}/compute", DefaultStatus: http.StatusAccepted,
 		Description: "Queues a computation of a draft from the current sources."},

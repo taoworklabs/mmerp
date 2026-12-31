@@ -119,6 +119,8 @@ func workdays(from, to string, holidays ...string) []string {
 type payrollFixture struct {
 	*leaveFixture
 	pay                 context.Context
+	explains            int  // how many lines of each payroll explained checks
+	opaque              bool // its payrolls are changed behind their back, so nothing explains them
 	boss                context.Context
 	fixed, sick, unpaid int64
 	employees           map[string]int64
@@ -148,6 +150,7 @@ func newPayrollFixture(t *testing.T) *payrollFixture {
 			RETURN NEW;
 		END $$`)
 	f.exec(`CREATE TRIGGER test_opening AFTER INSERT ON hrm.payrolls FOR EACH ROW EXECUTE FUNCTION hrm.test_opening()`)
+	t.Cleanup(f.explained)
 	return f
 }
 
@@ -240,6 +243,7 @@ func (f *fixture) check(err error) {
 func TestPayrollSamples(t *testing.T) {
 	t.Parallel()
 	f := newPayrollFixture(t)
+	f.explains = 100
 	want := expected(t)
 	holidays := []string{"2026-04-27", "2026-04-30"}
 	april, july := map[int64][]string{}, map[int64][]string{}

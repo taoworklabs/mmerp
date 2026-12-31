@@ -278,6 +278,11 @@ func TestPayrollOfTheOldFormat(t *testing.T) {
 	}
 	f.exec(`UPDATE hrm.payroll_lines SET data = $2 WHERE payroll_id = $1`, id, platform.Encrypt(f.admin, "hrm.payroll_lines.data", raw))
 	f.exec(`UPDATE hrm.payrolls SET policy = NULL WHERE id = $1`, id)
+	// Nothing tells how it came about, only what it came to.
+	if p := f.steps(f.pay, id, f.emp); p.Known || p.Tax != nil || len(p.Segments)+len(p.Funds) > 0 || p.Amounts.Net != f.lines(id)[0].Net {
+		t.Errorf("explains a line from before the rules were kept: %+v", p)
+	}
+	f.opaque = true
 
 	if got := f.lines(id)[0]; got.AmountsV1 != want.AmountsV1 || got.PaidDays != want.PaidDays {
 		t.Errorf("line %+v, want %+v", got.AmountsV1, want.AmountsV1)
