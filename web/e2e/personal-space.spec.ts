@@ -73,6 +73,11 @@ test('the personal space: tile, days, payslip with its PDF, and another payroll 
   await expect(page).toHaveURL(new RegExp(`/me/payslips/${payroll}$`))
   await expect(page.getByRole('main')).toContainText(money(net))
 
+  // How it was worked out, asked for; the employer's share is not theirs to read.
+  await page.getByRole('button', { name: 'Xem cách tính' }).click()
+  await expect(page.getByRole('list', { name: 'Thu nhập' })).toContainText('22.000.000 × 22 ÷ 22 ngày công')
+  await expect(page.getByRole('list', { name: 'Thực lĩnh' })).toContainText(money(net))
+  await expect(page.getByRole('list', { name: 'Doanh nghiệp đóng' })).toHaveCount(0)
   await page.getByRole('button', { name: 'In phiếu lương' }).click()
   const download = page.waitForEvent('download')
   await page.getByRole('link', { name: 'Tải file' }).click()

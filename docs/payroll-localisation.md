@@ -42,18 +42,17 @@ By that test tax brackets, a new fund and who joins it are data. The severance f
 
 Hard to take back: the shape of items and of the kept policy (closed payrolls must stay readable), the ID of an element (never renamed or reused), the meaning of a released method, and tax by pay date (returns have been filed on it).
 
-A closed payroll can be **explained** for as long as it exists. Computing it again to the same amounts is promised only with the same `pay.EngineVersion`.
+A closed payroll can be **explained** for as long as it exists. Computing it again to the same amounts is promised only with the same `pay.EngineVersion`. The steps shown of a payroll are computed again, so before that version goes up either the old engine stays beside the new one, or the steps are kept with the lines.
 
 ## Order of work
 
-Done: the engine, Vietnam's bundle, items, approval by two people, the pay date (N1), who joins which insurance and on what base (N2), tax by class with the payments of a month added up (N3, bundle `2026-12.8`), several payments of one period (N8): bonuses on the monthly payroll or on a payroll of their own, entered by hand or from Excel, and all that someone who leaves is owed before their month closes; what a company paid before it used mmerp ([N10](../products/hrm.md#figures-from-before-mmerp)), which its first payrolls and the returns of that year stand on; several jobs of one person at different legal entities ([N4](../products/hrm.md#one-person-several-jobs)); and a calendar of pay days ([N11](../products/hrm.md#pay-calendar)). Periods are still calendar months.
+Done: the engine, Vietnam's bundle, items, approval by two people, the pay date (N1), who joins which insurance and on what base (N2), tax by class with the payments of a month added up (N3, bundle `2026-12.8`), several payments of one period (N8): bonuses on the monthly payroll or on a payroll of their own, entered by hand or from Excel, and all that someone who leaves is owed before their month closes; what a company paid before it used mmerp ([N10](../products/hrm.md#figures-from-before-mmerp)), which its first payrolls and the returns of that year stand on; several jobs of one person at different legal entities ([N4](../products/hrm.md#one-person-several-jobs)); a calendar of pay days ([N11](../products/hrm.md#pay-calendar)); and each step of anyone's pay shown on request ([N7](../products/hrm.md#how-pay-came-about)). Periods are still calendar months.
 
 | | What | Needs |
 | --- | --- | --- |
 | N3 | A bundle that settles what `2026-12.8` leaves open. Not to be released to companies before K11 and K23 are answered | An accountant's answers, [below](#open-questions) |
 | N5 | Pay components as elements, and amounts entered per period | |
 | N6 | The element's ID in the ledger, [below](#accounting) | N5 |
-| N7 | Each step of the calculation shown on request | |
 | N9 | Minimum wage region by org unit instead of by legal entity | |
 | T1 | Leave, severance, reports and reasons for leaving move into the country's package | |
 

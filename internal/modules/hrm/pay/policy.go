@@ -15,6 +15,8 @@ import (
 
 // Policy is a bundle resolved for one period and jurisdiction, ready to compute.
 type Policy struct {
+	// paid reads the params in force on the pay date, for the elements that go by it.
+	paid         *Policy
 	jurisdiction string
 	apart        bool
 	resolved     Resolved
@@ -140,6 +142,7 @@ func (b Bundle) Resolve(ext Extension, at Period, jurisdiction string) (*Policy,
 	p := &Policy{jurisdiction: jurisdiction, apart: at.Apart, params: map[string]Param{}, facts: b.facts(), classes: map[string]class{}, resolved: Resolved{Jurisdiction: jurisdiction}}
 	// What an element recognised by pay date reads.
 	byPayDate := &Policy{jurisdiction: jurisdiction, params: map[string]Param{}}
+	p.paid = byPayDate
 	for i, v := range b.Params {
 		j, inPeriod := params[v.ID]
 		k, inPaid := paidParams[v.ID]

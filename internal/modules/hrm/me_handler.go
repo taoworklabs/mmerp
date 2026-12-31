@@ -54,4 +54,10 @@ func registerMeHandlers(api huma.API, s *Service) {
 			p, err := s.MyPayslip(ctx, in.PayrollID, in.EmployeeID)
 			return &myPayslipOutput{Body: p}, err
 		})
+	huma.Register(api, huma.Operation{OperationID: "get-my-payslip-steps", Method: http.MethodGet, Path: "/hrm/me/payslips/{payroll_id}/steps",
+		Description: "How the actor's own pay came about, without what the employer pays on top; every read is audited."},
+		func(ctx context.Context, in *myPayslipInput) (*payStepsOutput, error) {
+			p, err := s.MyPayslipSteps(ctx, in.PayrollID, in.EmployeeID)
+			return &payStepsOutput{CacheControl: "no-store", Body: p}, err
+		})
 }

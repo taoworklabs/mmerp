@@ -83,7 +83,22 @@ func Args(raw json.RawMessage, into any) error {
 
 // Progressive applies the steps of a schedule to base.
 func Progressive(brackets []Bracket, base decimal.Decimal) decimal.Decimal {
-	tax, prev := decimal.Zero, decimal.Zero
+	tax := decimal.Zero
+	for _, s := range Slices(brackets, base) {
+		tax = tax.Add(s.Amount)
+	}
+	return tax
+}
+
+// Slice is the part of a base that falls in one step of a schedule: Amount is On times Rate, unrounded.
+type Slice struct {
+	Rate, On, Amount decimal.Decimal
+}
+
+// Slices cuts a base into the steps of a schedule it reaches.
+func Slices(brackets []Bracket, base decimal.Decimal) []Slice {
+	var out []Slice
+	prev := decimal.Zero
 	for _, b := range brackets {
 		if !base.GreaterThan(prev) {
 			break
@@ -92,11 +107,12 @@ func Progressive(brackets []Bracket, base decimal.Decimal) decimal.Decimal {
 		if b.Upper != nil {
 			top = decimal.Min(base, *b.Upper)
 		}
-		tax = tax.Add(top.Sub(prev).Mul(b.Rate))
+		on := top.Sub(prev)
+		out = append(out, Slice{Rate: b.Rate, On: on, Amount: on.Mul(b.Rate)})
 		if b.Upper == nil {
 			break
 		}
 		prev = *b.Upper
 	}
-	return tax
+	return out
 }

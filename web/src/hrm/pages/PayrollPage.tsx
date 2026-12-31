@@ -11,6 +11,7 @@ import { useCan, useMe } from '@/shared/auth/me'
 import { Notice } from '@/shared/ui/Notice'
 import { FormModal } from '@/shared/ui/page'
 import { Section } from '@/shared/ui/Section'
+import { usePeek } from '@/shared/ui/SidePanel'
 import { icon } from '@/shared/ui/theme'
 import { CalendarDate } from '../components/CalendarDate'
 import { AdjustmentsSection } from '../components/AdjustmentsSection'
@@ -21,7 +22,8 @@ import { OverWithheld } from '../components/OverWithheld'
 import { PayDateModal } from '../components/PayDateModal'
 import { loaded } from '@/shared/ui/loaded'
 import { ModalFooter } from '@/shared/ui/ModalFooter'
-import { PayrollTable } from '../components/PayrollTable'
+import { PayStepsPanel } from '../components/PayStepsPanel'
+import { inOrder, PayrollTable } from '../components/PayrollTable'
 import type { Facts } from '@/shared/detail'
 import { usePayroll } from '../hooks/usePayroll'
 import { useSavedFirst } from '../hooks/useSavedFirst'
@@ -41,6 +43,8 @@ export function PayrollPage() {
   const payroll = usePayroll(id)
   const status = useJobStatus(job, { docType: payrollDocType, id })
   const [payslipOf, setPayslipOf] = useState<PayrollLine | null>(null)
+  // Whose pay is explained beside the table.
+  const peek = usePeek()
   // The computing job is on the URL, so a reload keeps following it.
   const follow = (jobId: number) => setSearch({ job: String(jobId) }, { replace: true })
 
@@ -92,7 +96,7 @@ export function PayrollPage() {
           label: t('hrm.payroll.tab.lines'),
           content: (
             <Section description={p.computed_at ? t('hrm.payroll.computed_at', { at: formatDateTime(p.computed_at, me.timezone) }) : t('hrm.payroll.no_lines')}>
-              {p.computed_at && <PayrollTable payroll={p} onPrint={can('print') ? setPayslipOf : undefined} />}
+              {p.computed_at && <PayrollTable payroll={p} onOpen={peek.open} onPrint={can('print') ? setPayslipOf : undefined} />}
             </Section>
           ),
         },
@@ -116,6 +120,7 @@ export function PayrollPage() {
           : []),
       ]}
     >
+      <PayStepsPanel payroll={p.id} version={p.version} lines={p.computed_at ? inOrder(p) : []} employee={Number(peek.id) || null} onOpen={peek.open} onClose={peek.close} />
       {payslipOf && (
         <FormModal open title={t('hrm.payroll.print_payslip')} onOpenChange={() => setPayslipOf(null)}>
           <Stack gap="md">

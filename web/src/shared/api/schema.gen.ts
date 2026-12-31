@@ -1436,6 +1436,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hrm/me/payslips/{payroll_id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How the actor's own pay came about, without what the employer pays on top; every read is audited. */
+        get: operations["get-my-payslip-steps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hrm/me/punches": {
         parameters: {
             query?: never;
@@ -1766,6 +1783,23 @@ export interface paths {
         get?: never;
         /** @description Replaces every entry of a draft (what is paid beside the contract and the attendance) and queues a computation. Errors: invalid_payroll_entry, payroll_entry_twice, pay_component_inactive. */
         put: operations["save-payroll-entries"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/payrolls/{id}/lines/{employee_id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How one employee's pay came about, step by step. Needs hrm.salary.view; each read is audited. Errors: payroll_not_computed. */
+        get: operations["get-payroll-steps"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4394,6 +4428,15 @@ export interface components {
             readonly $schema?: string;
             current: string;
             next: string;
+        };
+        ChangeReason: {
+            now: string;
+            was: string;
+            /**
+             * @description days: paid of standard days, as 22/23; monthly: one after another, with ; between, where it changed within the month
+             * @enum {string}
+             */
+            what: "days" | "monthly" | "hours" | "insured_on" | "coverage" | "rate" | "cap" | "taxed_on" | "deduction" | "dependents" | "schedule" | "earlier";
         };
         ChangedMonth: {
             /**
@@ -8407,6 +8450,31 @@ export interface components {
             rules: components["schemas"]["PayDayRule"][];
             suggested: components["schemas"]["PayDayRule"];
         };
+        PayChange: {
+            /**
+             * Format: int64
+             * @description What it did to the pay paid out: below 0 when more is withheld
+             */
+            amount: number;
+            /** @enum {string} */
+            class: "earning" | "contribution" | "tax";
+            code: string;
+            name: string | null;
+            reasons: components["schemas"]["ChangeReason"][];
+        };
+        PayChanges: {
+            /** @description The items that changed: their amounts add up to net */
+            items: components["schemas"]["PayChange"][];
+            /** @description The month before, YYYY-MM */
+            month: string;
+            /**
+             * Format: int64
+             * @description By how much what is paid out changed
+             */
+            net: number;
+            /** Format: int64 */
+            payroll_id: number;
+        };
         PayColumn: {
             /** @enum {string} */
             class: "earning" | "contribution_base" | "contribution" | "tax_base" | "tax" | "employer";
@@ -8551,6 +8619,40 @@ export interface components {
             shares_month_with: string[];
             /** @description Months since the previous period's pay day in which no monthly payroll is paid, YYYY-MM: unless something else is, their deductions go unused */
             unpaid_before: string[];
+        };
+        PaySteps: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PaySteps.json
+             */
+            readonly $schema?: string;
+            amounts: components["schemas"]["Amounts"];
+            /** @description Against the monthly payroll of the month before; null without one, or of a payroll that is not monthly */
+            changes: components["schemas"]["PayChanges"];
+            columns: components["schemas"]["PayColumn"][];
+            employee_code: string;
+            /** Format: int64 */
+            employee_id: number;
+            employee_name: string;
+            funds: components["schemas"]["StepFund"][];
+            hours_per_day: string;
+            /** @description False when the steps no longer come to the amounts kept, such as of a payroll from before its rules were kept with it: only the totals and columns are given */
+            known: boolean;
+            others: components["schemas"]["StepEarning"][];
+            overtime: components["schemas"]["StepOvertime"][];
+            paid_days: string;
+            /**
+             * @description In total, what rounding everyone together leaves is shared out: an amount may be 1 đồng off its sum
+             * @enum {string}
+             */
+            rounding: "line" | "total";
+            segments: components["schemas"]["StepSegment"][];
+            /** Format: int64 */
+            standard_days: number;
+            /** @description Null under a policy without income tax */
+            tax: components["schemas"]["StepTax"];
+            unpaid_days: string;
         };
         Payroll: {
             /**
@@ -10510,6 +10612,14 @@ export interface components {
             formula: string;
             label: string;
         };
+        StepDeduction: {
+            /** Format: int64 */
+            amount: number;
+            /** Format: int64 */
+            each: number;
+            /** @enum {string} */
+            per: "personal_allowances" | "dependents";
+        };
         StepDef: {
             /**
              * Format: int32
@@ -10527,6 +10637,160 @@ export interface components {
              * @default 1
              */
             rejections: number;
+        };
+        StepEarlier: {
+            /** Format: int64 */
+            income: number;
+            /** Format: int64 */
+            insurance: number;
+            /** Format: int64 */
+            withheld: number;
+        };
+        StepEarning: {
+            /** Format: int64 */
+            amount: number;
+            average?: string;
+            code: string;
+            days?: string;
+            exempt: boolean;
+            /** @enum {string} */
+            kind?: "severance" | "job_loss";
+            /** @description Of a pay component */
+            name: string | null;
+            reasons?: components["schemas"]["PayrollAdjustmentInput"][] | null;
+            /** Format: int64 */
+            salary?: number;
+            /** Format: int64 */
+            standard_days?: number;
+            years?: string;
+        };
+        StepExempt: {
+            /** Format: int64 */
+            amount: number;
+            /** @description An item, or benefits */
+            code: string;
+            name: string | null;
+        };
+        StepFund: {
+            basis: components["schemas"]["StepRule"][];
+            /**
+             * Format: int64
+             * @description The most it is paid on, when the salary is above
+             */
+            cap: number | null;
+            /** @description Null when it is simply paid */
+            coverage: components["schemas"]["LineCoverage"];
+            element: string;
+            /** Format: int64 */
+            employee: number;
+            employee_rate: string | null;
+            /** Format: int64 */
+            employer: number;
+            employer_rate: string | null;
+            name: string;
+            /** Format: int64 */
+            paid_on: number;
+            /**
+             * Format: int64
+             * @description What it is due on, before the cap
+             */
+            salary: number;
+        };
+        StepOvertime: {
+            /** Format: int64 */
+            amount: number;
+            /** Format: date */
+            date: string;
+            /** @enum {string} */
+            day_kind: "weekday" | "weekly_off" | "holiday";
+            exempt_hours: string;
+            hours: string;
+            /**
+             * Format: int64
+             * @description The salary and allowances it goes by
+             */
+            monthly: number;
+            night: boolean;
+            rate: string;
+        };
+        StepRule: {
+            /** @description The legal document; null for a value of the organisation's own */
+            basis: string | null;
+            /** Format: date */
+            from: string;
+            id: string;
+            /**
+             * @description What it sets: the base with its cap and deductions, the rate of one side, or the price of both
+             * @enum {string}
+             */
+            of: "base" | "employee" | "employer" | "price";
+            own: boolean;
+        };
+        StepSegment: {
+            /** Format: int64 */
+            amount: number;
+            /** Format: date */
+            from: string;
+            lines: components["schemas"]["ContractLine"][];
+            /** Format: int64 */
+            monthly: number;
+            paid_days: string;
+            /** Format: int64 */
+            salary: number;
+            /** Format: date */
+            to: string;
+        };
+        StepSlice: {
+            /** Format: int64 */
+            amount: number;
+            /** Format: int64 */
+            on: number;
+            rate: string;
+        };
+        StepTax: {
+            /**
+             * Format: int64
+             * @description Withheld from this payment: due, carried and set aside, less what the earlier ones withheld
+             */
+            amount: number;
+            /**
+             * Format: int64
+             * @description What is taxed: the incomes less insurance and deductions, never below 0
+             */
+            base: number;
+            basis: components["schemas"]["StepRule"][];
+            /**
+             * Format: int64
+             * @description Withheld beyond what is due, left to later payments of the window
+             */
+            carried: number;
+            coverage: components["schemas"]["LineCoverage"];
+            deductions: components["schemas"]["StepDeduction"][];
+            /** Format: int64 */
+            due: number;
+            earlier: components["schemas"]["StepEarlier"];
+            element: string;
+            elsewhere: ("personal_allowances" | "dependents")[];
+            exempt: components["schemas"]["StepExempt"][];
+            /**
+             * Format: int64
+             * @description Of this payment: the gross less what is exempt
+             */
+            income: number;
+            /** Format: int64 */
+            insurance: number;
+            name: string;
+            /** @description Of a flat tax */
+            rate: string | null;
+            /** @description Why it is taxed another way than by the schedule */
+            reason: string | null;
+            reason_withheld: boolean;
+            /**
+             * Format: int64
+             * @description Withheld beyond what is due, left to the settlement of the year
+             */
+            set_aside: number;
+            slices: components["schemas"]["StepSlice"][];
         };
         StepView: {
             allowed_actions: string[];
@@ -15044,6 +15308,41 @@ export interface operations {
             };
         };
     };
+    "get-my-payslip-steps": {
+        parameters: {
+            query?: {
+                /** @description Which of the actor's profiles, when the payroll pays two; the newest by default */
+                employee_id?: number;
+            };
+            header?: never;
+            path: {
+                payroll_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaySteps"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "check-in": {
         parameters: {
             query?: {
@@ -15950,6 +16249,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-payroll-steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                employee_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaySteps"];
                 };
             };
             /** @description Error */

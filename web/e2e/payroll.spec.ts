@@ -55,6 +55,16 @@ test('payroll: computed by a job, refused while sources changed, computed again,
   await expect(pay.getByRole('heading', { name: /^BL-2026-/ })).toBeVisible()
   const lines = pay.getByRole('table', { name: 'Lương từng nhân viên' })
   await expect(lines.getByRole('row', { name: new RegExp(`^PRE${run}`) })).toContainText('22.000.000')
+  // Each line says how it came about.
+  await lines.getByRole('button', { name: new RegExp(`PRE${run}`) }).click()
+  const steps = pay.getByRole('dialog', { name: new RegExp(`PRE${run}`) })
+  await expect(steps.getByRole('list', { name: 'Thu nhập' })).toContainText('22.000.000 × 22 ÷ 22 ngày công')
+  await expect(steps.getByRole('list', { name: 'Bảo hiểm người lao động' })).toContainText('22.000.000 × 8%')
+  await expect(steps.getByRole('list', { name: 'Thuế TNCN' })).toContainText('Thu nhập tính thuế')
+  await expect(steps.getByRole('list', { name: 'Doanh nghiệp đóng' })).toContainText('22.000.000 × 17%')
+  await steps.getByRole('button', { name: 'Đóng hộp thoại' }).click()
+  await expect(steps).toBeHidden()
+
   const number = (await pay.getByRole('heading', { name: /^BL-2026-/ }).textContent())!
 
   // Paid in April instead: tax goes by that date, so it computes again.

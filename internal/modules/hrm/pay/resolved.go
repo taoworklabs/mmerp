@@ -12,6 +12,8 @@ import (
 // EngineVersion goes up when the same input may give another result, which a test catches. A
 // payroll keeps the version that computed it: with the same one it can be computed again to
 // the same amounts, with another it can still be explained, not repeated.
+// Before it goes up, keep the engine it replaces or the steps of every line: they are worked out again to be
+// shown.
 //
 //	1  the first engine
 const EngineVersion = 1

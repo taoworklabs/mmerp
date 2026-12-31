@@ -69,10 +69,16 @@ const attendance = (t: TFunction): Column<PayrollLine>[] => [
   },
 ]
 
+// inOrder is the lines of a payroll as the table has them, by department.
+export function inOrder(payroll: Payroll): PayrollLine[] {
+  const names = new Map(payroll.totals.map((x) => [x.org_unit_id, x.org_unit_name]))
+  return [...(payroll.lines ?? [])].sort((a, b) => (names.get(a.org_unit_id) ?? '').localeCompare(names.get(b.org_unit_id) ?? ''))
+}
+
 // PayrollTable shows each employee's pay grouped by department, with each department's total
 // and the grand total; without the amounts of persons, only the department totals. With
-// onPrint, each employee's row offers to print their payslip.
-export function PayrollTable({ payroll, onPrint }: { payroll: Payroll; onPrint?: (line: PayrollLine) => void }) {
+// onPrint, each employee's row offers to print their payslip; opening a row explains it.
+export function PayrollTable({ payroll, onOpen, onPrint }: { payroll: Payroll; onOpen: (employee: number) => void; onPrint?: (line: PayrollLine) => void }) {
   const { t } = useTranslation()
   const names = new Map(payroll.totals.map((x) => [x.org_unit_id, x.org_unit_name]))
   const sum = (rows: Amounts[]) => sumAmounts(payroll.columns, rows)
@@ -99,7 +105,7 @@ export function PayrollTable({ payroll, onPrint }: { payroll: Payroll; onPrint?:
     )
   }
 
-  const lines = [...payroll.lines].sort((a, b) => (names.get(a.org_unit_id) ?? '').localeCompare(names.get(b.org_unit_id) ?? ''))
+  const lines = inOrder(payroll)
   const total = (name: string, rows: Amounts[]): PayrollLine => ({
     ...sum(rows),
     employee_id: 0,
@@ -143,6 +149,7 @@ export function PayrollTable({ payroll, onPrint }: { payroll: Payroll; onPrint?:
       columns={columns}
       rows={lines}
       rowKey={(l) => l.employee_id}
+      onRowClick={(l) => l.employee_id && onOpen(l.employee_id)}
       menu={
         onPrint &&
         ((l) =>

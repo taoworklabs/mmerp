@@ -494,6 +494,15 @@ What the rules ask comes from the contract the month goes by, which is the longe
 - **Why** is kept with each line: a payroll shows it per person, the export has a column, the payslip lists every fund that took nothing. A reason that rests on what the employee stated, and even which kind of coverage it is, needs `hrm.employee.sensitive`; without it one reads only that nothing is paid here. The printed payslip and the export never say it, whoever makes them; the employee's own page does.
 - `insurance_in_lieu` warns that someone is left out of BHXH, BHYT or BHTN here, other than by another employer paying: the employer may owe them as much as it would have paid in (Labour Code, Article 168.3). The payment itself is entered by hand.
 
+### How pay came about
+
+A line of a payroll opens beside the table, and a payslip in the personal space has "Xem cách tính": every step from the days worked to the pay paid out, as a sum with its real numbers and, where known, the document or the company's own value behind them (`GET /hrm/payrolls/{id}/lines/{employee_id}/steps`, `GET /hrm/me/payslips/{payroll_id}/steps`).
+
+- **It is worked out again**, not kept: from the inputs of the line and the policy the payroll keeps ([Policy kept with a payroll](#policy-kept-with-a-payroll)), by the code that computes payrolls. It is told only when it comes to the amounts kept, to the đồng. Otherwise the page says that the steps are not known and shows the results alone, as for a payroll from before its policy was kept, or computed by another `pay.EngineVersion`. Later rules, contracts or statements change nothing of it.
+- **Payments that add up**: the tax is that of the month's payments together, less what the earlier ones withheld.
+- **Against the month before**, for a monthly payroll: only the items that changed, each with what it did to the pay paid out, and why as far as the two payrolls show it (days, hours, monthly pay, insured pay, cap, rate, deductions). A change nothing shows is given without a reason. The month before is its closed monthly payroll.
+- **Who reads it**: `hrm.salary.view` at the legal entity. How someone is taxed or insured, where it rests on what they stated, needs `hrm.employee.sensitive`; without it the amounts stay and the reason is said to be withheld. An employee reads their own on posted payrolls, with every reason and without what the employer pays on top. Every read is audited, that of the month before too.
+
 ### Still open
 
 Needs an accountant's review before a company relies on payroll:

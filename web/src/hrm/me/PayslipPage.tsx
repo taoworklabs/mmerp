@@ -1,7 +1,7 @@
-import { FieldList, Stack, Text } from '@mmerp/ui'
+import { Button, FieldList, Stack, Text } from '@mmerp/ui'
 import { IconPrinter } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router'
 import { api, unwrap, type PayColumn } from '@/shared/api/hrm'
@@ -9,8 +9,10 @@ import { formatDate, formatDecimal, formatMonth, formatMonthShort } from '@/shar
 import { ExportButton } from '@/shared/jobs'
 import { loaded } from '@/shared/ui/loaded'
 import { Page } from '@/shared/ui/page'
+import { QueryView } from '@/shared/ui/QueryView'
 import { Section } from '@/shared/ui/Section'
 import { amount, dong, figure } from '@/shared/value'
+import { PayStepsView } from '../components/PayStepsView'
 import { coverageText } from '../coverageText'
 import { hrmKeys } from '../keys'
 import { itemAmount, itemName, shown } from '../payItems'
@@ -23,6 +25,7 @@ export function PayslipPage() {
   const id = Number(useParams().payrollId)
   const employee = Number(useSearchParams()[0].get('employee')) || undefined
   const q = useQuery({ queryKey: hrmKeys.me.payslip(id, employee), queryFn: () => unwrap(api.GET('/hrm/me/payslips/{payroll_id}', { params: { path: { payroll_id: id }, query: { employee_id: employee } } })) })
+  const [explained, setExplained] = useState(false)
   const list = { to: '/me/payslips', label: t('hrm.me.payslips.title') }
   const state = loaded(q, { to: list.to, label: t('hrm.me.payslips.back') })
   if (!state.ok) return state.fallback
@@ -43,9 +46,17 @@ export function PayslipPage() {
       title={separate ? t('hrm.me.payslip.separate_title', { date: formatDate(s.pay_date) }) : t('hrm.me.payslip.title', { month: formatMonthShort(s.period_start.slice(0, 7)) })}
       breadcrumbs={[list]}
       description={`${s.employer_name} · ${t(separate ? 'hrm.me.payslip.separate_payroll' : s.kind === 'leaving' ? 'hrm.me.payslip.leaving_payroll' : 'hrm.print.payslip.payroll', { number: s.number })}`}
-      actions={<ExportButton kind="printing.hrm.payslip" params={{ id, parts: [s.employee_id] }} label={t('hrm.me.payslips.print')} icon={IconPrinter} />}
+      actions={
+        <>
+          <Button variant="default" aria-expanded={explained} onClick={() => setExplained(!explained)}>
+            {t(explained ? 'hrm.steps.hide' : 'hrm.steps.show')}
+          </Button>
+          <ExportButton kind="printing.hrm.payslip" params={{ id, parts: [s.employee_id] }} label={t('hrm.me.payslips.print')} icon={IconPrinter} />
+        </>
+      }
     >
       <Stack gap="lg">
+        {explained && <Explained payroll={id} employee={employee} />}
         <Section>
           <FieldList
             rows={[
@@ -86,4 +97,14 @@ export function PayslipPage() {
       </Stack>
     </Page>
   )
+}
+
+// Explained tells how the payslip's amounts came about, read only when asked for.
+function Explained({ payroll, employee }: { payroll: number; employee?: number }) {
+  const steps = useQuery({
+    queryKey: hrmKeys.me.payslipSteps(payroll, employee),
+    queryFn: () => unwrap(api.GET('/hrm/me/payslips/{payroll_id}/steps', { params: { path: { payroll_id: payroll }, query: { employee_id: employee } } })),
+    refetchOnWindowFocus: false,
+  })
+  return <QueryView query={steps}>{(p) => <PayStepsView steps={p} />}</QueryView>
 }
