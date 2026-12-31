@@ -1526,11 +1526,80 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Org units without a posted timesheet and legal entities without a posted payroll for last month, within the actor's scope. */
+        /** @description Org units without a posted timesheet and legal entities without a posted payroll for last month, and the next pay day of each legal entity with a pay calendar, within the actor's scope. */
         get: operations["get-month-close"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/pay-calendars/{legal_entity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description When the periods of a year are paid. Needs hrm.payroll.view at the legal entity; allowed_actions has manage with hrm.calendar.manage. */
+        get: operations["get-pay-calendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/pay-calendars/{legal_entity}/periods/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Sets the day one period is paid on. Errors: invalid_pay_date. */
+        put: operations["save-pay-day"];
+        post?: never;
+        /** @description Gives the period back to the rule. */
+        delete: operations["delete-pay-day"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/pay-calendars/{legal_entity}/periods/{month}/pay-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The pay date to start the monthly payroll of a period with. */
+        get: operations["suggest-pay-date"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hrm/pay-calendars/{legal_entity}/rules/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Sets the rule from a period on. Payrolls keep their pay dates. */
+        put: operations["save-pay-day-rule"];
+        post?: never;
+        delete: operations["delete-pay-day-rule"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4462,6 +4531,20 @@ export interface components {
             prefix: string;
             product: string;
         };
+        ComingPayDay: {
+            /** Format: int64 */
+            legal_entity_id: number;
+            legal_entity_name: string;
+            /** @description The period, YYYY-MM */
+            month: string;
+            /** Format: date */
+            pay_date: string;
+            /**
+             * @description near: at most 3 working days are left
+             * @enum {string}
+             */
+            state: "coming" | "near" | "late";
+        };
         Comment: {
             author_name: string;
             /** @description Plain text; line breaks kept */
@@ -6851,6 +6934,7 @@ export interface components {
             open_payroll_entities: number | null;
             /** Format: int64 */
             open_timesheet_units: number | null;
+            pay_days: components["schemas"]["ComingPayDay"][] | null;
             period_start: string;
         };
         MyContract: {
@@ -7370,9 +7454,9 @@ export interface components {
             month?: string;
             /**
              * Format: date
-             * @description The day the pay is handed over, from the first day of the period: income tax is recognised and reported by it
+             * @description The day the pay is handed over, from the first day of the period: income tax is recognised and reported by it. Left out of a monthly payroll, the pay calendar gives it
              */
-            pay_date: string;
+            pay_date?: string;
             /**
              * Format: uuid
              * @description Generated once per form: sending it again returns the first document
@@ -8307,6 +8391,19 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["PartnerRole"][];
         };
+        PayCalendar: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PayCalendar.json
+             */
+            readonly $schema?: string;
+            allowed_actions: string[];
+            no_holidays: number[];
+            periods: components["schemas"]["PayPeriod"][];
+            rules: components["schemas"]["PayDayRule"][];
+            suggested: components["schemas"]["PayDayRule"];
+        };
         PayColumn: {
             /** @enum {string} */
             class: "earning" | "contribution_base" | "contribution" | "tax_base" | "tax" | "employer";
@@ -8338,6 +8435,18 @@ export interface components {
             /** @description Part of the taxable income; fixed once a payroll has it */
             taxable: boolean;
         };
+        PayDateSuggestion: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PayDateSuggestion.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            from: "calendar" | "last_payroll" | "month_end";
+            /** Format: date */
+            pay_date: string;
+        };
         PayDateUpdate: {
             /**
              * Format: uri
@@ -8353,6 +8462,59 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        PayDayInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PayDayInput.json
+             */
+            readonly $schema?: string;
+            /** Format: date */
+            pay_date: string;
+            reason: string;
+        };
+        PayDayRule: {
+            /**
+             * Format: int64
+             * @description Null for the month's last day, which one past it is taken as too
+             */
+            day: number | null;
+            /** @description The first period it holds for, YYYY-MM */
+            from_month: string;
+            /**
+             * Format: int64
+             * @description How many months after the period
+             */
+            months_after: number;
+            /**
+             * @description Which way it moves from a day not worked; never out of its month, since income tax goes by that
+             * @enum {string}
+             */
+            when_off: "earlier" | "later" | "keep";
+        };
+        PayDayRuleInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/schemas/PayDayRuleInput.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Null for the month's last day, which one past it is taken as too
+             */
+            day: number | null;
+            /**
+             * Format: int64
+             * @description How many months after the period
+             */
+            months_after: number;
+            /**
+             * @description Which way it moves from a day not worked; never out of its month, since income tax goes by that
+             * @enum {string}
+             */
+            when_off: "earlier" | "later" | "keep";
+        };
         PayItem: {
             /**
              * Format: int64
@@ -8367,6 +8529,26 @@ export interface components {
             /** @description What it is: an element's ID, or a code of the app such as earned */
             code: string;
         };
+        PayPeriod: {
+            /** @description YYYY-MM */
+            month: string;
+            /** @enum {string|null} */
+            moved_by: "weekly_off" | "holiday" | null;
+            /** Format: date */
+            moved_from: string | null;
+            /**
+             * Format: date
+             * @description By the calendar; null before its first rule
+             */
+            pay_date: string | null;
+            payroll: components["schemas"]["PeriodPayroll"];
+            /** @description Of a day set for this period; null when the rule gives it */
+            reason: string | null;
+            /** @description Other periods paid in the same month, YYYY-MM: their income is taxed together, with the deductions of one month */
+            shares_month_with: string[];
+            /** @description Months since the previous period's pay day in which nothing is paid, YYYY-MM: their deductions go unused */
+            unpaid_before: string[];
+        };
         Payroll: {
             /**
              * Format: uri
@@ -8376,6 +8558,8 @@ export interface components {
             readonly $schema?: string;
             adjustments: components["schemas"]["PayrollAdjustment"][] | null;
             allowed_actions: string[];
+            /** Format: date */
+            calendar_date: string | null;
             columns: components["schemas"]["PayColumn"][];
             /** Format: date-time */
             computed_at: string | null;
@@ -8621,6 +8805,15 @@ export interface components {
             legal_entity_name: string;
             /** Format: date */
             locked_until: string | null;
+        };
+        PeriodPayroll: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: date */
+            pay_date: string;
+            /** @enum {string} */
+            status: "draft" | "pending_approval" | "posted";
         };
         PersonMatch: {
             /**
@@ -15096,6 +15289,204 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MonthClose"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-pay-calendar": {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path: {
+                legal_entity: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayCalendar"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "save-pay-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legal_entity: number;
+                /** @description A period, YYYY-MM */
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayDayInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-pay-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legal_entity: number;
+                /** @description A period, YYYY-MM */
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "suggest-pay-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legal_entity: number;
+                /** @description A period, YYYY-MM */
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayDateSuggestion"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "save-pay-day-rule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legal_entity: number;
+                /** @description A period, YYYY-MM */
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayDayRuleInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-pay-day-rule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                legal_entity: number;
+                /** @description A period, YYYY-MM */
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

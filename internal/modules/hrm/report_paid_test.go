@@ -56,7 +56,7 @@ func TestPaidIn(t *testing.T) {
 		{"a draft apart tells nothing of when its month's own pays", rows("2026-08 2026-09-05", "2026-09 2026-10-05", "2026-10 2026-11-05", "2026-11 2026-12-05", "2026-12 2026-12-20 apart draft"), "2026-10", 3, "2026-09 2026-10 2026-11", ""},
 		{"nine months late", rows("2026-01 2026-10-31", "2026-02 2026-10-31"), "2026-10", 1, "2026-01 2026-02", ""},
 	} {
-		paid, missing := paidIn(c.all, month(c.first), c.months)
+		paid, missing := paidIn(c.all, payDays{}, month(c.first), c.months)
 		var p, m []string
 		for _, x := range paid {
 			p = append(p, x.PeriodStart.Time.Format("2006-01"))

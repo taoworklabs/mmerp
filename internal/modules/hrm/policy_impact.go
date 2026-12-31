@@ -146,6 +146,13 @@ func (s *Service) impact(ctx context.Context, x proposal, entity int64) (store.L
 	var out []impactMonth
 	for _, later := range monthsLater(p, x.dates) {
 		at := shifted(p, later)
+		if later > 0 {
+			paid, err := calendarDate(ctx, entity, dayOf(at.Start))
+			if err != nil {
+				return p, nil, err
+			}
+			at.PayDate = cmp.Or(deref(paid), at.PayDate)
+		}
 		m := impactMonth{month: at.Start[:7], read: map[sensitiveRead]bool{}}
 		for _, d := range x.dates {
 			if d <= max(at.End, at.PayDate) && (m.since == nil || d > *m.since) {
@@ -195,7 +202,7 @@ func monthsLater(p store.LatestPostedPayrollRow, dates []string) []int {
 		from, start := dayOf(d), p.PeriodStart.Time
 		n := 0
 		if at := shifted(p, 0); d > at.End && d > at.PayDate {
-			n = (from.Year()-start.Year())*12 + int(from.Month()) - int(start.Month())
+			n = monthsBetween(start, from)
 		}
 		out = append(out, n)
 	}
@@ -203,7 +210,8 @@ func monthsLater(p store.LatestPostedPayrollRow, dates []string) []int {
 	return slices.Compact(out)
 }
 
-// shifted is the period of a payroll a number of months later, paid as long after it.
+// shifted is the period of a payroll a number of months later, paid as long after it: what it is
+// taken as where the pay calendar does not say.
 func shifted(p store.LatestPostedPayrollRow, months int) pay.Period {
 	first := time.Date(p.PeriodStart.Time.Year(), p.PeriodStart.Time.Month()+time.Month(months), 1, 0, 0, 0, 0, time.UTC)
 	last := first.AddDate(0, 1, -1)

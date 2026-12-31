@@ -111,6 +111,13 @@ func (s *Service) CreatePayroll(ctx context.Context, in NewPayroll) (PayrollJob,
 	if err != nil {
 		return out, err
 	}
+	if in.PayDate == "" && p.Kind == payrollMonthly {
+		at, err := calendarDate(ctx, p.LegalEntityID, p.PeriodStart.Time)
+		if err != nil {
+			return out, err
+		}
+		in.PayDate = deref(at)
+	}
 	if err := s.payOn(ctx, &p, in.PayDate); err != nil {
 		return out, err
 	}
@@ -200,7 +207,7 @@ func (s *Service) payOn(ctx context.Context, p *store.GetPayrollRow, v string) e
 		}
 		first = p.PeriodStart
 	}
-	if d.Time.Before(first.Time) || d.Time.After(last.Time.AddDate(1, 0, 0)) {
+	if !payable(d.Time, first.Time, last.Time) {
 		return ErrPayDate
 	}
 	p.PayDate = d
@@ -1031,6 +1038,11 @@ func (s *Service) Payroll(ctx context.Context, id int64) (Payroll, error) {
 			}
 			for _, o := range before {
 				out.PaidSameMonth = append(out.PaidSameMonth, OtherPayroll{ID: o.ID, Number: o.Number, PeriodStart: *platform.DatePtr(o.Month)})
+			}
+		}
+		if p.Kind == payrollMonthly && (d.Status == record.Draft || d.Status == record.PendingApproval) {
+			if out.CalendarDate, err = calendarDate(ctx, p.LegalEntityID, p.PeriodStart.Time); err != nil {
+				return err
 			}
 		}
 		if d.Status == record.Draft || d.Status == record.PendingApproval {

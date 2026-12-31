@@ -1530,6 +1530,43 @@
         ],
         "type": "object"
       },
+      "ComingPayDay": {
+        "additionalProperties": false,
+        "properties": {
+          "legal_entity_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "legal_entity_name": {
+            "type": "string"
+          },
+          "month": {
+            "description": "The period, YYYY-MM",
+            "type": "string"
+          },
+          "pay_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "state": {
+            "description": "near: at most 3 working days are left",
+            "enum": [
+              "coming",
+              "near",
+              "late"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "legal_entity_name",
+          "month",
+          "pay_date",
+          "state"
+        ],
+        "type": "object"
+      },
       "Comment": {
         "additionalProperties": false,
         "properties": {
@@ -8930,6 +8967,15 @@
               "null"
             ]
           },
+          "pay_days": {
+            "items": {
+              "$ref": "#/components/schemas/ComingPayDay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "period_start": {
             "type": "string"
           }
@@ -8937,7 +8983,8 @@
         "required": [
           "period_start",
           "open_timesheet_units",
-          "open_payroll_entities"
+          "open_payroll_entities",
+          "pay_days"
         ],
         "type": "object"
       },
@@ -10366,7 +10413,7 @@
             "type": "string"
           },
           "pay_date": {
-            "description": "The day the pay is handed over, from the first day of the period: income tax is recognised and reported by it",
+            "description": "The day the pay is handed over, from the first day of the period: income tax is recognised and reported by it. Left out of a monthly payroll, the pay calendar gives it",
             "format": "date",
             "type": "string"
           },
@@ -10377,8 +10424,7 @@
           }
         },
         "required": [
-          "legal_entity_id",
-          "pay_date"
+          "legal_entity_id"
         ],
         "type": "object"
       },
@@ -13084,6 +13130,56 @@
         ],
         "type": "object"
       },
+      "PayCalendar": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PayCalendar.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "no_holidays": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/PayPeriod"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/PayDayRule"
+            },
+            "type": "array"
+          },
+          "suggested": {
+            "$ref": "#/components/schemas/PayDayRule"
+          }
+        },
+        "required": [
+          "rules",
+          "periods",
+          "suggested",
+          "no_holidays",
+          "allowed_actions"
+        ],
+        "type": "object"
+      },
       "PayColumn": {
         "additionalProperties": false,
         "properties": {
@@ -13194,6 +13290,37 @@
         ],
         "type": "object"
       },
+      "PayDateSuggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PayDateSuggestion.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "from": {
+            "enum": [
+              "calendar",
+              "last_payroll",
+              "month_end"
+            ],
+            "type": "string"
+          },
+          "pay_date": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pay_date",
+          "from"
+        ],
+        "type": "object"
+      },
       "PayDateUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -13219,6 +13346,123 @@
         "required": [
           "version",
           "pay_date"
+        ],
+        "type": "object"
+      },
+      "PayDayInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PayDayInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "pay_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "pay_date",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "PayDayRule": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "Null for the month's last day, which one past it is taken as too",
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "from_month": {
+            "description": "The first period it holds for, YYYY-MM",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "type": "string"
+          },
+          "months_after": {
+            "description": "How many months after the period",
+            "format": "int64",
+            "maximum": 2,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "when_off": {
+            "description": "Which way it moves from a day not worked; never out of its month, since income tax goes by that",
+            "enum": [
+              "earlier",
+              "later",
+              "keep"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_month",
+          "months_after",
+          "day",
+          "when_off"
+        ],
+        "type": "object"
+      },
+      "PayDayRuleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "/api/schemas/PayDayRuleInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "day": {
+            "description": "Null for the month's last day, which one past it is taken as too",
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "months_after": {
+            "description": "How many months after the period",
+            "format": "int64",
+            "maximum": 2,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "when_off": {
+            "description": "Which way it moves from a day not worked; never out of its month, since income tax goes by that",
+            "enum": [
+              "earlier",
+              "later",
+              "keep"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "months_after",
+          "day",
+          "when_off"
         ],
         "type": "object"
       },
@@ -13254,6 +13498,75 @@
         ],
         "type": "object"
       },
+      "PayPeriod": {
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "description": "YYYY-MM",
+            "type": "string"
+          },
+          "moved_by": {
+            "enum": [
+              "weekly_off",
+              "holiday"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "moved_from": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pay_date": {
+            "description": "By the calendar; null before its first rule",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payroll": {
+            "$ref": "#/components/schemas/PeriodPayroll"
+          },
+          "reason": {
+            "description": "Of a day set for this period; null when the rule gives it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shares_month_with": {
+            "description": "Other periods paid in the same month, YYYY-MM: their income is taxed together, with the deductions of one month",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unpaid_before": {
+            "description": "Months since the previous period's pay day in which nothing is paid, YYYY-MM: their deductions go unused",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "month",
+          "pay_date",
+          "moved_from",
+          "moved_by",
+          "reason",
+          "payroll",
+          "shares_month_with",
+          "unpaid_before"
+        ],
+        "type": "object"
+      },
       "Payroll": {
         "additionalProperties": false,
         "properties": {
@@ -13280,6 +13593,13 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "calendar_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "columns": {
             "items": {
@@ -13461,6 +13781,7 @@
           "period_start",
           "period_end",
           "pay_date",
+          "calendar_date",
           "computed_at",
           "sources_changed",
           "policy_updates",
@@ -14049,6 +14370,37 @@
           "legal_entity_id",
           "legal_entity_name",
           "locked_until"
+        ],
+        "type": "object"
+      },
+      "PeriodPayroll": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "number": {
+            "type": "string"
+          },
+          "pay_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "pending_approval",
+              "posted"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "pay_date"
         ],
         "type": "object"
       },
@@ -27731,7 +28083,7 @@
     },
     "/hrm/overview/month-close": {
       "get": {
-        "description": "Org units without a posted timesheet and legal entities without a posted payroll for last month, within the actor's scope.",
+        "description": "Org units without a posted timesheet and legal entities without a posted payroll for last month, and the next pay day of each legal entity with a pay calendar, within the actor's scope.",
         "operationId": "get-month-close",
         "responses": {
           "200": {
@@ -27743,6 +28095,318 @@
               }
             },
             "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/pay-calendars/{legal_entity}": {
+      "get": {
+        "description": "When the periods of a year are paid. Needs hrm.payroll.view at the legal entity; allowed_actions has manage with hrm.calendar.manage.",
+        "operationId": "get-pay-calendar",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "legal_entity",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 2100,
+              "minimum": 2000,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayCalendar"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/pay-calendars/{legal_entity}/periods/{month}": {
+      "delete": {
+        "description": "Gives the period back to the rule.",
+        "operationId": "delete-pay-day",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "legal_entity",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A period, YYYY-MM",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "A period, YYYY-MM",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      },
+      "put": {
+        "description": "Sets the day one period is paid on. Errors: invalid_pay_date.",
+        "operationId": "save-pay-day",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "legal_entity",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A period, YYYY-MM",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "A period, YYYY-MM",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayDayInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/pay-calendars/{legal_entity}/periods/{month}/pay-date": {
+      "get": {
+        "description": "The pay date to start the monthly payroll of a period with.",
+        "operationId": "suggest-pay-date",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "legal_entity",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A period, YYYY-MM",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "A period, YYYY-MM",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayDateSuggestion"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      }
+    },
+    "/hrm/pay-calendars/{legal_entity}/rules/{month}": {
+      "delete": {
+        "operationId": "delete-pay-day-rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "legal_entity",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A period, YYYY-MM",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "A period, YYYY-MM",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "hrm",
+          "hrm"
+        ]
+      },
+      "put": {
+        "description": "Sets the rule from a period on. Payrolls keep their pay dates.",
+        "operationId": "save-pay-day-rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "legal_entity",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A period, YYYY-MM",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "A period, YYYY-MM",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayDayRuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           },
           "default": {
             "content": {
